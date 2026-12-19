@@ -1,0 +1,157 @@
+# مواصفات واجهة البرمجة القياسية (Phase 3 — REST API v1 / OpenAPI Blueprint)
+# موحدة لعملاء الويب (`React 19`) وتطبيق الموبايل (`React Native / Expo`)
+
+> **معرّف الوثيقة:** `DOC-09` | **المرحلة:** `Phase 3 — System Architecture & Database Design`  
+> **الإصدار:** `v1.0` | **المسار الأساسي:** `/api/v1` | **التوثيق الحي عند التنفيذ:** `OpenAPI 3.1 + Scalar UI` + توليد آلي لأنواع TypeScript في `clients/packages/shared-types`.
+
+---
+
+## 1. المعايير العامة للـAPI (Global API Conventions)
+
+### 1.1 الترويسات والمصادقة والتعقب (Headers & Dual Auth)
+| الترويسة / الآلية | الاستخدام | الملاحظة الأمنية |
+| :--- | :--- | :--- |
+| `Cookie: __Host-app_auth=...` + `X-CSRF-TOKEN` | عملاء الويب (`apps/web`) | `HttpOnly; Secure; SameSite=Lax` (تمنع XSS) |
+| `Authorization: Bearer <jwt>` | تطبيق الموبايل (`apps/mobile`) | Access Token قصير (15 دقيقة) + Refresh Rotation في `expo-secure-store` |
+| `X-Client-Platform` | `web` / `ios` / `android` | لتتبع الأجهزة وإدارة الجلسات |
+| `X-Device-Id` | معرّف الجهاز (للموبايل) | يُربط بـ`UserDevices` و`PushDeviceTokens` |
+| `Accept-Language` | `ar` / `en` | رسائل تحقق وأخطاء مترجمة تلقائياً |
+| `Idempotency-Key` | GUID فريد على عمليات الإنشاء/التأكيد الحساسة | يمنع تكرار `Lead` أو `Confirm Import` أو `Commission Payment` عند ضعف الإنترنت |
+| `X-Correlation-Id` | يُعاد في كل Response | يربط الخطأ بسجلات `Serilog` و`AuditLogs` |
+
+### 1.2 صيغة الترقيم والبحث والأخطاء الموحدة (`Pagination` & `RFC 9457 ProblemDetails`)
+* **صيغة القوائم (`PagedResponse<T>`):**
+  ```json
+  {
+    "items": [],
+    "page": 1,
+    "pageSize": 25,
+    "totalCount": 142,
+    "hasNextPage": true,
+    "meta": { "hasSummaryOnlyProjects": true }
+  }
+  ```
+  > **قيد `Summary Only`:** لأي مشروع/استعلام `SummaryOnly`، يُعاد `totalCount: null` للأعداد الفردية للوحدات وتُعرض فقط النماذج المجمّعة (`modelType`, `minPrice`, `areaRange`) لمنع استنتاج العدد الدقيق للمخزون!
+* **صيغة الأخطاء القياسية (`application/problem+json` — RFC 9457):**
+  ```json
+  {
+    "type": "https://api.platform.local/errors/concurrency-conflict",
+    "title": "Unit availability conflict",
+    "status": 409,
+    "detail": "تم حجز هذه الوحدة أو تعديلها للتو بواسطة مستخدم آخر.",
+    "errorCode": "UNIT_ROWVERSION_CONFLICT",
+    "correlationId": "01948d7e-...",
+    "errors": { "unitId": ["RowVersion mismatch"] }
+  }
+  ```
+* **رموز HTTP المعتمدة:** `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request` (Validation), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (تُستخدم أيضاً عند حجب `VIP` أو `Tenant` آخر لمنع Enumeration!), `409 Conflict` (`ROWVERSION` / Duplicate / `Anti-Spam Limit`), `422 Unprocessable Entity`, `429 Too Many Requests`.
+
+---
+
+## 2. دليل نقاط النهاية الكامل (Complete API v1 Endpoints Catalog — 12 Modules)
+
+### 2.1 المصادقة وتسجيل الشركات (`Identity` — `Phase 6`)
+| Method | Endpoint | الصلاحية / النطاق | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/onboarding/document-requirements?country=EG&companyType=2` | Public | جلب مستندات التحقق المطلوبة ديناميكياً (تشمل `GOEIC` لمصر) |
+| `POST` | `/api/v1/onboarding/companies/register` | Public (Rate-Limited) | تقديم طلب تسجيل شركة (`Developer` أو `Brokerage` فقط؛ رفض الأفراد!) |
+| `POST` | `/api/v1/onboarding/companies/{id}/documents/presign` | Pending Owner | رابط رفع مؤقت (`Presigned PUT`) لمستند تحقق داخل مسار الشركة |
+| `GET` | `/api/v1/onboarding/companies/me/status` | Company Owner | متابعة حالة الطلب (`Pending/UnderReview/Rejected/Approved`) وسبب الرفض |
+| `PUT` | `/api/v1/onboarding/companies/me/resubmit` | Rejected Owner | تعديل المستندات وإعادة التقديم عند `AllowResubmission = true` |
+| `POST` | `/api/v1/auth/login` | Public (Lockout-Protected) | دخول موحد: يصدر Cookie (Web) أو JWT+Refresh (Mobile) أو يطلب `MfaChallenge` |
+| `POST` | `/api/v1/auth/refresh` | Refresh Cookie / Token | تجديد مع `Refresh Token Rotation` وكشف إعادة الاستخدام (`Reuse Detection`) |
+| `POST` | `/api/v1/auth/logout` | Authenticated | إنهاء الجلسة الحالية وحذف `PushToken` المرتبط بالجهاز |
+| `POST` | `/api/v1/auth/mfa/setup` & `/mfa/verify` | Authenticated | إعداد وتفعيل `TOTP MFA` |
+| `POST` | `/api/v1/auth/password/forgot` & `/reset` | Public | استعادة كلمة المرور + إبطال جميع الجلسات النشطة |
+| `GET` | `/api/v1/auth/sessions` & `DELETE /sessions/{id}` | Authenticated | عرض الأجهزة النشطة وإنهاء أي جلسة عن بُعد |
+| `GET` | `/api/v1/auth/login-activity` | Authenticated | سجل محاولات الدخول الناجحة والفاشلة |
+
+### 2.2 إدارة الفريق وصانع الصلاحيات (`Teams` — `Phase 7`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/team/members` | `team.view` | قائمة موظفي الشركة فقط (Tenant RLS) + فلاتر الحالة والدور |
+| `POST` | `/api/v1/team/invitations` | `team.invite` | إرسال دعوة موظف (تحقق `Anti-Privilege Escalation`!) |
+| `POST` | `/api/v1/team/invitations/{id}/resend` & `DELETE /{id}` | `team.invite` | إعادة إرسال أو إلغاء الدعوة |
+| `POST` | `/api/v1/team/invitations/accept` | Public (Token) | قبول الدعوة وربط الموظف بالشركة |
+| `PATCH` | `/api/v1/team/members/{id}` | `team.edit` | تعديل بيانات/نطاق/فريق الموظف |
+| `POST` | `/api/v1/team/members/{id}/deactivate` & `/reactivate` | `team.deactivate` | تعطيل/تفعيل مع إنهاء فوري لجلسات الويب والموبايل (حماية آخر Owner) |
+| `DELETE` | `/api/v1/team/members/{id}` | `team.delete` | حذف منطقي آمن + طرد فوري + الاحتفاظ الكامل بـ`AuditLogs` |
+| `GET/POST/PUT/DELETE` | `/api/v1/team/roles` | `roles.*` | إدارة الأدوار الجاهزة والمخصصة ومفاتيح صلاحياتها |
+| `PUT` | `/api/v1/team/members/{id}/permission-overrides` | `roles.assign_permissions` | تطبيق منح/سحب استثنائي لموظف محدد (`Anti-Escalation`!) |
+| `GET` | `/api/v1/team/members/{id}/activity` | `team.activity.view` | عرض نشاط الموظف داخل الشركة |
+
+### 2.3 لوحة المطور، الاستيراد الذكي، `Dual VIP`، وبث واتساب (`Catalog` — `Phase 8`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/developer/overview` | Developer Auth | مؤشرات الأداء الحقيقية المحسوبة من SQL Server |
+| `GET/PUT` | `/api/v1/developer/profile` | `company.profile.*` | إدارة الملف العام للشركة |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/projects` & `/{id}/publish` | `projects.*` | CRUD المشروعات، المعرض، خطط السداد، والنشر |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/units` & `/bulk-update` | `units.*` | CRUD الوحدات المستقلة + تحديث جماعي |
+| `PATCH` | `/api/v1/developer/units/{id}/price` | `units.price.edit` | تغيير السعر (يتطلب `RowVersion`) + تسجيل `UnitPriceHistory` |
+| `PATCH` | `/api/v1/developer/units/{id}/status` | `units.status.edit` | تغيير الحالة (يتطلب `RowVersion` لمنع الحجز المزدوج!) + `UnitStatusHistory` |
+| `GET` | `/api/v1/developer/units/{id}/history` | `units.view` | عرض السجل الكامل لتغيرات السعر والحالة |
+| `POST` | `/api/v1/developer/projects/{id}/price-sheet-imports` | `units.import_ai` | **رفع Excel/CSV** -> تنقية Formula Injection -> AI Parse -> إرجاع `BatchId` + **`Preview & Diff`** |
+| `GET` | `/api/v1/developer/price-sheet-imports/{batchId}/preview` | `units.import_ai` | عرض الفروق التفصيلية (جديد، سعر قديم->جديد، حالة، تعارضات `ROWVERSION`، أخطاء) |
+| `POST` | `/api/v1/developer/price-sheet-imports/{batchId}/confirm` | `units.import_ai` + `Idempotency-Key` | **تنفيذ ذري (`Atomic Commit / Full Rollback`)** + التاريخ + Audit + Outbox Notifications |
+| `GET/POST/DELETE` | `/api/v1/developer/vip-partners` | `visibility.vip_partners.manage` | إدارة قائمة **`Developer Private VIP Partners`** الخاصة بالمطور |
+| `PATCH` | `/api/v1/developer/units/{id}/visibility` *(و`/projects/{id}/visibility`)* | `visibility.manage_mode` / `early_access.toggle` | ضبط `Public` / `SummaryOnly` / `MyVipPartnersOnly` / **`PlatformVipEarlyAccess` (`durationHours`: 24/48)** + جدولة `Hangfire` |
+| `POST` | `/api/v1/developer/whatsapp-broadcast/generate` | `posts.whatsapp_broadcast` | توليد رسالة واتساب (عربي/إنجليزي) + Deep Link آمن (يرفض أي محتوى `VIP / EarlyAccess / Draft`!) |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/posts` & `/offers` | `posts.*`, `units.offers.manage` | إدارة المنشورات (`Draft/Published/Scheduled/Archived`) والعروض الخاصة |
+
+### 2.4 السوق العقاري، المجتمعات، البحث، المحفوظات، ورابط واتساب (`Marketplace` — `Phase 9`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/marketplace/home` | `marketplace.view` | الصفحة الرئيسية شاملةً **`Featured / Sponsored Slot`** النشطة، أحدث المشروعات والعروض |
+| `GET` | `/api/v1/marketplace/developers` & `/{id}` | `marketplace.view` | دليل المطورين المعتمدين وملف المطور العام |
+| `GET` | `/api/v1/marketplace/search/units` & `/projects` | `marketplace.view` | بحث وفلاتر وترتيب فوري (تطبيق `Dual VIP` RLS وحجب أكواد وأعداد `Summary Only`!) |
+| `GET` | `/api/v1/marketplace/units/{id}` | `marketplace.view` | تفاصيل وحدة (يعيد `404` إذا كانت `MyVipPartnersOnly` أو `EarlyAccess` غير مصرح بها!) |
+| `GET` | `/api/v1/marketplace/units/{id}/client-share-card` | `marketplace.share_card` | بطاقة نظيفة للمشتري النهائي (صفر عمولات أو بيانات داخلية!) |
+| `GET` | `/api/v1/marketplace/communities` & `/{id}/feed` | `marketplace.view` | المجتمعات + الـFeed + `Pinned Sponsored Post` |
+| `POST/DELETE` | `/api/v1/marketplace/saved/projects/{id}` & `/units/{id}` | `marketplace.saved.manage` | حفظ/إلغاء حفظ (يرفض حفظ وحدة `VIP` غير مصرح بها!) |
+| `POST` | `/api/v1/marketplace/campaigns/{id}/track` | `marketplace.view` | تسجيل خفيف لـ`Impression` أو `Click` في `SponsoredCampaignDailyStats` |
+| `GET` | `/api/v1/public/teaser/{slug}` | **Public (Zero-Auth)** | صفحة الهبوط الآمنة لرابط `WhatsApp Broadcaster` (بيانات تسويقية عامة فقط؛ صفر وحدات خاصة/VIP!) |
+
+### 2.5 المتابعة والإشعارات الموحدة ولوحة شركة التسويق (`Notifications` & `Brokerage` — `Phase 10–11`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `POST/DELETE` | `/api/v1/follows/developers/{developerId}` | `marketplace.follow.manage` | متابعة / إلغاء متابعة مطور |
+| `GET` | `/api/v1/notifications` & `/unread-count` | Authenticated | الإشعارات مع Deep Links وعداد غير المقروء |
+| `PATCH` | `/api/v1/notifications/{id}/read` & `/read-all` | Authenticated | تعيين كمقروء |
+| `GET/PUT` | `/api/v1/notifications/preferences` | Authenticated | تفضيلات الإشعارات لكل نوع |
+| `POST/DELETE` | `/api/v1/notifications/push-tokens` | Authenticated (Mobile) | تسجيل/إزالة توكن FCM / APNs / Expo Push للجهاز |
+| `GET` | `/api/v1/brokerage/overview` & `/personal-dashboard` | Brokerage Auth | مؤشرات حقيقية لشركة التسويق والمساحة الشخصية للـBroker (بشارة `Verified VIP Badge` إن وُجدت) |
+
+### 2.6 المحادثات والتدخل البشري (`Chat` — `Phase 12`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET/POST` | `/api/v1/conversations` | `chat.view` / `broker_chat.send` | قائمة المحادثات (مفلترة بـState وScope) وبدء محادثة مع مطور |
+| `GET/POST` | `/api/v1/conversations/{id}/messages` | Participant Auth | جلب التاريخ وإرسال رسالة (نص، صورة، صوت، مستند، فيديو بـPresigned Upload) |
+| `POST` | `/api/v1/developer/conversations/{id}/takeover` | `chat.takeover` | **استلام المحادثة من الـAI** (`AI Active -> Human Active`) وإيقاف AI فوراً |
+| `POST` | `/api/v1/developer/conversations/{id}/handback` & `/close` | `chat.handback` / `chat.close` | إعادة المحادثة للـAI أو إغلاقها وتسجيل `TakeoverEndedAt` |
+| `Hub` | `/hubs/realtime` (SignalR) | Authenticated (Cookie/JWT) | بث فوري للرسائل، `Typing`, `TakeoverBanner`, `UnreadCounter` (بالتحقق من عضوية المجموعة لكل Tenant!) |
+
+### 2.7 العملاء (`Leads/CIL`)، الصفقات (`Deals`)، العمولات، المعرفة والتقارير (`Phase 13–15`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/leads` | `pipeline.leads.create` / `leads.create` + `Idempotency-Key` | تسجيل Lead (`CIL`) وإصدار **`ReferenceCode` + `Immutable SubmittedAtUtc`** |
+| `GET/PATCH` | `/api/v1/leads/{id}` | Scoped Participant | عرض (بحجب `InternalNotes` للوسيط!)؛ وتعديل بيانات العميل للوسيط **فقط في `Pending / UpdateRequested`** |
+| `POST` | `/api/v1/developer/leads/{id}/decision` | `leads.approve` / `leads.reject` / `leads.request_update` | قرار المطور وحده (قبول / رفض بسبب / طلب تحديث) وتعيين موظف |
+| `POST` | `/api/v1/leads/{id}/notes` | Scoped Participant | إضافة ملاحظة (حقل `isInternal` مسموح للمطور فقط ويُرفض للوسيط!) |
+| `GET/POST/PATCH` | `/api/v1/deals` & `/deals/{id}/status` | `deals.*` / `pipeline.deals.view` | إدارة الصفقات + حجز/بيع الوحدة ذرياً + `My Business Pipeline` بالفلاتر الكاملة |
+| `GET/POST/PUT` | `/api/v1/developer/commissions/plans` & `/rules` | `commissions.plans.manage` | خطط وقواعد العمولات (مطور فقط؛ `403` للوسيط والإدارة!) |
+| `GET/POST/PATCH` | `/api/v1/developer/commissions/records` & `/{id}/payments` | `commissions.*` | سجلات الاستحقاق والدفعات الجزئية/الكاملة (`DECIMAL(18,2)`) |
+| `GET/POST/PUT/DELETE` | `/api/v1/knowledge/documents` | `knowledge.*` | إدارة مركز المعرفة وتصنيفاته وصلاحياته |
+| `GET` | `/api/v1/reports/{type}` & `/reports/{type}/export` | `reports.view` / `reports.export` | التقارير التحليلية والتصدير (`CSV/Excel/PDF`) |
+
+### 2.8 لوحة إدارة المنصة المركزية وحملات `Launch Boost` (`Platform Admin` — `Phase 6 & 16`)
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET/POST` | `/api/v1/admin/companies` & `/{id}/verify|approve|reject|suspend|reactivate` | `platform.companies.*` | مراجعة وقبول/رفض/تعليق الشركات + `AdminAuditLogs` |
+| `PATCH` | `/api/v1/admin/companies/{id}/platform-vip` | `platform.companies.vip_badge.manage` | تفعيل/إلغاء `IsPlatformVip` (`Verified VIP Badge`) (يُربط لاحقاً بالفوترة) |
+| `GET/PUT` | `/api/v1/admin/verification-requirements` | `platform.verification_docs.manage` | تخصيص مستندات التحقق لكل دولة ونوع شركة (`GOEIC`) |
+| `GET/POST/PUT/DELETE` | `/api/v1/admin/communities` & `/posts/{id}/moderate` | `platform.communities.*` / `content.*` | إدارة المجتمعات وحذف المحتوى المخالف |
+| `GET/POST/PUT` | `/api/v1/admin/campaigns/launch-boost` & `/{id}/activate|pause|stop` | `platform.campaigns.*` | **إدارة حملات `Sponsored / Launch Boost`** (يرفض `Draft`/`Suspended`/`VIP` + يطبق `Anti-Spam` عند تفعيل Push + `AdminAuditLogs`) |
+| `GET` | `/api/v1/admin/campaigns/launch-boost/{id}/analytics` | `platform.campaigns.analytics.view` | إحصائيات `Impressions` و`Clicks` و`CTR` وتصدير تقرير للمطور |
+| `PATCH` | `/api/v1/admin/settings/antispam` | `platform.campaigns.antispam.manage` | تعديل `DailySponsoredPushLimit` (افتراضي = 1) مع تسجيل في `AdminAuditLogs` |
+| `GET/POST` | `/api/v1/admin/monitoring/webhooks/dlq` & `/{id}/replay` | `platform.webhooks_dlq.manage` | مراقبة وإعادة تشغيل الـWebhooks الفاشلة والـJobs وسجل `AdminAuditLogs` |
+| `GET` | `/health/live` & `/health/ready` | Internal / Infra | فحص جاهزية API وSQL Server وRedis وStorage |

@@ -1,0 +1,42 @@
+name: Backend CI (.NET 10 LTS + SQL Server RLS)
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+      - 'infra/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 LTS SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore RealEstatePlatform.sln
+
+      - name: Build (Release, Warnings as Errors)
+        run: dotnet build RealEstatePlatform.sln --configuration Release --no-restore
+
+      - name: Run Unit Tests
+        run: dotnet test tests/Platform.UnitTests/Platform.UnitTests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Run Integration & SQL Server RLS Security Tests (Testcontainers.MsSql)
+        run: |
+          dotnet test tests/Platform.IntegrationTests/Platform.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test tests/Platform.SecurityTests/Platform.SecurityTests.csproj --configuration Release --no-build --verbosity normal
