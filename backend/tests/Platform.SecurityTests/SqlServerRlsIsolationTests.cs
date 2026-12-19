@@ -4,6 +4,8 @@ using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Entities;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Infrastructure.Services;
+using Platform.Modules.Identity.Domain;
+using Platform.Modules.Identity.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
 using Shouldly;
@@ -168,5 +170,53 @@ public sealed class SqlServerRlsIsolationTests : IAsyncLifetime
         var deleteEx = await Should.ThrowAsync<SqlException>(() =>
             db.Database.ExecuteSqlRawAsync("DELETE FROM [aud].[AuditLogs]"));
         deleteEx.Number.ShouldBe(50403);
+    }
+
+    [Fact]
+    public async Task SqlServerRls_ShouldIsolateCompanyVerificationDocumentsEvenWhenEfQueryFiltersIgnored()
+    {
+        var sysCtx = new TenantContext();
+        sysCtx.SetSystemWorkerContext("idn-rls-setup");
+        await using (var initDb = CreateIdentitySqlContext(sysCtx))
+        {
+            await initDb.Database.MigrateAsync();
+        }
+
+        var compA = Company.Register("Dev A", "Dev A SAE", CompanyType.Developer, "EG", "RLS-CR-A", "TC-A", null, "a@dev.eg", "010", "Cairo", "A");
+        var compB = Company.Register("Dev B", "Dev B SAE", CompanyType.Developer, "EG", "RLS-CR-B", "TC-B", null, "b@dev.eg", "010", "Cairo", "B");
+
+        await using (var seedDb = CreateIdentitySqlContext(sysCtx))
+        {
+            seedDb.Companies.AddRange(compA, compB);
+            seedDb.CompanyVerificationDocuments.Add(CompanyVerificationDocument.Create(
+                compA.Id, IdentitySeedIds.EgDevCommercialRegister, "COMMERCIAL_REGISTER", "a.pdf",
+                $"tenants/{compA.Id:N}/verification/a.pdf", "application/pdf", 1024));
+            seedDb.CompanyVerificationDocuments.Add(CompanyVerificationDocument.Create(
+                compB.Id, IdentitySeedIds.EgDevCommercialRegister, "COMMERCIAL_REGISTER", "b.pdf",
+                $"tenants/{compB.Id:N}/verification/b.pdf", "application/pdf", 1024));
+            await seedDb.SaveChangesAsync();
+        }
+
+        var ctxB = new TenantContext();
+        ctxB.SetAuthenticatedContext(compB.Id, CompanyType.Developer, false, Guid.CreateVersion7(), ActorType.CompanyEmployee);
+        await using var dbB = CreateIdentitySqlContext(ctxB);
+
+        // Even with IgnoreQueryFilters(), SQL Server sec.IdentityIsolationPolicy MUST only return Company B's doc!
+        var visible = await dbB.CompanyVerificationDocuments.IgnoreQueryFilters().ToListAsync();
+        visible.Count.ShouldBe(1);
+        visible[0].CompanyId.ShouldBe(compB.Id);
+    }
+
+    private IdentityDbContext CreateIdentitySqlContext(TenantContext tenantContext)
+    {
+        var clock = new SystemDateTimeProvider(TimeProvider.System);
+        var options = new DbContextOptionsBuilder<IdentityDbContext>()
+            .UseSqlServer(_pooledConnectionString, sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "idn"))
+            .AddInterceptors(
+                new TenantSessionContextInterceptor(tenantContext),
+                new AuditAndSoftDeleteInterceptor(tenantContext, clock))
+            .Options;
+
+        return new IdentityDbContext(options, tenantContext);
     }
 }

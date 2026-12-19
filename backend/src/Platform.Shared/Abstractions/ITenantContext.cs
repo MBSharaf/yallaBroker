@@ -95,4 +95,16 @@ public sealed class TenantContext : ITenantContext
         ActorType = ActorType.Anonymous;
         IsSystemBypass = false;
     }
+
+    public IDisposable BeginTemporarySystemBypass()
+    {
+        var previous = IsSystemBypass;
+        IsSystemBypass = true;
+        return new BypassRestoreScope(this, previous);
+    }
+
+    private sealed class BypassRestoreScope(TenantContext context, bool previous) : IDisposable
+    {
+        public void Dispose() => context.IsSystemBypass = previous;
+    }
 }

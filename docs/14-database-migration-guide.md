@@ -43,15 +43,16 @@
 
 ---
 
-## 3. الـMigration الحالية (`Phase 5`) وكيفية إضافة Migrations جديدة
+## 3. الـMigrations المعتمدة (`Phase 5 & Phase 6`) وكيفية إضافة Migrations جديدة
 
-### الـMigration الأولية المعتمدة
-* **المعرف:** `20261219000001_InitialFoundationAndRls`
-* **الملفات:**
-  * [20261219000001_InitialFoundationAndRls.cs](../backend/src/Platform.Infrastructure/Migrations/20261219000001_InitialFoundationAndRls.cs)
-  * [20261219000001_InitialFoundationAndRls.Designer.cs](../backend/src/Platform.Infrastructure/Migrations/20261219000001_InitialFoundationAndRls.Designer.cs)
-  * [PlatformDbContextModelSnapshot.cs](../backend/src/Platform.Infrastructure/Migrations/PlatformDbContextModelSnapshot.cs)
-* **ضمان عدم الانحراف (`Zero Model Drift`):** يتحقق الاختبار التلقائي `SqlServerMigrationSnapshot_ShouldHaveZeroPendingModelChanges` داخل `Platform.SecurityTests` في كل Build/CI من أن الـSnapshot متطابق 100% مع `PlatformDbContext` بدون أي تغييرات معلّقة!
+### الـMigrations المعتمدة حتى الآن
+1. **`Phase 5` (`PlatformDbContext` — `dbo.__EFMigrationsHistory`):**
+   * **المعرف:** `20261219000001_InitialFoundationAndRls`
+   * **الملفات:** [20261219000001_InitialFoundationAndRls.cs](../backend/src/Platform.Infrastructure/Migrations/20261219000001_InitialFoundationAndRls.cs) | [PlatformDbContextModelSnapshot.cs](../backend/src/Platform.Infrastructure/Migrations/PlatformDbContextModelSnapshot.cs)
+2. **`Phase 6` (`IdentityDbContext` — `idn.__EFMigrationsHistory`):**
+   * **المعرف:** `20261219000002_IdentitySchemaAndRls` *(ينشئ الجداول الثمانية بمخطط `idn`، ويحمّل مستندات مصر الـ 7 شاملةً `GOEIC_REGISTRY_CERT`، ويفعّل سياسة `sec.IdentityIsolationPolicy` لـ `idn.CompanyVerificationDocuments`)*
+   * **الملفات:** [20261219000002_IdentitySchemaAndRls.cs](../backend/src/Modules/Identity/Migrations/20261219000002_IdentitySchemaAndRls.cs) | [IdentityDbContextModelSnapshot.cs](../backend/src/Modules/Identity/Migrations/IdentityDbContextModelSnapshot.cs)
+* **ضمان عدم الانحراف (`Zero Model Drift`):** يتحقق الاختباران التلقائيان `SqlServerMigrationSnapshot_ShouldHaveZeroPendingModelChanges` و`IdentityMigrationSnapshot_ShouldHaveZeroPendingModelChanges` داخل `Platform.SecurityTests` في كل Build/CI من تطابق الـSnapshots بنسبة 100%!
 
 ### أوامر إنشاء وتطبيق وتوليد سكربتات الـMigrations
 ```powershell

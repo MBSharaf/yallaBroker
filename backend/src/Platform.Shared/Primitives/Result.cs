@@ -78,6 +78,9 @@ public sealed class Result<TValue> : Result
         ? _value!
         : throw new InvalidOperationException("Cannot access Value of a failed Result.");
 
+    public static Result<TValue> Success(TValue value) => new(value, true, Error.None);
+    public static new Result<TValue> Failure(Error error) => new(default, false, error);
+
     public static implicit operator Result<TValue>(TValue value) => Success(value);
-    public static implicit operator Result<TValue>(Error error) => Failure<TValue>(error);
+    public static implicit operator Result<TValue>(Error error) => Failure(error);
 }

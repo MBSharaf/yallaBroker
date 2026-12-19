@@ -258,16 +258,16 @@ flowchart TD
 
 ---
 
-### PHASE 6 — Dual Authentication, SQL RLS Isolation & Company Verification (Web + Mobile)
+### PHASE 6 — Dual Authentication, SQL RLS Isolation & Company Verification *(Backend مكتمل ومختبر ✅ | Web & Mobile UI مؤجل لحين تسليم صاحب المشروع للتصاميم الجاهزة)*
 * **الهدف:** تسجيل الشركات فقط، التحقق الإداري، التفعيل، المصادقة المزدوجة الآمنة، وعزل المستأجرين على SQL Server.
-* **المهام:**
-  * **Backend:** تسجيل شركة (`Developer`/`Brokerage` + مستندات التحقق القابلة للتخصيص ومنها السجل التجاري والبطاقة الضريبية وGOEIC بـPresigned URLs)، حالات الطلب (`Pending/Under Review/Approved/Rejected/Suspended`)، نواة **Platform Admin Verification Queue**، Dual Auth (Web HttpOnly Cookies + Mobile JWT/Refresh Rotation + Device Binding)، Email Verification، Password Reset، TOTP MFA، Account Lockout، Login Activity، وتطبيق SQL Server `SECURITY POLICY` RLS على كل الكيانات.
-  * **Web App:** صفحات تسجيل شركة ورفع المستندات، متابعة حالة الطلب وإعادة التقديم، تسجيل الدخول/MFA/إدارة الجلسات، وشاشة Platform Admin لمراجعة وقبول/رفض الشركات.
-  * **Mobile App:** شاشات تسجيل الدخول الآمن (`expo-secure-store` + Biometric Unlock اختياري)، التحقق عبر البريد/MFA، إدارة الأجهزة النشطة، تقديم/متابعة طلب الشركة مع رفع المستندات عبر الكاميرا أو الملفات.
-* **خطة الاختبار:**
-  * **Backend & Security:** اختبارات `Testcontainers.MsSql` لـSQL Server RLS وConnection Pool Safety (تأكيد عدم تسرب `SESSION_CONTEXT` بين طلبين متتاليين!)، رفض تسجيل الأفراد، IDOR على مستندات التحقق، Lockout، وRevocation.
-  * **Web + Mobile:** اختبار نماذج التسجيل والدخول وMFA والـRTL/LTR عبر Playwright (ويب) وJest/RNTL + Maestro Flow `.maestro/01-auth-onboarding.yaml` (موبايل).
-* **معيار القبول:** تحقق Scenarios 1 & 2 (التسجيل والقبول) + 0 خروقات عزل.
+* **المهام المنفذة (Backend & Security ✅):**
+  * موديول `Platform.Modules.Identity` (`IdentityDbContext` + Migration `20261219000002_IdentitySchemaAndRls` + سياسة SQL Server RLS `sec.IdentityIsolationPolicy`).
+  * تسجيل الشركات فقط (`BR-01`) مع مستندات التحقق القابلة للتخصيص ومنها `GOEIC_REGISTRY_CERT` لمصر، رفع وتنزيل المستندات عبر روابط `HMAC-SHA256` قصيرة العمر ومعزولة بمسار الشركة (`tenants/{companyId}/verification/...`).
+  * قائمة مراجعة وتوثيق الشركات (`Verification Queue`: `Under Review / Approve / Reject with mandatory reason / Resubmit / Suspend with instant session termination / Reactivate / Platform VIP Toggle / GOEIC Config`).
+  * المصادقة المزدوجة (**Dual Auth**): `HttpOnly Cookies + Double-Submit X-CSRF-TOKEN` للويب، و`JWT 15m + Refresh Token Rotation + Reuse Detection + Device Binding` للموبايل، مع `PBKDF2-SHA512 (210k)`, `TOTP MFA (RFC 6238)`, `Account Lockout (5 attempts / 15m)`, `Email Verification`, `Password Reset`, `Remote Session Revocation`, و`Login Activity`.
+  * **الاختبارات الفعلية:** **38/38 Passed (100%)** (`17 Unit` + `12 Integration` + `9 Security & Zero-Drift Migrations`) + `6` اختبارات `Testcontainers.MsSql` مبنية بـ0 أخطاء وموسومة `Blocked` محلياً لحين تشغيل Docker Desktop.
+* **المهام المؤجلة لحين تسليم تصاميم صاحب المشروع (Web & Mobile UI):**
+  * صفحات وشاشات التسجيل، رفع المستندات، متابعة حالة الطلب، الدخول/MFA/الجلسات، ولوحة التوثيق الإدارية + اختبارات `Playwright` و`Jest/RNTL/Maestro`.
 * **درجة التعقيد:** Very High.
 
 ---

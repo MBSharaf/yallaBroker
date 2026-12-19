@@ -14,6 +14,14 @@ public static class PlatformHeaderNames
     public const string IdempotencyKey = "Idempotency-Key";
     public const string ClientPlatform = "X-Client-Platform";
     public const string DeviceId = "X-Device-Id";
+    public const string CsrfToken = "X-CSRF-TOKEN";
+}
+
+public static class PlatformCookieNames
+{
+    public const string AccessToken = "app_auth";
+    public const string RefreshToken = "app_refresh";
+    public const string CsrfToken = "XSRF-TOKEN";
 }
 
 public static class PlatformSettingKeys
@@ -26,7 +34,12 @@ public static class PlatformClaimTypes
 {
     public const string TenantId = "tenant_id";
     public const string CompanyType = "company_type";
+    public const string CompanyStatus = "company_status";
     public const string IsPlatformVip = "is_platform_vip";
     public const string ActorType = "actor_type";
     public const string SecurityStamp = "security_stamp";
+    public const string SessionId = "sid";
+    public const string DeviceId = "device_id";
+    public const string IsCompanyOwner = "is_company_owner";
+    public const string Permission = "perm";
 }

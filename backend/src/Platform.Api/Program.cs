@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Platform.Api.Endpoints;
 using Platform.Api.Middleware;
 using Platform.Infrastructure;
+using Platform.Modules.Identity;
+using Platform.Modules.Identity.Security;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -55,6 +57,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddPlatformInfrastructure(builder.Configuration);
+builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -70,7 +73,10 @@ if (!app.Environment.IsDevelopment())
 app.UseSerilogRequestLogging();
 app.UseCors("PlatformCors");
 app.UseRateLimiter();
+app.UseAuthentication();
 app.UseMiddleware<TenantContextMiddleware>();
+app.UseMiddleware<CsrfProtectionMiddleware>();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -99,6 +105,7 @@ var v1 = app.MapGroup("/api/v{version:apiVersion}")
     .RequireRateLimiting("default");
 
 v1.MapSystemEndpoints();
+v1.MapIdentityEndpoints();
 
 await app.RunAsync();
 

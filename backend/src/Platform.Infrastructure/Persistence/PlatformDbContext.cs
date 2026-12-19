@@ -1,21 +1,14 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Persistence.Entities;
 using Platform.Shared.Abstractions;
-using Platform.Shared.Entities;
 using Platform.Shared.Security;
 
 namespace Platform.Infrastructure.Persistence;
 
 public sealed class PlatformDbContext(
     DbContextOptions<PlatformDbContext> options,
-    ITenantContext tenantContext) : DbContext(options)
+    ITenantContext tenantContext) : ModuleDbContextBase(options, tenantContext)
 {
-    public ITenantContext TenantContext => tenantContext;
-
-    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
-    public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
-    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
 
@@ -25,70 +18,11 @@ public sealed class PlatformDbContext(
 
         var isSqlServer = Database.IsSqlServer();
 
-        ConfigureAuditLogs(modelBuilder, isSqlServer);
-        ConfigureActivityLogs(modelBuilder, isSqlServer);
-        ConfigureOutboxMessages(modelBuilder, isSqlServer);
+        ConfigureSharedFoundationTables(modelBuilder, excludeFromMigrations: false);
         ConfigurePlatformSettings(modelBuilder, isSqlServer);
         ConfigureTenantSettings(modelBuilder, isSqlServer);
 
         ApplyGlobalFilters(modelBuilder);
-    }
-
-    private static void ConfigureAuditLogs(ModelBuilder modelBuilder, bool isSqlServer)
-    {
-        modelBuilder.Entity<AuditLog>(entity =>
-        {
-            entity.ToTable("AuditLogs", isSqlServer ? "aud" : null);
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).ValueGeneratedOnAdd();
-            entity.Property(x => x.Action).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.EntityType).HasMaxLength(120).IsRequired();
-            entity.Property(x => x.EntityId).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.IpAddress).HasMaxLength(64);
-            entity.Property(x => x.CorrelationId).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.TimestampUtc).HasColumnType(isSqlServer ? "datetime2(3)" : "TEXT");
-
-            entity.HasIndex(x => new { x.TenantId, x.TimestampUtc })
-                .HasDatabaseName("IX_AuditLogs_TenantId_TimestampUtc");
-            entity.HasIndex(x => x.CorrelationId)
-                .HasDatabaseName("IX_AuditLogs_CorrelationId");
-        });
-    }
-
-    private static void ConfigureActivityLogs(ModelBuilder modelBuilder, bool isSqlServer)
-    {
-        modelBuilder.Entity<ActivityLog>(entity =>
-        {
-            entity.ToTable("ActivityLogs", isSqlServer ? "aud" : null);
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).ValueGeneratedOnAdd();
-            entity.Property(x => x.ActivityType).HasMaxLength(120).IsRequired();
-            entity.Property(x => x.EntityType).HasMaxLength(120).IsRequired();
-            entity.Property(x => x.EntityId).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.Summary).HasMaxLength(500).IsRequired();
-            entity.Property(x => x.OccurredAtUtc).HasColumnType(isSqlServer ? "datetime2(3)" : "TEXT");
-
-            entity.HasIndex(x => new { x.TenantId, x.OccurredAtUtc })
-                .HasDatabaseName("IX_ActivityLogs_TenantId_OccurredAtUtc");
-        });
-    }
-
-    private static void ConfigureOutboxMessages(ModelBuilder modelBuilder, bool isSqlServer)
-    {
-        modelBuilder.Entity<OutboxMessage>(entity =>
-        {
-            entity.ToTable("OutboxMessages", isSqlServer ? "core" : null);
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.EventType).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.CorrelationId).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.LastError).HasMaxLength(2000);
-            entity.Property(x => x.OccurredAtUtc).HasColumnType(isSqlServer ? "datetime2(3)" : "TEXT");
-            entity.Property(x => x.ProcessedAtUtc).HasColumnType(isSqlServer ? "datetime2(3)" : "TEXT");
-            entity.Property(x => x.NextRetryAtUtc).HasColumnType(isSqlServer ? "datetime2(3)" : "TEXT");
-
-            entity.HasIndex(x => new { x.Status, x.NextRetryAtUtc, x.OccurredAtUtc })
-                .HasDatabaseName("IX_OutboxMessages_Status_NextRetry_OccurredAt");
-        });
     }
 
     private static void ConfigurePlatformSettings(ModelBuilder modelBuilder, bool isSqlServer)
@@ -166,78 +100,5 @@ public sealed class PlatformDbContext(
                 uniqueIndex.HasFilter("\"IsDeleted\" = 0");
             }
         });
-    }
-
-    /// <summary>
-    /// Layer 1 Defense-in-Depth Global Query Filters for Soft Delete and Multi-Tenant Isolation.
-    /// Layer 2 is enforced natively inside Microsoft SQL Server via Row-Level Security (RLS).
-    /// </summary>
-    private void ApplyGlobalFilters(ModelBuilder modelBuilder)
-    {
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            var clrType = entityType.ClrType;
-            var isSoftDeletable = typeof(ISoftDeletable).IsAssignableFrom(clrType);
-            var isTenantOwned = typeof(ITenantOwned).IsAssignableFrom(clrType);
-            var isBilateral = typeof(IBilateralTenantOwned).IsAssignableFrom(clrType);
-
-            if (!isSoftDeletable && !isTenantOwned && !isBilateral)
-            {
-                continue;
-            }
-
-            var parameter = Expression.Parameter(clrType, "e");
-            Expression? combined = null;
-
-            if (isSoftDeletable)
-            {
-                var isDeletedProp = Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted));
-                combined = Expression.Equal(isDeletedProp, Expression.Constant(false));
-            }
-
-            if (isTenantOwned)
-            {
-                var dbContextRef = Expression.Constant(this);
-                var tenantCtxProp = Expression.Property(dbContextRef, nameof(TenantContext));
-                var bypassProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.IsSystemBypass));
-                var currentTenantProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.TenantId));
-                var entityTenantProp = Expression.Property(parameter, nameof(ITenantOwned.TenantId));
-
-                var tenantMatches = Expression.AndAlso(
-                    Expression.Property(currentTenantProp, nameof(Nullable<Guid>.HasValue)),
-                    Expression.Equal(
-                        entityTenantProp,
-                        Expression.Property(currentTenantProp, nameof(Nullable<Guid>.Value))));
-
-                var tenantFilter = Expression.OrElse(bypassProp, tenantMatches);
-                combined = combined is null ? tenantFilter : Expression.AndAlso(combined, tenantFilter);
-            }
-
-            if (isBilateral)
-            {
-                var dbContextRef = Expression.Constant(this);
-                var tenantCtxProp = Expression.Property(dbContextRef, nameof(TenantContext));
-                var bypassProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.IsSystemBypass));
-                var currentTenantProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.TenantId));
-                var devTenantProp = Expression.Property(parameter, nameof(IBilateralTenantOwned.DeveloperTenantId));
-                var brokTenantProp = Expression.Property(parameter, nameof(IBilateralTenantOwned.BrokerageTenantId));
-
-                var currentVal = Expression.Property(currentTenantProp, nameof(Nullable<Guid>.Value));
-                var bilateralMatch = Expression.AndAlso(
-                    Expression.Property(currentTenantProp, nameof(Nullable<Guid>.HasValue)),
-                    Expression.OrElse(
-                        Expression.Equal(devTenantProp, currentVal),
-                        Expression.Equal(brokTenantProp, currentVal)));
-
-                var bilateralFilter = Expression.OrElse(bypassProp, bilateralMatch);
-                combined = combined is null ? bilateralFilter : Expression.AndAlso(combined, bilateralFilter);
-            }
-
-            if (combined is not null)
-            {
-                var lambda = Expression.Lambda(combined, parameter);
-                modelBuilder.Entity(clrType).HasQueryFilter(lambda);
-            }
-        }
     }
 }
