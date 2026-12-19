@@ -18,6 +18,7 @@ using Platform.Modules.Identity.Endpoints;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
 using Platform.Shared.Security;
 
 namespace Platform.Modules.Identity;
@@ -118,6 +119,7 @@ public static class IdentityModuleRegistration
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IVerificationAdminService, VerificationAdminService>();
+        services.AddScoped<IUserAccountBridge, UserAccountBridge>();
 
         services.AddValidatorsFromAssemblyContaining<RegisterCompanyRequestValidator>();
 

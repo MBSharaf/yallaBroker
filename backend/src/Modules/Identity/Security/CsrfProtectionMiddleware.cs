@@ -42,7 +42,8 @@ public sealed class CsrfProtectionMiddleware(RequestDelegate next)
             || path.EndsWith("/onboarding/companies/register", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/auth/password/forgot", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/auth/password/reset", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/auth/email/verify", StringComparison.OrdinalIgnoreCase);
+            || path.EndsWith("/auth/email/verify", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/team/invitations/accept", StringComparison.OrdinalIgnoreCase);
 
         if (!hasBearer && hasAuthCookie && !isPublicAuthPost)
         {

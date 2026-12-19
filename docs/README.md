@@ -26,6 +26,6 @@
 ---
 
 ## حالة المشروع الحالية
-* **المراحل المكتملة والمعتمدة:** `Phase 0`، `Phase 1`، `Phase 2`، `Phase 3`، **`Phase 5 (Backend & Infra)`**، و**`Phase 6 — Dual Auth, Company Onboarding & Verification Queue (Backend)`**.
+* **المراحل المكتملة والمعتمدة:** `Phase 0`، `Phase 1`، `Phase 2`، `Phase 3`، **`Phase 5 (Backend & Infra)`**، **`Phase 6 (Identity & Dual Auth — Backend)`**، و**`Phase 7 — Team Management & Flexible Permission Builder (Backend)`**.
 * **`Phase 4` (تصميم UI/UX) وواجهات `Web & Mobile`:** مملوكة بالكامل لصاحب المشروع؛ سيسلّم التصميم الجاهز لكتابة الكود المطابق له فقط دون إنشاء أي تصميم من قِبل المساعد، ونواصل بناء واختبار الـBackend الكامل حتى يسلم التصاميم.
-* **التقدم الفعلي:** **6 / 19 مرحلة (31.6%)** *(اختبارات الباكاند الحالية: **38/38 Passed** محلياً + **6** اختبارات SQL Server `Testcontainers.MsSql` جاهزة وتعمل فور تشغيل Docker Desktop أو على CI)*.
+* **التقدم الفعلي:** **7 / 19 مرحلة (36.8%)** *(اختبارات الباكاند الحالية: **50/50 Passed** محلياً + **7** اختبارات SQL Server `Testcontainers.MsSql` جاهزة وتعمل فور تشغيل Docker Desktop أو على CI)*.

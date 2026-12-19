@@ -63,6 +63,34 @@ public sealed class User : BaseEntity, IHasRowVersion
         };
     }
 
+    public static User CreateCompanyEmployee(
+        Guid companyId,
+        string email,
+        string fullName,
+        string? phoneNumber,
+        string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+
+        var trimmedEmail = email.Trim();
+        return new User
+        {
+            Email = trimmedEmail,
+            NormalizedEmail = trimmedEmail.ToUpperInvariant(),
+            FullName = fullName.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim(),
+            PasswordHash = passwordHash,
+            CompanyId = companyId,
+            IsPlatformUser = false,
+            IsCompanyOwner = false,
+            EmailConfirmed = true, // Verified via single-use company invitation token
+            Status = UserStatus.Active,
+            SecurityStamp = Guid.CreateVersion7().ToString("N")
+        };
+    }
+
     public static User CreatePlatformAdmin(
         string email,
         string fullName,
@@ -174,5 +202,14 @@ public sealed class User : BaseEntity, IHasRowVersion
     public void Reactivate()
     {
         Status = UserStatus.Active;
+    }
+
+    public void MarkDeleted(DateTime utcNow, Guid? deletedByUserId)
+    {
+        Status = UserStatus.Deleted;
+        IsDeleted = true;
+        DeletedAtUtc = utcNow;
+        DeletedByUserId = deletedByUserId;
+        RotateSecurityStamp();
     }
 }

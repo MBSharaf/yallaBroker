@@ -6,7 +6,10 @@ using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Infrastructure.Services;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Teams.Domain;
+using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Security;
 using Platform.Shared.Auditing;
 using Shouldly;
 using Testcontainers.MsSql;
@@ -218,5 +221,55 @@ public sealed class SqlServerRlsIsolationTests : IAsyncLifetime
             .Options;
 
         return new IdentityDbContext(options, tenantContext);
+    }
+
+    [Fact]
+    public async Task SqlServerRls_ShouldIsolateTeamsMembershipsAndRolesEvenWhenEfQueryFiltersIgnored()
+    {
+        var sysCtx = new TenantContext();
+        sysCtx.SetSystemWorkerContext("tms-rls-setup");
+        await using (var initDb = CreateTeamsSqlContext(sysCtx))
+        {
+            await initDb.Database.MigrateAsync();
+        }
+
+        var tenantA = Guid.CreateVersion7();
+        var tenantB = Guid.CreateVersion7();
+
+        await using (var seedDb = CreateTeamsSqlContext(sysCtx))
+        {
+            seedDb.Roles.AddRange(
+                Role.Create(tenantA, CompanyType.Developer, "Secret Role A", "A", false),
+                Role.Create(tenantB, CompanyType.Developer, "Role B", "B", false));
+            seedDb.CompanyMemberships.AddRange(
+                CompanyMembership.Create(tenantA, Guid.CreateVersion7(), "a@dev.eg", "Emp A", null, "Sales", null, DataScope.Own, false, DateTime.UtcNow),
+                CompanyMembership.Create(tenantB, Guid.CreateVersion7(), "b@dev.eg", "Emp B", null, "Sales", null, DataScope.Own, false, DateTime.UtcNow));
+            await seedDb.SaveChangesAsync();
+        }
+
+        var ctxB = new TenantContext();
+        ctxB.SetAuthenticatedContext(tenantB, CompanyType.Developer, false, Guid.CreateVersion7(), ActorType.CompanyEmployee);
+        await using var dbB = CreateTeamsSqlContext(ctxB);
+
+        var visibleMembers = await dbB.CompanyMemberships.IgnoreQueryFilters().ToListAsync();
+        visibleMembers.Count.ShouldBe(1);
+        visibleMembers[0].TenantId.ShouldBe(tenantB);
+
+        var visibleRoles = await dbB.Roles.IgnoreQueryFilters().ToListAsync();
+        visibleRoles.Count.ShouldBe(1);
+        visibleRoles[0].TenantId.ShouldBe(tenantB);
+    }
+
+    private TeamsDbContext CreateTeamsSqlContext(TenantContext tenantContext)
+    {
+        var clock = new SystemDateTimeProvider(TimeProvider.System);
+        var options = new DbContextOptionsBuilder<TeamsDbContext>()
+            .UseSqlServer(_pooledConnectionString, sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "tms"))
+            .AddInterceptors(
+                new TenantSessionContextInterceptor(tenantContext),
+                new AuditAndSoftDeleteInterceptor(tenantContext, clock))
+            .Options;
+
+        return new TeamsDbContext(options, tenantContext);
     }
 }

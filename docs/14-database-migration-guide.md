@@ -43,7 +43,7 @@
 
 ---
 
-## 3. الـMigrations المعتمدة (`Phase 5 & Phase 6`) وكيفية إضافة Migrations جديدة
+## 3. الـMigrations المعتمدة (`Phase 5 – Phase 7`) وكيفية إضافة Migrations جديدة
 
 ### الـMigrations المعتمدة حتى الآن
 1. **`Phase 5` (`PlatformDbContext` — `dbo.__EFMigrationsHistory`):**
@@ -52,7 +52,10 @@
 2. **`Phase 6` (`IdentityDbContext` — `idn.__EFMigrationsHistory`):**
    * **المعرف:** `20261219000002_IdentitySchemaAndRls` *(ينشئ الجداول الثمانية بمخطط `idn`، ويحمّل مستندات مصر الـ 7 شاملةً `GOEIC_REGISTRY_CERT`، ويفعّل سياسة `sec.IdentityIsolationPolicy` لـ `idn.CompanyVerificationDocuments`)*
    * **الملفات:** [20261219000002_IdentitySchemaAndRls.cs](../backend/src/Modules/Identity/Migrations/20261219000002_IdentitySchemaAndRls.cs) | [IdentityDbContextModelSnapshot.cs](../backend/src/Modules/Identity/Migrations/IdentityDbContextModelSnapshot.cs)
-* **ضمان عدم الانحراف (`Zero Model Drift`):** يتحقق الاختباران التلقائيان `SqlServerMigrationSnapshot_ShouldHaveZeroPendingModelChanges` و`IdentityMigrationSnapshot_ShouldHaveZeroPendingModelChanges` داخل `Platform.SecurityTests` في كل Build/CI من تطابق الـSnapshots بنسبة 100%!
+3. **`Phase 7` (`TeamsDbContext` — `tms.__EFMigrationsHistory`):**
+   * **المعرف:** `20261219000003_TeamsSchemaAndRls` *(ينشئ الجداول السبعة بمخطط `tms` للفرق والعضويات والدعوات والأدوار والاستثناءات ويفعّل سياسة `sec.TeamsIsolationPolicy` على الجداول السبعة بالكامل)*
+   * **الملفات:** [20261219000003_TeamsSchemaAndRls.cs](../backend/src/Modules/Teams/Migrations/20261219000003_TeamsSchemaAndRls.cs) | [TeamsDbContextModelSnapshot.cs](../backend/src/Modules/Teams/Migrations/TeamsDbContextModelSnapshot.cs)
+* **ضمان عدم الانحراف (`Zero Model Drift`):** تتحقق الاختبارات التلقائية (`PlatformDbContext`, `IdentityDbContext`, `TeamsDbContext`) داخل `Platform.SecurityTests` في كل Build/CI من تطابق الـSnapshots بنسبة 100%!
 
 ### أوامر إنشاء وتطبيق وتوليد سكربتات الـMigrations
 ```powershell

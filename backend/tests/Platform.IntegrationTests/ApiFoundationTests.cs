@@ -13,6 +13,7 @@ using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
+using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Security;
 using Shouldly;
 
@@ -45,6 +46,12 @@ public sealed class FoundationWebApplicationFactory : WebApplicationFactory<Prog
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<TeamsDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -59,6 +66,9 @@ public sealed class FoundationWebApplicationFactory : WebApplicationFactory<Prog
         var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var creator = identityDb.GetService<IRelationalDatabaseCreator>();
         await creator.CreateTablesAsync();
+
+        var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
+        await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // Seed Identity requirements on SQLite (CreateTablesAsync creates tables without HasData rows)
         await SeedSqliteIdentityRequirementsAsync(identityDb);

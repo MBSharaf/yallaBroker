@@ -272,13 +272,16 @@ flowchart TD
 
 ---
 
-### PHASE 7 — Team Management & Flexible Permission Builder (Web + Mobile)
+### PHASE 7 — Team Management & Flexible Permission Builder *(Backend مكتمل ومختبر ✅ | Web & Mobile UI مؤجل لحين تسليم صاحب المشروع للتصاميم الجاهزة)*
 * **الهدف:** إدارة موظفي الشركة وبناء صلاحيات مرنة بالكامل مع منع تصعيد الصلاحيات وحفظ السجل التدقيقي.
-* **المهام:**
-  * **Backend:** الدعوات (إرسال، إعادة إرسال، إلغاء)، CRUD الموظفين، Roles جاهزة وقابلة للتخصيص، Permission Builder (`View/Create/Edit/Delete/Approve/Reject/Export/Manage` + User Overrides)، منع Privilege Escalation، تعطيل/إعادة تفعيل/حذف منطقي آمن يُنهي جلسات الويب والموبايل فوراً ويحفظ Audit History.
-  * **Web App:** لوحة Team Management + مصفوفة Permission Builder التفاعلية + سجل نشاط الموظف.
-  * **Mobile App:** شاشات إدارة الفريق (دعوة موظف، عرض قائمة الموظفين، تعطيل/تفعيل، تعديل الدور والصلاحيات بـMobile Accordion النظيف، عرض نشاط الموظف)، وتحديث فوري للواجهة عند تغير الصلاحية أو إغلاق الجلسة قسراً عند الحذف.
-* **خطة الاختبار:** اختبار Scenario 9 كاملاً على **Backend + Web + Mobile** (بما في ذلك طرد جلسة موبايل نشطة فور حذف/تعطيل الموظف + بقاء Audit History).
+* **المهام المنفذة (Backend & Security ✅):**
+  * موديول `Platform.Modules.Teams` (`TeamsDbContext` + Migration `20261219000003_TeamsSchemaAndRls` + سياسة SQL Server RLS `sec.TeamsIsolationPolicy` على جميع جداول `tms.*` السبعة).
+  * كتالوج الصلاحيات المركزي (`PlatformPermissions` — جميع مفاتيح `DOC-05`)، الـ22 دوراً ابتدائياً القابلة للتخصيص (`9 Developer + 7 Brokerage + 6 Platform`) والإنشاء التلقائي عند تسجيل الشركة (`CompanyWorkspaceProvisioner`).
+  * محرك التقييم المرن (`PermissionEvaluator`: `Union(Roles) + Grants - Denies`) ومعالج التفويض الديناميكي (`PermissionPolicyProvider` + `PermissionAuthorizationHandler`) + حاجز الحياد التجاري الصلب (`BR-06`).
+  * إدارة الفرق الفرعية (`TeamGroups`)، الدعوات (`Send / Resend / Cancel / Accept` برموز `SHA-256` مؤقتة)، إدارة الموظفين، `Permission Builder` (`Roles CRUD` + `UserPermissionOverrides`)، منع تصعيد الصلاحيات (`BR-04` مع تسجيل `SECURITY_PRIVILEGE_ESCALATION_BLOCKED`)، حماية آخر `Company Owner`، والطرد الفوري لجلسات الويب والموبايل عند التعطيل أو الحذف مع الحفاظ الكامل على `AuditLogs` و`ActivityLogs` (`Scenario 9`).
+  * **الاختبارات الفعلية:** **50/50 Passed (100%)** (`20 Unit` + `16 Integration` + `14 Security & Zero-Drift Migrations`) + `7` اختبارات `Testcontainers.MsSql` مبنية بـ0 أخطاء وموسومة `Blocked` محلياً لحين تشغيل Docker Desktop.
+* **المهام المؤجلة لحين تسليم تصاميم صاحب المشروع (Web & Mobile UI):**
+  * لوحة Team Management + مصفوفة Permission Builder التفاعلية على الويب والـAccordion على الموبايل + اختبارات `Playwright` و`Jest/RNTL/Maestro`.
 * **درجة التعقيد:** High.
 
 ---

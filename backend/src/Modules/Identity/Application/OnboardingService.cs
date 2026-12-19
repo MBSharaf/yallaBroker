@@ -5,6 +5,7 @@ using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Identity.Application;
@@ -56,7 +57,8 @@ public sealed class OnboardingService(
     IPasswordHashingService passwordHasher,
     IPresignedStorageService storageService,
     IDateTimeProvider clock,
-    IOptions<AuthOptions> authOptions) : IOnboardingService
+    IOptions<AuthOptions> authOptions,
+    ICompanyWorkspaceProvisioner? workspaceProvisioner = null) : IOnboardingService
 {
     private readonly AuthOptions _options = authOptions.Value;
 
@@ -171,6 +173,18 @@ public sealed class OnboardingService(
             company.Id);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (workspaceProvisioner is not null)
+        {
+            await workspaceProvisioner.ProvisionCompanyDefaultsAsync(
+                company.Id,
+                company.CompanyType,
+                owner.Id,
+                owner.FullName,
+                owner.Email,
+                owner.PhoneNumber,
+                cancellationToken);
+        }
 
         var requiredDocs = await db.VerificationDocumentRequirements
             .AsNoTracking()

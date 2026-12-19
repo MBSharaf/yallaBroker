@@ -9,6 +9,7 @@ using Platform.Api.Middleware;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 using Shouldly;
@@ -177,5 +178,43 @@ public sealed class TenantSecurityPipelineTests
         combined.ShouldContain("CREATE SECURITY POLICY [sec].[IdentityIsolationPolicy]");
         combined.ShouldContain("ADD FILTER PREDICATE [sec].[fn_IdentityTenantPredicate]([TenantId]) ON [idn].[CompanyVerificationDocuments]");
         combined.ShouldContain("ADD BLOCK  PREDICATE [sec].[fn_IdentityTenantPredicate]([TenantId]) ON [idn].[CompanyVerificationDocuments] AFTER INSERT");
+    }
+
+    [Fact]
+    public void TeamsMigrationSnapshot_ShouldHaveZeroPendingModelChanges()
+    {
+        var factory = new TeamsDbContextFactory();
+        using var db = factory.CreateDbContext([]);
+
+        var migrationsAssembly = db.Database.GetService<IMigrationsAssembly>();
+        var modelDiffer = db.Database.GetService<IMigrationsModelDiffer>();
+        var modelInitializer = db.Database.GetService<IModelRuntimeInitializer>();
+        var designTimeModel = db.Database.GetService<IDesignTimeModel>();
+
+        var snapshotModel = migrationsAssembly.ModelSnapshot?.Model;
+        snapshotModel.ShouldNotBeNull();
+        var finalizedSnapshot = modelInitializer.Initialize(snapshotModel);
+        var diffs = modelDiffer.GetDifferences(
+            finalizedSnapshot.GetRelationalModel(),
+            designTimeModel.Model.GetRelationalModel());
+
+        var diffSummary = string.Join("; ", diffs.Select(d => d.ToString()));
+        diffs.ShouldBeEmpty($"Pending Teams model changes detected: {diffSummary}");
+        db.Database.HasPendingModelChanges().ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TeamsSqlServerRlsScripts_ShouldProtectAll7TeamsTablesWithFilterAndBlockPredicates()
+    {
+        var combined = string.Join("\n", TeamsSqlServerRlsScripts.TeamsSecurityBatches);
+
+        combined.ShouldContain("CREATE SECURITY POLICY [sec].[TeamsIsolationPolicy]");
+        combined.ShouldContain("ON [tms].[Teams]");
+        combined.ShouldContain("ON [tms].[CompanyMemberships]");
+        combined.ShouldContain("ON [tms].[Invitations]");
+        combined.ShouldContain("ON [tms].[MembershipRoles]");
+        combined.ShouldContain("ON [tms].[UserPermissionOverrides]");
+        combined.ShouldContain("ON [tms].[Roles]");
+        combined.ShouldContain("ON [tms].[RolePermissions]");
     }
 }

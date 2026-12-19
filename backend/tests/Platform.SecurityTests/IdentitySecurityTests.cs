@@ -13,6 +13,7 @@ using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 using Shouldly;
@@ -44,6 +45,12 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<TeamsDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -56,6 +63,9 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
 
         var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+
+        var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
+        await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
     }
 
     public new async Task DisposeAsync()
