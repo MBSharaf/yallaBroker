@@ -11,7 +11,7 @@
 ### 1.1 الترويسات والمصادقة والتعقب (Headers & Dual Auth)
 | الترويسة / الآلية | الاستخدام | الملاحظة الأمنية |
 | :--- | :--- | :--- |
-| `Cookie: __Host-app_auth=...` + `X-CSRF-TOKEN` | عملاء الويب (`apps/web`) | `HttpOnly; Secure; SameSite=Lax` (تمنع XSS) |
+| `Cookie: app_auth` و`app_refresh` + `X-CSRF-TOKEN` (من Cookie `XSRF-TOKEN`) | عملاء الويب (`apps/web`) | `HttpOnly; Secure; SameSite=Lax` (تمنع XSS) |
 | `Authorization: Bearer <jwt>` | تطبيق الموبايل (`apps/mobile`) | Access Token قصير (15 دقيقة) + Refresh Rotation في `expo-secure-store` |
 | `X-Client-Platform` | `web` / `ios` / `android` | لتتبع الأجهزة وإدارة الجلسات |
 | `X-Device-Id` | معرّف الجهاز (للموبايل) | يُربط بـ`UserDevices` و`PushDeviceTokens` |
@@ -64,6 +64,12 @@
 | `POST` | `/api/v1/auth/mfa/setup` & `/mfa/verify` | Authenticated | إعداد وتفعيل `TOTP MFA` |
 | `POST` | `/api/v1/auth/password/forgot` & `/reset` | Public | استعادة كلمة المرور + إبطال جميع الجلسات النشطة |
 | `GET` | `/api/v1/auth/sessions` & `DELETE /sessions/{id}` | Authenticated | عرض الأجهزة النشطة وإنهاء أي جلسة عن بُعد |
+| `POST` | `/api/v1/auth/mfa/challenge` | Public (Challenge Token) | إكمال الدخول بكود MFA. الفشل المتكرر يقفل الحساب |
+| `POST` | `/api/v1/auth/mfa/disable` | Authenticated | إيقاف MFA بعد التحقق |
+| `GET` | `/api/v1/auth/me` | Authenticated | المستخدم الحالي وشركته وحالتها |
+| `POST` | `/api/v1/auth/email/verify` & `/email/resend` | Public (Rate-Limited) | تأكيد البريد وإعادة إرسال الرابط |
+| `POST` | `/api/v1/onboarding/companies/{id}/documents` | Pending / Rejected Owner | ربط الملف بعد رفعه، مع فحص نوعه وحجمه الفعليين |
+| `PUT/GET` | `/api/v1/local-storage/{key}` | رابط موقّع مؤقت | بديل S3 في بيئة التطوير فقط |
 | `GET` | `/api/v1/auth/login-activity` | Authenticated | سجل محاولات الدخول الناجحة والفاشلة |
 
 ### 2.2 إدارة الفريق وصانع الصلاحيات (`Teams` — `Phase 7`)
@@ -78,6 +84,8 @@
 | `DELETE` | `/api/v1/team/members/{id}` | `team.delete` | حذف منطقي آمن + طرد فوري + الاحتفاظ الكامل بـ`AuditLogs` |
 | `GET/POST/PUT/DELETE` | `/api/v1/team/roles` | `roles.*` | إدارة الأدوار الجاهزة والمخصصة ومفاتيح صلاحياتها |
 | `PUT` | `/api/v1/team/members/{id}/permission-overrides` | `roles.assign_permissions` | تطبيق منح/سحب استثنائي لموظف محدد (`Anti-Escalation`!) |
+| `GET` | `/api/v1/team/my-permissions` & `/permissions/catalog` | Authenticated | صلاحياتي الفعلية، وكتالوج الصلاحيات |
+| `GET/POST/PUT/DELETE` | `/api/v1/team/groups` | `team.*` | الفرق الفرعية |
 | `GET` | `/api/v1/team/members/{id}/activity` | `team.activity.view` | عرض نشاط الموظف داخل الشركة |
 
 ### 2.3 لوحة المطور، الاستيراد الذكي، `Dual VIP`، وبث واتساب (`Catalog` — `Phase 8`)

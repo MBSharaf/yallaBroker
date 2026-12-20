@@ -237,28 +237,27 @@ flowchart TD
 
 ---
 
-### PHASE 4 — UI/UX Design *(مملوكة بالكامل لصاحب المشروع — Owner-Provided Design)*
-* **القرار المعتمد:** يتولى صاحب المشروع إعداد وتقديم التصميم الجاهز (Web & Mobile) بالكامل؛ **يُمنع على الـAgent إنشاء أو اقتراح تصاميم UI أو Prototypes من تلقاء نفسه**، ويقتصر دوره على تحويل التصميم المُسلَّم من صاحب المشروع إلى كود نظيف ومطابق 100% (`React 19 + Tailwind v4` للويب و`React Native + Expo + NativeWind` للموبايل).
-* **المخرجات:** ملفات/شاشات التصميم الجاهزة المسلَّمة من صاحب المشروع.
-* **الحالة:** بانتظار تسليم التصميم من صاحب المشروع (ويمكن البدء بالبنية التحتية والـBackend في `Phase 5` متى قرر صاحب المشروع).
+### PHASE 4 — UI/UX Design *(تصميم صاحب المشروع — مُنفَّذ ككود ✅)*
+* **المصدر:** الـ11 شاشة + ملف SVG + مواصفات الـMaster UI Prompt التي سلّمها صاحب المشروع. لم يُضَف أي تصميم من خارجها؛ الشاشات التي لا يوجد لها رسم (مثل الجلسات وقوائم الفريق) بُنيت بنفس المكونات والألوان.
+* **المنفَّذ:** مكتبة المكونات `clients/packages/ui`، وشاشات المطور والتسويق والأدمن على الويب (`/design/*`)، وتبويبات الوسيط الثلاثة على الموبايل (`/preview`).
+* **حدود مهمة:** شاشات `/design` و`/preview` **معاينة ببيانات تجريبية** ومستبعدة من نسخ الإنتاج، وتُربط بالـAPI عند تنفيذ مراحلها (`8–16`). صور المشروعات رسوم مؤقتة لحين توفر صور حقيقية.
 
 ---
 
-### PHASE 5 — Project Foundation, Docker SQL Server & Web/Mobile Monorepo *(الجزء أ: Backend & Infra مكتمل ومختبر ✅ | الجزء ب: Client UI Monorepo مؤجل لحين تسليم صاحب المشروع للتصاميم الجاهزة)*
+### PHASE 5 — Project Foundation, Docker SQL Server & Web/Mobile Monorepo *(Backend + Web + Mobile مكتملة ✅ | تشغيل Docker مؤجل)*
 * **الهدف:** إنشاء البنية البرمجية الكاملة القابلة للتشغيل والاختبار (أول مرحلة كود!).
 * **المهام المنفذة (الجزء أ — Backend & Infrastructure ✅):**
   * **Infra & Docker:** تهيئة Git، إنشاء `infra/docker/docker-compose.yml` (`SQL Server 2022`, `Redis 7`, `MinIO`)، إعداد `.env.example` (صفر Secrets في Git)، وبناء GitHub Actions CI في `.github/workflows/backend-ci.yml`.
   * **Backend:** تهيئة `.NET 10 LTS` Modular Monolith (`Platform.Shared`, `Platform.Infrastructure`, `Platform.Api` + هيكل الموديولات الـ10) + EF Core 10 (`UseSqlServer`) + `TenantSessionContextInterceptor` + نواة SQL Server RLS (`sec.TenantIsolationPolicy` + `aud.TR_AuditLogs_PreventModification`) + أول Migration (`20261219000001_InitialFoundationAndRls`) + Serilog + RFC 9457 ProblemDetails + Health Checks (`/health/live`, `/health/ready`) + `Hangfire.SqlServer` + نواة Audit Logs وOutbox.
   * **الاختبارات المنفذة:** `20/20 Passed` (`12 Unit` + `3 Integration` + `5 Security & Zero-Drift Migration`) + `5` اختبارات `Testcontainers.MsSql` مبنية بـ0 أخطاء وموسومة `Blocked` محلياً لحين تشغيل Docker Desktop (وتعمل تلقائياً في CI).
-* **المهام المؤجلة لحين تسليم تصاميم صاحب المشروع (الجزء ب — Shared Monorepo Web & Mobile):**
-  * **Shared Packages:** تهيئة `clients/packages/*` (`shared-types`, `shared-schemas`, `shared-api`, `shared-i18n`, `shared-utils`).
-  * **Web & Mobile Apps:** تهيئة وتنفيذ واجهات `clients/apps/web` و`clients/apps/mobile` مطابقة تماماً لتصاميم صاحب المشروع فور تسليمها، مع اختباراتها الكاملة (`Vitest`/`Playwright` و`Jest`/`RNTL`/`Maestro`).
+* **الجزء ب (الواجهات) ✅:** Monorepo في `clients/`: `packages/core` (API + أنواع + تحقق + نصوص عربي/إنجليزي مشتركة)، `packages/ui`، `apps/web`، `apps/mobile`، وCI في `.github/workflows/clients-ci.yml`.
+* **المؤجل:** تشغيل `Docker Compose` و`MinIO` و`Testcontainers` لحين انتهاء تحميل Docker. البديل المحلي الحالي: `LocalDB` + تخزين الملفات على القرص (راجع `DOC-13`).
 * **المخرجات المكتملة:** هيكل كود الباكاند والـDocker كامل + `docs/13-environment-setup-guide.md` + `docs/14-database-migration-guide.md` + `docs/15-master-test-plan.md`.
 * **درجة التعقيد:** High.
 
 ---
 
-### PHASE 6 — Dual Authentication, SQL RLS Isolation & Company Verification *(Backend مكتمل ومختبر ✅ | Web & Mobile UI مؤجل لحين تسليم صاحب المشروع للتصاميم الجاهزة)*
+### PHASE 6 — Dual Authentication, SQL RLS Isolation & Company Verification *(Backend + Web + Mobile مكتملة ✅)*
 * **الهدف:** تسجيل الشركات فقط، التحقق الإداري، التفعيل، المصادقة المزدوجة الآمنة، وعزل المستأجرين على SQL Server.
 * **المهام المنفذة (Backend & Security ✅):**
   * موديول `Platform.Modules.Identity` (`IdentityDbContext` + Migration `20261219000002_IdentitySchemaAndRls` + سياسة SQL Server RLS `sec.IdentityIsolationPolicy`).
@@ -266,13 +265,13 @@ flowchart TD
   * قائمة مراجعة وتوثيق الشركات (`Verification Queue`: `Under Review / Approve / Reject with mandatory reason / Resubmit / Suspend with instant session termination / Reactivate / Platform VIP Toggle / GOEIC Config`).
   * المصادقة المزدوجة (**Dual Auth**): `HttpOnly Cookies + Double-Submit X-CSRF-TOKEN` للويب، و`JWT 15m + Refresh Token Rotation + Reuse Detection + Device Binding` للموبايل، مع `PBKDF2-SHA512 (210k)`, `TOTP MFA (RFC 6238)`, `Account Lockout (5 attempts / 15m)`, `Email Verification`, `Password Reset`, `Remote Session Revocation`, و`Login Activity`.
   * **الاختبارات الفعلية:** **38/38 Passed (100%)** (`17 Unit` + `12 Integration` + `9 Security & Zero-Drift Migrations`) + `6` اختبارات `Testcontainers.MsSql` مبنية بـ0 أخطاء وموسومة `Blocked` محلياً لحين تشغيل Docker Desktop.
-* **المهام المؤجلة لحين تسليم تصاميم صاحب المشروع (Web & Mobile UI):**
-  * صفحات وشاشات التسجيل، رفع المستندات، متابعة حالة الطلب، الدخول/MFA/الجلسات، ولوحة التوثيق الإدارية + اختبارات `Playwright` و`Jest/RNTL/Maestro`.
+* **الواجهات ✅:** على الويب والموبايل: التسجيل ورفع المستندات، متابعة الطلب، الدخول وMFA، استعادة كلمة المرور، الجلسات، ومراجعة التوثيق. على الويب فقط: تعديل بيانات الشركة عند إعادة التقديم، إعداد متطلبات المستندات، وشارة VIP.
+* **إصلاحات المراجعة ✅:** إرسال الإيميلات فعلياً عبر Outbox، رفع الملفات (S3 حقيقي أو قرص محلي مع فحص محتوى الملف)، إنشاء أول أدمن، إعادة إرسال رابط التأكيد، قفل الحساب عند فشل MFA، ومعدلات الطلبات.
 * **درجة التعقيد:** Very High.
 
 ---
 
-### PHASE 7 — Team Management & Flexible Permission Builder *(Backend مكتمل ومختبر ✅ | Web & Mobile UI مؤجل لحين تسليم صاحب المشروع للتصاميم الجاهزة)*
+### PHASE 7 — Team Management & Flexible Permission Builder *(Backend + Web + Mobile مكتملة ✅)*
 * **الهدف:** إدارة موظفي الشركة وبناء صلاحيات مرنة بالكامل مع منع تصعيد الصلاحيات وحفظ السجل التدقيقي.
 * **المهام المنفذة (Backend & Security ✅):**
   * موديول `Platform.Modules.Teams` (`TeamsDbContext` + Migration `20261219000003_TeamsSchemaAndRls` + سياسة SQL Server RLS `sec.TeamsIsolationPolicy` على جميع جداول `tms.*` السبعة).
@@ -280,8 +279,8 @@ flowchart TD
   * محرك التقييم المرن (`PermissionEvaluator`: `Union(Roles) + Grants - Denies`) ومعالج التفويض الديناميكي (`PermissionPolicyProvider` + `PermissionAuthorizationHandler`) + حاجز الحياد التجاري الصلب (`BR-06`).
   * إدارة الفرق الفرعية (`TeamGroups`)، الدعوات (`Send / Resend / Cancel / Accept` برموز `SHA-256` مؤقتة)، إدارة الموظفين، `Permission Builder` (`Roles CRUD` + `UserPermissionOverrides`)، منع تصعيد الصلاحيات (`BR-04` مع تسجيل `SECURITY_PRIVILEGE_ESCALATION_BLOCKED`)، حماية آخر `Company Owner`، والطرد الفوري لجلسات الويب والموبايل عند التعطيل أو الحذف مع الحفاظ الكامل على `AuditLogs` و`ActivityLogs` (`Scenario 9`).
   * **الاختبارات الفعلية:** **50/50 Passed (100%)** (`20 Unit` + `16 Integration` + `14 Security & Zero-Drift Migrations`) + `7` اختبارات `Testcontainers.MsSql` مبنية بـ0 أخطاء وموسومة `Blocked` محلياً لحين تشغيل Docker Desktop.
-* **المهام المؤجلة لحين تسليم تصاميم صاحب المشروع (Web & Mobile UI):**
-  * لوحة Team Management + مصفوفة Permission Builder التفاعلية على الويب والـAccordion على الموبايل + اختبارات `Playwright` و`Jest/RNTL/Maestro`.
+* **الواجهات ✅:** على الويب والموبايل: الموظفون، الدعوات، التعطيل، وصلاحيات كل موظف (Accordion على الموبايل). على الويب فقط: إنشاء الأدوار والفرق الفرعية ونطاق البيانات.
+* **إصلاحات المراجعة ✅:** سد ثغرات تصعيد الصلاحيات (رفع المنع، توسيع نطاق البيانات، تعديل دور أعلى، إعادة تفعيل المالك) وإرسال إيميل الدعوة.
 * **درجة التعقيد:** High.
 
 ---
@@ -488,11 +487,11 @@ flowchart TD
 | 11 | API Documentation (OpenAPI v1) | `docs/09-api-documentation.md` | Phase 3 | ✅ مكتمل |
 | 12 | AI Automation Integration & Webhook Contracts | `docs/10-ai-webhook-contracts.md` | Phase 3 / 12 | ✅ مكتمل (العقود التعاقدية جاهزة لفريق AI) |
 | 13 | Security & Multi-Tenancy Architecture | `docs/11-security-and-multitenancy.md` | Phase 3 | ✅ مكتمل |
-| 14 | UI/UX Design (Web + Mobile) | يُسلّم جاهزاً من صاحب المشروع | Phase 4 | 🎨 بانتظار تسليم صاحب المشروع |
+| 14 | UI/UX Design (Web + Mobile) | يُسلّم جاهزاً من صاحب المشروع | Phase 4 | ✅ مُستلم ومنفَّذ |
 | 15 | Full Source Code (Backend + Web + Mobile + Shared) | `backend/`, `clients/`, `infra/` | Phases 5–16 | ⏳ قادم |
-| 16 | Environment Configuration Guide | `docs/13-environment-setup-guide.md` | Phase 5 | ⏳ قادم |
-| 17 | SQL Server Database Migration Guide | `docs/14-database-migration-guide.md` | Phase 5 | ⏳ قادم |
-| 18 | Master Test Plan (Backend + Web + Mobile) | `docs/15-master-test-plan.md` | Phase 5 | ⏳ قادم |
+| 16 | Environment Configuration Guide | `docs/13-environment-setup-guide.md` | Phase 5 | ✅ مكتمل |
+| 17 | SQL Server Database Migration Guide | `docs/14-database-migration-guide.md` | Phase 5 | ✅ مكتمل |
+| 18 | Master Test Plan (Backend + Web + Mobile) | `docs/15-master-test-plan.md` | Phase 5 | ✅ مكتمل |
 | 19 | Test Reports (Per-Phase & Scenarios 1–11) | `docs/16-test-reports.md` | Phases 5–17 | ⏳ قادم |
 | 20 | Security Assessment Report (OWASP ASVS/API/MASVS) | `docs/17-security-assessment.md` | Phase 17 | ⏳ قادم |
 | 21 | Performance & Load Test Reports (k6) | `docs/18-performance-reports.md` | Phase 17 | ⏳ قادم |
@@ -513,6 +512,9 @@ flowchart TD
 | Phase 1 — Business Research & Evaluation | ✅ Completed & Approved | 100% |
 | Phase 2 — Requirements Engineering (BA, PRD, Permissions, RTM) | ✅ Completed & Approved | 100% |
 | Phase 3 — System Architecture, SQL Server ERD & API/AI Contracts | ✅ Completed & Approved | 100% |
-| Phase 4 — UI/UX Design (Web + Mobile) | 🎨 Owner-Provided (يُسلّم جاهزاً من صاحب المشروع) | — |
-| Phases 5–18 | ⬜ Not Started | 0% |
-| **الإجمالي الكلي للمشروع (4 / 19 مرحلة)** | **جاهز لـPhase 5 أو استلام التصميم** | **21.1%** |
+| Phase 4 — UI/UX Design (Web + Mobile) | ✅ منفَّذ ككود (شاشات المراحل 8–16 معاينة) | 100% |
+| Phase 5 — Foundation | ✅ مكتمل (Docker مؤجل) | 95% |
+| Phase 6 — Identity & Verification | ✅ Backend + Web + Mobile | 100% |
+| Phase 7 — Teams & Permissions | ✅ Backend + Web + Mobile | 100% |
+| Phases 8–18 | ⬜ Not Started | 0% |
+| **الإجمالي الكلي للمشروع (8 / 19 مرحلة)** | **بانتظار اعتماد صاحب المشروع ثم Phase 8** | **42%** |

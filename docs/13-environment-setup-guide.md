@@ -7,6 +7,28 @@
 
 ---
 
+## 0. التشغيل السريع بدون Docker (الطريقة الحالية)
+
+المطلوب: `.NET SDK 10` و`Node.js` و`SQL Server LocalDB`.
+
+```powershell
+# نافذة 1: الـAPI على http://localhost:5080 (ينشئ .env وقاعدة البيانات وأول أدمن تلقائياً)
+powershell -ExecutionPolicy Bypass -File "d:\real state\infra\scripts\run-api.ps1"
+```
+```powershell
+# نافذة 2: الويب على http://localhost:5173
+cd "d:\real state\clients"; npm.cmd install; npm.cmd run dev
+```
+```powershell
+# نافذة 3: الموبايل (انسخ .env.example إلى .env داخل apps/mobile وضع عنوان الـAPI أولاً)
+cd "d:\real state\clients\apps\mobile"; npx.cmd expo start
+```
+* بيانات دخول الأدمن: `PLATFORM_ADMIN_EMAIL` و`PLATFORM_ADMIN_PASSWORD` في `.env`. غيّرها قبل أي استخدام حقيقي.
+* الإيميلات في التطوير تُحفظ ملفات HTML في `backend/src/Platform.Api/App_Data/emails`، والمستندات المرفوعة على القرص (`STORAGE_PROVIDER=Local`).
+* الموبايل الحقيقي يحتاج أن يستمع الـAPI على عنوان الشبكة وليس `localhost` فقط.
+
+---
+
 ## 1. المتطلبات الأساسية على جهاز المطور (Prerequisites)
 
 | الأداة | الإصدار المطلوب | طريقة التحقق (PowerShell) | ملاحظات |
@@ -98,10 +120,24 @@ dotnet run --project src/Platform.Api
 cd "d:\real state\backend"
 
 # 1) التشغيل السريع بدون Docker (Unit + Integration SQLite + Security Pipeline + Migration Sync)
-dotnet test RealEstatePlatform.sln --filter "Category!=RequiresDocker" --verbosity normal
+dotnet test RealEstatePlatform.sln --filter "Category!=RequiresSqlServer" --verbosity normal
 
-# 2) التشغيل الكامل شاملاً SQL Server 2022 RLS الحقيقي عبر Testcontainers.MsSql (يتطلب Docker Desktop يعمل)
+# 2) التشغيل الكامل على SQL Server موجود بالفعل، بدون Docker
+$env:TEST_SQLSERVER = 'Server=(localdb)\MSSQLLocalDB;Integrated Security=True;TrustServerCertificate=True'
+dotnet test RealEstatePlatform.sln
+
+# 3) التشغيل الكامل شاملاً SQL Server 2022 RLS الحقيقي عبر Testcontainers.MsSql (يتطلب Docker Desktop يعمل)
 dotnet test RealEstatePlatform.sln --verbosity normal
+```
+
+---
+
+```powershell
+# الويب والموبايل
+cd "d:\real state\clients"
+npm.cmd run typecheck; npm.cmd run lint; npm.cmd test
+npm.cmd run test:e2e                              # الويب. اختبارات الـAPI تُتخطى إذا لم يكن يعمل
+npm.cmd run test:e2e -w @yallabroker/mobile       # الموبايل داخل متصفح، يتطلب تشغيل الـAPI
 ```
 
 ---
@@ -111,7 +147,7 @@ dotnet test RealEstatePlatform.sln --verbosity normal
 1. **خطأ `SQL Server connection string is missing` عند تشغيل `Platform.Api`:**
    * تأكد من ضبط `ConnectionStrings:SqlServer` في `dotnet user-secrets` أو متغير البيئة `SQL_SERVER_CONNECTION_STRING` قبل التشغيل.
 2. **خطأ `Docker` غير متاح لاختبارات `Testcontainers.MsSql`:**
-   * شغّل **Docker Desktop** وتأكد من عمل `docker ps` بدون أخطاء؛ في حال عدم تثبيت Docker مؤقتاً استخدم الفلتر `--filter "Category!=RequiresDocker"`.
+   * شغّل **Docker Desktop** وتأكد من عمل `docker ps` بدون أخطاء؛ في حال عدم تثبيت Docker مؤقتاً استخدم الفلتر `--filter "Category!=RequiresSqlServer"`.
 3. **رسالة منع تشغيل `npm.ps1` في PowerShell 5.1 (مستقبلاً عند بدء كود الويب والموبايل):**
    * استخدم `npm.cmd` بدلاً من `npm`، أو فعّل سياسة المستخدم فقط: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 4. **صلاحيات Registry للـ`.NET CLI Telemetry` في البيئات المقيّدة:**

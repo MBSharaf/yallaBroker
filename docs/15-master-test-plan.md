@@ -12,7 +12,7 @@
 | الطبقة | المشروع / الأداة | ماذا تختبر؟ | متى تعمل؟ |
 | :--- | :--- | :--- | :--- |
 | **1. Unit Tests** | `backend/tests/Platform.UnitTests` (`xUnit 2.9.3` + `Shouldly 4.3.0`) | قواعد الدومين (`Result`, `TenantContext`, `BaseEntity GUID v7`), منطق الخدمات، `EF Core Global Query Filters`, `Soft Delete`, `Concurrency`, `AuditLogs Immutability`, `Outbox`. | محلياً في كل Commit وداخل CI (`< 5` ثوانٍ). |
-| **2. Integration & API Tests** | `backend/tests/Platform.IntegrationTests` (`WebApplicationFactory` + `SQLite` + `Testcontainers.MsSql 4.17.0`) | HTTP Pipeline الكامل: `API Versioning (/api/v1/...)`, `Health Checks (/health/live, /health/ready)`, `Security Headers`, `Correlation ID`, `RFC 9457 ProblemDetails`, `Rate Limiting`, واختبارات SQL Server الحقيقية (`ROWVERSION`, Migrations). | محلياً وداخل CI (واختبارات `RequiresDocker` تعمل فور تشغيل Docker Desktop وفي GitHub Actions Linux). |
+| **2. Integration & API Tests** | `backend/tests/Platform.IntegrationTests` (`WebApplicationFactory` + `SQLite` + `Testcontainers.MsSql 4.17.0`) | HTTP Pipeline الكامل: `API Versioning (/api/v1/...)`, `Health Checks (/health/live, /health/ready)`, `Security Headers`, `Correlation ID`, `RFC 9457 ProblemDetails`, `Rate Limiting`, واختبارات SQL Server الحقيقية (`ROWVERSION`, Migrations). | محلياً وداخل CI (واختبارات `RequiresSqlServer` تعمل فور تشغيل Docker Desktop وفي GitHub Actions Linux). |
 | **3. Multi-Tenant & Security Tests** | `backend/tests/Platform.SecurityTests` (`xUnit` + `Shouldly` + `Testcontainers.MsSql`) | حظر تزوير `X-Tenant-Id`، ربط `sp_set_session_context` وتصفيره عند Anonymous، مطابقة Migration Snapshot (`Zero Pending Changes`)، واختبارات محرك **SQL Server RLS** (حتى مع `.IgnoreQueryFilters()`, `BLOCK PREDICATE`, `MaxPoolSize=2` connection pooling, وTrigger `50403` على `AuditLogs`). | إلزامية في كل مرحلة (`Phase 5–17`) بدون استثناء! |
 | **4. Web & Mobile E2E Tests** *(عند بدء واجهات المستخدم)* | `Vitest` + `Playwright` + `axe-core` (Web) / `Jest` + `RNTL` + `Maestro` (Mobile) | تدفقات المستخدم الكاملة الـ14 الموثقة في `06-rtm.md`، عربي RTL / إنجليزي LTR، Responsive، والصلاحيات على الواجهة. | تبدأ فور تسليم صاحب المشروع للتصاميم الجاهزة وتنفيذ واجهات Web & Mobile. |
 | **5. Load, Stress & Hardening** | `k6` + `OWASP ZAP` + Regression Suite (`Phase 17`) | زمن الاستجابة `P95 < 300ms`، التزامن على حجز الوحدات (`ROWVERSION`)، `Anti-Spam` اليومي، وأمن الـWebhooks. | `Phase 17 — Full System Testing & Hardening`. |
@@ -30,11 +30,26 @@
 | **`Platform.IntegrationTests`** | [ApiFoundationTests.cs](../backend/tests/Platform.IntegrationTests/ApiFoundationTests.cs) | 3 | `/health/live` و`/health/ready` مع ترويسات الأمان و`X-Correlation-Id`، قراءة `/api/v1/system/info` من قاعدة البيانات (`platformSettingsLoaded = 2`)، ورفض المسار غير المرقّم `/api/system/info` بـ`404`. |
 | **`Platform.SecurityTests`** | [TenantSecurityPipelineTests.cs](../backend/tests/Platform.SecurityTests/TenantSecurityPipelineTests.cs) | 5 | تجاهل كامل لترويسات وQuery Strings المزورة (`X-Tenant-Id`, `X-System-Bypass`)، قبول Claims الموثّقة فقط وتجاهل الهيدر المتعارض، ربط وتصفير باراميترات `sp_set_session_context`، التحقق من عدم استخدام الـSchema المحجوز `sys` في سكربتات RLS، وإثبات **صفر تغييرات معلّقة** بين `PlatformDbContext` و`Migration Snapshot`. |
 
-### ب. اختبارات محرك SQL Server الحقيقي (`[Trait("Category", "RequiresDocker")]`) — **5 اختبارات مبنية وجاهزة**
+### ب. اختبارات محرك SQL Server الحقيقي (`[Trait("Category", "RequiresSqlServer")]`) — **5 اختبارات مبنية وجاهزة**
 | المشروع | ملف الاختبار | عدد الاختبارات | الحالة المحلية الحالية | متى تُشغَّل؟ |
 | :--- | :--- | :-: | :--- | :--- |
 | **`Platform.IntegrationTests`** | [SqlServerFoundationTests.cs](../backend/tests/Platform.IntegrationTests/SqlServerFoundationTests.cs) | 1 | `Blocked` *(بانتظار تثبيت/تشغيل Docker Desktop على الجهاز المحلي)* | تلقائياً في GitHub Actions CI + فور تشغيل Docker Desktop محلياً. |
 | **`Platform.SecurityTests`** | [SqlServerRlsIsolationTests.cs](../backend/tests/Platform.SecurityTests/SqlServerRlsIsolationTests.cs) | 4 | `Blocked` *(بانتظار تثبيت/تشغيل Docker Desktop على الجهاز المحلي)* | تثبت عزل SQL Server RLS حتى مع `.IgnoreQueryFilters()`، رفض Cross-Tenant Insert عبر `BLOCK PREDICATE`، اختبار `MaxPoolSize=2` لـ30 استعلاماً متتابعاً دون تسريب، وحظر `UPDATE/DELETE` الخام على `aud.AuditLogs` برمز `50403`. |
+
+---
+
+### ج. آخر تشغيل فعلي (`2026-12-20`)
+| المجموعة | النتيجة | البيئة |
+| :--- | :---: | :--- |
+| Backend Unit / Security / Integration | 24 / 20 / 32 Passed | SQL Server LocalDB حقيقي عبر `TEST_SQLSERVER` |
+| `packages/core` / `packages/ui` / `apps/web` (Vitest) | 21 / 8 / 2 Passed | Node |
+| الويب (Playwright + axe) | 70 Passed | Chrome، منها 8 على الـAPI الحقيقي |
+| الموبايل (Jest + RNTL) | 7 Passed | Node |
+| الموبايل (رحلات كاملة) | 3 Passed | متصفح بمقاس موبايل (`react-native-web`) على الـAPI الحقيقي |
+| نسخة Android JavaScript | Built | `expo export` |
+| الموبايل على جهاز أو محاكي (Maestro) | **Blocked** | لا يوجد جهاز أو محاكي |
+| نسخة iOS | **Blocked** | تتطلب macOS أو EAS |
+| Testcontainers + MinIO | **Blocked** | Docker لم يُثبَّت بعد. تخزين S3 مختبر بـUnit Tests فقط |
 
 ---
 
