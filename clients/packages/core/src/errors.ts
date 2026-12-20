@@ -1,0 +1,153 @@
+import { ApiError } from './client';
+
+export type Locale = 'ar' | 'en';
+
+const MESSAGES: Record<string, Record<Locale, string>> = {
+  NETWORK: {
+    en: 'No connection. Check your internet and try again.',
+    ar: 'لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.',
+  },
+  RATE_LIMITED: {
+    en: 'Too many attempts. Wait a minute, then try again.',
+    ar: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+  },
+  ACCESS_FORBIDDEN: {
+    en: 'You do not have permission to do this.',
+    ar: 'ليست لديك صلاحية لهذا الإجراء.',
+  },
+  UNAUTHENTICATED: {
+    en: 'Your session ended. Sign in again.',
+    ar: 'انتهت جلستك. سجّل الدخول مرة أخرى.',
+  },
+  VALIDATION_FAILED: {
+    en: 'Some values are not accepted. Check them and try again.',
+    ar: 'بعض القيم غير مقبولة. راجعها وحاول مرة أخرى.',
+  },
+  CONCURRENCY_CONFLICT: {
+    en: 'Someone else just changed this. Reload and try again.',
+    ar: 'عدّل شخص آخر هذه البيانات للتو. حدّث الصفحة وحاول مرة أخرى.',
+  },
+  INVALID_CREDENTIALS: {
+    en: 'The email or password is not correct.',
+    ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+  },
+  ACCOUNT_LOCKED: {
+    en: 'This account is locked after several failed attempts. Try again in 15 minutes.',
+    ar: 'تم قفل الحساب بعد عدة محاولات فاشلة. حاول مرة أخرى بعد 15 دقيقة.',
+  },
+  ACCOUNT_DISABLED: {
+    en: 'This account is deactivated. Contact your company administrator.',
+    ar: 'هذا الحساب معطّل. تواصل مع مدير شركتك.',
+  },
+  COMPANY_SUSPENDED: {
+    en: 'Your company account is suspended.',
+    ar: 'حساب شركتك موقوف حاليًا.',
+  },
+  MFA_INVALID_CODE: {
+    en: 'This code is not correct. Use the newest code in your authenticator app.',
+    ar: 'الكود غير صحيح. استخدم أحدث كود في تطبيق المصادقة.',
+  },
+  MFA_CHALLENGE_INVALID: {
+    en: 'This sign-in attempt expired. Start again.',
+    ar: 'انتهت محاولة الدخول. ابدأ من جديد.',
+  },
+  EMAIL_TOKEN_INVALID: {
+    en: 'This link is not valid or has expired.',
+    ar: 'هذا الرابط غير صالح أو انتهت صلاحيته.',
+  },
+  RESET_TOKEN_INVALID: {
+    en: 'This link is not valid or has expired. Ask for a new one.',
+    ar: 'هذا الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.',
+  },
+  INVITATION_INVALID: {
+    en: 'This invitation link is not valid.',
+    ar: 'رابط الدعوة غير صالح.',
+  },
+  INVITATION_CANCELLED: {
+    en: 'Your company cancelled this invitation.',
+    ar: 'ألغت شركتك هذه الدعوة.',
+  },
+  INVITATION_ALREADY_ACCEPTED: {
+    en: 'This invitation was already used. Sign in instead.',
+    ar: 'تم استخدام هذه الدعوة من قبل. سجّل الدخول.',
+  },
+  INVITATION_EXPIRED: {
+    en: 'This invitation expired. Ask your company to send it again.',
+    ar: 'انتهت صلاحية الدعوة. اطلب من شركتك إرسالها مرة أخرى.',
+  },
+  PENDING_INVITATION_EXISTS: {
+    en: 'This person already has a pending invitation.',
+    ar: 'لدى هذا الشخص دعوة معلقة بالفعل.',
+  },
+  USER_EMAIL_ALREADY_REGISTERED: {
+    en: 'This email already has an account on the platform.',
+    ar: 'هذا البريد لديه حساب على المنصة بالفعل.',
+  },
+  DUPLICATE_EMAIL: {
+    en: 'An account with this email already exists.',
+    ar: 'يوجد حساب بهذا البريد بالفعل.',
+  },
+  DUPLICATE_COMMERCIAL_REGISTER: {
+    en: 'This commercial register number is already registered.',
+    ar: 'رقم السجل التجاري مسجل بالفعل.',
+  },
+  MISSING_REQUIRED_DOCUMENTS: {
+    en: 'This company cannot be approved until it sends every required document.',
+    ar: 'لا يمكن قبول الشركة قبل إرسال كل المستندات المطلوبة.',
+  },
+  INVALID_STATUS_TRANSITION: {
+    en: 'The company status changed. Reload to see it.',
+    ar: 'تغيرت حالة الشركة. حدّث الصفحة لعرضها.',
+  },
+  FILE_CONTENT_MISMATCH: {
+    en: 'This file is damaged or is not the type its name says.',
+    ar: 'الملف تالف أو نوعه لا يطابق اسمه.',
+  },
+  PRIVILEGE_ESCALATION_BLOCKED: {
+    en: 'You cannot give access that you do not have yourself.',
+    ar: 'لا يمكنك منح صلاحية لا تملكها.',
+  },
+  ROLE_ABOVE_YOUR_PERMISSIONS: {
+    en: 'This role has permissions you do not have, so you cannot change it.',
+    ar: 'هذا الدور به صلاحيات لا تملكها، فلا يمكنك تعديله.',
+  },
+  CANNOT_MODIFY_COMPANY_OWNER: {
+    en: 'Only a company owner can change another owner.',
+    ar: 'مالك الشركة فقط يمكنه تعديل مالك آخر.',
+  },
+  LAST_COMPANY_OWNER_PROTECTED: {
+    en: 'The company must keep at least one active owner.',
+    ar: 'يجب أن يبقى للشركة مالك نشط واحد على الأقل.',
+  },
+  OWNER_ROLE_CORE_PERMISSIONS_REQUIRED: {
+    en: 'The owner role must keep its team and role permissions.',
+    ar: 'يجب أن يحتفظ دور المالك بصلاحيات الفريق والأدوار.',
+  },
+  ROLE_IN_USE: {
+    en: 'Move the people who have this role to another one first.',
+    ar: 'انقل الموظفين الذين لديهم هذا الدور إلى دور آخر أولًا.',
+  },
+  DUPLICATE_ROLE_NAME: {
+    en: 'A role with this name already exists.',
+    ar: 'يوجد دور بهذا الاسم بالفعل.',
+  },
+  DUPLICATE_TEAM_NAME: {
+    en: 'A team with this name already exists.',
+    ar: 'يوجد فريق بهذا الاسم بالفعل.',
+  },
+};
+
+const UNKNOWN: Record<Locale, string> = {
+  en: 'Something went wrong on our side. Please try again.',
+  ar: 'حدث خطأ لدينا. حاول مرة أخرى.',
+};
+
+const REFERENCE: Record<Locale, string> = { en: 'Reference', ar: 'الرقم المرجعي' };
+
+/** A sentence to show the user. Unknown errors add the reference number that support can look up. */
+export function errorMessage(error: unknown, locale: Locale) {
+  const known = error instanceof ApiError ? MESSAGES[error.code] : undefined;
+  if (known) return known[locale];
+  const reference = error instanceof ApiError ? error.correlationId : undefined;
+  return reference ? `${UNKNOWN[locale]} ${REFERENCE[locale]}: ${reference}` : UNKNOWN[locale];
+}

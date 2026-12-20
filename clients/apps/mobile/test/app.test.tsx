@@ -1,0 +1,120 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { auth } from '@yallabroker/core';
+import * as SecureStore from 'expo-secure-store';
+import type { ReactNode } from 'react';
+import { Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ApplyScreen from '../src/app/apply';
+import CilPreview from '../src/preview/Cils';
+import SignInScreen from '../src/app/sign-in';
+import { LocaleProvider } from '../src/session/locale';
+import { SessionProvider, useSession } from '../src/session/session';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+
+const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
+const json = (status: number, body: unknown) =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) }) as Response;
+const tokens = (name: string) => ({ requiresMfa: false, mfaChallengeToken: null, accessToken: `access-${name}`, refreshToken: `refresh-${name}`, user: null });
+const headersOf = (call: number) => fetchMock.mock.calls[call]?.[1].headers as Record<string, string>;
+
+function State() {
+  const { ready, signedIn } = useSession();
+  return <Text>{!ready ? 'loading' : signedIn ? 'signed in' : 'signed out'}</Text>;
+}
+
+async function open(children: ReactNode) {
+  await render(
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: 0 }, mutations: { gcTime: 0 } } })}>
+        <LocaleProvider>
+          <SessionProvider>
+            <State />
+            {children}
+          </SessionProvider>
+        </LocaleProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+  await waitFor(() => expect(screen.queryByText('loading')).toBeNull());
+}
+
+beforeEach(async () => {
+  fetchMock.mockReset();
+  global.fetch = fetchMock as unknown as typeof fetch;
+  await SecureStore.deleteItemAsync('yb-access-token');
+  await SecureStore.deleteItemAsync('yb-refresh-token');
+});
+
+it('signs in as a phone and keeps the tokens in the secure store only', async () => {
+  fetchMock.mockResolvedValueOnce(json(200, tokens('one')));
+  await open(<SignInScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), ' owner@example.com ');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'Str0ng!Passw0rd');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign In' }));
+
+  await waitFor(() => expect(screen.getByText('signed in')).toBeTruthy());
+  expect(await SecureStore.getItemAsync('yb-refresh-token')).toBe('refresh-one');
+  expect(headersOf(0)).toMatchObject({ 'X-Client-Platform': 'ios', 'X-Device-Id': 'device-1' });
+  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))).toMatchObject({ email: 'owner@example.com' });
+});
+
+it('asks for the second step when the account uses it', async () => {
+  fetchMock.mockResolvedValueOnce(json(200, { ...tokens('x'), requiresMfa: true, mfaChallengeToken: 'challenge', accessToken: null }));
+  await open(<SignInScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'owner@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'Str0ng!Passw0rd');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign In' }));
+  expect(await screen.findByLabelText('6-digit code')).toBeTruthy();
+  expect(screen.getByText('signed out')).toBeTruthy();
+});
+
+it('renews an expired token once for requests that fail together', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'old');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-old');
+  await open(null);
+  fetchMock.mockImplementation((url, init) => {
+    if (url.endsWith('/auth/refresh')) return Promise.resolve(json(200, tokens('new')));
+    const fresh = (init.headers as Record<string, string>).Authorization === 'Bearer access-new';
+    return Promise.resolve(fresh ? json(200, []) : json(401, { errorCode: 'UNAUTHENTICATED' }));
+  });
+  await Promise.all([auth.sessions(), auth.loginActivity()]);
+  expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(1);
+});
+
+it('wipes the phone when the session was ended remotely', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'old');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-old');
+  await open(null);
+  expect(screen.getByText('signed in')).toBeTruthy();
+  fetchMock.mockResolvedValue(json(401, { errorCode: 'UNAUTHENTICATED' }));
+  await act(() => expect(auth.sessions()).rejects.toMatchObject({ code: 'UNAUTHENTICATED' }));
+  await waitFor(() => expect(screen.getByText('signed out')).toBeTruthy());
+  expect(await SecureStore.getItemAsync('yb-access-token')).toBeNull();
+  expect(await SecureStore.getItemAsync('yb-refresh-token')).toBeNull();
+});
+
+it('checks the application before sending it, and asks brokerages for GOEIC', async () => {
+  await open(<ApplyScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Brokerage Company' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByLabelText('GOEIC Registry No.')).toBeTruthy();
+  expect(screen.getAllByText('This field is required.')).toHaveLength(10);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('switches to Arabic at once', async () => {
+  await open(<SignInScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'العربية' }));
+  expect(screen.getByLabelText('البريد الإلكتروني')).toBeTruthy();
+  expect(await SecureStore.getItemAsync('yb-locale')).toBe('ar');
+  await fireEvent.press(screen.getByRole('button', { name: 'English' }));
+});
+
+it('locks a CIL in one tap and shows its certificate', async () => {
+  await open(<CilPreview />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Lock CIL' }));
+  expect(screen.getByText('CIL Timestamp Locked')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Share Certificate' })).toBeTruthy();
+});

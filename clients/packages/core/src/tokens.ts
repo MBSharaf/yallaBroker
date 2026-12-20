@@ -1,0 +1,23 @@
+/** The brand tokens of packages/ui/src/styles/tokens.css, for React Native. A test keeps them equal. */
+export const tokens = {
+  canvas: '#F6F7F9',
+  white: '#FFFFFF',
+  glassBg: 'rgba(255, 255, 255, 0.78)',
+  glassBorder: 'rgba(15, 81, 50, 0.10)',
+  emeraldDeep: '#0F5132',
+  emeraldHover: '#0B3D26',
+  emeraldAccent: '#10B981',
+  mintTint: '#D1E7DD',
+  vipGold: '#D97706',
+  vipGoldBg: '#FEF3C7',
+  vipGoldInk: '#92400E',
+  danger: '#B91C1C',
+  dangerBg: '#FEE2E2',
+  slate900: '#0F172A',
+  slate600: '#475569',
+  slate500: '#64748B',
+  radiusCard: '22px',
+  radiusPanel: '16px',
+  radiusBtn: '14px',
+  radiusInput: '12px',
+} as const;

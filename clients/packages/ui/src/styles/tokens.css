@@ -1,0 +1,124 @@
+:root {
+  /* Canvas & Surfaces */
+  --yb-canvas: #F6F7F9;
+  --yb-white: #FFFFFF;
+  --yb-glass-bg: rgba(255, 255, 255, 0.78);
+  --yb-glass-border: rgba(15, 81, 50, 0.10);
+  --yb-glass-specular: rgba(255, 255, 255, 0.92);
+
+  /* Brand & Semantic */
+  --yb-emerald-deep: #0F5132;
+  --yb-emerald-hover: #0B3D26;
+  --yb-emerald-accent: #10B981;
+  --yb-mint-tint: #D1E7DD;
+  --yb-vip-gold: #D97706;
+  --yb-vip-gold-bg: #FEF3C7;
+  /* Not in the brand sheet: #D97706 text on #FEF3C7 is 2.9:1, below WCAG AA. Use this for gold text. */
+  --yb-vip-gold-ink: #92400E;
+  --yb-danger: #B91C1C;
+  --yb-danger-bg: #FEE2E2;
+
+  /* Typography Colors */
+  --yb-slate-900: #0F172A;
+  --yb-slate-600: #475569;
+  --yb-slate-500: #64748B;
+
+  /* Radii */
+  --yb-radius-card: 22px;
+  --yb-radius-panel: 16px;
+  --yb-radius-btn: 14px;
+  --yb-radius-input: 12px;
+
+  /* 3D Glass Shadows */
+  --yb-shadow-glass:
+    0 12px 32px -8px rgba(15, 23, 42, 0.06),
+    0 4px 12px -2px rgba(15, 81, 50, 0.04),
+    inset 0 1px 0 var(--yb-glass-specular);
+  --yb-shadow-emerald-3d:
+    0 18px 38px -10px rgba(15, 81, 50, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  --yb-shadow-hover:
+    0 20px 40px -12px rgba(15, 81, 50, 0.14),
+    0 0 0 1px rgba(16, 185, 129, 0.22);
+}
+
+/* Typography Rules */
+html[lang='ar'] {
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+html[lang='ar'] :is(h1, h2, h3) {
+  font-family: 'Cairo', sans-serif;
+}
+html[lang='en'] {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+html[lang='en'],
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tabular-nums {
+  /* The Arabic face covers currency words mixed into a figure */
+  font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
+}
+
+@layer base {
+  body {
+    min-height: 100dvh;
+    background: var(--yb-canvas);
+    color: var(--yb-slate-900);
+    font-weight: 500;
+  }
+
+  /* Ambient glow on its own fixed layer, so scrolling does not repaint it */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 45%);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--yb-emerald-deep);
+    outline-offset: 2px;
+  }
+}
+
+/* In the components layer so Tailwind utilities can still override them */
+@layer components {
+  .yb-glass-card {
+    background: var(--yb-glass-bg);
+    /* Prefixed first: in the other order the build keeps only the prefixed one and Chrome shows no blur */
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid var(--yb-glass-border);
+    border-radius: var(--yb-radius-card);
+    box-shadow: var(--yb-shadow-glass);
+  }
+
+  .yb-glass-emerald {
+    background: linear-gradient(135deg, rgba(15, 81, 50, 0.95) 0%, rgba(11, 61, 38, 0.99) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--yb-radius-card);
+    box-shadow: var(--yb-shadow-emerald-3d);
+    color: #FFFFFF;
+  }
+
+  /* A component class, so `p-0` or `p-4` on a card wins over it */
+  .yb-card-pad {
+    padding: 1.5rem;
+  }
+
+  .yb-interactive {
+    transition: box-shadow 240ms ease-out;
+  }
+  @media (hover: hover) {
+    .yb-interactive:hover {
+      box-shadow: var(--yb-shadow-hover);
+    }
+    .yb-glass-emerald.yb-interactive:hover {
+      box-shadow: var(--yb-shadow-emerald-3d), var(--yb-shadow-hover);
+    }
+  }
+}

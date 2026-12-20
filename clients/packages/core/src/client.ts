@@ -1,0 +1,104 @@
+/** RFC 9457 body returned by the API for every error. */
+interface ProblemDetails {
+  errorCode?: string;
+  correlationId?: string;
+  errors?: Record<string, string[]>;
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+  readonly correlationId: string | undefined;
+  /** Names of rejected request fields, in camelCase. */
+  readonly invalidFields: string[];
+
+  constructor(code: string, status = 0, problem: ProblemDetails = {}) {
+    super(code);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+    this.correlationId = problem.correlationId;
+    this.invalidFields = Object.keys(problem.errors ?? {}).map(
+      (field) => field.charAt(0).toLowerCase() + field.slice(1),
+    );
+  }
+}
+
+/** What differs between the web app (cookies) and the mobile app (bearer tokens). */
+export interface ApiTransport {
+  /** Origin of the API. Empty on the web, where it is served from the same origin. */
+  baseUrl: string;
+  headers: () => Record<string, string>;
+  /** Renews an expired session. Returns false when the user has to sign in again. */
+  refresh: () => Promise<boolean>;
+  onSignedOut: () => void;
+}
+
+let transport: ApiTransport | undefined;
+
+/** Call once at startup, before any request. */
+export function configureApi(next: ApiTransport) {
+  transport = next;
+}
+
+const UNAUTHENTICATED = 'UNAUTHENTICATED';
+
+function currentTransport() {
+  if (!transport) throw new Error('configureApi() has not been called');
+  return transport;
+}
+
+async function toApiError(response: Response) {
+  // Proxies and gateways answer without a JSON body.
+  const problem = await response.json().then(
+    (body: ProblemDetails) => body,
+    () => ({}) as ProblemDetails,
+  );
+  return new ApiError(problem.errorCode ?? `HTTP_${response.status}`, response.status, problem);
+}
+
+async function send(path: string, init: RequestInit) {
+  const { baseUrl, headers } = currentTransport();
+  const response = await fetch(`${baseUrl}/api/v1${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...headers() },
+  }).catch(() => {
+    throw new ApiError('NETWORK');
+  });
+  if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init = { method, body: body === undefined ? undefined : JSON.stringify(body) };
+  const response = await send(path, init).catch(async (error: unknown) => {
+    if (!(error instanceof ApiError) || error.code !== UNAUTHENTICATED) throw error;
+    const { refresh, onSignedOut } = currentTransport();
+    if (await refresh()) return send(path, init);
+    onSignedOut();
+    throw error;
+  });
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T = void>(path: string, body: unknown) => request<T>('PUT', path, body),
+  patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  delete: (path: string): Promise<void> => request('DELETE', path),
+  /** Sends one request without the automatic session renewal. For renewing the session itself. */
+  raw: send,
+};
+
+/** Signed storage URLs are relative to the API in development and absolute in production. */
+export const resolveUrl = (url: string) =>
+  url.startsWith('/') ? `${currentTransport().baseUrl}${url}` : url;
+
+export function query(params: Record<string, string | number | undefined>) {
+  const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== '');
+  return entries.length === 0
+    ? ''
+    : `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)])).toString()}`;
+}

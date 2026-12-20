@@ -1,0 +1,26 @@
+@import './fonts.css';
+@import 'tailwindcss';
+@import './tokens.css';
+
+@source '../';
+
+@theme inline {
+  --color-canvas: var(--yb-canvas);
+  --color-emerald-deep: var(--yb-emerald-deep);
+  --color-emerald-accent: var(--yb-emerald-accent);
+  --color-mint-tint: var(--yb-mint-tint);
+  --color-vip-gold: var(--yb-vip-gold);
+  --color-vip-gold-bg: var(--yb-vip-gold-bg);
+  --color-vip-gold-ink: var(--yb-vip-gold-ink);
+  --color-danger: var(--yb-danger);
+  --color-danger-bg: var(--yb-danger-bg);
+  --color-ink: var(--yb-slate-900);
+  --color-ink-soft: var(--yb-slate-600);
+  --color-ink-muted: var(--yb-slate-500);
+  --color-hairline: var(--yb-glass-border);
+
+  --radius-card: var(--yb-radius-card);
+  --radius-panel: var(--yb-radius-panel);
+  --radius-btn: var(--yb-radius-btn);
+  --radius-input: var(--yb-radius-input);
+}

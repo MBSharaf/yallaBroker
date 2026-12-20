@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YallaBroker",
+    "slug": "yallabroker",
+    "scheme": "yallabroker",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F6F7F9",
+    "ios": { "bundleIdentifier": "com.yallabroker.app", "supportsTablet": true },
+    "android": { "package": "com.yallabroker.app" },
+    "web": { "bundler": "metro", "output": "single" },
+    "extra": { "supportsRTL": true },
+    "plugins": ["expo-router", "expo-secure-store", "expo-localization", "expo-font"],
+    "experiments": { "typedRoutes": false }
+  }
+}

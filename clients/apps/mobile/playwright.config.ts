@@ -1,0 +1,28 @@
+import { defineConfig } from '@playwright/test';
+
+const PORT = 4174;
+
+/**
+ * Runs the app in a phone-sized browser through react-native-web. It checks the screens and the
+ * API calls. It does not replace a run on a real Android or iOS device.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  reporter: 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    channel: 'chrome',
+    locale: 'en-US',
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    actionTimeout: 10_000,
+  },
+  webServer: {
+    command: `npx expo start --web --port ${PORT}`,
+    // Same origin. The test forwards these calls to the API.
+    env: { EXPO_PUBLIC_API_URL: '', BROWSER: 'none', CI: '1' },
+    port: PORT,
+    timeout: 120_000,
+    reuseExistingServer: true,
+  },
+});

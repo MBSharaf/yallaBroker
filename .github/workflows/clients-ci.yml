@@ -1,0 +1,35 @@
+name: Clients CI (Web + Mobile)
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'clients/**'
+      - '.github/workflows/clients-ci.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'clients/**'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: clients/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Web browser tests (the API tests skip themselves without an API)
+        run: npm run test:e2e
+      - name: Android bundle
+        run: npm run bundle -w @yallabroker/mobile

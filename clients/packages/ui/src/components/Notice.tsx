@@ -1,0 +1,30 @@
+import { clsx } from 'clsx';
+import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+const tones = {
+  success: { look: 'bg-mint-tint text-emerald-deep', icon: CircleCheck },
+  gold: { look: 'bg-vip-gold-bg text-vip-gold-ink', icon: Info },
+  danger: { look: 'bg-danger-bg text-danger', icon: TriangleAlert },
+} as const;
+
+export interface NoticeProps {
+  tone: keyof typeof tones;
+  children: ReactNode;
+  action?: ReactNode;
+}
+
+/** Inline message. A danger notice interrupts screen readers, the others wait their turn. */
+export function Notice({ tone, children, action }: NoticeProps) {
+  const { look, icon: Icon } = tones[tone];
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : 'status'}
+      className={clsx('flex flex-wrap items-center gap-3 rounded-panel p-4 text-sm', look)}
+    >
+      <Icon aria-hidden className="size-5 shrink-0" />
+      <div className="min-w-0 flex-1 font-semibold">{children}</div>
+      {action}
+    </div>
+  );
+}

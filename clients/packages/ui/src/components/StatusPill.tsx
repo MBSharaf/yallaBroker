@@ -1,0 +1,30 @@
+import { clsx } from 'clsx';
+import type { ReactNode } from 'react';
+
+const tones = {
+  success: 'bg-mint-tint text-emerald-deep',
+  gold: 'bg-vip-gold-bg text-vip-gold-ink',
+  danger: 'bg-danger-bg text-danger',
+  neutral: 'bg-ink/6 text-ink-soft',
+} as const;
+
+export interface StatusPillProps {
+  tone?: keyof typeof tones;
+  /** Leading dot, for live states. */
+  dot?: boolean;
+  children: ReactNode;
+}
+
+export function StatusPill({ tone = 'neutral', dot = false, children }: StatusPillProps) {
+  return (
+    <span
+      className={clsx(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
+        tones[tone],
+      )}
+    >
+      {dot && <span aria-hidden className="size-1.5 rounded-full bg-current" />}
+      {children}
+    </span>
+  );
+}
