@@ -19,6 +19,10 @@
     <PackageReference Include="Testcontainers.MsSql" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Platform.TestSupport" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

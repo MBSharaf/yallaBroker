@@ -10,7 +10,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
@@ -39,8 +41,6 @@ public static class IdentityModuleRegistration
         IConfiguration configuration,
         IWebHostEnvironment environment)
     {
-        services.AddDataProtection();
-
         var authOptions = new AuthOptions();
         configuration.GetSection(AuthOptions.SectionName).Bind(authOptions);
 
@@ -50,7 +50,9 @@ public static class IdentityModuleRegistration
         authOptions.SigningKey = configuration["JWT_SIGNING_KEY"] ?? authOptions.SigningKey;
         authOptions.StorageEndpoint = configuration["STORAGE_ENDPOINT"] ?? authOptions.StorageEndpoint;
         authOptions.StorageBucket = configuration["STORAGE_BUCKET"] ?? authOptions.StorageBucket;
-        authOptions.StorageSigningKey = configuration["STORAGE_SECRET_KEY"] ?? authOptions.StorageSigningKey;
+        authOptions.StorageAccessKey = configuration["STORAGE_ACCESS_KEY"] ?? authOptions.StorageAccessKey;
+        authOptions.StorageSecretKey = configuration["STORAGE_SECRET_KEY"] ?? authOptions.StorageSecretKey;
+        authOptions.StorageRegion = configuration["STORAGE_REGION"] ?? authOptions.StorageRegion;
 
         if (string.IsNullOrWhiteSpace(authOptions.SigningKey) || authOptions.SigningKey.Length < 32)
         {
@@ -65,31 +67,12 @@ public static class IdentityModuleRegistration
             authOptions.RequireHttpsCookies = false;
         }
 
-        services.Configure<AuthOptions>(opt =>
-        {
-            opt.Issuer = authOptions.Issuer;
-            opt.Audience = authOptions.Audience;
-            opt.SigningKey = authOptions.SigningKey;
-            opt.AccessTokenMinutes = authOptions.AccessTokenMinutes;
-            opt.MfaChallengeMinutes = authOptions.MfaChallengeMinutes;
-            opt.WebRefreshTokenDays = authOptions.WebRefreshTokenDays;
-            opt.MobileRefreshTokenDays = authOptions.MobileRefreshTokenDays;
-            opt.MaxFailedLoginAttempts = authOptions.MaxFailedLoginAttempts;
-            opt.LockoutMinutes = authOptions.LockoutMinutes;
-            opt.EmailVerificationHours = authOptions.EmailVerificationHours;
-            opt.PasswordResetMinutes = authOptions.PasswordResetMinutes;
-            opt.PresignedUrlMinutes = authOptions.PresignedUrlMinutes;
-            opt.StorageEndpoint = authOptions.StorageEndpoint;
-            opt.StorageBucket = authOptions.StorageBucket;
-            opt.StorageSigningKey = authOptions.StorageSigningKey;
-            opt.RequireHttpsCookies = authOptions.RequireHttpsCookies;
-        });
+        services.AddSingleton(Options.Create(authOptions));
 
         var useSqlite = configuration.GetValue<bool>("Testing:UseSqlite");
         if (!useSqlite)
         {
-            var connectionString = configuration.GetConnectionString("SqlServer")
-                ?? configuration["SQL_SERVER_CONNECTION_STRING"];
+            var connectionString = configuration.GetSqlServerConnectionString();
 
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -114,12 +97,17 @@ public static class IdentityModuleRegistration
         services.AddSingleton<IPasswordHashingService, PasswordHashingService>();
         services.AddSingleton<ITotpMfaService, TotpMfaService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
-        services.AddSingleton<IPresignedStorageService, PresignedStorageService>();
+        AddDocumentStorage(services, configuration, environment);
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IVerificationAdminService, VerificationAdminService>();
         services.AddScoped<IUserAccountBridge, UserAccountBridge>();
+        services.AddScoped<FirstPlatformAdmin>();
+
+        services.AddScoped<IOutboxEventHandler, EmailVerificationEmailHandler>();
+        services.AddScoped<IOutboxEventHandler, PasswordResetEmailHandler>();
+        services.AddScoped<IOutboxEventHandler, CompanyStatusEmailHandler>();
 
         services.AddValidatorsFromAssemblyContaining<RegisterCompanyRequestValidator>();
 
@@ -256,11 +244,29 @@ public static class IdentityModuleRegistration
         return services;
     }
 
+    private static void AddDocumentStorage(IServiceCollection services, IConfiguration configuration, IWebHostEnvironment environment)
+    {
+        var provider = configuration["STORAGE_PROVIDER"] ?? (environment.IsDevelopment() ? "Local" : "S3");
+        if (string.Equals(provider, "S3", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IDocumentStorage, S3DocumentStorage>();
+            return;
+        }
+
+        if (!environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("STORAGE_PROVIDER must be S3 outside Development.");
+        }
+
+        services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
+    }
+
     public static RouteGroupBuilder MapIdentityEndpoints(this RouteGroupBuilder v1Group)
     {
         v1Group.MapOnboardingEndpoints();
         v1Group.MapAuthEndpoints();
         v1Group.MapAdminVerificationEndpoints();
+        v1Group.MapLocalStorageEndpoints();
         return v1Group;
     }
 }

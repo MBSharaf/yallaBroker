@@ -108,31 +108,53 @@ public sealed class IdentityDomainAndCryptoTests
     }
 
     [Fact]
-    public void PresignedStorageService_ShouldEnforceTenantPrefixAndDetectTampering()
+    public void LocalDocumentStorage_ShouldRejectTamperedExpiredAndEscapingUrls()
     {
-        var options = Options.Create(new AuthOptions
+        var storage = new LocalDocumentStorage(Options.Create(new AuthOptions
         {
             SigningKey = "TestStorageSigningKey_AtLeast32CharactersLong_2026!!",
-            StorageEndpoint = "https://storage.local",
-            StorageBucket = "real-estate-private",
             PresignedUrlMinutes = 10
-        });
-        var service = new PresignedStorageService(options);
-        var companyId = Guid.CreateVersion7();
+        }));
         var now = new DateTime(2026, 12, 19, 12, 0, 0, DateTimeKind.Utc);
+        var key = VerificationDocumentFiles.NewStorageKey(Guid.CreateVersion7(), "GOEIC_REGISTRY_CERT", "application/pdf");
 
-        var upload = service.CreateVerificationUploadUrl(companyId, "GOEIC_REGISTRY_CERT", "goeic.pdf", "application/pdf", now);
-        upload.StorageKey.ShouldStartWith($"tenants/{companyId:N}/verification/GOEIC_REGISTRY_CERT_");
-        upload.StorageKey.ShouldEndWith(".pdf");
-
-        var uri = new Uri(upload.Url);
-        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        var exp = long.Parse(query["exp"]!);
+        var upload = storage.CreateUploadUrl(key, "application/pdf", now);
+        var query = System.Web.HttpUtility.ParseQueryString(upload.Url[upload.Url.IndexOf('?')..]);
+        var exp = long.Parse(query["exp"]!, System.Globalization.CultureInfo.InvariantCulture);
         var sig = query["sig"]!;
 
-        service.VerifySignature("PUT", upload.StorageKey, exp, sig).ShouldBeTrue();
-        service.VerifySignature("GET", upload.StorageKey, exp, sig).ShouldBeFalse(); // Method tampered
-        service.VerifySignature("PUT", upload.StorageKey + "x", exp, sig).ShouldBeFalse(); // Path tampered
-        service.VerifySignature("PUT", upload.StorageKey, exp + 60, sig).ShouldBeFalse(); // Expiry tampered
+        storage.IsValid("PUT", key, exp, sig, now).ShouldBeTrue();
+        storage.IsValid("GET", key, exp, sig, now).ShouldBeFalse();
+        storage.IsValid("PUT", key + "x", exp, sig, now).ShouldBeFalse();
+        storage.IsValid("PUT", key, exp + 60, sig, now).ShouldBeFalse();
+        storage.IsValid("PUT", key, exp, sig, now.AddMinutes(11)).ShouldBeFalse();
+        storage.ResolvePath("../../appsettings.json").ShouldBeNull();
     }
+
+    [Fact]
+    public void S3DocumentStorage_ShouldIssueStandardSigV4UrlsForTheConfiguredServer()
+    {
+        using var storage = new S3DocumentStorage(Options.Create(new AuthOptions
+        {
+            StorageEndpoint = "http://localhost:9000",
+            StorageBucket = "real-estate-private",
+            StorageAccessKey = "test-access",
+            StorageSecretKey = "test-secret"
+        }));
+
+        var upload = storage.CreateUploadUrl("tenants/a/verification/b.pdf", "application/pdf", DateTime.UtcNow);
+
+        upload.Url.ShouldStartWith("http://localhost:9000/real-estate-private/tenants/a/verification/b.pdf?");
+        upload.Url.ShouldContain("X-Amz-Algorithm=AWS4-HMAC-SHA256");
+        upload.Url.ShouldContain("X-Amz-Signature=");
+        // S3 rejects x-amz-* headers that were not signed, so only Content-Type may be asked for.
+        upload.RequiredHeaders.Keys.ShouldBe(["Content-Type"]);
+    }
+
+    [Theory]
+    [InlineData("%PDF-1.7", "application/pdf", true)]
+    [InlineData("MZ executable", "application/pdf", false)]
+    [InlineData("%PDF-1.7", "image/png", false)]
+    public void DocumentContent_ShouldMatchItsDeclaredType(string head, string contentType, bool expected)
+        => VerificationDocumentFiles.MatchesContentType(System.Text.Encoding.ASCII.GetBytes(head), contentType).ShouldBe(expected);
 }

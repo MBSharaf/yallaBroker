@@ -9,6 +9,7 @@ public sealed record EmployeeInvitedDomainEvent(
     string Email,
     string FullName,
     Guid RoleId,
+    string ProtectedToken,
     DateTime ExpiresAtUtc,
     DateTime OccurredAtUtc) : IDomainEvent
 {

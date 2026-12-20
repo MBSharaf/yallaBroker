@@ -202,6 +202,7 @@ internal static class TeamsEndpoints
                 : ToProblem(res.Error, httpContext, tenantContext.CorrelationId);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("AcceptTeamInvitation");
 
         // --- Members ---

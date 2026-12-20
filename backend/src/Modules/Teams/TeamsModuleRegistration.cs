@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Teams.Application;
 using Platform.Modules.Teams.Endpoints;
@@ -22,8 +23,7 @@ public static class TeamsModuleRegistration
         var useSqlite = configuration.GetValue<bool>("Testing:UseSqlite");
         if (!useSqlite)
         {
-            var connectionString = configuration.GetConnectionString("SqlServer")
-                ?? configuration["SQL_SERVER_CONNECTION_STRING"];
+            var connectionString = configuration.GetSqlServerConnectionString();
 
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -48,6 +48,8 @@ public static class TeamsModuleRegistration
         services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
         services.AddScoped<ITeamManagementService, TeamManagementService>();
         services.AddScoped<IRoleBuilderService, RoleAndPermissionBuilderService>();
+
+        services.AddScoped<IOutboxEventHandler, InvitationEmailHandler>();
 
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

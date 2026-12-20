@@ -35,3 +35,6 @@ test-results/
 Thumbs.db
 logs/
 *.log
+
+# Local development data (emails, uploads, keys)
+App_Data/

@@ -48,6 +48,7 @@ internal static class AuthEndpoints
             return BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("Login");
 
         auth.MapPost("/mfa/challenge", async (
@@ -79,6 +80,7 @@ internal static class AuthEndpoints
             return BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("CompleteMfaChallenge");
 
         auth.MapPost("/refresh", async (
@@ -179,11 +181,18 @@ internal static class AuthEndpoints
 
         auth.MapPost("/mfa/verify", async (
             MfaVerifyRequest request,
+            IValidator<MfaVerifyRequest> validator,
             IAuthService authService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
+            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
+            if (validationError is not null)
+            {
+                return validationError;
+            }
+
             if (!tenantContext.UserId.HasValue)
             {
                 return Results.Unauthorized();
@@ -199,11 +208,18 @@ internal static class AuthEndpoints
 
         auth.MapPost("/mfa/disable", async (
             MfaDisableRequest request,
+            IValidator<MfaDisableRequest> validator,
             IAuthService authService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
+            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
+            if (validationError is not null)
+            {
+                return validationError;
+            }
+
             if (!tenantContext.UserId.HasValue)
             {
                 return Results.Unauthorized();
@@ -230,18 +246,48 @@ internal static class AuthEndpoints
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("VerifyEmail");
+
+        auth.MapPost("/email/resend", async (
+            IAuthService authService,
+            ITenantContext tenantContext,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            if (!tenantContext.UserId.HasValue)
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await authService.ResendEmailVerificationAsync(tenantContext.UserId.Value, cancellationToken);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+        })
+        .RequireAuthorization()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
+        .WithName("ResendEmailVerification");
 
         auth.MapPost("/password/forgot", async (
             ForgotPasswordRequest request,
+            IValidator<ForgotPasswordRequest> validator,
+            ITenantContext tenantContext,
             IAuthService authService,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
+            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
+            if (validationError is not null)
+            {
+                return validationError;
+            }
+
             await authService.ForgotPasswordAsync(request.Email, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
             return Results.Accepted(value: new { message = "If an account exists for that email, a password reset link has been scheduled." });
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("ForgotPassword");
 
         auth.MapPost("/password/reset", async (
@@ -264,6 +310,7 @@ internal static class AuthEndpoints
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("ResetPassword");
 
         auth.MapGet("/sessions", async (

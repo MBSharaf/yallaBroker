@@ -17,6 +17,12 @@ public sealed class UserAccountBridge(
     IPasswordHashingService passwordHasher,
     IDateTimeProvider clock) : IUserAccountBridge
 {
+    public Task<string?> GetPlatformRoleAsync(Guid userId, CancellationToken cancellationToken = default)
+        => db.Users
+            .Where(u => u.Id == userId && u.IsPlatformUser && u.Status == UserStatus.Active)
+            .Select(u => u.PlatformRole)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToUpperInvariant();

@@ -5,6 +5,7 @@ using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Identity.Application;
@@ -48,6 +49,7 @@ public interface IAuthService
     Task<Result> VerifyAndEnableMfaAsync(Guid userId, string code, string? ipAddress, CancellationToken cancellationToken = default);
     Task<Result> DisableMfaAsync(Guid userId, MfaDisableRequest request, string? ipAddress, CancellationToken cancellationToken = default);
     Task<Result> VerifyEmailAsync(string rawToken, string? ipAddress, CancellationToken cancellationToken = default);
+    Task<Result> ResendEmailVerificationAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<Result<string?>> ForgotPasswordAsync(string email, string? ipAddress, CancellationToken cancellationToken = default);
     Task<Result> ResetPasswordAsync(ResetPasswordRequest request, string? ipAddress, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<ActiveSessionDto>>> GetActiveSessionsAsync(Guid userId, Guid currentDeviceId, CancellationToken cancellationToken = default);
@@ -61,6 +63,7 @@ public sealed class AuthService(
     IPasswordHashingService passwordHasher,
     IJwtTokenService jwtService,
     ITotpMfaService totpService,
+    ISecretProtector secretProtector,
     IDateTimeProvider clock,
     IOptions<AuthOptions> authOptions) : IAuthService
 {
@@ -149,9 +152,7 @@ public sealed class AuthService(
             var secret = totpService.UnprotectSecret(user.MfaSecretProtected);
             if (!totpService.VerifyCode(secret, request.MfaCode, utcNow))
             {
-                db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, request.Email, platform, effectiveDeviceId, ipAddress, userAgent, LoginOutcome.MfaFailed, utcNow));
-                await db.SaveChangesAsync(cancellationToken);
-                return Result<AuthServiceResult>.Failure(Error.Unauthorized("MFA_INVALID_CODE", "Invalid authenticator verification code."));
+                return await RejectMfaCodeAsync(user, platform, effectiveDeviceId, ipAddress, userAgent, utcNow, cancellationToken);
             }
         }
 
@@ -184,16 +185,42 @@ public sealed class AuthService(
             return Result<AuthServiceResult>.Failure(Error.Forbidden("COMPANY_SUSPENDED", "This company account is currently suspended."));
         }
 
+        if (user.IsLockedOut(utcNow))
+        {
+            return Result<AuthServiceResult>.Failure(Error.Unauthorized("ACCOUNT_LOCKED", "Account is temporarily locked due to repeated failed login attempts. Please try again later."));
+        }
+
         var secret = totpService.UnprotectSecret(user.MfaSecretProtected);
         if (!totpService.VerifyCode(secret, request.MfaCode, utcNow))
         {
-            db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, user.Email, platform, deviceIdentifier, ipAddress, userAgent, LoginOutcome.MfaFailed, utcNow));
-            await db.SaveChangesAsync(cancellationToken);
-            return Result<AuthServiceResult>.Failure(Error.Unauthorized("MFA_INVALID_CODE", "Invalid authenticator verification code."));
+            return await RejectMfaCodeAsync(user, platform, deviceIdentifier, ipAddress, userAgent, utcNow, cancellationToken);
         }
 
         var payload = await IssueNewSessionAsync(user, platform, deviceIdentifier, request.DeviceName, ipAddress, userAgent, utcNow, cancellationToken);
         return Result<AuthServiceResult>.Success(new AuthServiceResult(false, null, null, platform, payload));
+    }
+
+    /// <summary>Wrong codes count toward the same lockout as wrong passwords, so codes cannot be guessed.</summary>
+    private async Task<Result<AuthServiceResult>> RejectMfaCodeAsync(
+        User user,
+        string platform,
+        string deviceIdentifier,
+        string? ipAddress,
+        string? userAgent,
+        DateTime utcNow,
+        CancellationToken cancellationToken)
+    {
+        var justLocked = user.RecordFailedLogin(utcNow, _options.MaxFailedLoginAttempts, _options.LockoutMinutes);
+        db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, user.Email, platform, deviceIdentifier, ipAddress, userAgent, justLocked ? LoginOutcome.AccountLocked : LoginOutcome.MfaFailed, utcNow));
+        if (justLocked)
+        {
+            db.AddAuditEntry(clock, new AuditEntry("AUTH_ACCOUNT_LOCKED", "User", user.Id.ToString(), null, "{\"reason\":\"MFA_FAILURES\"}", AuditOperationResult.Denied, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Result<AuthServiceResult>.Failure(justLocked
+            ? Error.Unauthorized("ACCOUNT_LOCKED", "Account has been temporarily locked due to too many failed login attempts.")
+            : Error.Unauthorized("MFA_INVALID_CODE", "Invalid authenticator verification code."));
     }
 
     public async Task<Result<AuthTokensPayload>> RefreshAsync(
@@ -419,6 +446,35 @@ public sealed class AuthService(
         return Result.Success();
     }
 
+    public async Task<Result> ResendEmailVerificationAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(Error.NotFound("USER_NOT_FOUND", "User not found."));
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return Result.Failure(Error.Conflict("EMAIL_ALREADY_CONFIRMED", "This email is already confirmed."));
+        }
+
+        var utcNow = clock.UtcNow;
+        var rawToken = passwordHasher.GenerateOpaqueToken(32);
+        var token = UserActionToken.Create(
+            user.Id,
+            user.CompanyId,
+            UserActionTokenPurpose.EmailVerification,
+            passwordHasher.ComputeSha256Hex(rawToken),
+            utcNow,
+            utcNow.AddHours(_options.EmailVerificationHours));
+
+        db.UserActionTokens.Add(token);
+        db.AddOutboxEvent(new EmailVerificationRequestedDomainEvent(Guid.CreateVersion7(), user.Id, user.Email, token.Id, secretProtector.Protect(rawToken), token.ExpiresAtUtc, utcNow), user.CompanyId);
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
     public async Task<Result<string?>> ForgotPasswordAsync(string email, string? ipAddress, CancellationToken cancellationToken = default)
     {
         var utcNow = clock.UtcNow;
@@ -439,7 +495,7 @@ public sealed class AuthService(
             utcNow.AddMinutes(_options.PasswordResetMinutes));
 
         db.UserActionTokens.Add(token);
-        db.AddOutboxEvent(new PasswordResetRequestedDomainEvent(Guid.CreateVersion7(), user.Id, user.Email, token.Id, token.ExpiresAtUtc, utcNow), user.CompanyId);
+        db.AddOutboxEvent(new PasswordResetRequestedDomainEvent(Guid.CreateVersion7(), user.Id, user.Email, token.Id, secretProtector.Protect(rawToken), token.ExpiresAtUtc, utcNow), user.CompanyId);
         db.AddAuditEntry(clock, new AuditEntry("AUTH_PASSWORD_RESET_REQUESTED", "User", user.Id.ToString(), null, null, AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         await db.SaveChangesAsync(cancellationToken);
 

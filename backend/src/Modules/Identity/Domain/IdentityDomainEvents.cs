@@ -33,6 +33,7 @@ public sealed record EmailVerificationRequestedDomainEvent(
     Guid UserId,
     string Email,
     Guid TokenId,
+    string ProtectedToken,
     DateTime ExpiresAtUtc,
     DateTime OccurredAtUtc) : IDomainEvent
 {
@@ -44,6 +45,7 @@ public sealed record PasswordResetRequestedDomainEvent(
     Guid UserId,
     string Email,
     Guid TokenId,
+    string ProtectedToken,
     DateTime ExpiresAtUtc,
     DateTime OccurredAtUtc) : IDomainEvent
 {

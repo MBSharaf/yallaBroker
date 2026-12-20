@@ -27,6 +27,9 @@
     <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.0.0" />
 
+    <!-- S3-compatible object storage (MinIO / R2 / S3) -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+
     <!-- Health Checks -->
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.12" />
 

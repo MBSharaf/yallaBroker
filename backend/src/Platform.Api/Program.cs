@@ -1,13 +1,15 @@
-using System.Threading.RateLimiting;
+using System.Net;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Platform.Api.Endpoints;
 using Platform.Api.Middleware;
+using Platform.Api.Startup;
 using Platform.Infrastructure;
 using Platform.Modules.Identity;
 using Platform.Modules.Identity.Security;
 using Platform.Modules.Teams;
+using Platform.Shared.Security;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -18,8 +20,32 @@ builder.Host.UseSerilog((ctx, services, cfg) => cfg
     .Enrich.FromLogContext()
     .WriteTo.Console());
 
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new UtcDateTimeJsonConverter()));
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    // Framework responses (401, 403, 404, 429...) carry the same fields as the module errors.
+    var extensions = context.ProblemDetails.Extensions;
+    extensions.TryAdd("errorCode", context.ProblemDetails.Status switch
+    {
+        StatusCodes.Status401Unauthorized => "UNAUTHENTICATED",
+        StatusCodes.Status403Forbidden => "ACCESS_FORBIDDEN",
+        StatusCodes.Status404NotFound => "NOT_FOUND",
+        StatusCodes.Status429TooManyRequests => "RATE_LIMITED",
+        _ => $"HTTP_{context.ProblemDetails.Status}"
+    });
+    extensions.TryAdd("correlationId", context.HttpContext.TraceIdentifier);
+});
+
+// Only listed proxies may set the client address; otherwise rate limits could be dodged with a header.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+    }
+});
 
 builder.Services.AddApiVersioning(options =>
 {
@@ -31,16 +57,7 @@ builder.Services.AddApiVersioning(options =>
 
 builder.Services.AddOpenApi("v1");
 
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("default", limiter =>
-    {
-        limiter.PermitLimit = 120;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0;
-    });
-});
+builder.Services.AddPlatformRateLimiting(builder.Configuration);
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
@@ -57,13 +74,15 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddPlatformInfrastructure(builder.Configuration);
+builder.Services.AddPlatformInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddTeamsModule(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 
@@ -74,9 +93,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseSerilogRequestLogging();
 app.UseCors("PlatformCors");
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TenantContextMiddleware>();
+app.UseRateLimiter();
 app.UseMiddleware<CsrfProtectionMiddleware>();
 app.UseAuthorization();
 
@@ -104,12 +123,13 @@ var versionSet = app.NewApiVersionSet()
 
 var v1 = app.MapGroup("/api/v{version:apiVersion}")
     .WithApiVersionSet(versionSet)
-    .RequireRateLimiting("default");
+    .RequireRateLimiting(RateLimitPolicies.Default);
 
 v1.MapSystemEndpoints();
 v1.MapIdentityEndpoints();
 v1.MapTeamsEndpoints();
 
+await app.PrepareDatabaseAsync();
 await app.RunAsync();
 
 public partial class Program;

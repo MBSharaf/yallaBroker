@@ -12,7 +12,7 @@ namespace Platform.Modules.Teams.Application;
 /// Effective(u) = (Union(RolePermissions) U GrantedOverrides) \ DeniedOverrides.
 /// Enforces BR-06 Hard Commercial Neutrality Guard for Platform Admins and scope filtering per CompanyType.
 /// </summary>
-public sealed class PermissionEvaluator(TeamsDbContext db) : IPermissionEvaluator
+public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge userAccounts) : IPermissionEvaluator
 {
     public async Task<EffectivePermissionSet?> GetEffectivePermissionsAsync(
         Guid userId,
@@ -24,10 +24,12 @@ public sealed class PermissionEvaluator(TeamsDbContext db) : IPermissionEvaluato
         // Platform Administration path (strictly Platform scope only — NEVER commercial company permissions per BR-06)
         if (actorType == ActorType.PlatformAdmin)
         {
-            var platformKeys = PlatformPermissions
-                .GetForCompanyType(CompanyType.Platform)
-                .Select(p => p.Key)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var roleName = await userAccounts.GetPlatformRoleAsync(userId, cancellationToken);
+            var role = DefaultRoleTemplates.PlatformAdminRoles.FirstOrDefault(r => IsSameRole(r.Name, roleName));
+            if (role is null)
+            {
+                return null;
+            }
 
             return new EffectivePermissionSet(
                 userId,
@@ -37,7 +39,7 @@ public sealed class PermissionEvaluator(TeamsDbContext db) : IPermissionEvaluato
                 DataScope.Company,
                 TeamId: null,
                 IsCompanyOwner: false,
-                Permissions: platformKeys);
+                Permissions: role.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase));
         }
 
         if (actorType != ActorType.CompanyEmployee || !tenantId.HasValue)
@@ -103,6 +105,13 @@ public sealed class PermissionEvaluator(TeamsDbContext db) : IPermissionEvaluato
             membership.IsCompanyOwner,
             effective);
     }
+
+    /// <summary>Accounts store the role with or without spaces: "Super Admin" or "SuperAdmin".</summary>
+    private static bool IsSameRole(string templateName, string? storedName)
+        => string.Equals(
+            templateName.Replace(" ", string.Empty, StringComparison.Ordinal),
+            storedName?.Replace(" ", string.Empty, StringComparison.Ordinal),
+            StringComparison.OrdinalIgnoreCase);
 
     public async Task<bool> HasPermissionAsync(
         Guid userId,

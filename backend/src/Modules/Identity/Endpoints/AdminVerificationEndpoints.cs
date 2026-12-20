@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.Identity.Endpoints;
 
@@ -32,6 +33,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.Ok(result.Value)
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesView))
         .WithName("AdminListCompanies");
 
         admin.MapGet("/companies/{companyId:guid}", async (
@@ -51,6 +53,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.Ok(result.Value)
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesVerify))
         .WithName("AdminGetCompanyDetail");
 
         admin.MapPost("/companies/{companyId:guid}/under-review", async (
@@ -65,6 +68,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesVerify))
         .WithName("AdminMarkCompanyUnderReview");
 
         admin.MapPost("/companies/{companyId:guid}/approve", async (
@@ -79,6 +83,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesApprove))
         .WithName("AdminApproveCompany");
 
         admin.MapPost("/companies/{companyId:guid}/reject", async (
@@ -101,6 +106,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesReject))
         .WithName("AdminRejectCompany");
 
         admin.MapPost("/companies/{companyId:guid}/suspend", async (
@@ -123,6 +129,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesSuspend))
         .WithName("AdminSuspendCompany");
 
         admin.MapPost("/companies/{companyId:guid}/reactivate", async (
@@ -137,6 +144,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesSuspend))
         .WithName("AdminReactivateCompany");
 
         admin.MapPatch("/companies/{companyId:guid}/platform-vip", async (
@@ -152,6 +160,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.NoContent()
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesVipBadgeManage))
         .WithName("AdminSetCompanyPlatformVip");
 
         admin.MapGet("/verification-requirements", async (
@@ -167,6 +176,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.Ok(result.Value)
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesView))
         .WithName("AdminListVerificationRequirements");
 
         admin.MapPut("/verification-requirements", async (
@@ -188,6 +198,7 @@ internal static class AdminVerificationEndpoints
                 ? Results.Ok(result.Value)
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
+        .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.VerificationDocsManage))
         .WithName("AdminUpsertVerificationRequirement");
 
         return group;

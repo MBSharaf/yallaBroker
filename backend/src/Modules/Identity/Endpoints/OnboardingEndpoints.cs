@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Modules.Identity.Application;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.Identity.Endpoints;
 
@@ -49,6 +50,7 @@ internal static class OnboardingEndpoints
                 : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
         })
         .AllowAnonymous()
+        .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("RegisterCompany");
 
         onboarding.MapPost("/companies/{companyId:guid}/documents/presign", async (

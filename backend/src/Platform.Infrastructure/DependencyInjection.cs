@@ -3,11 +3,16 @@ using Hangfire.SqlServer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.DataProtection;
+using Platform.Infrastructure.Email;
+using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Infrastructure.Services;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 
 namespace Platform.Infrastructure;
 
@@ -15,7 +20,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddPlatformInfrastructure(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
@@ -26,8 +32,7 @@ public static class DependencyInjection
         services.AddScoped<TenantSessionContextInterceptor>();
         services.AddScoped<AuditAndSoftDeleteInterceptor>();
 
-        var connectionString = configuration.GetConnectionString("SqlServer")
-            ?? configuration["SQL_SERVER_CONNECTION_STRING"];
+        var connectionString = configuration.GetSqlServerConnectionString();
 
         var useInMemorySqlite = configuration.GetValue<bool>("Testing:UseSqlite");
 
@@ -75,9 +80,60 @@ public static class DependencyInjection
         services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<IOutboxPublisher, OutboxPublisher>();
 
+        AddDataProtectionKeys(services, configuration, environment);
+        services.AddSingleton<ISecretProtector, SecretProtector>();
+        AddEmail(services, configuration, environment);
+
+        services.AddScoped<OutboxDispatcher>();
+        if (configuration.GetValue("Outbox:Enabled", defaultValue: !useInMemorySqlite))
+        {
+            services.AddHostedService<OutboxDispatcherWorker>();
+        }
+
         services.AddHealthChecks()
             .AddDbContextCheck<PlatformDbContext>(name: "sqlserver", tags: ["ready"]);
 
         return services;
+    }
+
+    /// <summary>The flat environment variable wins, so a deployment can override appsettings.</summary>
+    public static string? GetSqlServerConnectionString(this IConfiguration configuration)
+        => configuration["SQL_SERVER_CONNECTION_STRING"] ?? configuration.GetConnectionString("SqlServer");
+
+    private static void AddDataProtectionKeys(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        var dataProtection = services.AddDataProtection().SetApplicationName("YallaBroker");
+        var keysPath = configuration["DATA_PROTECTION_KEYS_PATH"];
+        if (!string.IsNullOrWhiteSpace(keysPath))
+        {
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        }
+        else if (!environment.IsDevelopment())
+        {
+            // Container-local keys vanish on redeploy, which would lock every MFA user out for good.
+            throw new InvalidOperationException("DATA_PROTECTION_KEYS_PATH must point to durable, shared storage outside Development.");
+        }
+    }
+
+    private static void AddEmail(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        var options = EmailOptions.FromConfiguration(configuration);
+        services.AddSingleton(options);
+
+        var baseUrl = configuration["WEB_APP_BASE_URL"];
+        if (!environment.IsDevelopment() && (options.SmtpHost is null || string.IsNullOrWhiteSpace(baseUrl)))
+        {
+            throw new InvalidOperationException("SMTP_HOST and WEB_APP_BASE_URL must be configured outside Development.");
+        }
+
+        services.AddSingleton(new WebAppLinks(baseUrl ?? "http://localhost:5173"));
+        if (options.SmtpHost is null)
+        {
+            services.AddSingleton<IEmailSender, FileEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        }
     }
 }

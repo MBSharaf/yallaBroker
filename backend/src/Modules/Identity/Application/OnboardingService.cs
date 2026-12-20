@@ -55,7 +55,8 @@ public interface IOnboardingService
 public sealed class OnboardingService(
     IdentityDbContext db,
     IPasswordHashingService passwordHasher,
-    IPresignedStorageService storageService,
+    IDocumentStorage storage,
+    ISecretProtector secretProtector,
     IDateTimeProvider clock,
     IOptions<AuthOptions> authOptions,
     ICompanyWorkspaceProvisioner? workspaceProvisioner = null) : IOnboardingService
@@ -169,7 +170,7 @@ public sealed class OnboardingService(
             company.Id);
 
         db.AddOutboxEvent(
-            new EmailVerificationRequestedDomainEvent(Guid.CreateVersion7(), owner.Id, owner.Email, emailToken.Id, emailToken.ExpiresAtUtc, utcNow),
+            new EmailVerificationRequestedDomainEvent(Guid.CreateVersion7(), owner.Id, owner.Email, emailToken.Id, secretProtector.Protect(rawEmailToken), emailToken.ExpiresAtUtc, utcNow),
             company.Id);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -250,18 +251,15 @@ public sealed class OnboardingService(
 
         var allowedMimes = requirement.AllowedMimeTypes
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (!allowedMimes.Contains(request.ContentType.Trim(), StringComparer.OrdinalIgnoreCase))
+        if (!allowedMimes.Contains(request.ContentType.Trim(), StringComparer.OrdinalIgnoreCase) ||
+            !VerificationDocumentFiles.IsSupported(request.ContentType))
         {
             return Result<PresignDocumentResponse>.Failure(
                 Error.Validation("UNSUPPORTED_CONTENT_TYPE", $"Content type '{request.ContentType}' is not allowed for this document."));
         }
 
-        var presigned = storageService.CreateVerificationUploadUrl(
-            company.Id,
-            requirement.DocumentCode,
-            request.FileName,
-            request.ContentType,
-            clock.UtcNow);
+        var storageKey = VerificationDocumentFiles.NewStorageKey(company.Id, requirement.DocumentCode, request.ContentType);
+        var presigned = storage.CreateUploadUrl(storageKey, request.ContentType, clock.UtcNow);
 
         return Result<PresignDocumentResponse>.Success(new PresignDocumentResponse(
             requirement.DocumentCode,
@@ -298,8 +296,8 @@ public sealed class OnboardingService(
                 Error.Conflict("UPLOAD_NOT_ALLOWED_IN_STATUS", $"Verification documents cannot be attached while company status is '{company.Status}'."));
         }
 
-        var expectedPrefix = $"tenants/{company.Id:N}/verification/";
-        if (!request.StorageKey.StartsWith(expectedPrefix, StringComparison.Ordinal))
+        if (!request.StorageKey.StartsWith(VerificationDocumentFiles.CompanyPrefix(company.Id), StringComparison.Ordinal) ||
+            request.StorageKey.Contains("..", StringComparison.Ordinal))
         {
             return Result<UploadedDocumentDto>.Failure(
                 Error.Forbidden("INVALID_STORAGE_SCOPE", "Document storage key does not belong to this company tenant."));
@@ -318,9 +316,22 @@ public sealed class OnboardingService(
                 Error.Validation("UNKNOWN_DOCUMENT_CODE", $"Document code '{docCode}' is not configured."));
         }
 
-        if (request.FileSizeBytes > requirement.MaxFileSizeBytes)
+        // Trust the stored object, not the request: the client may never have uploaded it.
+        var stored = await storage.InspectAsync(request.StorageKey, cancellationToken);
+        if (stored is null || stored.SizeBytes == 0)
+        {
+            return Result<UploadedDocumentDto>.Failure(Error.Validation("FILE_NOT_UPLOADED", "No uploaded file was found for this document."));
+        }
+
+        if (stored.SizeBytes > requirement.MaxFileSizeBytes)
         {
             return Result<UploadedDocumentDto>.Failure(Error.Validation("FILE_TOO_LARGE", "File exceeds max size."));
+        }
+
+        var contentType = VerificationDocumentFiles.ContentTypeOf(request.StorageKey);
+        if (!VerificationDocumentFiles.MatchesContentType(stored.Head, contentType))
+        {
+            return Result<UploadedDocumentDto>.Failure(Error.Validation("FILE_CONTENT_MISMATCH", "The file content does not match its type."));
         }
 
         var doc = CompanyVerificationDocument.Create(
@@ -329,8 +340,8 @@ public sealed class OnboardingService(
             requirement.DocumentCode,
             request.OriginalFileName,
             request.StorageKey,
-            request.ContentType,
-            request.FileSizeBytes,
+            contentType,
+            stored.SizeBytes,
             request.FileSha256);
 
         db.CompanyVerificationDocuments.Add(doc);
@@ -388,6 +399,15 @@ public sealed class OnboardingService(
         {
             return Result<OnboardingStatusResponse>.Failure(
                 Error.Forbidden("RESUBMISSION_NOT_ALLOWED", "This rejected application is not eligible for resubmission."));
+        }
+
+        var commercialReg = request.CommercialRegisterNo.Trim();
+        if (await db.Companies.AnyAsync(
+            c => c.Id != company.Id && c.CountryCode == company.CountryCode && c.CommercialRegisterNo == commercialReg,
+            cancellationToken))
+        {
+            return Result<OnboardingStatusResponse>.Failure(
+                Error.Conflict("DUPLICATE_COMMERCIAL_REGISTER", "A company with this Commercial Register number is already registered in this country."));
         }
 
         var prevStatus = company.Status;
@@ -456,6 +476,13 @@ public sealed class OnboardingService(
             company.CompanyType,
             company.Status,
             company.CountryCode,
+            company.CommercialRegisterNo,
+            company.TaxCardNo,
+            company.GoeicRegistryNo,
+            company.OfficialEmail,
+            company.PhoneNumber,
+            company.Address,
+            company.ContactPersonName,
             company.RejectionReason,
             company.AllowResubmission,
             company.SuspensionReason,

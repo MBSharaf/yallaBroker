@@ -43,7 +43,9 @@ public sealed class CsrfProtectionMiddleware(RequestDelegate next)
             || path.EndsWith("/auth/password/forgot", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/auth/password/reset", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/auth/email/verify", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/team/invitations/accept", StringComparison.OrdinalIgnoreCase);
+            || path.EndsWith("/team/invitations/accept", StringComparison.OrdinalIgnoreCase)
+            // Authorized by the URL signature, not by the cookie
+            || path.StartsWith(LocalDocumentStorage.RoutePrefix, StringComparison.OrdinalIgnoreCase);
 
         if (!hasBearer && hasAuthCookie && !isPublicAuthPost)
         {

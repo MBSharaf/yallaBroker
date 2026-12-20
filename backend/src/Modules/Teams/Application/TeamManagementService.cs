@@ -39,6 +39,7 @@ public sealed class TeamManagementService(
     TenantContext tenantContext,
     IPermissionEvaluator permissionEvaluator,
     IUserAccountBridge userAccountBridge,
+    ISecretProtector secretProtector,
     IDateTimeProvider clock) : ITeamManagementService
 {
     private const int InvitationValidityDays = 7;
@@ -72,6 +73,11 @@ public sealed class TeamManagementService(
             return Result<TeamGroupDto>.Failure(Error.Conflict("DUPLICATE_TEAM_NAME", "A team with this name already exists in your company."));
         }
 
+        if (!await IsValidLeaderAsync(tenantId, request.LeaderMembershipId, cancellationToken))
+        {
+            return Result<TeamGroupDto>.Failure(Error.NotFound("MEMBER_NOT_FOUND", "Selected team leader not found."));
+        }
+
         var team = TeamGroup.Create(tenantId, trimmed, request.Description, request.LeaderMembershipId);
         db.Teams.Add(team);
         db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_CREATED", "TeamGroup", team.Id.ToString(), null, $"{{\"name\":\"{team.Name}\"}}", AuditOperationResult.Success, ipAddress, tenantId));
@@ -87,6 +93,17 @@ public sealed class TeamManagementService(
         if (team is null)
         {
             return Result<TeamGroupDto>.Failure(Error.NotFound("TEAM_NOT_FOUND", "Team not found."));
+        }
+
+        var trimmed = request.Name.Trim();
+        if (await db.Teams.AnyAsync(t => t.TenantId == tenantId && t.Name == trimmed && t.Id != team.Id, cancellationToken))
+        {
+            return Result<TeamGroupDto>.Failure(Error.Conflict("DUPLICATE_TEAM_NAME", "A team with this name already exists in your company."));
+        }
+
+        if (!await IsValidLeaderAsync(tenantId, request.LeaderMembershipId, cancellationToken))
+        {
+            return Result<TeamGroupDto>.Failure(Error.NotFound("MEMBER_NOT_FOUND", "Selected team leader not found."));
         }
 
         team.Update(request.Name, request.Description, request.LeaderMembershipId);
@@ -154,6 +171,7 @@ public sealed class TeamManagementService(
         var actorEffective = await permissionEvaluator.GetEffectivePermissionsAsync(actorUserId, tenantId, tenantContext.ActorType, tenantContext.CompanyType, cancellationToken);
         if (actorEffective is null ||
             (targetRole.IsOwnerRole && !actorEffective.IsCompanyOwner) ||
+            request.DataScope > actorEffective.DataScope ||
             targetRole.RolePermissions.Any(rp => !actorEffective.Has(rp.PermissionKey)))
         {
             db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "Invitation", targetRole.Id.ToString(), null, $"{{\"targetRole\":\"{targetRole.Name}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
@@ -200,7 +218,7 @@ public sealed class TeamManagementService(
         db.Invitations.Add(invitation);
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "INVITATION_SENT", "Invitation", invitation.Id.ToString(), $"Invited {invitation.FullName} ({invitation.Email}) as {targetRole.Name}.", utcNow));
         db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_SENT", "Invitation", invitation.Id.ToString(), null, $"{{\"email\":\"{invitation.Email}\",\"role\":\"{targetRole.Name}\"}}", AuditOperationResult.Success, ipAddress, tenantId));
-        db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, targetRole.Id, expiresAt, utcNow), tenantId);
+        db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, targetRole.Id, secretProtector.Protect(rawToken), expiresAt, utcNow), tenantId);
 
         await db.SaveChangesAsync(cancellationToken);
         return Result<InvitationCreatedResult>.Success(new InvitationCreatedResult(MapInvitation(invitation, targetRole.Name), rawToken));
@@ -229,7 +247,7 @@ public sealed class TeamManagementService(
         invitation.Resend(HashSha256(rawToken), utcNow.AddDays(InvitationValidityDays));
 
         db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_RESENT", "Invitation", invitation.Id.ToString(), null, $"{{\"resentCount\":{invitation.ResentCount}}}", AuditOperationResult.Success, ipAddress, tenantId));
-        db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, invitation.RoleId, invitation.ExpiresAtUtc, utcNow), tenantId);
+        db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, invitation.RoleId, secretProtector.Protect(rawToken), invitation.ExpiresAtUtc, utcNow), tenantId);
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<InvitationCreatedResult>.Success(new InvitationCreatedResult(MapInvitation(invitation, invitation.Role?.Name ?? string.Empty), rawToken));
@@ -464,6 +482,14 @@ public sealed class TeamManagementService(
             return Result<MemberDetailDto>.Failure(Error.Forbidden("CANNOT_MODIFY_COMPANY_OWNER", "Only a Company Owner may modify another Company Owner."));
         }
 
+        // BR-04: widening a data scope beyond your own (for a colleague or for yourself) is an escalation too.
+        if (request.DataScope > member.DataScope && request.DataScope > actorEffective.DataScope)
+        {
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedDataScope\":\"{request.DataScope}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            await db.SaveChangesAsync(cancellationToken);
+            return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot grant a wider data scope than your own."));
+        }
+
         if (request.TeamId.HasValue)
         {
             var teamExists = await db.Teams.AnyAsync(t => t.Id == request.TeamId.Value && t.TenantId == tenantId, cancellationToken);
@@ -587,6 +613,12 @@ public sealed class TeamManagementService(
             return Result.Failure(Error.NotFound("MEMBER_NOT_FOUND", "Employee not found."));
         }
 
+        var actorEffective = await permissionEvaluator.GetEffectivePermissionsAsync(actorUserId, tenantId, tenantContext.ActorType, tenantContext.CompanyType, cancellationToken);
+        if (member.IsCompanyOwner && actorEffective is not { IsCompanyOwner: true })
+        {
+            return Result.Failure(Error.Forbidden("CANNOT_MODIFY_COMPANY_OWNER", "Only a Company Owner can reactivate a Company Owner."));
+        }
+
         if (member.Status != MembershipStatus.Deactivated)
         {
             return Result.Failure(Error.Conflict("MEMBER_NOT_DEACTIVATED", $"Only Deactivated employees can be reactivated (current: '{member.Status}')."));
@@ -678,6 +710,12 @@ public sealed class TeamManagementService(
 
         return Result<IReadOnlyList<EmployeeActivityDto>>.Success(items);
     }
+
+    private async Task<bool> IsValidLeaderAsync(Guid tenantId, Guid? membershipId, CancellationToken cancellationToken)
+        => membershipId is null
+            || await db.CompanyMemberships.AnyAsync(
+                m => m.Id == membershipId && m.TenantId == tenantId && m.Status == MembershipStatus.Active,
+                cancellationToken);
 
     private static InvitationDto MapInvitation(Invitation i, string roleName) => new(
         i.Id,

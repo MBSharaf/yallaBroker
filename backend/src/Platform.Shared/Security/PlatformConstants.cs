@@ -24,6 +24,14 @@ public static class PlatformCookieNames
     public const string CsrfToken = "XSRF-TOKEN";
 }
 
+public static class RateLimitPolicies
+{
+    public const string Default = "default";
+
+    /// <summary>Tighter limit for endpoints that accept passwords, codes or one-time tokens.</summary>
+    public const string Credentials = "credentials";
+}
+
 public static class PlatformSettingKeys
 {
     public const string DailySponsoredPushLimit = "LaunchBoost.DailySponsoredPushLimit";

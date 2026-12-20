@@ -97,9 +97,11 @@ public sealed class TeamsSecurityTests(SecurityApiFactory factory)
     [Fact]
     public async Task PlatformAdmin_CommercialNeutralityGuard_ShouldDenyAllCompanyCommercialPermissions()
     {
+        await EnsureAdminExistsAsync();
         using var scope = factory.Services.CreateScope();
         var evaluator = scope.ServiceProvider.GetRequiredService<IPermissionEvaluator>();
-        var adminId = Guid.CreateVersion7();
+        var adminId = await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Users
+            .Where(u => u.IsPlatformUser).Select(u => u.Id).FirstAsync();
 
         (await evaluator.HasPermissionAsync(adminId, null, ActorType.PlatformAdmin, CompanyType.Platform, P.PlatformAdmin.CompaniesApprove)).ShouldBeTrue();
         (await evaluator.HasPermissionAsync(adminId, null, ActorType.PlatformAdmin, CompanyType.Platform, P.Leads.Approve)).ShouldBeFalse();
@@ -127,10 +129,8 @@ public sealed class TeamsSecurityTests(SecurityApiFactory factory)
 
         foreach (var d in docs)
         {
-            var ps = await (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{reg!.CompanyId}/documents/presign", new PresignDocumentRequest(d, $"{d}.pdf", "application/pdf", 1000)))
-                .Content.ReadFromJsonAsync<PresignDocumentResponse>();
-            (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{reg.CompanyId}/documents", new AttachDocumentRequest(d, $"{d}.pdf", ps!.StorageKey, "application/pdf", 1000, null)))
-                .StatusCode.ShouldBe(HttpStatusCode.Created);
+            var presigned = await ownerClient.PresignAndUploadAsync(reg!.CompanyId, d);
+            (await ownerClient.AttachAsync(reg!.CompanyId, presigned)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         await EnsureAdminExistsAsync();

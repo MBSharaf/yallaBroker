@@ -59,6 +59,9 @@ public sealed record CreatedEmployeeUser(Guid UserId, string Email, string FullN
 /// </summary>
 public interface IUserAccountBridge
 {
+    /// <returns>The role of an active platform administrator, or null.</returns>
+    Task<string?> GetPlatformRoleAsync(Guid userId, CancellationToken cancellationToken = default);
+
     Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken = default);
 
     Task<Result<CreatedEmployeeUser>> CreateInvitedEmployeeUserAsync(

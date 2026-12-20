@@ -18,6 +18,11 @@ public sealed class AuthOptions
     public int PresignedUrlMinutes { get; set; } = 10;
     public string StorageEndpoint { get; set; } = "http://localhost:9000";
     public string StorageBucket { get; set; } = "real-estate-private";
-    public string StorageSigningKey { get; set; } = string.Empty;
+    public string StorageAccessKey { get; set; } = string.Empty;
+    public string StorageSecretKey { get; set; } = string.Empty;
+    public string StorageRegion { get; set; } = "us-east-1";
+
+    /// <summary>Used only by the Development disk provider.</summary>
+    public string LocalStorageFolder { get; set; } = Path.Combine("App_Data", "storage");
     public bool RequireHttpsCookies { get; set; } = true;
 }

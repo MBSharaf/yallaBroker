@@ -102,7 +102,7 @@ public sealed class TeamsPermissionEngineTests
 
         await db.SaveChangesAsync();
 
-        var evaluator = new PermissionEvaluator(db);
+        var evaluator = new PermissionEvaluator(db, userAccounts: null!) /* only the platform-admin path reads accounts */;
         var effective = await evaluator.GetEffectivePermissionsAsync(userId, tenantId, ActorType.CompanyEmployee, CompanyType.Developer);
 
         effective.ShouldNotBeNull();

@@ -31,9 +31,13 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", "SecurityTest_Deterministic_JwtKey_AtLeast64CharactersLong_2026!!");
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
+        builder.UseSetting("Auth:LocalStorageFolder", Path.Combine(Path.GetTempPath(), "yb-security-tests"));
+        builder.UseSetting("RateLimiting:DefaultPerMinute", "10000");
+        builder.UseSetting("RateLimiting:CredentialsPerMinute", "10000");
 
         builder.ConfigureServices(services =>
         {
+            services.AddSingleton<Platform.Shared.Contracts.IEmailSender>(new RecordingEmailSender());
             services.AddDbContext<PlatformDbContext>((sp, options) =>
             {
                 options.UseSqlite(_sqliteConnection);

@@ -37,7 +37,7 @@ public interface IVerificationAdminService
 public sealed class VerificationAdminService(
     IdentityDbContext db,
     TenantContext tenantContext,
-    IPresignedStorageService storageService,
+    IDocumentStorage storage,
     IDateTimeProvider clock) : IVerificationAdminService
 {
     public async Task<Result<PagedResult<AdminCompanyListItemDto>>> ListCompaniesAsync(
@@ -131,7 +131,7 @@ public sealed class VerificationAdminService(
 
             var docs = rawDocs.Select(d =>
             {
-                var signed = storageService.CreateVerificationDownloadUrl(d.StorageKey, utcNow);
+                var signed = storage.CreateDownloadUrl(d.StorageKey, utcNow);
                 return new UploadedDocumentDto(
                     d.Id,
                     d.DocumentCode,

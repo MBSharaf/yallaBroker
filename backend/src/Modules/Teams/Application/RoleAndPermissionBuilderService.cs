@@ -103,6 +103,11 @@ public sealed class RoleAndPermissionBuilderService(
             return Result<RoleDetailDto>.Failure(Error.Forbidden("CANNOT_MODIFY_OWNER_ROLE", "Only a Company Owner may modify the Company Owner role."));
         }
 
+        if (actorEffective is null || role.RolePermissions.Any(rp => !actorEffective.Has(rp.PermissionKey)))
+        {
+            return Result<RoleDetailDto>.Failure(Error.Forbidden("ROLE_ABOVE_YOUR_PERMISSIONS", "You cannot change a role that holds permissions you do not have."));
+        }
+
         var normalizedName = request.Name.Trim().ToUpperInvariant();
         if (await db.Roles.AnyAsync(r => r.TenantId == tenantId && r.NormalizedName == normalizedName && r.Id != role.Id, cancellationToken))
         {
@@ -209,6 +214,17 @@ public sealed class RoleAndPermissionBuilderService(
             db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, "{\"reason\":\"SELF_ESCALATION\"}", AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot grant yourself permissions you do not possess."));
+        }
+
+        // Dropping a deny gives the permission back, so it needs the same authority as granting it.
+        var requestedKeys = request.Overrides.Select(o => o.PermissionKey.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var liftedDeny = member.PermissionOverrides.FirstOrDefault(o =>
+            !o.IsDeleted && !o.IsGranted && !requestedKeys.Contains(o.PermissionKey) && !actorEffective.Has(o.PermissionKey));
+        if (liftedDeny is not null)
+        {
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedDenyRemoval\":\"{liftedDeny.PermissionKey}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            await db.SaveChangesAsync(cancellationToken);
+            return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", $"You cannot restore permission '{liftedDeny.PermissionKey}' because you do not hold it yourself."));
         }
 
         // Validate every key is valid for companyType AND every Grant is held by Actor (BR-04)

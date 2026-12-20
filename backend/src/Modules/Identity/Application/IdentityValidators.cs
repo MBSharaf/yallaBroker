@@ -98,6 +98,25 @@ public sealed class MfaChallengeRequestValidator : AbstractValidator<MfaChalleng
     }
 }
 
+public sealed class MfaVerifyRequestValidator : AbstractValidator<MfaVerifyRequest>
+{
+    public MfaVerifyRequestValidator() => RuleFor(x => x.Code).NotEmpty().Length(6);
+}
+
+public sealed class MfaDisableRequestValidator : AbstractValidator<MfaDisableRequest>
+{
+    public MfaDisableRequestValidator()
+    {
+        RuleFor(x => x.CurrentPassword).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.Code).NotEmpty().Length(6);
+    }
+}
+
+public sealed class ForgotPasswordRequestValidator : AbstractValidator<ForgotPasswordRequest>
+{
+    public ForgotPasswordRequestValidator() => RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+}
+
 public sealed class ResetPasswordRequestValidator : AbstractValidator<ResetPasswordRequest>
 {
     public ResetPasswordRequestValidator()

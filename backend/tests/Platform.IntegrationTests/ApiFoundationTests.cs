@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -8,70 +9,102 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
 using Platform.Modules.Teams.Persistence;
+using Platform.Shared.Contracts;
 using Platform.Shared.Security;
 using Shouldly;
 
 namespace Platform.IntegrationTests;
 
-public sealed class FoundationWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+/// <summary>
+/// The whole API over in-memory SQLite, or over a real SQL Server (migrations and RLS included)
+/// when TEST_SQLSERVER is set.
+/// </summary>
+public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly SqliteConnection _sqliteConnection = new("DataSource=:memory:");
+    private readonly SqlServerTestDatabase? _sqlServer =
+        string.IsNullOrWhiteSpace(SqlServerTestDatabase.ConfiguredServer) ? null : new SqlServerTestDatabase();
+    private readonly string _storageFolder = Path.Combine(Path.GetTempPath(), $"yb-test-{Guid.NewGuid():N}");
 
     public const string TestSigningKey = "TestOnly_Deterministic_JwtSigningKey_AtLeast64CharactersLong_2026!!";
+
+    public RecordingEmailSender Emails { get; } = new();
+
+    protected virtual int CredentialsPerMinute => 10_000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("Testing:UseSqlite", "true");
+        builder.UseSetting("Testing:UseSqlite", _sqlServer is null ? "true" : "false");
+        builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", TestSigningKey);
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
+        builder.UseSetting("Auth:LocalStorageFolder", _storageFolder);
+        builder.UseSetting("RateLimiting:DefaultPerMinute", "10000");
+        builder.UseSetting("RateLimiting:CredentialsPerMinute", CredentialsPerMinute.ToString(CultureInfo.InvariantCulture));
+        if (_sqlServer is not null)
+        {
+            builder.UseSetting("SQL_SERVER_CONNECTION_STRING", _sqlServer.ConnectionString);
+        }
 
         builder.ConfigureServices(services =>
         {
-            services.AddDbContext<PlatformDbContext>((sp, options) =>
+            services.AddSingleton<IEmailSender>(Emails);
+            if (_sqlServer is not null)
             {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
+                return;
+            }
 
-            services.AddDbContext<IdentityDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<TeamsDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
+            AddSqlite<PlatformDbContext>(services);
+            AddSqlite<IdentityDbContext>(services);
+            AddSqlite<TeamsDbContext>(services);
         });
     }
 
+    private void AddSqlite<TContext>(IServiceCollection services)
+        where TContext : DbContext
+        => services.AddDbContext<TContext>((sp, options) =>
+        {
+            options.UseSqlite(_sqliteConnection);
+            options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+        });
+
     public async Task InitializeAsync()
     {
+        if (_sqlServer is not null)
+        {
+            await _sqlServer.StartAsync();
+            _ = Services; // Starting the host applies the real migrations.
+            return;
+        }
+
         await _sqliteConnection.OpenAsync();
         using var scope = Services.CreateScope();
 
-        var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-        await platformDb.Database.EnsureCreatedAsync();
-
+        await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.EnsureCreatedAsync();
         var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var creator = identityDb.GetService<IRelationalDatabaseCreator>();
-        await creator.CreateTablesAsync();
+        await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<TeamsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
-        var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
-        await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-
-        // Seed Identity requirements on SQLite (CreateTablesAsync creates tables without HasData rows)
+        // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);
+    }
+
+    /// <summary>Delivers waiting outbox events now, instead of waiting for the background worker.</summary>
+    public async Task DeliverOutboxAsync()
+    {
+        using var scope = Services.CreateScope();
+        while (await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>().DispatchPendingAsync() > 0)
+        {
+        }
     }
 
     public async Task<User> EnsurePlatformAdminAsync(string email, string password, string role = "SuperAdmin")
@@ -115,6 +148,15 @@ public sealed class FoundationWebApplicationFactory : WebApplicationFactory<Prog
     {
         await base.DisposeAsync();
         await _sqliteConnection.DisposeAsync();
+        if (_sqlServer is not null)
+        {
+            await _sqlServer.DisposeAsync();
+        }
+
+        if (Directory.Exists(_storageFolder))
+        {
+            Directory.Delete(_storageFolder, recursive: true);
+        }
     }
 }
 

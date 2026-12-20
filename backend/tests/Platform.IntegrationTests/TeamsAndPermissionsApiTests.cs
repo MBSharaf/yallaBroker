@@ -227,10 +227,8 @@ public sealed class TeamsAndPermissionsApiTests(FoundationWebApplicationFactory 
 
         foreach (var docCode in reqDocs)
         {
-            var ps = await (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{reg.CompanyId}/documents/presign", new PresignDocumentRequest(docCode, $"{docCode}.pdf", "application/pdf", 1024)))
-                .Content.ReadFromJsonAsync<PresignDocumentResponse>();
-            (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{reg.CompanyId}/documents", new AttachDocumentRequest(docCode, $"{docCode}.pdf", ps!.StorageKey, "application/pdf", 1024, null)))
-                .StatusCode.ShouldBe(HttpStatusCode.Created);
+            var presigned = await ownerClient.PresignAndUploadAsync(reg.CompanyId, docCode);
+            (await ownerClient.AttachAsync(reg.CompanyId, presigned)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         await factory.EnsurePlatformAdminAsync(AdminEmail, AdminPass);

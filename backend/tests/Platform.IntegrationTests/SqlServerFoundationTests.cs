@@ -4,23 +4,21 @@ using Platform.Infrastructure.Persistence.Entities;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Shared.Abstractions;
 using Shouldly;
-using Testcontainers.MsSql;
 
 namespace Platform.IntegrationTests;
 
 /// <summary>
 /// Real Microsoft SQL Server integration tests (Testcontainers.MsSql).
-/// Requires Docker Desktop running locally or in CI.
+/// Runs on the server in TEST_SQLSERVER, or on Docker when it is not set.
 /// </summary>
-[Trait("Category", "RequiresDocker")]
+[Trait("Category", "RequiresSqlServer")]
 public sealed class SqlServerFoundationTests : IAsyncLifetime
 {
-    private readonly MsSqlContainer _sqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
-        .Build();
+    private readonly SqlServerTestDatabase _database = new();
 
     public async Task InitializeAsync()
     {
-        await _sqlContainer.StartAsync();
+        await _database.StartAsync();
 
         var systemCtx = new TenantContext();
         systemCtx.SetSystemWorkerContext("sql-init");
@@ -31,14 +29,14 @@ public sealed class SqlServerFoundationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _sqlContainer.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     private PlatformDbContext CreateSqlContext(TenantContext tenantContext)
     {
         var clock = new SystemDateTimeProvider(TimeProvider.System);
         var options = new DbContextOptionsBuilder<PlatformDbContext>()
-            .UseSqlServer(_sqlContainer.GetConnectionString())
+            .UseSqlServer(_database.ConnectionString)
             .AddInterceptors(
                 new TenantSessionContextInterceptor(tenantContext),
                 new AuditAndSoftDeleteInterceptor(tenantContext, clock))

@@ -79,7 +79,7 @@ internal static class EndpointHelpers
 
     public static void WriteWebAuthCookies(HttpContext httpContext, AuthTokensPayload tokens, AuthOptions options)
     {
-        var secure = options.RequireHttpsCookies && httpContext.Request.IsHttps;
+        var secure = options.RequireHttpsCookies;
 
         httpContext.Response.Cookies.Append(PlatformCookieNames.AccessToken, tokens.AccessToken, new CookieOptions
         {
@@ -111,7 +111,7 @@ internal static class EndpointHelpers
 
     public static void ClearWebAuthCookies(HttpContext httpContext, AuthOptions options)
     {
-        var secure = options.RequireHttpsCookies && httpContext.Request.IsHttps;
+        var secure = options.RequireHttpsCookies;
         httpContext.Response.Cookies.Delete(PlatformCookieNames.AccessToken, new CookieOptions { Path = "/", Secure = secure, HttpOnly = true, SameSite = SameSiteMode.Lax });
         httpContext.Response.Cookies.Delete(PlatformCookieNames.RefreshToken, new CookieOptions { Path = "/api/v1/auth", Secure = secure, HttpOnly = true, SameSite = SameSiteMode.Lax });
         httpContext.Response.Cookies.Delete(PlatformCookieNames.CsrfToken, new CookieOptions { Path = "/", Secure = secure, HttpOnly = false, SameSite = SameSiteMode.Lax });

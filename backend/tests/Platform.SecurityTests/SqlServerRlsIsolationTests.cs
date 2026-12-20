@@ -12,7 +12,6 @@ using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 using Platform.Shared.Auditing;
 using Shouldly;
-using Testcontainers.MsSql;
 
 namespace Platform.SecurityTests;
 
@@ -21,18 +20,17 @@ namespace Platform.SecurityTests;
 /// Proves database-engine isolation even when EF Core Query Filters are bypassed or raw SQL is run,
 /// plus connection-pooling SESSION_CONTEXT safety and AuditLogs append-only enforcement.
 /// </summary>
-[Trait("Category", "RequiresDocker")]
+[Trait("Category", "RequiresSqlServer")]
 public sealed class SqlServerRlsIsolationTests : IAsyncLifetime
 {
-    private readonly MsSqlContainer _sqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
-        .Build();
+    private readonly SqlServerTestDatabase _database = new();
 
     private string _pooledConnectionString = string.Empty;
 
     public async Task InitializeAsync()
     {
-        await _sqlContainer.StartAsync();
-        var builder = new SqlConnectionStringBuilder(_sqlContainer.GetConnectionString())
+        await _database.StartAsync();
+        var builder = new SqlConnectionStringBuilder(_database.ConnectionString)
         {
             Pooling = true,
             MaxPoolSize = 2
@@ -48,7 +46,7 @@ public sealed class SqlServerRlsIsolationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _sqlContainer.DisposeAsync();
+        await _database.DisposeAsync();
     }
 
     private PlatformDbContext CreateSqlContext(TenantContext tenantContext)

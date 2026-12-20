@@ -89,18 +89,9 @@ public sealed class IdentityAndOnboardingApiTests(FoundationWebApplicationFactor
         // Owner uploads all 4 required documents via tenant-scoped presigned URLs
         foreach (var docCode in new[] { "COMMERCIAL_REGISTER", "TAX_CARD", "GOEIC_REGISTRY_CERT", "AUTHORIZED_SIGNATORY_ID" })
         {
-            var presignResp = await ownerClient.PostAsJsonAsync(
-                $"/api/v1/onboarding/companies/{registered.CompanyId}/documents/presign",
-                new PresignDocumentRequest(docCode, $"{docCode}.pdf", "application/pdf", 250_000));
-            presignResp.StatusCode.ShouldBe(HttpStatusCode.OK);
-            var presign = await presignResp.Content.ReadFromJsonAsync<PresignDocumentResponse>();
-            presign.ShouldNotBeNull();
-            presign.StorageKey.ShouldStartWith($"tenants/{registered.CompanyId:N}/verification/");
-
-            var attachResp = await ownerClient.PostAsJsonAsync(
-                $"/api/v1/onboarding/companies/{registered.CompanyId}/documents",
-                new AttachDocumentRequest(docCode, $"{docCode}.pdf", presign.StorageKey, "application/pdf", 250_000, null));
-            attachResp.StatusCode.ShouldBe(HttpStatusCode.Created);
+            var presigned = await ownerClient.PresignAndUploadAsync(registered.CompanyId, docCode);
+            presigned.StorageKey.ShouldStartWith($"tenants/{registered.CompanyId:N}/verification/");
+            (await ownerClient.AttachAsync(registered.CompanyId, presigned)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         // Owner resubmits application -> Pending again
@@ -279,8 +270,8 @@ public sealed class IdentityAndOnboardingApiTests(FoundationWebApplicationFactor
         // Now upload docs + Approve + Suspend company -> Laptop MUST immediately get 401 and relogin gets 403!
         foreach (var docCode in new[] { "COMMERCIAL_REGISTER", "TAX_CARD", "AUTHORIZED_SIGNATORY_ID" })
         {
-            var ps = await (await laptopClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{company.CompanyId}/documents/presign", new PresignDocumentRequest(docCode, $"{docCode}.pdf", "application/pdf", 1000))).Content.ReadFromJsonAsync<PresignDocumentResponse>();
-            (await laptopClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{company.CompanyId}/documents", new AttachDocumentRequest(docCode, $"{docCode}.pdf", ps!.StorageKey, "application/pdf", 1000, null))).StatusCode.ShouldBe(HttpStatusCode.Created);
+            var presigned = await laptopClient.PresignAndUploadAsync(company.CompanyId, docCode);
+            (await laptopClient.AttachAsync(company.CompanyId, presigned)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         await factory.EnsurePlatformAdminAsync(AdminEmail, AdminPass);
@@ -353,8 +344,8 @@ public sealed class IdentityAndOnboardingApiTests(FoundationWebApplicationFactor
         // Upload only 3 docs (omitting GOEIC_REGISTRY_CERT)
         foreach (var docCode in new[] { "COMMERCIAL_REGISTER", "TAX_CARD", "AUTHORIZED_SIGNATORY_ID" })
         {
-            var ps = await (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{registered.CompanyId}/documents/presign", new PresignDocumentRequest(docCode, $"{docCode}.pdf", "application/pdf", 1024))).Content.ReadFromJsonAsync<PresignDocumentResponse>();
-            (await ownerClient.PostAsJsonAsync($"/api/v1/onboarding/companies/{registered.CompanyId}/documents", new AttachDocumentRequest(docCode, $"{docCode}.pdf", ps!.StorageKey, "application/pdf", 1024, null))).StatusCode.ShouldBe(HttpStatusCode.Created);
+            var presigned = await ownerClient.PresignAndUploadAsync(registered.CompanyId, docCode);
+            (await ownerClient.AttachAsync(registered.CompanyId, presigned)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         await factory.EnsurePlatformAdminAsync(AdminEmail, AdminPass);
