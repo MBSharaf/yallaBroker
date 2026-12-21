@@ -195,6 +195,10 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'Notification was not found.',
     ar: 'الإشعار غير موجود.',
   },
+  DATA_SCOPE_FORBIDDEN: {
+    en: 'This employee is outside your authorized team data scope.',
+    ar: 'هذا الموظف خارج نطاق البيانات المسموح لك بمشاهدته.',
+  },
 };
 
 const UNKNOWN: Record<Locale, string> = {

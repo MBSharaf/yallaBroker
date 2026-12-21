@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence.Entities;
 using Platform.Modules.Notifications.Domain;
 using Platform.Modules.Notifications.Persistence;
 using Platform.Shared.Abstractions;
@@ -82,9 +83,14 @@ public sealed class NotificationFollowService(
             return Result.Success();
         }
 
-        var follow = DeveloperFollow.Create(tenantContext.TenantId.Value, tenantContext.UserId.Value, developerId, clock.UtcNow);
+        var now = clock.UtcNow;
+        var follow = DeveloperFollow.Create(tenantContext.TenantId.Value, tenantContext.UserId.Value, developerId, now);
         db.DeveloperFollows.Add(follow);
         db.AddAuditEntry(clock, new AuditEntry("DEVELOPER_FOLLOWED", nameof(DeveloperFollow), developerId.ToString()));
+        var devName = await companyDirectory.GetNameAsync(developerId, ct) ?? "Developer";
+        db.ActivityLogs.Add(ActivityLog.Create(
+            tenantContext.TenantId.Value, tenantContext.UserId.Value, tenantContext.ActorType,
+            "DEVELOPER_FOLLOWED", "Developer", developerId.ToString(), $"Followed developer {devName}.", now));
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }

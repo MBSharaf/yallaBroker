@@ -8,7 +8,7 @@ export function PortalHome() {
   const home = can('projects.view')
     ? '/portal/overview'
     : can('marketplace.view')
-      ? '/portal/marketplace'
+      ? '/portal/brokerage'
       : can('team.view')
         ? '/portal/team'
         : '/account/security';

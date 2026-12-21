@@ -47,7 +47,7 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
           <GlassButton
             size="sm"
             variant={persona === 'brokerage' ? 'primary' : 'glass'}
-            onClick={() => switchTo('brokerage', '/portal/marketplace')}
+            onClick={() => switchTo('brokerage', '/portal/brokerage')}
           >
             <Crown className="size-3.5" />
             {ar ? 'شركة التسويق VIP' : 'VIP Brokerage'}

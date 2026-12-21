@@ -2,6 +2,7 @@ using Platform.Api.Endpoints;
 using Platform.Api.Middleware;
 using Platform.Api.Startup;
 using Platform.Infrastructure;
+using Platform.Modules.Brokerage;
 using Platform.Modules.Catalog;
 using Platform.Modules.Identity;
 using Platform.Modules.Identity.Security;
@@ -25,6 +26,7 @@ builder.Services.AddTeamsModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
 builder.Services.AddMarketplaceModule(builder.Configuration);
 builder.Services.AddNotificationsModule(builder.Configuration);
+builder.Services.AddBrokerageModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -63,6 +65,7 @@ v1.MapTeamsEndpoints();
 v1.MapCatalogEndpoints();
 v1.MapMarketplaceEndpoints();
 v1.MapNotificationsEndpoints();
+v1.MapBrokerageEndpoints();
 app.MapNotificationsHub();
 app.MapControllers();
 

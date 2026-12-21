@@ -20,6 +20,7 @@ import {
   type DemoPersona,
   type DemoState,
 } from './demoData';
+import { handleDemoBrokerage } from './demoBrokerage';
 import { handleDemoMarketplace } from './demoMarketplace';
 import { handleDemoNotifications } from './demoNotifications';
 
@@ -755,6 +756,11 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       isFallbackToDefault: !exact,
       plans,
     });
+  }
+
+  if (path.startsWith('/brokerage')) {
+    const handled = handleDemoBrokerage(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
   }
 
   if (

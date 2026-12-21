@@ -1,6 +1,7 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Persistence;
+using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
@@ -37,6 +38,7 @@ internal static class DatabaseStartup
             await services.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<MarketplaceDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<NotificationsDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<BrokerageDbContext>().Database.MigrateAsync();
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)

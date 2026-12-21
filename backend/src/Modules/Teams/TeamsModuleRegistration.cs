@@ -48,6 +48,7 @@ public static class TeamsModuleRegistration
         services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
         services.AddScoped<ITeamManagementService, TeamManagementService>();
         services.AddScoped<IRoleBuilderService, RoleAndPermissionBuilderService>();
+        services.AddScoped<IBrokerageTeamScopeReader, BrokerageTeamScopeReader>();
 
         services.AddScoped<IOutboxEventHandler, InvitationEmailHandler>();
 

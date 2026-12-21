@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ApplyScreen from '../src/app/apply';
+import BrokerHomeTabScreen from '../src/app/(tabs)/broker-home';
 import MarketplaceTabScreen from '../src/app/(tabs)/marketplace';
 import NotificationsTabScreen from '../src/app/(tabs)/notifications';
 import CilPreview from '../src/preview/Cils';
@@ -233,4 +234,51 @@ it('renders VIP Early Access notification on mobile and navigates via Deep Link'
 
   await fireEvent.press(screen.getByRole('button', { name: 'View details' }));
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/marketplace/project/proj-pearl-1'));
+});
+
+it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pulse', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-brk');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-brk');
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/brokerage/overview')) {
+      return Promise.resolve(json(200, {
+        companyId: 'c-brk',
+        companyName: 'Nile Horizon Properties',
+        isPlatformVip: true,
+        verifiedAtUtc: '2026-12-01T00:00:00Z',
+        effectiveDataScope: 2,
+        canViewTeamActivity: true,
+        myFollowedDevelopersCount: 3,
+        totalApprovedDevelopers: 9,
+        totalProjectsDiscovered: 18,
+        activeOffersCount: 4,
+        mySavedProjectsCount: 2,
+        mySavedUnitsCount: 3,
+        unreadNotificationsCount: 1,
+        myLeadsCount: 0,
+        myDealsCount: 0,
+        myConversationsCount: 0,
+        followedDevelopers: [{ developerId: 'dev-1', developerName: 'Palm Crest Developments', countryCode: 'EG', followedAtUtc: '2026-12-20T00:00:00Z' }],
+        latestNotifications: [],
+        myRecentActivity: [{ id: 1, userId: 'u-1', actorName: 'Salma', activityType: 'ITEM_SAVED', entityType: 'Project', entityId: 'p-1', summary: 'Saved project to personal bookmarks.', occurredAtUtc: '2026-12-21T10:00:00Z' }],
+        teamSummary: {
+          appliedDataScope: 2,
+          scopedMembersCount: 2,
+          totalFollowedDevelopers: 5,
+          totalSavedProjects: 3,
+          totalSavedUnits: 4,
+          recentActivitiesLast7Days: 7,
+          members: [{ userId: 'u-2', membershipId: 'm-2', fullName: 'Omar Tarek', email: 'o@n.eg', jobTitle: 'Broker', teamId: 't-1', teamName: 'East Cairo', dataScope: 1, isCompanyOwner: false, followedDevelopersCount: 2, savedProjectsCount: 1, savedUnitsCount: 1, recentActivityCount: 4 }],
+          recentActivity: [],
+        },
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<BrokerHomeTabScreen />);
+  await waitFor(() => expect(screen.getAllByText('Nile Horizon Properties').length).toBeGreaterThanOrEqual(2));
+  expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy();
+  expect(screen.getByText('Team Activity Overview')).toBeTruthy();
+  expect(screen.getByText('Omar Tarek · East Cairo')).toBeTruthy();
 });

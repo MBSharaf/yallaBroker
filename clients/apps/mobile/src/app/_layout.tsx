@@ -23,6 +23,7 @@ function Navigation() {
       <Stack.Screen name="p/[projectId]" />
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="brokerage/profile" />
         <Stack.Screen name="marketplace/project/[id]" />
         <Stack.Screen name="marketplace/developer/[id]" />
         <Stack.Screen name="company/[id]" />

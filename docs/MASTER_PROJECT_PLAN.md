@@ -381,7 +381,11 @@ flowchart TD
 
 ---
 
-### PHASE 11 — Brokerage Dashboard & Personal Broker Workspace (Web + Mobile)
+### PHASE 11 — Brokerage Dashboard & Personal Broker Workspace (Web + Mobile) *(مكتمل 100% ✅ — Backend + Shared Core + Web + Mobile + SQL Server 2022 RLS + 175/175 Tests)*
+* **المنجز الفعلي ✅:**
+  * **Backend (`Platform.Modules.Brokerage` — Schema `brk`):** كيان وملف شركة التسويق (`BrokerageProfile`) مع Migration رسمي (`BrokerageSchemaAndRls`) وسياسة **`SQL Server RLS` (`sec.BrokerageIsolationPolicy` `FILTER + BLOCK`)**، عقود قراءة معزولة عبر الموديولات (`IBrokerageCompanyReader`، `IBrokerageTeamScopeReader`، `IMarketplaceBrokerageReader`، `INotificationsBrokerageReader`)، لوحة مؤشرات حقيقية 100% بلا أي Mock Data (`GET /api/v1/brokerage/overview`) مع تسجيل نشاط فعلي في `aud.ActivityLogs` عند المتابعة والحفظ وتحديث الملف، المساحة الشخصية للوسيط (`GET /api/v1/brokerage/workspace`)، حماية صارمة ضد `Mass Assignment` (لا يمكن للشركة منح نفسها `IsPlatformVip`)، وإشراف فريق محمي بالـBackend عبر `IPermissionEvaluator` بنطاقات **`Own` / `Team` / `Company`** مع حظر أي محاولة IDOR عبر `?userId=` بـ`403 DATA_SCOPE_FORBIDDEN` + تسجيل `SECURITY_DATA_SCOPE_VIOLATION_BLOCKED` في `AuditLogs`.
+  * **Shared Core + Web + Mobile:** عميل TypeScript ونصوص EN/AR في `@yallabroker/core`، صفحات ويب محمّلة كسولاً (`BrokerageOverviewPage`، `BrokerageWorkspacePage`، `BrokerageProfilePage`) مع هبوط تلقائي لشركات التسويق على `/portal/brokerage`، شاشات الموبايل الميدانية (`BrokerHomeTabScreen` و`BrokerageProfileScreen`) مع هبوط تلقائي على `/broker-home`، وتحديث عرض الشركاء التفاعلي على GitHub Pages (`63%` — `12/19` مرحلة).
+  * **الاختبارات الفعلية:** **175/175 Passed (100%)** (`109` Backend SQLite + `15` Real SQL Server 2022 RLS/Migrations عبر Docker + `51` Frontend/Mobile: `23` Core + `10` UI + `8` Web + `10` Mobile) + `0 Warnings` في Debug & Release + Vite Production & Demo Build + Expo Android Bundle (`1,579 modules`).
 * **الهدف:** بناء بيئة العمل الكاملة لشركة التسويق والمساحة الشخصية لكل Broker على الويب والموبايل ببيانات حقيقية 100%.
 * **المهام:**
   * **Backend:** Brokerage Overview KPIs، Brokerage Profile، Broker Personal Dashboard APIs (My Followed, My Saved, My Notifications, My Activity) مع تطبيق صلاحيات النطاق (Own vs Team vs Company).

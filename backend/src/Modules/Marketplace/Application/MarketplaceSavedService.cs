@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence.Entities;
 using Platform.Modules.Marketplace.Domain;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Shared.Abstractions;
@@ -81,7 +82,12 @@ public sealed class MarketplaceSavedService(
             return Result.Success();
         }
 
-        db.SavedItems.Add(SavedItem.Create(tenantId, userId, request.TargetKind, request.TargetId, clock.UtcNow));
+        var now = clock.UtcNow;
+        db.SavedItems.Add(SavedItem.Create(tenantId, userId, request.TargetKind, request.TargetId, now));
+        var kindLabel = request.TargetKind == SavedTargetKind.Project ? "Project" : "Unit";
+        db.ActivityLogs.Add(ActivityLog.Create(
+            tenantId, userId, tenantContext.ActorType, "ITEM_SAVED", kindLabel, request.TargetId.ToString(),
+            $"Saved {kindLabel.ToLowerInvariant()} to personal bookmarks.", now));
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }

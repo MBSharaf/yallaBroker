@@ -118,6 +118,24 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./developer/OverviewPage')).OverviewPage,
       }),
       pageRoute({
+        path: 'brokerage',
+        page: 'brokerageHome',
+        permission: 'marketplace.view',
+        load: async () => (await import('./brokerage/BrokerageOverviewPage')).BrokerageOverviewPage,
+      }),
+      pageRoute({
+        path: 'workspace',
+        page: 'brokerWorkspace',
+        permission: 'marketplace.view',
+        load: async () => (await import('./brokerage/BrokerageWorkspacePage')).BrokerageWorkspacePage,
+      }),
+      pageRoute({
+        path: 'brokerage/profile',
+        page: 'brokerageProfile',
+        permission: 'company.profile.view',
+        load: async () => (await import('./brokerage/BrokerageProfilePage')).BrokerageProfilePage,
+      }),
+      pageRoute({
         path: 'marketplace',
         page: 'marketplace',
         permission: 'marketplace.view',

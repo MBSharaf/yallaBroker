@@ -36,6 +36,7 @@ public static class MarketplaceModuleRegistration
         services.AddScoped<ISponsoredSlotService, SponsoredSlotService>();
         services.AddScoped<IMarketplaceDiscoveryService, MarketplaceDiscoveryService>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceBoostReader, MarketplaceBoostReader>();
+        services.AddScoped<Platform.Shared.Contracts.IMarketplaceBrokerageReader, MarketplaceBrokerageReader>();
         services.AddScoped<IValidator<SaveCommunityRequest>, SaveCommunityValidator>();
         services.AddScoped<IValidator<SaveItemRequest>, SaveItemValidator>();
         services.AddScoped<IValidator<AssignPostCommunitiesRequest>, AssignPostCommunitiesValidator>();

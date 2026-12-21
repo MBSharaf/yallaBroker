@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { QueryView, Screen } from '../ui/Screen';
 import { useTr } from '../session/locale';
 
-const HOME = { admin: '/verification', application: '/application', workspace: '/marketplace' } as const;
+const HOME = { admin: '/verification', application: '/application', workspace: '/broker-home' } as const;
 const homeOf = (user: CurrentUser) => {
   const area = homeAreaOf(user);
   return area === 'workspace' && user.companyType === CompanyType.Developer ? '/overview' : HOME[area];

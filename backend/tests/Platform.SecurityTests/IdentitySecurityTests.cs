@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
@@ -77,6 +78,12 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<BrokerageDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -95,6 +102,7 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
     }
 
     public new async Task DisposeAsync()

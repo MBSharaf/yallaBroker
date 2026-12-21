@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
@@ -79,6 +80,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             AddSqlite<CatalogDbContext>(services);
             AddSqlite<MarketplaceDbContext>(services);
             AddSqlite<NotificationsDbContext>(services);
+            AddSqlite<BrokerageDbContext>(services);
         });
     }
 
@@ -118,6 +120,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         var marketplaceDb = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
         await marketplaceDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);

@@ -37,6 +37,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="application" options={{ href: only('application'), title: tr('Application', 'طلبي'), tabBarIcon: ({ color }) => <FileCheck color={color} /> }} />
       <Tabs.Screen name="overview" options={{ href: developer, title: tr('Overview', 'نظرة عامة'), tabBarIcon: ({ color }) => <House color={color} /> }} />
       <Tabs.Screen name="projects" options={{ href: developer, title: tr('Projects', 'المشروعات'), tabBarIcon: ({ color }) => <FolderKanban color={color} /> }} />
+      <Tabs.Screen name="broker-home" options={{ href: brokerage, title: tr('Home', 'الرئيسية'), tabBarIcon: ({ color }) => <House color={color} /> }} />
       <Tabs.Screen name="marketplace" options={{ href: brokerage, title: tr('Market', 'السوق'), tabBarIcon: ({ color }) => <Compass color={color} /> }} />
       <Tabs.Screen name="saved" options={{ href: brokerage, title: tr('Saved', 'المحفوظات'), tabBarIcon: ({ color }) => <Bookmark color={color} /> }} />
       <Tabs.Screen

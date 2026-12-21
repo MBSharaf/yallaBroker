@@ -4,6 +4,7 @@ import { AppShell, GlassButton, LocaleToggle, useLocale, type NavItem } from '@y
 import {
   Bell,
   Bookmark,
+  Briefcase,
   Building2,
   Compass,
   Crown,
@@ -59,10 +60,13 @@ const DEVELOPER_NAV: NavEntry[] = [
   SECURITY,
 ];
 const BROKERAGE_NAV: NavEntry[] = [
+  { id: 'brokerageHome', path: '/portal/brokerage', icon: House, permission: 'marketplace.view' },
+  { id: 'brokerWorkspace', path: '/portal/workspace', icon: Briefcase, permission: 'marketplace.view' },
   { id: 'marketplace', path: '/portal/marketplace', icon: Compass, permission: 'marketplace.view' },
   { id: 'communities', path: '/portal/communities', icon: Globe, permission: 'marketplace.view' },
   { id: 'saved', path: '/portal/saved', icon: Bookmark, permission: 'marketplace.saved.manage' },
   NOTIFICATIONS,
+  { id: 'brokerageProfile', path: '/portal/brokerage/profile', icon: Building2, permission: 'company.profile.view' },
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
   SECURITY,

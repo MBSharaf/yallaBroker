@@ -1,6 +1,7 @@
 export * from './account';
 export * from './admin';
 export * from './application';
+export * from './brokerage';
 export * from './catalog';
 export * from './marketplace';
 export * from './notifications';

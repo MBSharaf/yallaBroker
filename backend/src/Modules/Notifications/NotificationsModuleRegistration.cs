@@ -66,6 +66,7 @@ public static class NotificationsModuleRegistration
         services.AddScoped<IRealtimeNotificationPusher, SignalRNotificationPusher>();
 
         services.AddScoped<INotificationFollowService, NotificationFollowService>();
+        services.AddScoped<INotificationsBrokerageReader, NotificationsBrokerageReader>();
         services.AddScoped<NotificationInboxService>();
         services.AddScoped<INotificationInboxService>(sp => sp.GetRequiredService<NotificationInboxService>());
         services.AddScoped<IPushDeviceRevoker>(sp => sp.GetRequiredService<NotificationInboxService>());
