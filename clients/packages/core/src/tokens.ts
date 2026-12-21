@@ -15,7 +15,7 @@ export const tokens = {
   dangerBg: '#FEE4E8',
   slate900: '#111318',
   slate600: '#5A5E68',
-  slate500: '#797979',
+  slate500: '#646974',
   radiusCard: '28px',
   radiusPanel: '20px',
   radiusBtn: '9999px',

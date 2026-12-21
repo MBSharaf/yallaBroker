@@ -32,6 +32,7 @@ for (const locale of LOCALES) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await setLocale(page, locale);
       await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expectSoundLayout(page);
       await page.screenshot({ path: info.outputPath(`landing-${locale}-${name}.png`), fullPage: true });

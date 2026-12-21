@@ -45,7 +45,7 @@ export function BrandLockup({ name, tagline }: BrandLockupProps) {
       <BrandMark />
       <span className="flex flex-col leading-tight">
         <span className="text-[17px] font-bold tracking-tight text-ink">{name}</span>
-        {tagline && <span className="text-[11px] font-medium text-ink-muted">{tagline}</span>}
+        {tagline && <span className="text-xs font-medium text-ink-soft">{tagline}</span>}
       </span>
     </span>
   );

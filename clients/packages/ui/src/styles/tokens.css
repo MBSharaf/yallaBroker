@@ -37,7 +37,7 @@
   /* Typography Ink */
   --yb-slate-900: #111318;
   --yb-slate-600: #5A5E68;
-  --yb-slate-500: #797979;
+  --yb-slate-500: #646974;
 
   /* Generous Spatial Radii */
   --yb-radius-card: 28px;
@@ -172,8 +172,8 @@ html[lang='en'],
 @layer components {
   .yb-glass-card {
     background: var(--yb-glass-bg);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
     border: 1px solid var(--yb-glass-border);
     border-radius: var(--yb-radius-card);
     box-shadow: var(--yb-shadow-glass);
