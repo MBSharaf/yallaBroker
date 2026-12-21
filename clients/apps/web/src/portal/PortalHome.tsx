@@ -5,5 +5,6 @@ import { usePermissions } from './permissions';
 export function PortalHome() {
   const { can, loading } = usePermissions();
   if (loading) return null;
-  return <Navigate to={can('team.view') ? '/portal/team' : '/account/security'} replace />;
+  const home = can('projects.view') ? '/portal/overview' : can('team.view') ? '/portal/team' : '/account/security';
+  return <Navigate to={home} replace />;
 }

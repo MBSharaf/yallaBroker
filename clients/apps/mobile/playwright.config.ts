@@ -9,6 +9,8 @@ const PORT = 4174;
 export default defineConfig({
   testDir: './e2e',
   reporter: 'list',
+  // The first page waits for the bundler.
+  timeout: 90_000,
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',

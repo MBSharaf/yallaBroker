@@ -1,0 +1,40 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Identity.Domain;
+using Platform.Modules.Identity.Persistence;
+using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
+
+namespace Platform.Modules.Identity.Application;
+
+public sealed class CompanyDirectory(IdentityDbContext db, TenantContext tenantContext) : ICompanyDirectory
+{
+    public async Task<string?> GetNameAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        return await db.Companies.AsNoTracking()
+            .Where(c => c.Id == companyId && c.Status == CompanyStatus.Approved)
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<CompanyListing>> GetBrokeragesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+        => BrokeragesAsync(c => ids.Contains(c.Id), ids.Count, cancellationToken);
+
+    public Task<IReadOnlyList<CompanyListing>> SearchBrokeragesAsync(string namePart, int take, CancellationToken cancellationToken = default)
+        => BrokeragesAsync(c => c.Name.Contains(namePart), take, cancellationToken);
+
+    private async Task<IReadOnlyList<CompanyListing>> BrokeragesAsync(
+        Expression<Func<Company, bool>> filter, int take, CancellationToken cancellationToken)
+    {
+        // Other companies are hidden from this tenant, so read past the filter but return only public facts.
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        return await db.Companies.AsNoTracking()
+            .Where(c => c.CompanyType == CompanyType.Brokerage && c.Status == CompanyStatus.Approved)
+            .Where(filter)
+            .OrderBy(c => c.Name)
+            .Take(take)
+            .Select(c => new CompanyListing(c.Id, c.Name, c.IsPlatformVip))
+            .ToListAsync(cancellationToken);
+    }
+}

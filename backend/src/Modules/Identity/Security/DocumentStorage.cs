@@ -3,7 +3,9 @@ using System.Text;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Amazon.S3.Util;
 using Microsoft.Extensions.Options;
+using Platform.Shared.Contracts;
 
 namespace Platform.Modules.Identity.Security;
 
@@ -17,7 +19,7 @@ public sealed record PresignedUrlResult(
 /// <summary>What was really stored: the size and the first bytes, for checking the true file type.</summary>
 public sealed record StoredObjectInfo(long SizeBytes, byte[] Head);
 
-public interface IDocumentStorage
+public interface IDocumentStorage : IObjectStorage
 {
     PresignedUrlResult CreateUploadUrl(string storageKey, string contentType, DateTime utcNow);
     PresignedUrlResult CreateDownloadUrl(string storageKey, DateTime utcNow);
@@ -93,6 +95,41 @@ public sealed class S3DocumentStorage : IDocumentStorage, IDisposable
     public PresignedUrlResult CreateDownloadUrl(string storageKey, DateTime utcNow)
         => Presign(storageKey, HttpVerb.GET, utcNow, null, new Dictionary<string, string>());
 
+    public ObjectPresignedUrl CreateObjectUploadUrl(string storageKey, string contentType, DateTime utcNow)
+    {
+        var r = CreateUploadUrl(storageKey, contentType, utcNow);
+        return new ObjectPresignedUrl(r.StorageKey, r.Url, r.Method, r.ExpiresAtUtc, r.RequiredHeaders);
+    }
+
+    public ObjectPresignedUrl CreateObjectDownloadUrl(string storageKey, DateTime utcNow)
+    {
+        var r = CreateDownloadUrl(storageKey, utcNow);
+        return new ObjectPresignedUrl(r.StorageKey, r.Url, r.Method, r.ExpiresAtUtc, r.RequiredHeaders);
+    }
+
+    public async Task<StoredFileInfo?> InspectObjectAsync(string storageKey, CancellationToken cancellationToken = default)
+        => await InspectAsync(storageKey, cancellationToken) is { } info ? new StoredFileInfo(info.SizeBytes, info.Head) : null;
+
+    public async Task DeleteObjectAsync(string storageKey, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _client.DeleteObjectAsync(_options.StorageBucket, storageKey, cancellationToken);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // Already absent.
+        }
+    }
+
+    public async Task EnsureBucketExistsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!await AmazonS3Util.DoesS3BucketExistV2Async(_client, _options.StorageBucket))
+        {
+            await _client.PutBucketAsync(new PutBucketRequest { BucketName = _options.StorageBucket }, cancellationToken);
+        }
+    }
+
     public async Task<StoredObjectInfo?> InspectAsync(string storageKey, CancellationToken cancellationToken = default)
     {
         try
@@ -159,6 +196,37 @@ public sealed class LocalDocumentStorage(IOptions<AuthOptions> options) : IDocum
 
     public PresignedUrlResult CreateDownloadUrl(string storageKey, DateTime utcNow)
         => Presign("GET", storageKey, utcNow, new Dictionary<string, string>());
+
+    public ObjectPresignedUrl CreateObjectUploadUrl(string storageKey, string contentType, DateTime utcNow)
+    {
+        var r = CreateUploadUrl(storageKey, contentType, utcNow);
+        return new ObjectPresignedUrl(r.StorageKey, r.Url, r.Method, r.ExpiresAtUtc, r.RequiredHeaders);
+    }
+
+    public ObjectPresignedUrl CreateObjectDownloadUrl(string storageKey, DateTime utcNow)
+    {
+        var r = CreateDownloadUrl(storageKey, utcNow);
+        return new ObjectPresignedUrl(r.StorageKey, r.Url, r.Method, r.ExpiresAtUtc, r.RequiredHeaders);
+    }
+
+    public async Task<StoredFileInfo?> InspectObjectAsync(string storageKey, CancellationToken cancellationToken = default)
+        => await InspectAsync(storageKey, cancellationToken) is { } info ? new StoredFileInfo(info.SizeBytes, info.Head) : null;
+
+    public Task DeleteObjectAsync(string storageKey, CancellationToken cancellationToken = default)
+    {
+        if (ResolvePath(storageKey) is { } path && File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task EnsureBucketExistsAsync(CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(Path.GetFullPath(_options.LocalStorageFolder));
+        return Task.CompletedTask;
+    }
 
     public async Task<StoredObjectInfo?> InspectAsync(string storageKey, CancellationToken cancellationToken = default)
     {

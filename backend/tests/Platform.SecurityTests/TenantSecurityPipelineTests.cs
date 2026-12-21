@@ -217,4 +217,11 @@ public sealed class TenantSecurityPipelineTests
         combined.ShouldContain("ON [tms].[Roles]");
         combined.ShouldContain("ON [tms].[RolePermissions]");
     }
+
+    [Fact]
+    public void CatalogMigrations_ShouldMatchTheModel()
+    {
+        using var db = new Platform.Modules.Catalog.Persistence.CatalogDbContextFactory().CreateDbContext([]);
+        db.Database.HasPendingModelChanges().ShouldBeFalse();
+    }
 }

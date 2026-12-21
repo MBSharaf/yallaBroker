@@ -6,6 +6,7 @@ using Platform.Api.Endpoints;
 using Platform.Api.Middleware;
 using Platform.Api.Startup;
 using Platform.Infrastructure;
+using Platform.Modules.Catalog;
 using Platform.Modules.Identity;
 using Platform.Modules.Identity.Security;
 using Platform.Modules.Teams;
@@ -77,6 +78,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddPlatformInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddTeamsModule(builder.Configuration);
+builder.Services.AddCatalogModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -128,6 +130,7 @@ var v1 = app.MapGroup("/api/v{version:apiVersion}")
 v1.MapSystemEndpoints();
 v1.MapIdentityEndpoints();
 v1.MapTeamsEndpoints();
+v1.MapCatalogEndpoints();
 
 await app.PrepareDatabaseAsync();
 await app.RunAsync();

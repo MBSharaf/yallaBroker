@@ -1,9 +1,13 @@
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Persistence;
+using Platform.Modules.Catalog.Application;
+using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
 
 namespace Platform.Api.Startup;
 
@@ -11,6 +15,7 @@ internal static class DatabaseStartup
 {
     /// <summary>
     /// Migrates when Database:MigrateOnStartup is on (Development; production migrates in its own step),
+    /// ensures the object storage bucket exists, registers Hangfire recurring jobs,
     /// then creates the first Super Admin if PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD are set.
     /// </summary>
     public static async Task PrepareDatabaseAsync(this WebApplication app)
@@ -19,12 +24,35 @@ internal static class DatabaseStartup
         var services = scope.ServiceProvider;
         services.GetRequiredService<TenantContext>().SetSystemWorkerContext("startup");
 
-        if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") && !app.Configuration.GetValue<bool>("Testing:UseSqlite"))
+        var useSqlite = app.Configuration.GetValue<bool>("Testing:UseSqlite");
+        if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") && !useSqlite)
         {
             // Foundation first: the module migrations build on its schemas.
             await services.GetRequiredService<PlatformDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<TeamsDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+        }
+
+        if (services.GetService<IObjectStorage>() is { } storage)
+        {
+            try
+            {
+                await storage.EnsureBucketExistsAsync();
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogWarning(ex, "Could not verify object storage bucket on startup; will retry on upload");
+            }
+        }
+
+        if (!useSqlite && app.Configuration.GetValue("Hangfire:Enabled", defaultValue: true)
+            && services.GetService<IRecurringJobManager>() is { } recurring)
+        {
+            recurring.AddOrUpdate<EarlyAccessReleaser>(
+                "catalog-release-early-access",
+                releaser => releaser.ReleaseDueAsync(CancellationToken.None),
+                Cron.Minutely);
         }
 
         var email = app.Configuration["PLATFORM_ADMIN_EMAIL"];
@@ -33,6 +61,11 @@ internal static class DatabaseStartup
             && await services.GetRequiredService<FirstPlatformAdmin>().EnsureAsync(email, password))
         {
             app.Logger.LogInformation("Created the first platform administrator {Email}", email);
+        }
+
+        if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DEMO_SEED"))
+        {
+            await DevelopmentDemoSeeder.SeedAsync(services, app.Logger);
         }
     }
 }

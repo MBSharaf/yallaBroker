@@ -36,21 +36,25 @@ services:
       timeout: 3s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: realestate-minio
+  # S3-compatible object storage (Apache-2.0 RustFS drop-in for AWS S3 / Cloudflare R2 / MinIO)
+  s3storage:
+    image: rustfs/rustfs:latest
+    container_name: realestate-s3storage
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-minioadmin}"
-      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-ChangeMe_MinioPass!2026}"
+      RUSTFS_ACCESS_KEY: "${MINIO_ROOT_USER:-minioadmin}"
+      RUSTFS_SECRET_KEY: "${MINIO_ROOT_PASSWORD:-ChangeMe_MinioPass!2026}"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_VOLUMES: "/data"
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
-      - minio_data:/data
+      - s3storage_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/health || wget -qO- http://127.0.0.1:9000/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -58,4 +62,4 @@ services:
 volumes:
   sqlserver_data:
   redis_data:
-  minio_data:
+  s3storage_data:

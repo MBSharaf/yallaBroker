@@ -103,6 +103,7 @@ public static class IdentityModuleRegistration
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IVerificationAdminService, VerificationAdminService>();
         services.AddScoped<IUserAccountBridge, UserAccountBridge>();
+        services.AddScoped<ICompanyDirectory, CompanyDirectory>();
         services.AddScoped<FirstPlatformAdmin>();
 
         services.AddScoped<IOutboxEventHandler, EmailVerificationEmailHandler>();
@@ -250,6 +251,7 @@ public static class IdentityModuleRegistration
         if (string.Equals(provider, "S3", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IDocumentStorage, S3DocumentStorage>();
+            services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<IDocumentStorage>());
             return;
         }
 
@@ -259,6 +261,7 @@ public static class IdentityModuleRegistration
         }
 
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
+        services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<IDocumentStorage>());
     }
 
     public static RouteGroupBuilder MapIdentityEndpoints(this RouteGroupBuilder v1Group)

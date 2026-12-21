@@ -93,18 +93,25 @@
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/developer/overview` | Developer Auth | مؤشرات الأداء الحقيقية المحسوبة من SQL Server |
 | `GET/PUT` | `/api/v1/developer/profile` | `company.profile.*` | إدارة الملف العام للشركة |
-| `GET/POST/PUT/DELETE` | `/api/v1/developer/projects` & `/{id}/publish` | `projects.*` | CRUD المشروعات، المعرض، خطط السداد، والنشر |
-| `GET/POST/PUT/DELETE` | `/api/v1/developer/units` & `/bulk-update` | `units.*` | CRUD الوحدات المستقلة + تحديث جماعي |
-| `PATCH` | `/api/v1/developer/units/{id}/price` | `units.price.edit` | تغيير السعر (يتطلب `RowVersion`) + تسجيل `UnitPriceHistory` |
-| `PATCH` | `/api/v1/developer/units/{id}/status` | `units.status.edit` | تغيير الحالة (يتطلب `RowVersion` لمنع الحجز المزدوج!) + `UnitStatusHistory` |
-| `GET` | `/api/v1/developer/units/{id}/history` | `units.view` | عرض السجل الكامل لتغيرات السعر والحالة |
-| `POST` | `/api/v1/developer/projects/{id}/price-sheet-imports` | `units.import_ai` | **رفع Excel/CSV** -> تنقية Formula Injection -> AI Parse -> إرجاع `BatchId` + **`Preview & Diff`** |
-| `GET` | `/api/v1/developer/price-sheet-imports/{batchId}/preview` | `units.import_ai` | عرض الفروق التفصيلية (جديد، سعر قديم->جديد، حالة، تعارضات `ROWVERSION`، أخطاء) |
-| `POST` | `/api/v1/developer/price-sheet-imports/{batchId}/confirm` | `units.import_ai` + `Idempotency-Key` | **تنفيذ ذري (`Atomic Commit / Full Rollback`)** + التاريخ + Audit + Outbox Notifications |
-| `GET/POST/DELETE` | `/api/v1/developer/vip-partners` | `visibility.vip_partners.manage` | إدارة قائمة **`Developer Private VIP Partners`** الخاصة بالمطور |
-| `PATCH` | `/api/v1/developer/units/{id}/visibility` *(و`/projects/{id}/visibility`)* | `visibility.manage_mode` / `early_access.toggle` | ضبط `Public` / `SummaryOnly` / `MyVipPartnersOnly` / **`PlatformVipEarlyAccess` (`durationHours`: 24/48)** + جدولة `Hangfire` |
-| `POST` | `/api/v1/developer/whatsapp-broadcast/generate` | `posts.whatsapp_broadcast` | توليد رسالة واتساب (عربي/إنجليزي) + Deep Link آمن (يرفض أي محتوى `VIP / EarlyAccess / Draft`!) |
-| `GET/POST/PUT/DELETE` | `/api/v1/developer/posts` & `/offers` | `posts.*`, `units.offers.manage` | إدارة المنشورات (`Draft/Published/Scheduled/Archived`) والعروض الخاصة |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/projects` | `projects.*` | CRUD المشروعات. التعديل يقبل `rowVersion`. لا يُحذف مشروع به وحدات محجوزة أو مباعة |
+| `POST` | `/api/v1/developer/projects/{id}/status` | `projects.publish` | مسودة / منشور / مؤرشف |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/units` | `units.*` | CRUD الوحدات مع بحث وفلترة وصفحات |
+| `PATCH` | `/api/v1/developer/units/{id}/price` و`/status` | `units.price.edit` / `units.status.edit` | يتطلب `rowVersion`، ويرجع `409 UNIT_ROWVERSION_CONFLICT` إن تغيرت الوحدة |
+| `GET` | `/api/v1/developer/units/{id}/history` | `units.view` | سجل الأسعار والحالات |
+| `POST` | `/api/v1/developer/projects/{id}/price-sheet-imports` | `units.import_ai` | رفع `multipart/form-data` (حقل `file`)، حتى 5 ميجابايت و2,000 وحدة. يرجع المعاينة |
+| `GET` | `/api/v1/developer/price-sheet-imports/{id}/preview` | `units.import_ai` | الفروق والأخطاء |
+| `PUT` | `/api/v1/developer/price-sheet-imports/{id}/mapping` | `units.import_ai` | تصحيح مطابقة الأعمدة وإعادة المقارنة |
+| `POST` | `/api/v1/developer/price-sheet-imports/{id}/confirm` | `units.import_ai` | حفظ الكل أو لا شيء. `skipErrors` لتجاهل الصفوف الخاطئة. تكرار الطلب آمن |
+| `DELETE` | `/api/v1/developer/price-sheet-imports/{id}` | `units.import_ai` | تجاهل الملف |
+| `GET/POST/DELETE` | `/api/v1/developer/vip-partners` و`/search?name=` | `visibility.vip_partners.manage` | قائمة الشركاء، والبحث بحرفين على الأقل |
+| `PATCH` | `/api/v1/developer/units/{id}/visibility` و`/projects/{id}/visibility` | `visibility.manage_mode` / `visibility.early_access.toggle` | `mode` و`durationHours` (24 أو 48) |
+| `POST` | `/api/v1/developer/whatsapp-broadcast/generate` | `posts.whatsapp_broadcast` | رسالة عربية أو إنجليزية. ترفض المحتوى غير العام بـ`409 CONTENT_NOT_PUBLIC` |
+| `GET` | `/api/v1/public/projects/{id}` | Public | بيانات عامة فقط للمشروع المنشور، بدون أكواد أو أعداد |
+| `POST` | `/api/v1/developer/units/bulk-update` | `units.view` + صلاحية التعديل المطلوبة | تحديث جماعي ذري حتى 200 وحدة (سعر % أو ثابت، حالة، ظهور) مع حماية الوحدات المباعة |
+| `GET/POST/DELETE` | `/api/v1/developer/assets` و`/presign` | `projects.view` / `projects.edit` | رفع وإرفاق الصور والبروشورات (S3/RustFS/Local) مع فحص `Magic Bytes` |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/posts` و`/{id}/status` و`/{id}/visibility` | `posts.*` | إدارة المنشورات (`Draft / Published / Scheduled / Archived`) مع نشر مجدول تلقائي |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/offers` و`/{id}/stop` | `units.view` / `units.offers.manage` | إدارة وإيقاف العروض الخاصة على المشروع أو الوحدة |
+| `GET/POST/DELETE` | `/api/v1/developer/visibility-grants` | `visibility.vip_partners.manage` | تخصيص مشروع أو وحدة لشركة تسويق بالاسم (مفروض داخل `SQL Server RLS`) |
 
 ### 2.4 السوق العقاري، المجتمعات، البحث، المحفوظات، ورابط واتساب (`Marketplace` — `Phase 9`)
 | Method | Endpoint | الصلاحية | الوظيفة والضوابط |

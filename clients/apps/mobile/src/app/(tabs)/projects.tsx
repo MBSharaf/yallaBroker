@@ -1,0 +1,53 @@
+import { useQuery } from '@tanstack/react-query';
+import { catalog, formatMoney } from '@yallabroker/core';
+import { catalogCopy } from '@yallabroker/core/copy';
+import { router } from 'expo-router';
+import Plus from 'lucide-react-native/icons/plus';
+import { Pressable, View } from 'react-native';
+import { ProjectStatusPill, VisibilityPill } from '../../developer/pills';
+import { DEVELOPER_KEY } from '../../developer/queries';
+import { useLocale } from '../../session/locale';
+import { usePermissions } from '../../session/permissions';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { QueryView, Screen } from '../../ui/Screen';
+import { colors } from '../../ui/theme';
+import { Txt } from '../../ui/Txt';
+
+export default function ProjectsScreen() {
+  const { locale } = useLocale();
+  const t = catalogCopy[locale];
+  const { can } = usePermissions();
+  const projects = useQuery({ queryKey: [...DEVELOPER_KEY, 'projects'], queryFn: catalog.projects });
+  return (
+    <Screen
+      title={t.projects}
+      onRefresh={projects.refetch}
+      refreshing={projects.isRefetching}
+      action={can('projects.create') && <Button small icon={Plus} label={t.newProject} onPress={() => router.push('/project-form')} />}
+    >
+      <QueryView query={projects}>
+        {(items) =>
+          items.length === 0 ? (
+            <Txt color={colors.slate600}>{t.noProjects}</Txt>
+          ) : (
+            items.map((project) => (
+              <Pressable key={project.id} accessibilityRole="button" accessibilityLabel={`${t.open}: ${project.name}`} onPress={() => router.push(`/project/${project.id}`)}>
+                <Card>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <ProjectStatusPill status={project.status} />
+                    <VisibilityPill item={project} />
+                  </View>
+                  <Txt look="heading">{project.name}</Txt>
+                  <Txt look="small" color={colors.slate600}>{project.district} · {project.city}</Txt>
+                  <Txt bold>{project.fromPrice === null ? t.noPrice : `${t.from} ${formatMoney(project.fromPrice, locale, true)}`}</Txt>
+                  <Txt look="small" color={colors.slate600}>{t.unitsAvailable(project.availableCount, project.unitCount)}</Txt>
+                </Card>
+              </Pressable>
+            ))
+          )
+        }
+      </QueryView>
+    </Screen>
+  );
+}

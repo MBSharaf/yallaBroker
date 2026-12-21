@@ -2,20 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
-import { expectSoundLayout, setLocale } from './checks';
-import { LOCALES, VIEWPORTS } from './viewports';
+import { API, checkPages, PASSWORD, signIn, signInAdmin } from './api';
+import { LOCALES } from './viewports';
 
 /**
  * Phases 6 and 7 against the running API and its real database. Start it with
  * infra/scripts/run-api.ps1. Without it these tests are skipped, never counted as passed.
  */
-const API = 'http://localhost:5080';
 const EMAILS = join(import.meta.dirname, '../../../../backend/src/Platform.Api/App_Data/emails');
-const PASSWORD = 'Str0ng!Passw0rd';
-const env = readFileSync(join(import.meta.dirname, '../../../../.env'), { encoding: 'utf8', flag: 'a+' });
-const setting = (name: string) => new RegExp(`^${name}=(.*)$`, 'm').exec(env)?.[1]?.trim() ?? '';
 
-test.describe.configure({ mode: 'serial', timeout: 60_000 });
+test.describe.configure({ mode: 'serial', timeout: 150_000 });
 test.beforeAll(async ({ request }) => {
   const up = await request.get(`${API}/health/ready`).then((r) => r.ok(), () => false);
   test.skip(!up, 'The API is not running');
@@ -45,16 +41,6 @@ async function emailedLink(address: string, page: string) {
     .not.toBe('');
   return link;
 }
-
-async function signIn(page: Page, email: string, password = PASSWORD) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign In' }).click();
-}
-
-const signInAdmin = (page: Page) =>
-  signIn(page, setting('PLATFORM_ADMIN_EMAIL'), setting('PLATFORM_ADMIN_PASSWORD'));
 
 async function attachAll(page: Page) {
   for (const input of await page.locator('input[type=file]').all()) {
@@ -201,23 +187,6 @@ test('the owner builds a role, a team, and invites an employee who joins with it
 
 const ADMIN_PAGES = ['/admin', '/admin/verification', '/admin/companies', '/admin/settings', '/account/security'];
 const COMPANY_PAGES = ['/portal/team', '/portal/roles'];
-
-async function checkPages(page: Page, paths: string[], locale: string, outputPath: (name: string) => string) {
-  await setLocale(page, locale);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const [name, viewport] of Object.entries(VIEWPORTS)) {
-    await page.setViewportSize(viewport);
-    for (const path of paths) {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-      await expectSoundLayout(page);
-      if (name === 'desktop' || name === 'mobile') {
-        const file = `${path.slice(1).replaceAll('/', '-')}-${locale}-${name}.png`;
-        await page.screenshot({ path: outputPath(file), fullPage: true });
-      }
-    }
-  }
-}
 
 for (const locale of LOCALES) {
   test(`admin and company pages have a sound layout in ${locale}`, async ({ browser }, info) => {

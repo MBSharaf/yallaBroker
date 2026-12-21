@@ -135,6 +135,54 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'A team with this name already exists.',
     ar: 'يوجد فريق بهذا الاسم بالفعل.',
   },
+  PROJECT_NAME_TAKEN: {
+    en: 'You already have a project with this name.',
+    ar: 'لديك مشروع بهذا الاسم بالفعل.',
+  },
+  UNIT_CODE_TAKEN: {
+    en: 'This project already has a unit with this code.',
+    ar: 'يوجد في المشروع وحدة بهذا الكود بالفعل.',
+  },
+  UNIT_ROWVERSION_CONFLICT: {
+    en: 'A colleague changed this unit a moment ago. Close this window to see the new values.',
+    ar: 'عدّل زميل هذه الوحدة للتو. أغلق هذه النافذة لترى القيم الجديدة.',
+  },
+  PROJECT_ROWVERSION_CONFLICT: {
+    en: 'A colleague changed this project a moment ago. Close this window to see the new values.',
+    ar: 'عدّل زميل هذا المشروع للتو. أغلق هذه النافذة لترى القيم الجديدة.',
+  },
+  PROJECT_HAS_RESERVED_OR_SOLD_UNITS: {
+    en: 'This project has reserved or sold units. Archive it instead.',
+    ar: 'في هذا المشروع وحدات محجوزة أو مباعة. يمكنك أرشفته بدلًا من حذفه.',
+  },
+  UNIT_RESERVED_OR_SOLD: {
+    en: 'A reserved or sold unit cannot be deleted.',
+    ar: 'لا يمكن حذف وحدة محجوزة أو مباعة.',
+  },
+  CONTENT_NOT_PUBLIC: {
+    en: 'Publish the project and show it to everyone first. Private projects cannot go into a WhatsApp message.',
+    ar: 'انشر المشروع واجعله ظاهرًا للجميع أولًا. المشروعات الخاصة لا تدخل في رسالة واتساب.',
+  },
+  SHEET_UNREADABLE: {
+    en: 'We cannot read this file. Save it as XLSX or CSV and try again.',
+    ar: 'لا يمكننا قراءة هذا الملف. احفظه بصيغة XLSX أو CSV وحاول مرة أخرى.',
+  },
+  SHEET_TOO_LARGE: {
+    en: 'The file is too large. It may hold up to 2,000 units and 5 MB.',
+    ar: 'الملف كبير. الحد الأقصى 2,000 وحدة و5 ميجابايت.',
+  },
+  SHEET_EMPTY: {
+    en: 'We found no units in this file.',
+    ar: 'لم نجد أي وحدات في هذا الملف.',
+  },
+  IMPORT_CONFLICT: {
+    en: 'The project changed after you uploaded the file. Nothing was saved. Upload the file again to see the current differences.',
+    ar: 'تغيّر المشروع بعد رفع الملف. لم يُحفظ أي شيء. ارفع الملف مرة أخرى لترى الفروق الحالية.',
+  },
+  IMPORT_CLOSED: {
+    en: 'This file was already saved or discarded.',
+    ar: 'تم حفظ هذا الملف أو تجاهله من قبل.',
+  },
 };
 
 const UNKNOWN: Record<Locale, string> = {

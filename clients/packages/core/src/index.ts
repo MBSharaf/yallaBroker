@@ -1,6 +1,7 @@
 export * from './admin';
 export * from './applicationSchema';
 export * from './auth';
+export * from './catalog';
 export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './client';
 export * from './documents';
 export { errorMessage, type Locale } from './errors';

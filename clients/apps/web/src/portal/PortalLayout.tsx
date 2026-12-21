@@ -3,10 +3,14 @@ import { admin, CompanyStatus, CompanyType, homeAreaOf } from '@yallabroker/core
 import { AppShell, GlassButton, LocaleToggle, useLocale, type NavItem } from '@yallabroker/ui';
 import {
   Building2,
+  Crown,
+  FolderKanban,
   House,
   KeyRound,
   ListChecks,
   LogOut,
+  Megaphone,
+  Percent,
   Settings,
   ShieldCheck,
   Users,
@@ -34,7 +38,18 @@ const ADMIN_NAV: NavEntry[] = [
   { id: 'settings', path: '/admin/settings', icon: Settings, permission: 'platform.verification_docs.manage' },
   SECURITY,
 ];
-const COMPANY_NAV: NavEntry[] = [
+const DEVELOPER_NAV: NavEntry[] = [
+  { id: 'developerHome', path: '/portal/overview', icon: House, permission: 'projects.view' },
+  { id: 'projects', path: '/portal/projects', icon: FolderKanban, permission: 'projects.view' },
+  { id: 'posts', path: '/portal/posts', icon: Megaphone, permission: 'posts.view' },
+  { id: 'offers', path: '/portal/offers', icon: Percent, permission: 'units.view' },
+  { id: 'partners', path: '/portal/partners', icon: Crown, permission: 'visibility.vip_partners.manage' },
+  { id: 'profile', path: '/portal/profile', icon: Building2, permission: 'company.profile.view' },
+  { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
+  { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
+  SECURITY,
+];
+const BROKERAGE_NAV: NavEntry[] = [
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
   SECURITY,
@@ -69,9 +84,12 @@ function PortalLayout() {
     enabled: isAdmin && can('platform.companies.verify'),
   }).data?.totalCount;
 
-  const entries = (isAdmin ? ADMIN_NAV : COMPANY_NAV).filter(
-    ({ permission }) => !permission || can(permission),
-  );
+  const navSet = isAdmin
+    ? ADMIN_NAV
+    : user.companyType === CompanyType.Developer
+      ? DEVELOPER_NAV
+      : BROKERAGE_NAV;
+  const entries = navSet.filter(({ permission }) => !permission || can(permission));
   const items = entries.map<NavItem>(({ id, path, icon }) => ({
     id,
     icon,

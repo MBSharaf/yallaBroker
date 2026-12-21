@@ -101,6 +101,54 @@ const signedInRoutes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./portal/PortalHome')).PortalHome }),
       },
       pageRoute({
+        path: 'overview',
+        page: 'developerHome',
+        permission: 'projects.view',
+        load: async () => (await import('./developer/OverviewPage')).OverviewPage,
+      }),
+      pageRoute({
+        path: 'projects',
+        page: 'projects',
+        permission: 'projects.view',
+        load: async () => (await import('./developer/ProjectsPage')).ProjectsPage,
+      }),
+      pageRoute({
+        path: 'projects/:projectId',
+        page: 'project',
+        permission: 'units.view',
+        load: async () => (await import('./developer/ProjectPage')).ProjectPage,
+      }),
+      pageRoute({
+        path: 'projects/:projectId/import',
+        page: 'import',
+        permission: 'units.import_ai',
+        load: async () => (await import('./developer/ImportPage')).ImportPage,
+      }),
+      pageRoute({
+        path: 'posts',
+        page: 'posts',
+        permission: 'posts.view',
+        load: async () => (await import('./developer/PostsPage')).PostsPage,
+      }),
+      pageRoute({
+        path: 'offers',
+        page: 'offers',
+        permission: 'units.view',
+        load: async () => (await import('./developer/OffersPage')).OffersPage,
+      }),
+      pageRoute({
+        path: 'partners',
+        page: 'partners',
+        permission: 'visibility.vip_partners.manage',
+        load: async () => (await import('./developer/PartnersPage')).PartnersPage,
+      }),
+      pageRoute({
+        path: 'profile',
+        page: 'profile',
+        permission: 'company.profile.view',
+        load: async () => (await import('./developer/ProfilePage')).ProfilePage,
+      }),
+      pageRoute({
         path: 'team',
         page: 'team',
         permission: 'team.view',
@@ -116,11 +164,20 @@ const signedInRoutes: RouteObject[] = [
   },
 ];
 
-// Sample data must not ship, so the preview pages are left out of real production builds.
+// Sample data must not ship to real servers, so preview/demo routes are only included in dev or explicit GitHub Pages demo builds.
+const isGithubDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
 const previewRoutes: RouteObject[] =
-  import.meta.env.MODE === 'production'
+  import.meta.env.MODE === 'production' && !isGithubDemo
     ? []
     : [
+        ...(isGithubDemo
+          ? [
+              {
+                path: '/progress',
+                lazy: async () => ({ Component: (await import('./demo/ProgressPage')).ProgressPage }),
+              },
+            ]
+          : []),
         {
           path: '/kit',
           lazy: async () => ({ Component: (await import('./preview/KitPreview')).KitPreview }),
@@ -140,6 +197,12 @@ export const routes: RouteObject[] = [
         path: '/apply',
         lazy: async () => ({
           Component: (await import('./onboarding/OnboardingPage')).OnboardingPage,
+        }),
+      },
+      {
+        path: '/p/:projectId',
+        lazy: async () => ({
+          Component: (await import('./public/ProjectTeaserPage')).ProjectTeaserPage,
         }),
       },
       {

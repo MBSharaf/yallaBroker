@@ -26,6 +26,7 @@
 ---
 
 ## حالة المشروع الحالية
-* **المراحل المنفذة:** `Phase 0–7`، شاملة واجهات الويب والموبايل للمراحل `5` و`6` و`7`، وتصميم `Phase 4` ككود.
-* **المؤجل:** Docker (وبالتالي MinIO وTestcontainers)، وتجربة الموبايل على جهاز حقيقي.
-* **التقدم الفعلي:** **8 / 19 مرحلة (42%)**. نتائج الاختبارات الفعلية في [15-master-test-plan.md](./15-master-test-plan.md)، وطريقة التشغيل في [13-environment-setup-guide.md](./13-environment-setup-guide.md).
+* **المراحل المكتملة 100%:** **`Phase 0–8`** بالكامل (9 من 19 مرحلة — **47.4%**)، شاملة الباكاند (`.NET 10 LTS` + `SQL Server 2022 RLS` + `Docker Stack: SQL Server 2022 + Redis 7 + RustFS S3`) وواجهات الويب والموبايل.
+* **المرحلة القادمة:** **`Phase 9 — Global Marketplace, Communities, Feed & Search`**.
+* **رابط العرض التفاعلي المباشر للشركاء (بيانات تجريبية مؤقتة على GitHub Pages فقط):** `https://mbsharaf.github.io/yallaBroker/` *(تُزال تلقائياً من أي بناء سيرفر إنتاجي حقيقي؛ البناء الإنتاجي خالٍ 100% من أي بيانات تجريبية)*.
+* **نتائج الاختبارات الفعلية (100% خضراء):** **101 / 101** اختبار باكاند (`Unit: 24`, `Integration + RustFS S3 + SQL Server Docker: 52`, `Security + SQL Server 2022 RLS: 25`) + **38 / 38** اختبار للويب والموبايل والـCore. التفاصيل في [15-master-test-plan.md](./15-master-test-plan.md) وطريقة التشغيل في [13-environment-setup-guide.md](./13-environment-setup-guide.md).

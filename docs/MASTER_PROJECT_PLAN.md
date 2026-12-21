@@ -285,7 +285,16 @@ flowchart TD
 
 ---
 
-### PHASE 8 — Developer Workspace: Profile, Projects, Units, Smart AI Import, Visibility & WhatsApp Broadcaster (Web + Mobile)
+### PHASE 8 — Developer Workspace: Profile, Projects, Units, Smart AI Import, Visibility & WhatsApp Broadcaster (Web + Mobile) *(مكتمل 100% ✅ — Backend + Web + Mobile + SQL Server 2022 RLS + S3)*
+* **الجزء الأول ✅ (Backend + Web + Mobile):** ملف الشركة، المشاريع، الوحدات، تاريخ الأسعار والحالات، منع الحجز المزدوج (`ROWVERSION`)، استيراد `Excel/CSV` بـ`Preview & Diff` وحفظ ذري (`Atomic Commit/Rollback`) وحماية `Zip-Bomb` و`Formula Injection`، مستويات الظهور الأربعة (`Dual VIP`) بـ`SQL Server RLS`، شركاء `My VIP Partners`، الإطلاق المبكر وانتهاؤه التلقائي عبر `Hangfire` مع تجميع الأحداث (`sp_getapplock`)، رسالة واتساب، وصفحة المشروع العامة `/p/{id}`.
+* **الجزء الثاني ✅ (Backend + Web + Mobile):**
+  * رفع الصور والبروشورات (`cat.CatalogAssets`) لملف الشركة والمشاريع والوحدات والمنشورات عبر `IObjectStorage` (`RustFS S3 / MinIO / Local`) مع فحص `Magic Bytes`.
+  * إدارة المنشورات (`cat.Posts`: Draft / Published / Scheduled مع نشر تلقائي مجدول / Archived).
+  * العروض الخاصة (`cat.UnitOffers`: إنشاء، تعديل، إيقاف، وحذف على المشروع أو الوحدة).
+  * التعديل الجماعي الذري اليدوي للوحدات (`POST /api/v1/developer/units/bulk-update` بحد 200 وحدة وحماية الوحدات المباعة).
+  * تخصيص وحدة/مشروع لشركة تسويق بالاسم (`cat.InventoryVisibilityGrants`) بفرض مباشر داخل `SQL Server RLS` (`CatalogRlsScripts.UpV2`) مع إخفاء الوحدات `Suspended` والكيانات المحذوفة منطقياً.
+  * وصلة اختيارية لخدمة مطابقة الأعمدة بالذكاء الاصطناعي (`IColumnMappingAdvisor` / `AI_PARSING_WEBHOOK_URL` بتوقيع `HMAC-SHA256`) فوق القاموس العربي/الإنجليزي السريع.
+  * استكمال تكافؤ الموبايل (تعديل مطابقة أعمدة الاستيراد، شاشة ملف الشركة، المنشورات، العروض، وإنهاء الإطلاق المبكر).
 * **الهدف:** تمكين المطور من إدارة ملفه العام، مشروعاته، وحداته، تاريخ الأسعار والتوفر، العروض، المنشورات، **التحديث الذكي للأسعار بـAI Excel/CSV**، **مستويات خصوصية المخزون**، و**مشاركة التحديثات على واتساب** على الويب والموبايل.
 * **المهام:**
   * **Backend:**
@@ -513,8 +522,9 @@ flowchart TD
 | Phase 2 — Requirements Engineering (BA, PRD, Permissions, RTM) | ✅ Completed & Approved | 100% |
 | Phase 3 — System Architecture, SQL Server ERD & API/AI Contracts | ✅ Completed & Approved | 100% |
 | Phase 4 — UI/UX Design (Web + Mobile) | ✅ منفَّذ ككود (شاشات المراحل 8–16 معاينة) | 100% |
-| Phase 5 — Foundation | ✅ مكتمل (Docker مؤجل) | 95% |
-| Phase 6 — Identity & Verification | ✅ Backend + Web + Mobile | 100% |
-| Phase 7 — Teams & Permissions | ✅ Backend + Web + Mobile | 100% |
-| Phases 8–18 | ⬜ Not Started | 0% |
-| **الإجمالي الكلي للمشروع (8 / 19 مرحلة)** | **بانتظار اعتماد صاحب المشروع ثم Phase 8** | **42%** |
+| Phase 5 — Foundation & Docker Stack (`SQL Server 2022 + Redis 7 + RustFS S3`) | ✅ Completed & Verified on Docker | 100% |
+| Phase 6 — Identity & Verification (`Auth, MFA, KYC, GOEIC, S3`) | ✅ Backend + Web + Mobile | 100% |
+| Phase 7 — Teams & Permissions (`RBAC + Permission Builder`) | ✅ Backend + Web + Mobile | 100% |
+| Phase 8 — Developer Workspace (`Part 1 + Part 2 Complete`) | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phases 9–18 | ⬜ Not Started (Next: Phase 9 Marketplace) | 0% |
+| **الإجمالي الكلي للمشروع (9 / 19 مرحلة مكتملة بالكامل)** | **جاهز للانتقال إلى Phase 9 (السوق العقاري والمجتمعات)** | **47.4%** |

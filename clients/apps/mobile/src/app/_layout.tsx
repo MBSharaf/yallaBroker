@@ -23,6 +23,15 @@ function Navigation() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="company/[id]" />
         <Stack.Screen name="member/[id]" />
+        <Stack.Screen name="project/[id]" />
+        <Stack.Screen name="unit/[id]" />
+        <Stack.Screen name="import/[projectId]" />
+        <Stack.Screen name="project-form" />
+        <Stack.Screen name="unit-form" />
+        <Stack.Screen name="partners" />
+        <Stack.Screen name="posts" />
+        <Stack.Screen name="offers" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

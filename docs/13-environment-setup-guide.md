@@ -65,7 +65,7 @@ dotnet user-secrets set "ConnectionStrings:SqlServer" "Server=localhost,1433;Dat
 يضم ملف [docker-compose.yml](../infra/docker/docker-compose.yml) ثلاث خدمات جاهزة بـHealth Checks:
 1. **`sqlserver`** (`mcr.microsoft.com/mssql/server:2022-latest` — المنفذ `1433`)
 2. **`redis`** (`redis:7-alpine` — المنفذ `6379`)
-3. **`minio`** (`minio/minio:latest` — API على `9000`، لوحة التحكم على `9001`)
+3. **`s3storage`** (`rustfs/rustfs:latest` — بديل مفتوح المصدر Apache-2.0 متوافق 100% مع S3/MinIO — API على `9000`، لوحة التحكم على `9001`)
 
 ### أوامر التشغيل والإيقاف
 ```powershell

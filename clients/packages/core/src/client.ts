@@ -1,3 +1,5 @@
+import type { UploadFile } from './onboarding';
+
 /** RFC 9457 body returned by the API for every error. */
 interface ProblemDetails {
   errorCode?: string;
@@ -61,7 +63,8 @@ async function send(path: string, init: RequestInit) {
   const { baseUrl, headers } = currentTransport();
   const response = await fetch(`${baseUrl}/api/v1${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...headers() },
+    // A form sets its own content type, with the boundary between its parts.
+    headers: { ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...headers() },
   }).catch(() => {
     throw new ApiError('NETWORK');
   });
@@ -69,8 +72,10 @@ async function send(path: string, init: RequestInit) {
   return response;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init = { method, body: body === undefined ? undefined : JSON.stringify(body) };
+const request = <T>(method: string, path: string, body?: unknown) =>
+  sendWithRenewal<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+async function sendWithRenewal<T>(path: string, init: RequestInit): Promise<T> {
   const response = await send(path, init).catch(async (error: unknown) => {
     if (!(error instanceof ApiError) || error.code !== UNAUTHENTICATED) throw error;
     const { refresh, onSignedOut } = currentTransport();
@@ -88,6 +93,12 @@ export const api = {
   put: <T = void>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: (path: string): Promise<void> => request('DELETE', path),
+  upload: <T>(path: string, file: UploadFile) => {
+    const form = new FormData();
+    if (file.uri) form.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+    else form.append('file', file.body, file.name);
+    return sendWithRenewal<T>(path, { method: 'POST', body: form });
+  },
   /** Sends one request without the automatic session renewal. For renewing the session itself. */
   raw: send,
 };

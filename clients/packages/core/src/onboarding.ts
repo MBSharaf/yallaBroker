@@ -88,6 +88,8 @@ export interface UploadFile {
   name: string;
   type: string;
   size: number;
+  /** Where the file lies on a phone. React Native sends form files by address. */
+  uri?: string;
   /** What fetch() sends: the File itself on the web, a Blob on mobile. */
   body: Blob;
 }

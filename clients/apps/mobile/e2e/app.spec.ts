@@ -69,8 +69,48 @@ test('an administrator approves the company from the phone', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Suspend' })).toBeVisible();
 });
 
+test('the owner runs the inventory from the phone', async ({ page }) => {
+  await signIn(page, owner);
+  await page.getByRole('tab', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: 'New Project' }).click();
+  for (const [label, value] of Object.entries({ 'Project name': 'Bay View', City: 'Alamein', Area: 'North Coast' })) {
+    await page.getByRole('textbox', { name: label, exact: true }).fill(value);
+  }
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Open: Bay View' }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByRole('button', { name: 'Archive' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Upload Price Sheet' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload Price Sheet' }).click();
+  const csv = 'كود الوحدة,النوع,المساحة,السعر,الحالة\nC-1,شاليه,90,"4,500,000",متاح\nC-2,شاليه,110,5200000,محجوز';
+  await (await chooser).setFiles({ name: 'أسعار.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(page.getByText('2 new').filter({ visible: true })).toBeVisible();
+  await shot(page, 'import');
+  await page.getByRole('button', { name: 'Save 2 Units' }).click();
+  await expect(page.getByText('Done. 2 units were updated.').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Manage: C-1' }).click();
+  await page.getByRole('textbox', { name: 'Price (EGP)' }).fill('4700000');
+  await page.getByRole('button', { name: 'Save Price' }).click();
+  await expect(page.getByText('EGP 4.5M › EGP 4.7M').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sold', exact: true }).click();
+  await expect(page.getByText(/^Sold ·/).filter({ visible: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await shot(page, 'unit');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await shot(page, 'project');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /Overview/ }).click();
+  await expect(page.getByText('1 sold').filter({ visible: true })).toBeVisible();
+  await shot(page, 'overview');
+});
+
 test('the owner manages the team, in Arabic too', async ({ page }) => {
   await signIn(page, owner);
+  await page.getByRole('tab', { name: /Team/ }).click();
   await expect(page.getByRole('button', { name: /Salma Adel/ })).toBeVisible();
   await page.getByRole('button', { name: /Invite/ }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Karim Adel');

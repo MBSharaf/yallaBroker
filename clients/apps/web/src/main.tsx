@@ -2,17 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import './index.css';
 import { routes } from './routes';
 import { configureWebApi } from './session/transport';
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Missing #root element');
+const rootEl = document.getElementById('root');
+if (!rootEl) throw new Error('Missing #root element');
+const rootContainer = rootEl;
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
-const router = createBrowserRouter(routes);
+const isGithubDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: isGithubDemo ? 0 : 1 } } });
+const router = isGithubDemo ? createHashRouter(routes) : createBrowserRouter(routes);
 
 // A session that cannot be renewed ends on the sign-in form, with no company data left in memory.
 configureWebApi(() => {
@@ -23,14 +25,29 @@ configureWebApi(() => {
   }
 });
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <LocaleProvider>
-        <ToastProvider>
-          <RouterProvider router={router} />
-        </ToastProvider>
-      </LocaleProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+async function mount() {
+  let DemoBarComponent: (typeof import('./demo/DemoBar'))['DemoBar'] | undefined;
+  if (isGithubDemo) {
+    const [{ installDemoBackend }, { DemoBar }] = await Promise.all([
+      import('./demo/installDemoBackend'),
+      import('./demo/DemoBar'),
+    ]);
+    installDemoBackend();
+    DemoBarComponent = DemoBar;
+  }
+
+  createRoot(rootContainer).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <LocaleProvider>
+          <ToastProvider>
+            {DemoBarComponent && <DemoBarComponent onNavigate={(path) => void router.navigate(path)} />}
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </LocaleProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+
+void mount();

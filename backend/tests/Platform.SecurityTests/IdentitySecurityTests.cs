@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
@@ -29,6 +30,7 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseEnvironment("Development");
         builder.UseSetting("Testing:UseSqlite", "true");
         builder.UseSetting("Hangfire:Enabled", "false");
+        builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", "SecurityTest_Deterministic_JwtKey_AtLeast64CharactersLong_2026!!");
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
         builder.UseSetting("Auth:LocalStorageFolder", Path.Combine(Path.GetTempPath(), "yb-security-tests"));
@@ -45,6 +47,12 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
             });
 
             services.AddDbContext<IdentityDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
+
+            services.AddDbContext<CatalogDbContext>((sp, options) =>
             {
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
@@ -70,6 +78,7 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
 
         var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
         await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
     }
 
     public new async Task DisposeAsync()

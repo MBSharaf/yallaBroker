@@ -30,26 +30,29 @@
 | **`Platform.IntegrationTests`** | [ApiFoundationTests.cs](../backend/tests/Platform.IntegrationTests/ApiFoundationTests.cs) | 3 | `/health/live` و`/health/ready` مع ترويسات الأمان و`X-Correlation-Id`، قراءة `/api/v1/system/info` من قاعدة البيانات (`platformSettingsLoaded = 2`)، ورفض المسار غير المرقّم `/api/system/info` بـ`404`. |
 | **`Platform.SecurityTests`** | [TenantSecurityPipelineTests.cs](../backend/tests/Platform.SecurityTests/TenantSecurityPipelineTests.cs) | 5 | تجاهل كامل لترويسات وQuery Strings المزورة (`X-Tenant-Id`, `X-System-Bypass`)، قبول Claims الموثّقة فقط وتجاهل الهيدر المتعارض، ربط وتصفير باراميترات `sp_set_session_context`، التحقق من عدم استخدام الـSchema المحجوز `sys` في سكربتات RLS، وإثبات **صفر تغييرات معلّقة** بين `PlatformDbContext` و`Migration Snapshot`. |
 
-### ب. اختبارات محرك SQL Server الحقيقي (`[Trait("Category", "RequiresSqlServer")]`) — **5 اختبارات مبنية وجاهزة**
-| المشروع | ملف الاختبار | عدد الاختبارات | الحالة المحلية الحالية | متى تُشغَّل؟ |
+### ب. اختبارات محرك SQL Server 2022 وS3 الحقيقية (`Testcontainers.MsSql` + `Docker RustFS S3`) — **100% Passed على Docker**
+| المشروع | ملف الاختبار | عدد الاختبارات | الحالة المحلية الحالية | ما تم التحقق منه فعلياً |
 | :--- | :--- | :-: | :--- | :--- |
-| **`Platform.IntegrationTests`** | [SqlServerFoundationTests.cs](../backend/tests/Platform.IntegrationTests/SqlServerFoundationTests.cs) | 1 | `Blocked` *(بانتظار تثبيت/تشغيل Docker Desktop على الجهاز المحلي)* | تلقائياً في GitHub Actions CI + فور تشغيل Docker Desktop محلياً. |
-| **`Platform.SecurityTests`** | [SqlServerRlsIsolationTests.cs](../backend/tests/Platform.SecurityTests/SqlServerRlsIsolationTests.cs) | 4 | `Blocked` *(بانتظار تثبيت/تشغيل Docker Desktop على الجهاز المحلي)* | تثبت عزل SQL Server RLS حتى مع `.IgnoreQueryFilters()`، رفض Cross-Tenant Insert عبر `BLOCK PREDICATE`، اختبار `MaxPoolSize=2` لـ30 استعلاماً متتابعاً دون تسريب، وحظر `UPDATE/DELETE` الخام على `aud.AuditLogs` برمز `50403`. |
+| **`Platform.IntegrationTests`** | [SqlServerFoundationTests.cs](../backend/tests/Platform.IntegrationTests/SqlServerFoundationTests.cs) | 1 | **✅ Passed (Docker SQL Server 2022)** | تطبيق Migrations و`ROWVERSION` على SQL Server 2022 حقيقي. |
+| **`Platform.IntegrationTests`** | [S3StorageIntegrationTests.cs](../backend/tests/Platform.IntegrationTests/S3StorageIntegrationTests.cs) | 1 | **✅ Passed (Docker RustFS S3)** | إنشاء Bucket + SigV4 Presigned PUT/GET + فحص `Magic Bytes` + الحذف على خادم S3 حقيقي (`localhost:9000`). |
+| **`Platform.SecurityTests`** | [SqlServerRlsIsolationTests.cs](../backend/tests/Platform.SecurityTests/SqlServerRlsIsolationTests.cs) | 6 | **✅ Passed (Docker SQL Server 2022)** | عزل SQL Server RLS على `core/aud/idn/tms` حتى مع `.IgnoreQueryFilters()`، رفض Cross-Tenant عبر `BLOCK PREDICATE`، اختبار `MaxPoolSize=2`، وحظر تعديل/حذف `AuditLogs` برمز `50403`. |
+| **`Platform.SecurityTests`** | [CatalogVisibilityRlsTests.cs](../backend/tests/Platform.SecurityTests/CatalogVisibilityRlsTests.cs) | 4 | **✅ Passed (Docker SQL Server 2022)** | عزل `Dual VIP` الكامل + `InventoryVisibilityGrants` + إخفاء الوحدات الموقوفة (`Suspended`) والكيانات المحذوفة منطقياً + عزل `Posts`/`UnitOffers`/`CatalogAssets` وحظر الكتابة. |
 
 ---
 
-### ج. آخر تشغيل فعلي (`2026-12-20`)
+### ج. آخر تشغيل فعلي شامل (`2026-12-21` — Docker SQL Server 2022 + Docker RustFS S3 + SQLite WAL CI)
 | المجموعة | النتيجة | البيئة |
 | :--- | :---: | :--- |
-| Backend Unit / Security / Integration | 24 / 20 / 32 Passed | SQL Server LocalDB حقيقي عبر `TEST_SQLSERVER` |
-| `packages/core` / `packages/ui` / `apps/web` (Vitest) | 21 / 8 / 2 Passed | Node |
-| الويب (Playwright + axe) | 70 Passed | Chrome، منها 8 على الـAPI الحقيقي |
-| الموبايل (Jest + RNTL) | 7 Passed | Node |
-| الموبايل (رحلات كاملة) | 3 Passed | متصفح بمقاس موبايل (`react-native-web`) على الـAPI الحقيقي |
-| نسخة Android JavaScript | Built | `expo export` |
-| الموبايل على جهاز أو محاكي (Maestro) | **Blocked** | لا يوجد جهاز أو محاكي |
-| نسخة iOS | **Blocked** | تتطلب macOS أو EAS |
-| Testcontainers + MinIO | **Blocked** | Docker لم يُثبَّت بعد. تخزين S3 مختبر بـUnit Tests فقط |
+| **Backend `Platform.UnitTests`** | **24 / 24 Passed** | .NET 10 LTS |
+| **Backend `Platform.IntegrationTests`** | **52 / 52 Passed** | SQLite WAL (CI) + Docker SQL Server 2022 + Docker RustFS S3 |
+| **Backend `Platform.SecurityTests`** | **25 / 25 Passed** | Pipeline + Zero-Drift Migrations + 10 اختبارات Docker SQL Server 2022 RLS |
+| **إجمالي Backend** | **101 / 101 Passed (100%)** | صفر تحذيرات (`WarningsAsErrors`) + صفر ثغرات NuGet Audit |
+| **`packages/core` / `packages/ui` / `apps/web` (Vitest)** | **21 / 8 / 2 Passed** | Node + TypeScript Strict + ESLint (0 errors) |
+| **الموبايل (`@yallabroker/mobile` Jest + RNTL)** | **7 / 7 Passed** | Node |
+| **بناء الويب الإنتاجي + نسخة العرض GitHub Pages** | **Built** | Vite 8 (`npm run build` خالٍ 100% من بيانات الديمو + `VITE_GITHUB_DEMO=true` للعرض) |
+| **الويب (Playwright + axe) — آخر تشغيل حي** | **70 Passed** | Chrome (منها 8 على API حقيقي) |
+| **الموبايل (رحلات كاملة) — آخر تشغيل حي** | **4 Passed** | `react-native-web` على API حقيقي |
+| **الموبايل على جهاز فعلي / محاكي (Maestro) ونسخة iOS** | **Blocked** | يتطلب جهاز/محاكي محلي وmacOS/EAS لـiOS |
 
 ---
 

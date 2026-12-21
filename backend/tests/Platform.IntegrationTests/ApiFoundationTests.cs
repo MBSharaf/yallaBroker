@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
@@ -28,10 +29,12 @@ namespace Platform.IntegrationTests;
 /// </summary>
 public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly SqliteConnection _sqliteConnection = new("DataSource=:memory:");
+    private readonly string _sqlitePath = Path.Combine(Path.GetTempPath(), $"yb-test-{Guid.NewGuid():N}.db");
     private readonly SqlServerTestDatabase? _sqlServer =
         string.IsNullOrWhiteSpace(SqlServerTestDatabase.ConfiguredServer) ? null : new SqlServerTestDatabase();
     private readonly string _storageFolder = Path.Combine(Path.GetTempPath(), $"yb-test-{Guid.NewGuid():N}");
+
+    private string SqliteConnectionString => $"Data Source={_sqlitePath};Default Timeout=10;Pooling=True;";
 
     public const string TestSigningKey = "TestOnly_Deterministic_JwtSigningKey_AtLeast64CharactersLong_2026!!";
 
@@ -44,6 +47,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         builder.UseEnvironment("Development");
         builder.UseSetting("Testing:UseSqlite", _sqlServer is null ? "true" : "false");
         builder.UseSetting("Outbox:Enabled", "false");
+        builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", TestSigningKey);
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
@@ -66,6 +70,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             AddSqlite<PlatformDbContext>(services);
             AddSqlite<IdentityDbContext>(services);
             AddSqlite<TeamsDbContext>(services);
+            AddSqlite<CatalogDbContext>(services);
         });
     }
 
@@ -73,7 +78,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         where TContext : DbContext
         => services.AddDbContext<TContext>((sp, options) =>
         {
-            options.UseSqlite(_sqliteConnection);
+            options.UseSqlite(SqliteConnectionString);
             options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
         });
 
@@ -86,13 +91,22 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             return;
         }
 
-        await _sqliteConnection.OpenAsync();
+        // Enable WAL mode so concurrent API requests in tests (e.g. parallel unit reservation) use separate connections safely.
+        await using (var setupConn = new SqliteConnection(SqliteConnectionString))
+        {
+            await setupConn.OpenAsync();
+            await using var walCmd = setupConn.CreateCommand();
+            walCmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;";
+            await walCmd.ExecuteNonQueryAsync();
+        }
+
         using var scope = Services.CreateScope();
 
         await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.EnsureCreatedAsync();
         var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<TeamsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);
@@ -147,7 +161,15 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        await _sqliteConnection.DisposeAsync();
+        SqliteConnection.ClearAllPools();
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        {
+            var file = _sqlitePath + suffix;
+            if (File.Exists(file))
+            {
+                try { File.Delete(file); } catch { /* Best-effort temp cleanup */ }
+            }
+        }
         if (_sqlServer is not null)
         {
             await _sqlServer.DisposeAsync();

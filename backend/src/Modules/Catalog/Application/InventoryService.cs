@@ -1,0 +1,437 @@
+using System.Linq.Expressions;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Catalog.Domain;
+using Platform.Modules.Catalog.Persistence;
+using Platform.Shared.Abstractions;
+using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
+using Platform.Shared.Entities;
+using Platform.Shared.Primitives;
+using P = Platform.Shared.Security.PlatformPermissions;
+
+namespace Platform.Modules.Catalog.Application;
+
+/// <summary>Projects and units of the signed-in developer. Every query is limited to its tenant by the context.</summary>
+public sealed class InventoryService(
+    CatalogDbContext db,
+    ITenantContext tenant,
+    IDateTimeProvider clock,
+    IPermissionEvaluator permissions)
+{
+    private const int MaxPageSize = 100;
+    private const int RecentChangeCount = 8;
+
+    public async Task<OverviewDto> OverviewAsync(CancellationToken ct)
+    {
+        var projects = await db.Projects.GroupBy(p => p.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+        var units = await db.Units.GroupBy(u => u.Status).Select(g => new { g.Key, Count = g.Count(), Value = g.Sum(u => u.Price) }).ToListAsync(ct);
+        var earlyAccess = await db.Units.CountAsync(u => u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct)
+            + await db.Projects.CountAsync(p => p.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct);
+
+        var prices = await (from h in db.UnitPriceHistory
+                            join u in db.Units on h.UnitId equals u.Id
+                            orderby h.ChangedAtUtc descending
+                            select new RecentChange(u.Code, u.Project!.Name, h.ChangedAtUtc, h.OldPrice, h.NewPrice, null, null))
+            .Take(RecentChangeCount).ToListAsync(ct);
+        var statuses = await (from h in db.UnitStatusHistory
+                              join u in db.Units on h.UnitId equals u.Id
+                              orderby h.ChangedAtUtc descending
+                              select new RecentChange(u.Code, u.Project!.Name, h.ChangedAtUtc, null, null, h.OldStatus, h.NewStatus))
+            .Take(RecentChangeCount).ToListAsync(ct);
+
+        int Count(UnitStatus status) => units.FirstOrDefault(u => u.Key == status)?.Count ?? 0;
+        return new OverviewDto(
+            projects.Sum(p => p.Count),
+            projects.FirstOrDefault(p => p.Key == ProjectStatus.Published)?.Count ?? 0,
+            new UnitCounts(Count(UnitStatus.Available), Count(UnitStatus.Reserved), Count(UnitStatus.Sold), Count(UnitStatus.Suspended)),
+            units.FirstOrDefault(u => u.Key == UnitStatus.Available)?.Value ?? 0,
+            earlyAccess,
+            await db.VipPartners.CountAsync(ct),
+            prices.Concat(statuses).OrderByDescending(c => c.ChangedAtUtc).Take(RecentChangeCount).ToList());
+    }
+
+    public async Task<IReadOnlyList<ProjectDto>> ProjectsAsync(CancellationToken ct)
+        => await ProjectDtos(db.Projects.OrderByDescending(p => p.CreatedAtUtc)).ToListAsync(ct);
+
+    public async Task<Result<ProjectDto>> ProjectAsync(Guid id, CancellationToken ct)
+        => await ProjectDtos(db.Projects.Where(p => p.Id == id)).FirstOrDefaultAsync(ct) is { } dto ? dto : CatalogErrors.ProjectNotFound;
+
+    private IQueryable<ProjectDto> ProjectDtos(IQueryable<Project> query)
+        => query.AsNoTracking().Select(p => new ProjectDto(
+            p.Id, p.Name, p.Type, p.City, p.District, p.Description, p.Facilities, p.DeliveryDate, p.DownPaymentPercent,
+            p.InstallmentYears, p.Status, p.VisibilityMode, p.EarlyAccessEndsAtUtc,
+            db.Units.Count(u => u.ProjectId == p.Id),
+            db.Units.Count(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available),
+            db.Units.Where(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available).Min(u => (decimal?)u.Price),
+            p.RowVersion));
+
+    public async Task<Result<ProjectDto>> CreateProjectAsync(SaveProjectRequest request, CancellationToken ct)
+    {
+        var project = Project.Create(tenant.TenantId!.Value, request.ToDetails());
+        db.Projects.Add(project);
+        Audit("PROJECT_CREATED", project, null, request.ToDetails());
+        return await SaveProjectAsync(project, ct);
+    }
+
+    public async Task<Result<ProjectDto>> UpdateProjectAsync(Guid id, SaveProjectRequest request, CancellationToken ct)
+    {
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null)
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        if (request.RowVersion is not null)
+        {
+            ExpectVersion(project, request.RowVersion);
+        }
+
+        project.Update(request.ToDetails());
+        Audit("PROJECT_UPDATED", project, null, request.ToDetails());
+        return await SaveProjectAsync(project, ct);
+    }
+
+    public async Task<Result<ProjectDto>> SetProjectStatusAsync(Guid id, ProjectStatus status, CancellationToken ct)
+    {
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null)
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        if (project.Status != status)
+        {
+            Audit("PROJECT_STATUS_CHANGED", project, new { project.Status }, new { Status = status });
+            project.SetStatus(status);
+            if (status == ProjectStatus.Published)
+            {
+                Announce(project.Id, "published", 0);
+            }
+        }
+
+        return await SaveProjectAsync(project, ct);
+    }
+
+    public async Task<Result> DeleteProjectAsync(Guid id, CancellationToken ct)
+    {
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null)
+        {
+            return Result.Failure(CatalogErrors.ProjectNotFound);
+        }
+
+        var units = await db.Units.Where(u => u.ProjectId == id).ToListAsync(ct);
+        if (units.Any(u => u.Status is UnitStatus.Reserved or UnitStatus.Sold))
+        {
+            return Result.Failure(CatalogErrors.ProjectHasDeals);
+        }
+
+        db.Units.RemoveRange(units);
+        db.Projects.Remove(project);
+        Audit("PROJECT_DELETED", project, new { project.Name, Units = units.Count }, null);
+        return await SaveAsync(CatalogErrors.ProjectChanged, CatalogErrors.ProjectChanged, ct);
+    }
+
+    private async Task<Result<ProjectDto>> SaveProjectAsync(Project project, CancellationToken ct)
+    {
+        var saved = await SaveAsync(CatalogErrors.ProjectNameTaken, CatalogErrors.ProjectChanged, ct);
+        return saved.IsSuccess ? await ProjectAsync(project.Id, ct) : saved.Error;
+    }
+
+    public async Task<PagedResult<UnitDto>> UnitsAsync(UnitFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(filter.Page, 1);
+        var size = Math.Clamp(filter.PageSize, 1, MaxPageSize);
+        var query = db.Units.AsNoTracking();
+        if (filter.ProjectId is { } projectId)
+        {
+            query = query.Where(u => u.ProjectId == projectId);
+        }
+
+        if (filter.Status is { } status)
+        {
+            query = query.Where(u => u.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var search = filter.Search.Trim();
+            query = query.Where(u => u.Code.Contains(search));
+        }
+
+        var items = await query.OrderBy(u => u.Project!.Name).ThenBy(u => u.Code)
+            .Skip((page - 1) * size).Take(size).Select(ToUnitDto).ToListAsync(ct);
+        return new PagedResult<UnitDto>(items, page, size, await query.CountAsync(ct));
+    }
+
+    public async Task<Result<UnitDto>> UnitAsync(Guid id, CancellationToken ct)
+        => await db.Units.AsNoTracking().Where(u => u.Id == id).Select(ToUnitDto).FirstOrDefaultAsync(ct) is { } dto ? dto : CatalogErrors.UnitNotFound;
+
+    private static readonly Expression<Func<Unit, UnitDto>> ToUnitDto = u => new UnitDto(
+        u.Id, u.ProjectId, u.Project!.Name, u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
+        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion);
+
+    public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
+    {
+        if (!await db.Projects.AnyAsync(p => p.Id == request.ProjectId, ct))
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        var unit = Unit.Create(tenant.TenantId!.Value, request.ProjectId, request.ToDetails(), request.Price);
+        db.Units.Add(unit);
+        Audit("UNIT_CREATED", unit, null, request);
+        return await SaveUnitAsync(unit, ct);
+    }
+
+    public Task<Result<UnitDto>> UpdateUnitAsync(Guid id, UpdateUnitRequest request, CancellationToken ct)
+        => ChangeUnitAsync(id, request.RowVersion, unit =>
+        {
+            Audit("UNIT_UPDATED", unit, unit.ToDetails(), request.ToDetails());
+            unit.Update(request.ToDetails());
+        }, ct);
+
+    public Task<Result<UnitDto>> SetPriceAsync(Guid id, SetPriceRequest request, CancellationToken ct)
+        => ChangeUnitAsync(id, request.RowVersion, unit =>
+        {
+            if (unit.SetPrice(request.Price, ChangeSource.Manual, tenant.UserId, clock.UtcNow) is { } change)
+            {
+                db.UnitPriceHistory.Add(change);
+                Audit("UNIT_PRICE_CHANGED", unit, new { Price = change.OldPrice }, new { Price = change.NewPrice });
+                Announce(unit.ProjectId, "prices", 1);
+            }
+        }, ct);
+
+    public Task<Result<UnitDto>> SetUnitStatusAsync(Guid id, SetUnitStatusRequest request, CancellationToken ct)
+        => ChangeUnitAsync(id, request.RowVersion, unit =>
+        {
+            if (unit.SetStatus(request.Status, ChangeSource.Manual, tenant.UserId, clock.UtcNow) is { } change)
+            {
+                db.UnitStatusHistory.Add(change);
+                Audit("UNIT_STATUS_CHANGED", unit, new { Status = change.OldStatus }, new { Status = change.NewStatus });
+            }
+        }, ct);
+
+    private async Task<Result<UnitDto>> ChangeUnitAsync(Guid id, byte[] rowVersion, Action<Unit> change, CancellationToken ct)
+    {
+        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (unit is null)
+        {
+            return CatalogErrors.UnitNotFound;
+        }
+
+        // Also when nothing would change: the caller decided on old data, for example a unit just reserved by a colleague.
+        if (!unit.RowVersion.AsSpan().SequenceEqual(rowVersion))
+        {
+            return CatalogErrors.UnitChanged;
+        }
+
+        change(unit);
+        return await SaveUnitAsync(unit, ct);
+    }
+
+    public async Task<Result> DeleteUnitAsync(Guid id, CancellationToken ct)
+    {
+        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (unit is null)
+        {
+            return Result.Failure(CatalogErrors.UnitNotFound);
+        }
+
+        if (unit.Status is UnitStatus.Reserved or UnitStatus.Sold)
+        {
+            return Result.Failure(CatalogErrors.UnitHasDeal);
+        }
+
+        db.Units.Remove(unit);
+        Audit("UNIT_DELETED", unit, unit.ToDetails(), null);
+        return await SaveAsync(CatalogErrors.UnitChanged, CatalogErrors.UnitChanged, ct);
+    }
+
+    private async Task<Result<UnitDto>> SaveUnitAsync(Unit unit, CancellationToken ct)
+    {
+        var saved = await SaveAsync(CatalogErrors.UnitCodeTaken, CatalogErrors.UnitChanged, ct);
+        return saved.IsSuccess ? await UnitAsync(unit.Id, ct) : saved.Error;
+    }
+
+    public async Task<Result<UnitHistoryDto>> UnitHistoryAsync(Guid id, CancellationToken ct)
+    {
+        if (!await db.Units.AnyAsync(u => u.Id == id, ct))
+        {
+            return CatalogErrors.UnitNotFound;
+        }
+
+        return new UnitHistoryDto(
+            await db.UnitPriceHistory.Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc)
+                .Select(h => new PriceChangeDto(h.OldPrice, h.NewPrice, h.Source, h.ChangedAtUtc)).ToListAsync(ct),
+            await db.UnitStatusHistory.Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc)
+                .Select(h => new StatusChangeDto(h.OldStatus, h.NewStatus, h.Source, h.ChangedAtUtc)).ToListAsync(ct));
+    }
+
+    public async Task<Result<ProjectDto>> SetProjectVisibilityAsync(Guid id, SetVisibilityRequest request, CancellationToken ct)
+    {
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null)
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        var changed = await ChangeVisibilityAsync(project, request, ct);
+        return changed.IsSuccess ? await SaveProjectAsync(project, ct) : changed.Error;
+    }
+
+    public async Task<Result<UnitDto>> SetUnitVisibilityAsync(Guid id, SetVisibilityRequest request, CancellationToken ct)
+    {
+        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (unit is null)
+        {
+            return CatalogErrors.UnitNotFound;
+        }
+
+        var changed = await ChangeVisibilityAsync(unit, request, ct);
+        return changed.IsSuccess ? await SaveUnitAsync(unit, ct) : changed.Error;
+    }
+
+    /// <summary>Atomic manual bulk update across up to 200 units with fine-grained permission enforcement and full history.</summary>
+    public async Task<Result<BulkUpdateUnitsResult>> BulkUpdateUnitsAsync(BulkUpdateUnitsRequest request, CancellationToken ct)
+    {
+        var hasPrice = request.PricePercentDelta.HasValue || request.PriceFixedDelta.HasValue;
+        var hasStatus = request.Status.HasValue;
+        var hasVisibility = request.VisibilityMode.HasValue;
+        if ((!hasPrice && !hasStatus && !hasVisibility)
+            || (request.PricePercentDelta.HasValue && request.PriceFixedDelta.HasValue))
+        {
+            return CatalogErrors.InvalidBulkUpdate;
+        }
+
+        if (hasPrice && !await HasAsync(P.Units.PriceEdit, ct))
+        {
+            return CatalogErrors.Forbidden;
+        }
+
+        if (hasStatus && !await HasAsync(P.Units.StatusEdit, ct))
+        {
+            return CatalogErrors.Forbidden;
+        }
+
+        var distinctIds = request.UnitIds.Distinct().ToList();
+        var units = await db.Units.Where(u => distinctIds.Contains(u.Id)).ToListAsync(ct);
+        if (units.Count != distinctIds.Count)
+        {
+            return CatalogErrors.UnitNotFound;
+        }
+
+        if (hasStatus && !request.AllowReopenSold && units.Any(u => u.Status == UnitStatus.Sold && request.Status!.Value != UnitStatus.Sold))
+        {
+            return CatalogErrors.SoldUnitBlocked;
+        }
+
+        var now = clock.UtcNow;
+        foreach (var unit in units)
+        {
+            if (hasPrice)
+            {
+                var nextPrice = request.PricePercentDelta is { } pct
+                    ? Math.Round(unit.Price * (1 + pct / 100m), 2)
+                    : Math.Round(unit.Price + request.PriceFixedDelta!.Value, 2);
+                if (nextPrice <= 0 || nextPrice > UnitDetailsValidator.MaxPrice)
+                {
+                    return Error.Validation("BULK_PRICE_OUT_OF_RANGE", $"Calculated price for unit {unit.Code} is outside the allowed range.");
+                }
+
+                if (unit.SetPrice(nextPrice, ChangeSource.Manual, tenant.UserId, now) is { } priceChange)
+                {
+                    db.UnitPriceHistory.Add(priceChange);
+                    Audit("UNIT_PRICE_CHANGED", unit, new { Price = priceChange.OldPrice }, new { Price = priceChange.NewPrice });
+                }
+            }
+
+            if (hasStatus && unit.SetStatus(request.Status!.Value, ChangeSource.Manual, tenant.UserId, now) is { } statusChange)
+            {
+                db.UnitStatusHistory.Add(statusChange);
+                Audit("UNIT_STATUS_CHANGED", unit, new { Status = statusChange.OldStatus }, new { Status = statusChange.NewStatus });
+            }
+
+            if (hasVisibility)
+            {
+                var vis = await ChangeVisibilityAsync(unit, new SetVisibilityRequest(request.VisibilityMode!.Value, request.DurationHours), ct);
+                if (vis.IsFailure)
+                {
+                    return vis.Error;
+                }
+            }
+        }
+
+        foreach (var projectGroup in units.GroupBy(u => u.ProjectId))
+        {
+            Announce(projectGroup.Key, hasPrice ? "prices" : "units", projectGroup.Count());
+        }
+
+        var saved = await SaveAsync(CatalogErrors.UnitCodeTaken, CatalogErrors.UnitChanged, ct);
+        return saved.IsSuccess ? new BulkUpdateUnitsResult(units.Count, units.Select(u => u.Id).ToList()) : saved.Error;
+    }
+
+    private async Task<Result> ChangeVisibilityAsync(IVisibleItem item, SetVisibilityRequest request, CancellationToken ct)
+    {
+        var earlyAccess = request.Mode == VisibilityMode.PlatformVipEarlyAccess;
+        if (!Enum.IsDefined(request.Mode) || (earlyAccess && request.DurationHours is not (24 or 48)))
+        {
+            return Result.Failure(CatalogErrors.InvalidDuration);
+        }
+
+        // Ending an early access is part of the same right as starting one.
+        var needsToggle = earlyAccess || (item.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && request.Mode == VisibilityMode.Public);
+        var allowed = (needsToggle && await HasAsync(P.Visibility.EarlyAccessToggle, ct))
+            || (!earlyAccess && await HasAsync(P.Visibility.ManageMode, ct));
+        if (!allowed)
+        {
+            return Result.Failure(CatalogErrors.Forbidden);
+        }
+
+        var before = new { item.VisibilityMode, item.EarlyAccessEndsAtUtc };
+        item.SetVisibility(request.Mode, earlyAccess ? clock.UtcNow.AddHours(request.DurationHours!.Value) : null);
+        Audit("VISIBILITY_CHANGED", item, before, new { item.VisibilityMode, item.EarlyAccessEndsAtUtc });
+        return Result.Success();
+    }
+
+    private Task<bool> HasAsync(string permission, CancellationToken ct)
+        => permissions.HasPermissionAsync(tenant.UserId!.Value, tenant.TenantId, tenant.ActorType, tenant.CompanyType, permission, ct);
+
+    private void ExpectVersion(IHasRowVersion entity, byte[] rowVersion)
+        => db.Entry(entity).Property(nameof(IHasRowVersion.RowVersion)).OriginalValue = rowVersion;
+
+    private void Audit(string action, IVisibleItem entity, object? before, object? after)
+        => db.AddAuditEntry(clock, new AuditEntry(action, entity.GetType().Name, entity.Id.ToString(),
+            before is null ? null : JsonSerializer.Serialize(before), after is null ? null : JsonSerializer.Serialize(after)));
+
+    private void Announce(Guid projectId, string change, int units)
+        => db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units));
+
+    private async Task<Result> SaveAsync(Error duplicate, Error stale, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(stale);
+        }
+        catch (DbUpdateException ex) when (ex.IsDuplicateKey())
+        {
+            return Result.Failure(duplicate);
+        }
+    }
+}
+
+internal static class DbErrors
+{
+    private const int SqlServerDuplicateIndex = 2601;
+    private const int SqlServerDuplicateKey = 2627;
+
+    public static bool IsDuplicateKey(this DbUpdateException exception)
+        => exception.InnerException is Microsoft.Data.SqlClient.SqlException { Number: SqlServerDuplicateIndex or SqlServerDuplicateKey }
+            || exception.InnerException?.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal) == true;
+}
