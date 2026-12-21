@@ -219,6 +219,58 @@ const signedInRoutes: RouteObject[] = [
         permission: 'roles.view',
         load: async () => (await import('./team/RolesPage')).RolesPage,
       }),
+      pageRoute({
+        path: 'chat',
+        page: 'chatInbox',
+        load: async () => (await import('./chat/ChatInboxPage')).ChatInboxPage,
+      }),
+      pageRoute({
+        path: 'chat/dashboard',
+        page: 'chatDashboard',
+        permission: 'chat.view',
+        load: async () => (await import('./chat/DeveloperChatDashboardPage')).DeveloperChatDashboardPage,
+      }),
+      pageRoute({
+        path: 'chat/agent-settings',
+        page: 'chatAgentSettings',
+        permission: 'chat.agent_settings.manage',
+        load: async () => (await import('./chat/AiAgentSettingsPage')).AiAgentSettingsPage,
+      }),
+      pageRoute({
+        path: 'chat/:conversationId',
+        page: 'chatInbox',
+        load: async () => (await import('./chat/ChatInboxPage')).ChatInboxPage,
+      }),
+      pageRoute({
+        path: 'crm/leads',
+        page: 'crmLeads',
+        permission: 'leads.view',
+        load: async () => (await import('./crm/CrmLeadsPage')).CrmLeadsPage,
+      }),
+      pageRoute({
+        path: 'crm/leads/:leadId',
+        page: 'crmLeads',
+        permission: 'leads.view',
+        load: async () => (await import('./crm/CrmLeadsPage')).CrmLeadsPage,
+      }),
+      pageRoute({
+        path: 'crm/deals',
+        page: 'crmDeals',
+        permission: 'deals.view',
+        load: async () => (await import('./crm/CrmDealsPage')).CrmDealsPage,
+      }),
+      pageRoute({
+        path: 'crm/deals/:dealId',
+        page: 'crmDeals',
+        permission: 'deals.view',
+        load: async () => (await import('./crm/CrmDealsPage')).CrmDealsPage,
+      }),
+      pageRoute({
+        path: 'pipeline',
+        page: 'pipeline',
+        permission: 'pipeline.leads.view',
+        load: async () => (await import('./crm/PipelinePage')).PipelinePage,
+      }),
     ],
   },
 ];

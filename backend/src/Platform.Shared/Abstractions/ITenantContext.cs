@@ -103,8 +103,40 @@ public sealed class TenantContext : ITenantContext
         return new BypassRestoreScope(this, previous);
     }
 
+    /// <summary>
+    /// Temporarily evaluates read queries strictly as a verified Brokerage tenant WITHOUT SystemBypass
+    /// so both LINQ and SQL Server RLS (Dual VIP / SummaryOnly) execute identically to the broker user.
+    /// Used by the Authorized AI Live Inventory Gateway after verifying AgentKeyId + Conversation ownership.
+    /// </summary>
+    public IDisposable BeginVerifiedBrokerageEvaluationScope(Guid brokerageTenantId, bool isPlatformVip, Guid brokerUserId)
+    {
+        var snapshot = (TenantId, CompanyType, IsPlatformVip, UserId, ActorType, IsSystemBypass);
+        TenantId = brokerageTenantId;
+        CompanyType = CompanyType.Brokerage;
+        IsPlatformVip = isPlatformVip;
+        UserId = brokerUserId;
+        ActorType = ActorType.AiAgent;
+        IsSystemBypass = false;
+        return new ContextRestoreScope(this, snapshot);
+    }
+
     private sealed class BypassRestoreScope(TenantContext context, bool previous) : IDisposable
     {
         public void Dispose() => context.IsSystemBypass = previous;
+    }
+
+    private sealed class ContextRestoreScope(
+        TenantContext context,
+        (Guid? TenantId, CompanyType CompanyType, bool IsPlatformVip, Guid? UserId, ActorType ActorType, bool IsSystemBypass) prev) : IDisposable
+    {
+        public void Dispose()
+        {
+            context.TenantId = prev.TenantId;
+            context.CompanyType = prev.CompanyType;
+            context.IsPlatformVip = prev.IsPlatformVip;
+            context.UserId = prev.UserId;
+            context.ActorType = prev.ActorType;
+            context.IsSystemBypass = prev.IsSystemBypass;
+        }
     }
 }

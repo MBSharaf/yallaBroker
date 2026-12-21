@@ -4,6 +4,9 @@ using Platform.Infrastructure.Persistence;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Persistence;
+using Platform.Modules.Chat.Application;
+using Platform.Modules.Chat.Persistence;
+using Platform.Modules.Crm.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Marketplace.Application;
@@ -39,6 +42,8 @@ internal static class DatabaseStartup
             await services.GetRequiredService<MarketplaceDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<NotificationsDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<BrokerageDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<ChatDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<CrmDbContext>().Database.MigrateAsync();
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)
@@ -63,6 +68,10 @@ internal static class DatabaseStartup
             recurring.AddOrUpdate<ISponsoredSlotService>(
                 "marketplace-expire-sponsored-campaigns",
                 svc => svc.ExpireDueCampaignsAsync(CancellationToken.None),
+                Cron.Minutely);
+            recurring.AddOrUpdate<IOutboundWebhookDispatcher>(
+                "chat-process-webhook-retries",
+                svc => svc.ProcessDueRetriesAsync(CancellationToken.None),
                 Cron.Minutely);
         }
 

@@ -38,7 +38,9 @@ public sealed class InventoryService(
     CatalogDbContext db,
     ITenantContext tenant,
     IDateTimeProvider clock,
-    IPermissionEvaluator permissions) : IInventoryService
+    IPermissionEvaluator permissions,
+    IChatMetricsReader chatMetrics,
+    ICrmMetricsReader crmMetrics) : IInventoryService
 {
     private const int MaxPageSize = 100;
     private const int MaxProjectsList = 200;
@@ -63,6 +65,13 @@ public sealed class InventoryService(
                               select new RecentChange(u.Code, u.Project!.Name, h.ChangedAtUtc, null, null, h.OldStatus, h.NewStatus))
             .Take(RecentChangeCount).ToListAsync(ct);
 
+        var chatKpis = tenant.TenantId.HasValue
+            ? await chatMetrics.GetDeveloperChatKpisAsync(tenant.TenantId.Value, ct)
+            : new DeveloperChatKpiSummary(0, 0, 0, 0, 0, 0, 0);
+        var crmKpis = tenant.TenantId.HasValue
+            ? await crmMetrics.GetDeveloperCrmKpisAsync(tenant.TenantId.Value, ct)
+            : new DeveloperCrmKpiSummary(0, 0, 0, 0, 0);
+
         int Count(UnitStatus status) => units.FirstOrDefault(u => u.Key == status)?.Count ?? 0;
         return new OverviewDto(
             projects.Sum(p => p.Count),
@@ -71,7 +80,16 @@ public sealed class InventoryService(
             units.FirstOrDefault(u => u.Key == UnitStatus.Available)?.Value ?? 0,
             earlyAccess,
             await db.VipPartners.AsNoTracking().CountAsync(ct),
-            prices.Concat(statuses).OrderByDescending(c => c.ChangedAtUtc).Take(RecentChangeCount).ToList());
+            prices.Concat(statuses).OrderByDescending(c => c.ChangedAtUtc).Take(RecentChangeCount).ToList(),
+            chatKpis.AiActiveCount,
+            chatKpis.WaitingForHumanCount,
+            chatKpis.HumanActiveCount,
+            chatKpis.NewLast24Hours,
+            crmKpis.TotalLeads,
+            crmKpis.PendingLeads,
+            crmKpis.ActiveLeads,
+            crmKpis.TotalDeals,
+            crmKpis.CompletedDeals);
     }
 
     public async Task<IReadOnlyList<ProjectDto>> ProjectsAsync(CancellationToken ct)

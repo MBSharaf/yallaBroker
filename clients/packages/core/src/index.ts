@@ -3,6 +3,8 @@ export * from './applicationSchema';
 export * from './auth';
 export * from './brokerage';
 export * from './catalog';
+export * from './chat';
+export * from './crm';
 export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './client';
 export * from './documents';
 export { errorMessage, type Locale } from './errors';

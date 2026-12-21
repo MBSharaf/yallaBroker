@@ -8,7 +8,23 @@ public sealed record UpdateProfileRequest(string? About, string? Website, string
 
 public sealed record UnitCounts(int Available, int Reserved, int Sold, int Suspended);
 public sealed record RecentChange(string UnitCode, string ProjectName, DateTime ChangedAtUtc, decimal? OldPrice, decimal? NewPrice, UnitStatus? OldStatus, UnitStatus? NewStatus);
-public sealed record OverviewDto(int Projects, int PublishedProjects, UnitCounts Units, decimal AvailableValue, int EarlyAccessItems, int VipPartners, IReadOnlyList<RecentChange> RecentChanges);
+public sealed record OverviewDto(
+    int Projects,
+    int PublishedProjects,
+    UnitCounts Units,
+    decimal AvailableValue,
+    int EarlyAccessItems,
+    int VipPartners,
+    IReadOnlyList<RecentChange> RecentChanges,
+    int ActiveAiConversations = 0,
+    int WaitingForHumanConversations = 0,
+    int HumanActiveConversations = 0,
+    int NewConversations24h = 0,
+    int TotalLeads = 0,
+    int PendingLeads = 0,
+    int ActiveLeads = 0,
+    int TotalDeals = 0,
+    int CompletedDeals = 0);
 
 public sealed record ProjectDto(
     Guid Id, string Name, ProjectType Type, string City, string District, string? Description, string? Facilities,

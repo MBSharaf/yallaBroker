@@ -3,11 +3,13 @@ import { CompanyType, homeAreaOf, notificationsApi } from '@yallabroker/core';
 import { Redirect, Tabs } from 'expo-router';
 import Bell from 'lucide-react-native/icons/bell';
 import Bookmark from 'lucide-react-native/icons/bookmark';
+import Briefcase from 'lucide-react-native/icons/briefcase';
 import Compass from 'lucide-react-native/icons/compass';
 import FileCheck from 'lucide-react-native/icons/file-check';
 import FolderKanban from 'lucide-react-native/icons/folder-kanban';
 import House from 'lucide-react-native/icons/house';
 import ListChecks from 'lucide-react-native/icons/list-checks';
+import MessageSquare from 'lucide-react-native/icons/message-square';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Users from 'lucide-react-native/icons/users';
 import { useTr } from '../../session/locale';
@@ -40,6 +42,22 @@ export default function TabsLayout() {
       <Tabs.Screen name="broker-home" options={{ href: brokerage, title: tr('Home', 'الرئيسية'), tabBarIcon: ({ color }) => <House color={color} /> }} />
       <Tabs.Screen name="marketplace" options={{ href: brokerage, title: tr('Market', 'السوق'), tabBarIcon: ({ color }) => <Compass color={color} /> }} />
       <Tabs.Screen name="saved" options={{ href: brokerage, title: tr('Saved', 'المحفوظات'), tabBarIcon: ({ color }) => <Bookmark color={color} /> }} />
+      <Tabs.Screen
+        name="pipeline"
+        options={{
+          href: only('workspace'),
+          title: tr('Pipeline', 'الأعمال'),
+          tabBarIcon: ({ color }) => <Briefcase color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          href: only('workspace'),
+          title: tr('Chat', 'المحادثات'),
+          tabBarIcon: ({ color }) => <MessageSquare color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="notifications"
         options={{

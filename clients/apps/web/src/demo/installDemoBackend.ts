@@ -21,6 +21,8 @@ import {
   type DemoState,
 } from './demoData';
 import { handleDemoBrokerage } from './demoBrokerage';
+import { handleDemoChat, resetDemoChat } from './demoChat';
+import { getDemoCrmMetrics, handleDemoCrm, resetDemoCrm } from './demoCrm';
 import { handleDemoMarketplace } from './demoMarketplace';
 import { handleDemoNotifications } from './demoNotifications';
 
@@ -57,6 +59,8 @@ export function resetDemoState() {
   state.persona = current;
   signedOut = false;
   imports.clear();
+  resetDemoChat();
+  resetDemoCrm();
   listeners.forEach((fn) => fn());
 }
 
@@ -233,8 +237,8 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const perms = state.persona === 'admin'
       ? ADMIN_PERMISSIONS
       : state.persona === 'brokerage'
-        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'marketplace'].includes(p.module)).map((p) => p.key)
-        : DEMO_PERMISSIONS.filter((p) => p.module !== 'marketplace').map((p) => p.key);
+        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key)
+        : DEMO_PERMISSIONS.filter((p) => !['marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key);
     return json({ dataScope: DataScope.Company, isCompanyOwner: user.isCompanyOwner, effectivePermissions: perms });
   }
   if (path === '/team/permissions/catalog' && method === 'GET') return json(DEMO_PERMISSIONS);
@@ -364,6 +368,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       earlyAccessItems: earlyCount,
       vipPartners: state.partners.length,
       recentChanges,
+      ...getDemoCrmMetrics(),
     });
   }
   if (path === '/developer/profile' && method === 'GET') return json(state.profile);
@@ -756,6 +761,16 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       isFallbackToDefault: !exact,
       plans,
     });
+  }
+
+  if (path.startsWith('/chat')) {
+    const handled = handleDemoChat(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
+  }
+
+  if (path.startsWith('/crm')) {
+    const handled = handleDemoCrm(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
   }
 
   if (path.startsWith('/brokerage')) {

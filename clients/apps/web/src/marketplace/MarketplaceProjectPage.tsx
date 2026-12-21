@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatCurrency, SavedTargetKind } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { BentoGrid, buttonClass, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
-import { ArrowLeft, Building2, FileText, MapPin } from 'lucide-react';
+import { BentoGrid, buttonClass, GlassButton, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { ArrowLeft, Building2, FileText, MapPin, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
@@ -11,6 +11,7 @@ import { SaveItemButton, VisibilityBadges } from './MarketplaceBadges';
 import { MarketplaceUnitCardView } from './MarketplaceUnitsTab';
 import { projectDetailQuery, savedQuery } from './queries';
 import { UnitShareCardModal } from './UnitShareCardModal';
+import { RegisterCilModal } from '../crm/RegisterCilModal';
 
 export function MarketplaceProjectPage() {
   const { projectId = '' } = useParams();
@@ -21,6 +22,7 @@ export function MarketplaceProjectPage() {
   const detail = useQuery(projectDetailQuery(projectId));
   const saved = useQuery({ ...savedQuery, enabled: can('marketplace.saved.manage') });
   const [shareUnitId, setShareUnitId] = useState<string | null>(null);
+  const [cilOpen, setCilOpen] = useState(false);
 
   const savedProjectIds = new Set((saved.data?.projects ?? []).map((p) => p.id));
   const savedUnitIds = new Set((saved.data?.units ?? []).map((u) => u.id));
@@ -66,12 +68,20 @@ export function MarketplaceProjectPage() {
                       </span>
                     </div>
                   </div>
-                  <SaveItemButton
-                    targetKind={SavedTargetKind.Project}
-                    targetId={summary.id}
-                    isSaved={savedProjectIds.has(summary.id)}
-                    size="md"
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {can('pipeline.leads.create') && (
+                      <GlassButton type="button" variant="primary" size="sm" onClick={() => setCilOpen(true)}>
+                        <UserPlus aria-hidden className="size-4" />
+                        {locale === 'ar' ? 'تسجيل عميل (CIL)' : 'Register Lead (CIL)'}
+                      </GlassButton>
+                    )}
+                    <SaveItemButton
+                      targetKind={SavedTargetKind.Project}
+                      targetId={summary.id}
+                      isSaved={savedProjectIds.has(summary.id)}
+                      size="md"
+                    />
+                  </div>
                 </div>
 
                 {data.description && <p className="text-sm leading-relaxed text-ink-soft">{data.description}</p>}
@@ -158,6 +168,14 @@ export function MarketplaceProjectPage() {
       </QueryView>
 
       {shareUnitId && <UnitShareCardModal unitId={shareUnitId} onClose={() => setShareUnitId(null)} />}
+      {detail.data && (
+        <RegisterCilModal
+          open={cilOpen}
+          onClose={() => setCilOpen(false)}
+          defaultDeveloperId={detail.data.summary.developerId}
+          defaultProjectId={detail.data.summary.id}
+        />
+      )}
     </div>
   );
 }

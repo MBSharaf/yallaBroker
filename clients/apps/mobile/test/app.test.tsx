@@ -7,14 +7,20 @@ import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ApplyScreen from '../src/app/apply';
 import BrokerHomeTabScreen from '../src/app/(tabs)/broker-home';
+import ChatTabScreen from '../src/app/(tabs)/chat';
 import MarketplaceTabScreen from '../src/app/(tabs)/marketplace';
 import NotificationsTabScreen from '../src/app/(tabs)/notifications';
+import PipelineTabScreen from '../src/app/(tabs)/pipeline';
+import RegisterLeadScreen from '../src/app/crm/register-lead';
 import CilPreview from '../src/preview/Cils';
 import SignInScreen from '../src/app/sign-in';
 import { LocaleProvider } from '../src/session/locale';
 import { SessionProvider, useSession } from '../src/session/session';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useLocalSearchParams: () => ({}),
+}));
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
 const json = (status: number, body: unknown) =>
@@ -281,4 +287,196 @@ it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pu
   expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy();
   expect(screen.getByText('Team Activity Overview')).toBeTruthy();
   expect(screen.getByText('Omar Tarek · East Cairo')).toBeTruthy();
+});
+
+it('renders Mobile Chat tab for Developer with live AI pulse and 1-tap Human Takeover', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-dev');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-dev');
+  const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+  router.push.mockClear();
+
+  fetchMock.mockImplementation((url, init) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-dev',
+        tenantId: 't-dev',
+        companyType: 1,
+        companyName: 'Palm Crest Developments',
+        fullName: 'Karim Mansour',
+        email: 'karim@palmcrest.eg',
+        isPlatformVip: false,
+      }));
+    }
+    if (url.includes('/chat/developer/dashboard')) {
+      return Promise.resolve(json(200, {
+        kpis: { totalConversations: 5, newLast24Hours: 2, aiActiveCount: 3, waitingForHumanCount: 1, humanActiveCount: 1, closedCount: 0, archivedCount: 0 },
+        isAiAgentEnabled: true,
+        useBuiltInSandbox: true,
+        assistantDisplayNameEn: 'Palm Crest AI Assistant',
+        assistantDisplayNameAr: 'مساعد بالم كريست الذكي',
+        webhookSucceededLast24h: 18,
+        webhookRetryingCount: 0,
+        webhookDeadLetterCount: 0,
+        attentionQueue: [],
+      }));
+    }
+    if (url.includes('/chat/conversations/conv-mob-1/takeover') && init.method === 'POST') {
+      return Promise.resolve(json(200, { id: 'conv-mob-1', state: 3, activeHumanDisplayName: 'Karim Mansour' }));
+    }
+    if (url.includes('/chat/conversations')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'conv-mob-1',
+          developerTenantId: 't-dev',
+          developerName: 'Palm Crest Developments',
+          brokerageTenantId: 't-brk',
+          brokerageName: 'Nile Horizon Properties',
+          brokerUserId: 'u-brk',
+          brokerDisplayName: 'Salma Adel',
+          contextProjectId: 'p-1',
+          contextProjectName: 'Palm Lagoon',
+          contextUnitId: null,
+          contextUnitCode: null,
+          state: 2,
+          assistantDisplayNameEn: 'Palm Crest AI Assistant',
+          assistantDisplayNameAr: 'مساعد بالم كريست الذكي',
+          activeHumanEmployeeId: null,
+          activeHumanDisplayName: null,
+          takeoverStartedAtUtc: null,
+          takeoverEndedAtUtc: null,
+          escalationReason: 'Needs installment plan',
+          lastMessagePreview: 'Can a sales advisor help?',
+          lastMessageAtUtc: '2026-12-21T12:00:00Z',
+          unreadCount: 1,
+          rowVersion: 'AQ==',
+        }],
+        totalCount: 1,
+        page: 1,
+        pageSize: 30,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<ChatTabScreen />);
+  await waitFor(() => expect(screen.getByText('Nile Horizon Properties · Salma Adel')).toBeTruthy());
+  expect(screen.getByText('Waiting for Human')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Take over from AI' }));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/chat/conv-mob-1'));
+});
+
+it('renders Mobile My Business Pipeline and issues an immutable CIL Timestamp Receipt', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-crm');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-crm');
+
+  fetchMock.mockImplementation((url, init) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-brk-1',
+        tenantId: 't-brk-1',
+        companyType: 2,
+        companyName: 'Nile Horizon Properties',
+        fullName: 'Salma Adel',
+        email: 'salma@nilehorizon.eg',
+        isPlatformVip: true,
+      }));
+    }
+    if (url.includes('/crm/pipeline')) {
+      return Promise.resolve(json(200, {
+        totalLeads: 2,
+        pendingLeads: 1,
+        acceptedLeads: 1,
+        totalDeals: 1,
+        activeDeals: 1,
+        reservedOrContractedDeals: 1,
+        soldDeals: 0,
+        totalSoldValue: 0,
+        leads: {
+          items: [{
+            id: 'lead-mob-1',
+            referenceCode: 'CIL-20261221-MOB001',
+            developerTenantId: 'dev-1',
+            developerName: 'Palm Crest Developments',
+            brokerageTenantId: 't-brk-1',
+            brokerageName: 'Nile Horizon Properties',
+            brokerUserId: 'u-brk-1',
+            brokerDisplayName: 'Salma Adel',
+            projectId: 'proj-1',
+            projectName: 'Palm Lagoon',
+            unitId: null,
+            unitCode: 'PL-101',
+            customerFullName: 'Sherif El-Masry',
+            customerPhone: '+201001234567',
+            customerEmail: null,
+            customerBudget: 7200000,
+            currencyCode: 'EGP',
+            leadSource: 'Mobile CIL',
+            submittedAtUtc: '2026-12-21T12:00:00Z',
+            status: 3,
+            canBrokerEditCoreFields: false,
+            rejectionReason: null,
+            updateRequestMessage: null,
+            assignedEmployeeUserId: null,
+            assignedEmployeeDisplayName: null,
+            convertedDealId: null,
+            lastNotePreview: null,
+            lastActivityAtUtc: '2026-12-21T12:00:00Z',
+            rowVersion: 'AQ==',
+          }],
+          page: 1,
+          pageSize: 30,
+          totalCount: 1,
+          hasNextPage: false,
+        },
+        deals: { items: [], page: 1, pageSize: 30, totalCount: 0, hasNextPage: false },
+      }));
+    }
+    if (url.includes('/marketplace/developers')) {
+      return Promise.resolve(json(200, {
+        items: [{ id: 'dev-1', name: 'Palm Crest Developments', countryCode: 'EG', about: null, website: null, logoUrl: null, visibleProjectsCount: 3, activeOffersCount: 1 }],
+        page: 1,
+        pageSize: 30,
+        totalCount: 1,
+      }));
+    }
+    if (url.includes('/marketplace/projects')) {
+      return Promise.resolve(json(200, {
+        items: [{ id: 'proj-1', developerId: 'dev-1', developerName: 'Palm Crest Developments', name: 'Palm Lagoon', type: 1, city: 'Cairo', district: 'New Capital' }],
+        page: 1,
+        pageSize: 30,
+        totalCount: 1,
+      }));
+    }
+    if (url.includes('/crm/leads') && init.method === 'POST') {
+      return Promise.resolve(json(201, {
+        leadId: 'lead-mob-2',
+        referenceCode: 'CIL-20261221-CERT99',
+        submittedAtUtc: '2026-12-21T14:00:00Z',
+        developerName: 'Palm Crest Developments',
+        projectName: 'Palm Lagoon',
+        unitCode: null,
+        brokerageName: 'Nile Horizon Properties',
+        brokerDisplayName: 'Salma Adel',
+        customerFullName: 'Hossam Fathy',
+        status: 1,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<PipelineTabScreen />);
+  await waitFor(() => expect(screen.getByText('CIL-20261221-MOB001')).toBeTruthy());
+  expect(screen.getByText('Sherif El-Masry')).toBeTruthy();
+
+  await open(<RegisterLeadScreen />);
+  await waitFor(() => expect(screen.getByText('Palm Crest Developments')).toBeTruthy());
+  await fireEvent.press(screen.getByText('Palm Crest Developments'));
+  await waitFor(() => expect(screen.getByText('Palm Lagoon')).toBeTruthy());
+  await fireEvent.press(screen.getByText('Palm Lagoon'));
+  await fireEvent.changeText(screen.getByLabelText('Customer Full Name *'), 'Hossam Fathy');
+  await fireEvent.changeText(screen.getByLabelText('Customer Phone *'), '+201009998877');
+  await fireEvent.press(screen.getByRole('button', { name: 'Submit & Issue CIL Receipt' }));
+  await waitFor(() => expect(screen.getByText('CIL-20261221-CERT99')).toBeTruthy());
+  expect(screen.getByText('Certified Timestamp Receipt')).toBeTruthy();
 });

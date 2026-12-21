@@ -19,6 +19,7 @@ import {
   Building2,
   Compass,
   Crown,
+  MessageSquare,
   Percent,
   ShieldCheck,
   Users,
@@ -85,6 +86,18 @@ export function BrokerageOverviewPage() {
                     {t.overview.quickActions.companyProfile}
                   </Link>
                 )}
+                {can('broker_chat.view') && (
+                  <Link to="/portal/chat" className={buttonClass({ variant: 'glass', size: 'sm' })}>
+                    <MessageSquare aria-hidden className="size-4" />
+                    {locale === 'ar' ? 'المحادثات والـ AI' : 'Messages & AI'}
+                  </Link>
+                )}
+                {can('pipeline.leads.view') && (
+                  <Link to="/portal/pipeline" className={buttonClass({ variant: 'glass', size: 'sm' })}>
+                    <Briefcase aria-hidden className="size-4" />
+                    {locale === 'ar' ? 'خط أعمالي (CIL)' : 'My Business Pipeline'}
+                  </Link>
+                )}
                 <Link to="/notifications" className={buttonClass({ variant: 'glass', size: 'sm' })}>
                   <Bell aria-hidden className="size-4" />
                   {t.overview.quickActions.alerts}
@@ -102,7 +115,7 @@ export function BrokerageOverviewPage() {
                 icon={Briefcase}
                 label={t.overview.kpis.myLeads}
                 value={data.myLeadsCount}
-                hint={t.overview.kpis.upcomingHint}
+                hint={locale === 'ar' ? `${data.myDealsCount} صفقة نشطة` : `${data.myDealsCount} active deals`}
               />
             </BentoGrid>
 

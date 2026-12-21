@@ -12,6 +12,8 @@ using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
+using Platform.Modules.Chat.Persistence;
+using Platform.Modules.Crm.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
@@ -84,6 +86,18 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<ChatDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
+
+            services.AddDbContext<CrmDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -103,6 +117,8 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         await scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<ChatDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
     }
 
     public new async Task DisposeAsync()

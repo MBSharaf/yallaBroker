@@ -47,6 +47,7 @@ public static class CatalogModuleRegistration
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceCatalogReader, MarketplaceCatalogReader>();
         services.AddScoped<Platform.Shared.Contracts.ICatalogNotificationReader, CatalogNotificationReader>();
+        services.AddScoped<Platform.Shared.Contracts.ICatalogUnitLifecycleWriter, CatalogUnitLifecycleWriter>();
         services.AddScoped<EarlyAccessReleaser>();
 
         // When Hangfire is enabled on SQL Server, DatabaseStartup registers EarlyAccessReleaser as a recurring Hangfire job.

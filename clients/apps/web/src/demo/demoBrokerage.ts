@@ -10,6 +10,7 @@ import {
   type BrokerPersonalWorkspace,
 } from '@yallabroker/core';
 import type { DemoState } from './demoData';
+import { getDemoCrmMetrics } from './demoCrm';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -118,9 +119,9 @@ export function handleDemoBrokerage(
       mySavedProjectsCount: 1,
       mySavedUnitsCount: 1,
       unreadNotificationsCount: 2,
-      myLeadsCount: 0,
-      myDealsCount: 0,
-      myConversationsCount: 0,
+      myLeadsCount: getDemoCrmMetrics().totalLeads,
+      myDealsCount: getDemoCrmMetrics().totalDeals,
+      myConversationsCount: 2,
       followedDevelopers: [
         {
           developerId: 'dev-demo',

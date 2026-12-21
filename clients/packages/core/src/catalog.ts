@@ -42,6 +42,15 @@ export interface DeveloperOverview {
   earlyAccessItems: number;
   vipPartners: number;
   recentChanges: RecentChange[];
+  activeAiConversations?: number;
+  waitingForHumanConversations?: number;
+  humanActiveConversations?: number;
+  newConversations24h?: number;
+  totalLeads?: number;
+  pendingLeads?: number;
+  activeLeads?: number;
+  totalDeals?: number;
+  completedDeals?: number;
 }
 
 export interface ProjectInput {

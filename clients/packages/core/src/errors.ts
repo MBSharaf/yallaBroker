@@ -199,6 +199,58 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'This employee is outside your authorized team data scope.',
     ar: 'هذا الموظف خارج نطاق البيانات المسموح لك بمشاهدته.',
   },
+  TAKEOVER_REQUIRED: {
+    en: 'Take over the conversation from the AI assistant before sending a human reply.',
+    ar: 'استلم المحادثة من المساعد الذكي أولاً قبل إرسال رد بشري.',
+  },
+  TAKEOVER_CONFLICT: {
+    en: 'Another colleague just claimed this conversation. Reload to see the current owner.',
+    ar: 'استلم زميل آخر هذه المحادثة للتو. حدّث الصفحة لعرض الموظف المسؤول حالياً.',
+  },
+  CONVERSATION_CLOSED: {
+    en: 'This conversation is closed and cannot receive new messages.',
+    ar: 'هذه المحادثة مغلقة ولا يمكن إرسال رسائل جديدة فيها.',
+  },
+  UNSUPPORTED_FILE_TYPE: {
+    en: 'This file type is not supported for chat attachments.',
+    ar: 'نوع هذا الملف غير مدعوم في مرفقات المحادثة.',
+  },
+  INVALID_FILE_SIGNATURE: {
+    en: 'The uploaded file content does not match its file type and was rejected.',
+    ar: 'محتوى الملف المرفوع لا يطابق نوعه وتم رفضه لأسباب أمنية.',
+  },
+  WEBHOOK_URL_REQUIRED: {
+    en: 'Enter a valid HTTPS webhook URL or enable the built-in sandbox.',
+    ar: 'أدخل رابط Webhook صحيح يبدأ بـ HTTPS أو فعّل المساعد التجريبي المدمج.',
+  },
+  LEAD_CORE_LOCKED: {
+    en: 'Core client fields are locked after the developer decision. You can still post follow-up notes.',
+    ar: 'تم قفل البيانات الأساسية للعميل بعد قرار المطور. يمكنك الاستمرار في إضافة ملاحظات المتابعة.',
+  },
+  INTERNAL_NOTES_DEVELOPER_ONLY: {
+    en: 'Internal developer notes can only be created by the developer team.',
+    ar: 'الملاحظات الداخلية السرية متاحة لفريق المطور العقاري فقط.',
+  },
+  UNIT_ALREADY_LOCKED: {
+    en: 'This unit is already reserved or sold by another deal. Choose another available unit.',
+    ar: 'هذه الوحدة محجوزة أو مباعة بالفعل في صفقة أخرى. اختر وحدة متاحة أخرى.',
+  },
+  LEAD_ALREADY_CONVERTED: {
+    en: 'This lead has already been converted to a deal.',
+    ar: 'تم تحويل هذا العميل إلى صفقة بالفعل.',
+  },
+  LEAD_NOT_CONVERTIBLE: {
+    en: 'A rejected or archived lead cannot be converted into a deal.',
+    ar: 'لا يمكن تحويل عميل مرفوض أو مؤرشف إلى صفقة.',
+  },
+  DEAL_CONCURRENCY_CONFLICT: {
+    en: 'Another colleague just updated this deal. Refresh and try again.',
+    ar: 'حدّث زميل آخر هذه الصفقة للتو. حدّث الصفحة وحاول مرة أخرى.',
+  },
+  LEAD_CONCURRENCY_CONFLICT: {
+    en: 'Another colleague just updated this lead. Refresh and try again.',
+    ar: 'حدّث زميل آخر بيانات هذا العميل للتو. حدّث الصفحة وحاول مرة أخرى.',
+  },
 };
 
 const UNKNOWN: Record<Locale, string> = {

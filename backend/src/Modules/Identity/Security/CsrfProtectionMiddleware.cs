@@ -44,6 +44,9 @@ public sealed class CsrfProtectionMiddleware(RequestDelegate next)
             || path.EndsWith("/auth/password/reset", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/auth/email/verify", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith("/team/invitations/accept", StringComparison.OrdinalIgnoreCase)
+            // Authorized by HMAC-SHA256 agent signature, not browser cookies
+            || path.Contains("/webhooks/ai/", StringComparison.OrdinalIgnoreCase)
+            || path.Contains("/ai-gateway/", StringComparison.OrdinalIgnoreCase)
             // Authorized by the URL signature, not by the cookie
             || path.StartsWith(LocalDocumentStorage.RoutePrefix, StringComparison.OrdinalIgnoreCase);
 

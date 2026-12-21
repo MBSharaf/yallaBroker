@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatAgo, formatMoney, type RecentChange } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { BentoGrid, buttonClass, DataTable, GlassCard, StatCard, useLocale } from '@yallabroker/ui';
-import { Building2, FolderKanban, Lock } from 'lucide-react';
+import { Building2, FolderKanban, Handshake, Lock, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -38,6 +38,30 @@ export function OverviewPage() {
             value={data.projects.toLocaleString('en-US')}
             note={t.overview.publishedNote(data.publishedProjects)}
           />
+          {can('leads.view') && (
+            <StatCard
+              icon={UserPlus}
+              label={locale === 'ar' ? 'العملاء المسجلون (CIL)' : 'Registered Leads (CIL)'}
+              value={(data.totalLeads ?? 0).toLocaleString('en-US')}
+              note={
+                locale === 'ar'
+                  ? `${data.pendingLeads ?? 0} قيد الانتظار · ${data.activeLeads ?? 0} نشط`
+                  : `${data.pendingLeads ?? 0} pending · ${data.activeLeads ?? 0} active`
+              }
+            />
+          )}
+          {can('deals.view') && (
+            <StatCard
+              icon={Handshake}
+              label={locale === 'ar' ? 'الصفقات' : 'Deals'}
+              value={(data.totalDeals ?? 0).toLocaleString('en-US')}
+              note={
+                locale === 'ar'
+                  ? `${data.completedDeals ?? 0} صفقة مباعة`
+                  : `${data.completedDeals ?? 0} sold deals`
+              }
+            />
+          )}
           <GlassCard className="md:col-span-2">
             <h2 className="mb-5 text-lg font-bold">{t.overview.recent}</h2>
             {data.recentChanges.length === 0 ? (

@@ -182,6 +182,26 @@ export function toMobileDeepLink(deepLink: string): string {
   if (projectMatch) return `/marketplace/project/${projectMatch[1]}`;
   const devMatch = /^\/portal\/marketplace\/developers\/([^/?#]+)/.exec(deepLink);
   if (devMatch) return `/marketplace/developer/${devMatch[1]}`;
+  const chatMatch = /^\/portal\/chat\/([^/?#]+)/.exec(deepLink);
+  if (chatMatch && chatMatch[1] !== 'dashboard' && chatMatch[1] !== 'agent-settings') {
+    return `/chat/${chatMatch[1]}`;
+  }
+  if (deepLink.startsWith('/portal/chat')) return '/chat';
+  const crmLeadMatch = /^\/portal\/crm\/leads\/([^/?#]+)/.exec(deepLink);
+  if (crmLeadMatch) return `/crm/lead/${crmLeadMatch[1]}`;
+  const crmDealMatch = /^\/portal\/crm\/deals\/([^/?#]+)/.exec(deepLink);
+  if (crmDealMatch) return `/crm/deal/${crmDealMatch[1]}`;
+  const pipelineLeadMatch = /[?&]leadId=([^&#]+)/.exec(deepLink);
+  if (deepLink.startsWith('/portal/pipeline') && pipelineLeadMatch) {
+    return `/crm/lead/${pipelineLeadMatch[1]}`;
+  }
+  const pipelineDealMatch = /[?&]dealId=([^&#]+)/.exec(deepLink);
+  if (deepLink.startsWith('/portal/pipeline') && pipelineDealMatch) {
+    return `/crm/deal/${pipelineDealMatch[1]}`;
+  }
+  if (deepLink.startsWith('/portal/pipeline') || deepLink.startsWith('/portal/crm')) {
+    return '/pipeline';
+  }
   if (deepLink.startsWith('/portal/marketplace')) return '/marketplace';
   if (deepLink.startsWith('/portal/saved')) return '/saved';
   return '/notifications';

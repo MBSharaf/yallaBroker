@@ -7,6 +7,8 @@
     <ProjectReference Include="..\Modules\Marketplace\Platform.Modules.Marketplace.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Platform.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Brokerage\Platform.Modules.Brokerage.csproj" />
+    <ProjectReference Include="..\Modules\Chat\Platform.Modules.Chat.csproj" />
+    <ProjectReference Include="..\Modules\Crm\Platform.Modules.Crm.csproj" />
     <ProjectReference Include="..\Modules\Teams\Platform.Modules.Teams.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -3,6 +3,7 @@ import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
 import { formatAgo, formatCurrency, formatRegionName } from './format';
+import { toMobileDeepLink } from './notifications';
 import { pricing } from './pricing';
 
 const refresh = vi.fn<() => Promise<boolean>>();
@@ -98,4 +99,14 @@ it('fetches regional plans with optional audience and development test country h
       headers: expect.objectContaining({ 'X-Test-Country': 'SA' }) as Record<string, string>,
     }),
   );
+});
+
+it('maps CRM lead, deal, pipeline and chat web deep links to mobile routes and localizes CRM errors', () => {
+  expect(toMobileDeepLink('/portal/pipeline?leadId=lead-42')).toBe('/crm/lead/lead-42');
+  expect(toMobileDeepLink('/portal/pipeline?dealId=deal-77')).toBe('/crm/deal/deal-77');
+  expect(toMobileDeepLink('/portal/crm/leads/lead-99')).toBe('/crm/lead/lead-99');
+  expect(toMobileDeepLink('/portal/crm/deals/deal-88')).toBe('/crm/deal/deal-88');
+  expect(toMobileDeepLink('/portal/pipeline')).toBe('/pipeline');
+  expect(errorMessage(new ApiError('LEAD_CORE_LOCKED'), 'ar')).toContain('قفل');
+  expect(errorMessage(new ApiError('UNIT_ALREADY_LOCKED'), 'en')).toContain('already reserved or sold');
 });

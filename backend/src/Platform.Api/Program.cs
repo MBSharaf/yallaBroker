@@ -4,6 +4,8 @@ using Platform.Api.Startup;
 using Platform.Infrastructure;
 using Platform.Modules.Brokerage;
 using Platform.Modules.Catalog;
+using Platform.Modules.Chat;
+using Platform.Modules.Crm;
 using Platform.Modules.Identity;
 using Platform.Modules.Identity.Security;
 using Platform.Modules.Marketplace;
@@ -27,6 +29,8 @@ builder.Services.AddCatalogModule(builder.Configuration);
 builder.Services.AddMarketplaceModule(builder.Configuration);
 builder.Services.AddNotificationsModule(builder.Configuration);
 builder.Services.AddBrokerageModule(builder.Configuration);
+builder.Services.AddChatModule(builder.Configuration);
+builder.Services.AddCrmModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -66,7 +70,10 @@ v1.MapCatalogEndpoints();
 v1.MapMarketplaceEndpoints();
 v1.MapNotificationsEndpoints();
 v1.MapBrokerageEndpoints();
+v1.MapChatEndpoints();
+v1.MapCrmEndpoints();
 app.MapNotificationsHub();
+app.MapChatHub();
 app.MapControllers();
 
 await app.PrepareDatabaseAsync();

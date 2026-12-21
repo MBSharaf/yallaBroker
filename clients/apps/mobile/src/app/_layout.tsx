@@ -24,6 +24,10 @@ function Navigation() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="brokerage/profile" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="crm/register-lead" />
+        <Stack.Screen name="crm/lead/[id]" />
+        <Stack.Screen name="crm/deal/[id]" />
         <Stack.Screen name="marketplace/project/[id]" />
         <Stack.Screen name="marketplace/developer/[id]" />
         <Stack.Screen name="company/[id]" />

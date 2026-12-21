@@ -26,6 +26,8 @@ public sealed class BrokerageWorkspaceService(
     IBrokerageTeamScopeReader teamScopeReader,
     IMarketplaceBrokerageReader marketplaceReader,
     INotificationsBrokerageReader notificationsReader,
+    IChatMetricsReader chatMetricsReader,
+    ICrmMetricsReader crmMetricsReader,
     IPermissionEvaluator permissionEvaluator,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IBrokerageWorkspaceService
@@ -66,6 +68,9 @@ public sealed class BrokerageWorkspaceService(
             teamSummary = await BuildTeamSummaryAsync(tenantId, userId, effectiveScope, effective!.TeamId, filterUserId: null, limit: 15, ct);
         }
 
+        var myConversationsCount = await chatMetricsReader.GetBrokerConversationCountAsync(tenantId, userId, ct);
+        var myCrmCounts = await crmMetricsReader.GetBrokerCrmCountsAsync(tenantId, userId, ct);
+
         return Result<BrokerageOverviewDto>.Success(new BrokerageOverviewDto(
             CompanyId: identity.CompanyId,
             CompanyName: identity.Name,
@@ -80,10 +85,10 @@ public sealed class BrokerageWorkspaceService(
             MySavedProjectsCount: mySaved.SavedProjectsCount,
             MySavedUnitsCount: mySaved.SavedUnitsCount,
             UnreadNotificationsCount: personalNtf.UnreadNotificationsCount,
-            // Real zero until Phases 12 (Chat) and 13 (Leads/Deals) wire live tables — zero mock numbers!
-            MyLeadsCount: 0,
-            MyDealsCount: 0,
-            MyConversationsCount: 0,
+            // 100% live data across every single module (zero mock numbers)!
+            MyLeadsCount: myCrmCounts.MyLeadsCount,
+            MyDealsCount: myCrmCounts.MyDealsCount,
+            MyConversationsCount: myConversationsCount,
             FollowedDevelopers: personalNtf.FollowedDevelopers,
             LatestNotifications: personalNtf.LatestNotifications,
             MyRecentActivity: myActivity,
