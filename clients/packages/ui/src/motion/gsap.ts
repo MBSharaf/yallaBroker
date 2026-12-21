@@ -8,4 +8,4 @@ gsap.registerPlugin(useGSAP, Flip, ScrollTrigger);
 export const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export { Flip, gsap, useGSAP };
+export { Flip, gsap, ScrollTrigger, useGSAP };

@@ -55,7 +55,7 @@ export function Pricing({ copy, audience, onAudience }: PricingProps) {
     <section id="pricing" className="scroll-mt-28">
       <Tabs.Root value={audience} onValueChange={onAudience}>
         <div className="flex flex-col items-center gap-4 text-center">
-          <h2 className="text-3xl font-extrabold text-emerald-deep">{copy.title}</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{copy.title}</h2>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <StatusPill tone="gold">{copy.offer}</StatusPill>
             {regionSummary && (
@@ -123,7 +123,7 @@ function PlanCard({ plan, audience, copy }: PlanCardProps) {
   const cta = planCopy?.cta ?? copy.emptyCta;
 
   const Card = plan.isHighlighted ? EmeraldHeroCard : GlassCard;
-  const softText = plan.isHighlighted ? 'text-mint-tint' : 'text-ink-soft';
+  const softText = plan.isHighlighted ? 'text-[#BEF9E3]/85' : 'text-ink-soft';
   const formattedPrice = formatCurrency(plan.amount, plan.currency, locale, { startsAt: plan.startsAt });
   const formattedRegular =
     plan.regularAmount !== null
@@ -158,7 +158,7 @@ function PlanCard({ plan, audience, copy }: PlanCardProps) {
               strokeWidth={2.5}
               className={cn(
                 'mt-1 size-4 shrink-0',
-                plan.isHighlighted ? 'text-mint-tint' : 'text-emerald-deep',
+                plan.isHighlighted ? 'text-[#65FAC3]' : 'text-ink',
               )}
             />
             {feature}
@@ -167,7 +167,10 @@ function PlanCard({ plan, audience, copy }: PlanCardProps) {
       </ul>
       <Link
         to={`/apply?role=${audience}`}
-        className={cn(buttonClass({ variant: 'glass' }), 'mt-auto w-full bg-white')}
+        className={cn(
+          buttonClass({ variant: plan.isHighlighted ? 'mint' : 'glass' }),
+          'mt-auto w-full',
+        )}
       >
         {cta}
       </Link>

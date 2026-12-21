@@ -60,6 +60,17 @@ export function CommunitiesPage() {
                   key={post.id}
                   className={cn('flex flex-col gap-3', isPinned && 'border-vip-gold/40 bg-vip-gold-bg/20')}
                 >
+                  {post.assets?.[0]?.contentType.startsWith('image/') && (
+                    <div className="aspect-[16/9] overflow-hidden rounded-panel bg-surface-muted">
+                      <img
+                        src={post.assets[0].url}
+                        alt={post.title}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-2">
                       {isPinned && (

@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
 const tones = {
-  success: { look: 'bg-mint-tint text-emerald-deep', icon: CircleCheck },
-  gold: { look: 'bg-vip-gold-bg text-vip-gold-ink', icon: Info },
-  danger: { look: 'bg-danger-bg text-danger', icon: TriangleAlert },
+  success: { look: 'bg-mint-tint text-mint-ink border border-mint-ink/10', icon: CircleCheck },
+  gold: { look: 'bg-vip-gold-bg text-vip-gold-ink border border-vip-gold-ink/10', icon: Info },
+  danger: { look: 'bg-danger-bg text-danger border border-danger/15', icon: TriangleAlert },
 } as const;
 
 export interface NoticeProps {

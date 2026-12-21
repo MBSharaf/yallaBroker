@@ -7,6 +7,7 @@ import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
 import { useAction } from '../session/useAction';
+import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
 import { textOrNull } from './formValues';
 import { MediaSection } from './MediaSection';
 import { DEVELOPER_KEY, profileQuery } from './queries';
@@ -38,9 +39,32 @@ function ProfileForm({ profile }: { profile: DeveloperProfile }) {
   const canEdit = usePermissions().can('company.profile.edit');
   const save = useAction(catalog.saveProfile, { done: t.saved, refresh: [DEVELOPER_KEY] });
   return (
-    <GlassCard className="max-w-3xl">
-      <h2 className="text-lg font-bold wrap-anywhere">{profile.companyName}</h2>
-      <p className="mt-1 mb-6 text-sm text-ink-soft">{t.profile.text}</p>
+    <GlassCard className="max-w-3xl overflow-hidden">
+      <div className="relative mb-6 h-44 overflow-hidden rounded-panel bg-surface-muted sm:h-52">
+        <img
+          src={PINTEREST_ARCHITECTURE.villaGoldenSunset}
+          alt={profile.companyName}
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
+        />
+        <div className="absolute bottom-3 start-4 flex items-center gap-3">
+          <img
+            src={PINTEREST_ARCHITECTURE.villaGlassPavilion}
+            alt={profile.companyName}
+            referrerPolicy="no-referrer"
+            className="size-14 rounded-2xl border-2 border-white object-cover shadow-md"
+          />
+          <div className="text-white drop-shadow-sm">
+            <h2 className="text-lg font-extrabold wrap-anywhere">{profile.companyName}</h2>
+            <p className="text-xs text-white/90">{profile.website ?? profile.email ?? ''}</p>
+          </div>
+        </div>
+      </div>
+      <p className="mb-6 text-sm text-ink-soft">{t.profile.text}</p>
       <form
         className="grid gap-5 sm:grid-cols-2"
         onSubmit={onFields<'about' | 'website' | 'phone' | 'email'>((fields) =>

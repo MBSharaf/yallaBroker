@@ -369,14 +369,14 @@ export function PipelinePage() {
                                         required
                                         value={editName}
                                         onChange={(e) => setEditName(e.target.value)}
-                                        className="rounded-panel border border-hairline bg-white px-3 py-2 text-sm text-ink"
+                                        className="rounded-panel border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                                       />
                                       <input
                                         required
                                         dir="ltr"
                                         value={editPhone}
                                         onChange={(e) => setEditPhone(e.target.value)}
-                                        className="rounded-panel border border-hairline bg-white px-3 py-2 text-sm text-ink"
+                                        className="rounded-panel border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                                       />
                                     </div>
                                     <div className="flex justify-end gap-2">

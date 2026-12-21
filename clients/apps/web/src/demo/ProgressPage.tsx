@@ -1,4 +1,13 @@
-import { BrandLockup, buttonClass, EmeraldHeroCard, GlassCard, LocaleToggle, StatusPill, useLocale } from '@yallabroker/ui';
+import {
+  BrandLockup,
+  buttonClass,
+  EmeraldHeroCard,
+  GlassCard,
+  LocaleToggle,
+  StatusPill,
+  ThemeToggle,
+  useLocale,
+} from '@yallabroker/ui';
 import { CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
 import { brand } from '../brand';
@@ -16,8 +25,9 @@ export function ProgressPage() {
       <title>{`${ar ? 'تقدم المشروع' : 'Project Progress'} · ${brand[locale].name}`}</title>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <Link to="/"><BrandLockup name={brand[locale].name} /></Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <Link to="/portal/overview" className={buttonClass({ size: 'sm' })}>{ar ? 'افتح لوحة المطور الحية' : 'Open Live Developer Portal'}</Link>
+          <ThemeToggle />
           <LocaleToggle />
         </div>
       </header>
@@ -27,19 +37,19 @@ export function ProgressPage() {
           <div>
             <StatusPill tone="gold">{ar ? 'تقرير الإنجاز الحي للشركاء' : 'Live Partner Progress Tracker'}</StatusPill>
             <h1 className="mt-3 text-3xl font-extrabold">{ar ? `اكتمل ${completed} من ${total} مرحلة (${percent}%)` : `${completed} of ${total} Phases Completed (${percent}%)`}</h1>
-            <p className="mt-2 max-w-2xl text-sm text-mint-tint">
+            <p className="mt-2 max-w-2xl text-sm text-[#BEF9E3]/85">
               {ar
                 ? 'المراحل 0 حتى 15 مكتملة بالكامل على الباكاند (.NET 10 + SQL Server 2022 RLS + Redis + Docker) والويب والموبايل، ومختبرة بالكامل. جميع الشاشات في الشريط العلوي تفاعلية بالكامل ببيانات تجريبية مؤقتة.'
                 : 'Phases 0 through 15 are 100% complete across Backend (.NET 10 + SQL Server 2022 RLS + Redis + Docker), Web, and Mobile. Use the top bar to test every completed module live.'}
             </p>
           </div>
-          <div className="rounded-panel border border-white/20 bg-white/10 px-6 py-4 text-center">
+          <div className="rounded-panel border border-white/15 bg-white/10 px-6 py-4 text-center">
             <div className="text-4xl font-extrabold tabular-nums">{percent}%</div>
-            <div className="text-xs text-mint-tint">{ar ? 'إجمالي التقدم الفعلي' : 'Verified Completion'}</div>
+            <div className="text-xs text-[#BEF9E3]">{ar ? 'إجمالي التقدم الفعلي' : 'Verified Completion'}</div>
           </div>
         </div>
         <div className="h-3 w-full overflow-hidden rounded-full bg-white/15">
-          <div className="h-full rounded-full bg-emerald-accent transition-all" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-full bg-[#65FAC3] transition-all" style={{ width: `${percent}%` }} />
         </div>
       </EmeraldHeroCard>
 

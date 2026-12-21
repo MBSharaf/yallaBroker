@@ -45,8 +45,9 @@ export function MarketplaceDevelopersTab() {
                       <img
                         src={dev.logoUrl}
                         alt={dev.name}
+                        referrerPolicy="no-referrer"
                         loading="lazy"
-                        className="size-12 rounded-panel object-cover"
+                        className="size-12 rounded-panel object-cover shadow-xs"
                       />
                     ) : (
                       <div className="grid size-12 shrink-0 place-items-center rounded-panel bg-mint-tint text-emerald-deep">

@@ -39,21 +39,21 @@ export function RoleCards<Value extends string>({
             value={option}
             aria-label={title}
             className={cn(
-              'flex cursor-pointer items-center gap-4 rounded-panel p-5 text-start',
-              checked ? 'yb-glass-emerald' : 'yb-glass-card hover:bg-white',
+              'flex cursor-pointer items-center gap-4 rounded-panel p-5 text-start transition-all',
+              checked ? 'yb-glass-emerald' : 'yb-glass-card hover:bg-surface',
             )}
           >
             <span
               className={cn(
-                'grid size-12 shrink-0 place-items-center rounded-input',
-                checked ? 'bg-white/15' : 'bg-ink/5 text-ink-soft',
+                'grid size-12 shrink-0 place-items-center rounded-2xl',
+                checked ? 'bg-white/15 text-[#BEF9E3]' : 'bg-surface-muted text-ink-soft',
               )}
             >
               <Icon aria-hidden className="size-6" strokeWidth={1.75} />
             </span>
             <span className="min-w-0">
               <span className="block font-bold">{title}</span>
-              <span className={cn('block text-sm', checked ? 'text-mint-tint' : 'text-ink-soft')}>
+              <span className={cn('block text-sm', checked ? 'text-[#BEF9E3]/90' : 'text-ink-soft')}>
                 {description}
               </span>
             </span>

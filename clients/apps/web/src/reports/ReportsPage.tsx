@@ -70,13 +70,13 @@ export function ReportsPage() {
       <EmeraldHeroCard className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-100/90">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#BEF9E3]">
               <BarChart3 aria-hidden className="size-4" />
               {t.title}
             </span>
             <StatusPill tone="success">{t.liveBadge}</StatusPill>
           </div>
-          <p className="max-w-2xl text-sm text-emerald-50/90">
+          <p className="max-w-2xl text-sm text-white/80">
             {isDeveloper ? t.subtitleDev : t.subtitleBrok}
           </p>
         </div>
@@ -95,7 +95,12 @@ export function ReportsPage() {
             ))}
           </select>
 
-          <GlassButton size="sm" variant="ghost" onClick={() => window.print()}>
+          <GlassButton
+            size="sm"
+            variant="ghost"
+            className="border border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+            onClick={() => window.print()}
+          >
             <Printer aria-hidden className="me-1.5 size-4" />
             {t.printReport}
           </GlassButton>
@@ -104,7 +109,7 @@ export function ReportsPage() {
             <a
               href={exportUrl}
               download={`yallabroker-report-${rangeDays}d.csv`}
-              className={buttonClass({ size: 'sm' })}
+              className={buttonClass({ variant: 'mint', size: 'sm' })}
             >
               <Download aria-hidden className="me-1.5 size-4" />
               {t.exportCsv}
@@ -141,10 +146,10 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
         <StatusPill tone="neutral">{t.dataScopeLabels[report.appliedDataScope]}</StatusPill>
       </div>
 
-      <BentoGrid>
+      <BentoGrid className="sm:grid-cols-2 lg:grid-cols-3">
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <TrendingUp aria-hidden className="size-4 text-emerald-600" />
+            <TrendingUp aria-hidden className="size-4 text-ink" />
             {t.kpis.closedSales}
           </p>
           <p className="text-2xl font-extrabold text-ink">
@@ -157,7 +162,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <Users aria-hidden className="size-4 text-emerald-600" />
+            <Users aria-hidden className="size-4 text-ink" />
             {t.kpis.leads}
           </p>
           <p className="text-2xl font-extrabold text-ink">{report.crm.totalLeadsInPeriod}</p>
@@ -168,7 +173,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <Building2 aria-hidden className="size-4 text-emerald-600" />
+            <Building2 aria-hidden className="size-4 text-ink" />
             {t.kpis.inventoryUnits}
           </p>
           <p className="text-2xl font-extrabold text-ink">{report.inventory.totalUnits}</p>
@@ -193,7 +198,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <Share2 aria-hidden className="size-4 text-emerald-600" />
+            <Share2 aria-hidden className="size-4 text-ink" />
             {t.kpis.whatsappClicks}
           </p>
           <p className="text-2xl font-extrabold text-ink">
@@ -207,7 +212,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <Bot aria-hidden className="size-4 text-emerald-600" />
+            <Bot aria-hidden className="size-4 text-ink" />
             {t.kpis.aiChat}
           </p>
           <p className="text-2xl font-extrabold text-ink">{report.chat.conversationsInPeriod}</p>
@@ -254,7 +259,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
                     <tr key={row.projectId}>
                       <td className="py-2 font-medium text-ink">{row.projectName}</td>
                       <td className="py-2 text-end font-mono">{row.broadcastsGenerated}</td>
-                      <td className="py-2 text-end font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                      <td className="py-2 text-end font-mono font-bold text-ink">
                         {row.teaserClicks}
                       </td>
                       <td className="py-2 text-end font-mono">{row.leadsGenerated}</td>
@@ -356,10 +361,10 @@ function BrokerageReportContent({ report }: { report: BrokerageEnterpriseReport 
         {report.isPlatformVip ? <StatusPill tone="gold">Platform VIP</StatusPill> : null}
       </div>
 
-      <BentoGrid>
+      <BentoGrid className="sm:grid-cols-2 xl:grid-cols-4">
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <TrendingUp aria-hidden className="size-4 text-emerald-600" />
+            <TrendingUp aria-hidden className="size-4 text-ink" />
             {t.kpis.closedSales}
           </p>
           <p className="text-2xl font-extrabold text-ink">
@@ -372,7 +377,7 @@ function BrokerageReportContent({ report }: { report: BrokerageEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <Users aria-hidden className="size-4 text-emerald-600" />
+            <Users aria-hidden className="size-4 text-ink" />
             {t.kpis.leads}
           </p>
           <p className="text-2xl font-extrabold text-ink">{report.crm.totalLeadsInPeriod}</p>
@@ -405,7 +410,7 @@ function BrokerageReportContent({ report }: { report: BrokerageEnterpriseReport 
 
         <GlassCard className="space-y-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
-            <BookOpen aria-hidden className="size-4 text-emerald-600" />
+            <BookOpen aria-hidden className="size-4 text-ink" />
             {t.kpis.accessibleDocs}
           </p>
           <p className="text-2xl font-extrabold text-ink">{report.accessibleKnowledgeDocsCount}</p>

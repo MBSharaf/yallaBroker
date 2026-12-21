@@ -1,45 +1,99 @@
 :root {
-  /* Canvas & Surfaces */
-  --yb-canvas: #F6F7F9;
+  /* Spatial Architectural Studio — Luminous Light Mode */
+  --yb-canvas: #F6F7FA;
+  --yb-stage-floor: #F1F3F7;
   --yb-white: #FFFFFF;
-  --yb-glass-bg: rgba(255, 255, 255, 0.78);
-  --yb-glass-border: rgba(15, 81, 50, 0.10);
-  --yb-glass-specular: rgba(255, 255, 255, 0.92);
+  --yb-surface: #FFFFFF;
+  --yb-surface-muted: #F1F2F6;
+  --yb-pill-muted: #EAECF1;
+  --yb-glass-bg: rgba(255, 255, 255, 0.92);
+  --yb-frosted-bg: rgba(255, 255, 255, 0.78);
+  --yb-frosted-border: rgba(255, 255, 255, 0.92);
+  --yb-glass-border: rgba(17, 19, 24, 0.07);
+  --yb-glass-specular: rgba(255, 255, 255, 0.96);
 
-  /* Brand & Semantic */
-  --yb-emerald-deep: #0F5132;
-  --yb-emerald-hover: #0B3D26;
-  --yb-emerald-accent: #10B981;
-  --yb-mint-tint: #D1E7DD;
-  --yb-vip-gold: #D97706;
-  --yb-vip-gold-bg: #FEF3C7;
-  /* Not in the brand sheet: #D97706 text on #FEF3C7 is 2.9:1, below WCAG AA. Use this for gold text. */
-  --yb-vip-gold-ink: #92400E;
-  --yb-danger: #B91C1C;
-  --yb-danger-bg: #FEE2E2;
+  /* Signature Luminous Pastel Accents & Obsidian Architectural Ink */
+  --yb-emerald-deep: #111318;
+  --yb-emerald-hover: #232732;
+  --yb-emerald-accent: #65FAC3;
+  --yb-mint-tint: #BEF9E3;
+  --yb-mint-glow: #8FF9D1;
+  --yb-mint-ink: #002C14;
 
-  /* Typography Colors */
-  --yb-slate-900: #0F172A;
-  --yb-slate-600: #475569;
-  --yb-slate-500: #64748B;
+  --yb-lavender: #DBD5FB;
+  --yb-lavender-soft: #E5E1FA;
+  --yb-lavender-ink: #0A071A;
 
-  /* Radii */
-  --yb-radius-card: 22px;
-  --yb-radius-panel: 16px;
-  --yb-radius-btn: 14px;
-  --yb-radius-input: 12px;
+  --yb-lime: #F0FBB9;
+  --yb-lime-ink: #14180F;
 
-  /* 3D Glass Shadows */
+  /* VIP & Semantic Tokens */
+  --yb-vip-gold: #8B7BF7;
+  --yb-vip-gold-bg: #E5E1FA;
+  --yb-vip-gold-ink: #2E1E78;
+  --yb-danger: #C81E3A;
+  --yb-danger-bg: #FEE4E8;
+
+  /* Typography Ink */
+  --yb-slate-900: #111318;
+  --yb-slate-600: #5A5E68;
+  --yb-slate-500: #797979;
+
+  /* Generous Spatial Radii */
+  --yb-radius-card: 28px;
+  --yb-radius-panel: 20px;
+  --yb-radius-btn: 9999px;
+  --yb-radius-input: 16px;
+
+  /* Whisper-Soft Architectural Elevation */
   --yb-shadow-glass:
-    0 12px 32px -8px rgba(15, 23, 42, 0.06),
-    0 4px 12px -2px rgba(15, 81, 50, 0.04),
+    0 10px 30px -10px rgba(17, 19, 24, 0.055),
+    0 2px 8px -2px rgba(17, 19, 24, 0.03),
     inset 0 1px 0 var(--yb-glass-specular);
+  --yb-shadow-frosted:
+    0 14px 32px -12px rgba(17, 19, 24, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52);
   --yb-shadow-emerald-3d:
-    0 18px 38px -10px rgba(15, 81, 50, 0.32),
-    inset 0 1px 1px rgba(255, 255, 255, 0.28);
+    0 18px 40px -14px rgba(17, 19, 24, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --yb-shadow-hover:
-    0 20px 40px -12px rgba(15, 81, 50, 0.14),
-    0 0 0 1px rgba(16, 185, 129, 0.22);
+    0 20px 44px -14px rgba(17, 19, 24, 0.11),
+    0 0 0 1px rgba(101, 250, 195, 0.55);
+}
+
+html.dark {
+  --yb-canvas: #0E1015;
+  --yb-stage-floor: #13161E;
+  --yb-white: #171B24;
+  --yb-surface: #171B24;
+  --yb-surface-muted: #202532;
+  --yb-pill-muted: #232836;
+  --yb-glass-bg: rgba(23, 27, 36, 0.88);
+  --yb-frosted-bg: rgba(46, 52, 68, 0.56);
+  --yb-frosted-border: rgba(255, 255, 255, 0.12);
+  --yb-glass-border: rgba(255, 255, 255, 0.08);
+  --yb-glass-specular: rgba(255, 255, 255, 0.08);
+
+  --yb-emerald-deep: #BEF9E3;
+  --yb-emerald-hover: #8FF9D1;
+  --yb-mint-tint: rgba(190, 249, 227, 0.16);
+  --yb-mint-ink: #BEF9E3;
+
+  --yb-vip-gold-bg: rgba(219, 213, 251, 0.16);
+  --yb-vip-gold-ink: #DDD8FE;
+  --yb-danger: #FB7185;
+  --yb-danger-bg: rgba(200, 30, 58, 0.18);
+
+  --yb-slate-900: #F3F5F8;
+  --yb-slate-600: #A5ACB9;
+  --yb-slate-500: #7E8594;
+
+  --yb-shadow-glass:
+    0 14px 36px -12px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --yb-shadow-hover:
+    0 20px 44px -14px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(101, 250, 195, 0.35);
 }
 
 /* Typography Rules */
@@ -57,7 +111,6 @@ html[lang='en'],
   font-variant-numeric: tabular-nums lining-nums;
 }
 .tabular-nums {
-  /* The Arabic face covers currency words mixed into a figure */
   font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
 }
 
@@ -67,58 +120,174 @@ html[lang='en'],
     background: var(--yb-canvas);
     color: var(--yb-slate-900);
     font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
-  /* Ambient glow on its own fixed layer, so scrolling does not repaint it */
+  /* Soft architectural sunlit daylight gradient across studio stage */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 45%);
+    background:
+      radial-gradient(circle at 42% 14%, rgba(255, 249, 235, 0.78), transparent 54%),
+      radial-gradient(circle at 18% 82%, rgba(190, 249, 227, 0.24), transparent 48%),
+      radial-gradient(circle at 74% 76%, rgba(219, 213, 251, 0.18), transparent 46%);
+  }
+
+  html.dark body::before {
+    background:
+      radial-gradient(circle at 30% 18%, rgba(101, 250, 195, 0.06), transparent 48%),
+      radial-gradient(circle at 75% 75%, rgba(219, 213, 251, 0.06), transparent 48%);
   }
 
   :focus-visible {
-    outline: 2px solid var(--yb-emerald-deep);
+    outline: 2px solid var(--yb-emerald-accent);
     outline-offset: 2px;
   }
 }
 
-/* In the components layer so Tailwind utilities can still override them */
+@keyframes spatial-hotspot-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.24);
+    opacity: 0.28;
+  }
+}
+
+@keyframes spatial-wave-bar {
+  0%, 100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 @layer components {
   .yb-glass-card {
     background: var(--yb-glass-bg);
-    /* Prefixed first: in the other order the build keeps only the prefixed one and Chrome shows no blur */
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
     border: 1px solid var(--yb-glass-border);
     border-radius: var(--yb-radius-card);
     box-shadow: var(--yb-shadow-glass);
   }
 
+  /* Tactile frosted cool-gray architectural card (matches reference bottom-left lock cards) */
+  .spatial-frosted-card {
+    background: var(--yb-frosted-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(135%);
+    backdrop-filter: blur(20px) saturate(135%);
+    border: 1px solid var(--yb-frosted-border);
+    border-radius: 26px;
+    box-shadow: var(--yb-shadow-frosted);
+  }
+
+  /* Diagonal hatched lavender timeline event card (exact reference 07:00 am active card) */
+  .spatial-hatched-lavender {
+    background-color: #E3DFFA;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.56) 0px,
+      rgba(255, 255, 255, 0.56) 3px,
+      transparent 3px,
+      transparent 8px
+    );
+    border-bottom: 2px solid #A89CF7;
+    color: #111318;
+  }
+
+  html.dark .spatial-hatched-lavender {
+    background-color: rgba(167, 152, 248, 0.22);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 3px,
+      transparent 3px,
+      transparent 8px
+    );
+    border-bottom: 2px solid #A89CF7;
+    color: #F3F5F8;
+  }
+
+  /* Sleek Studio Obsidian Architectural Banner (replaces legacy dark green hero) */
   .yb-glass-emerald {
-    background: linear-gradient(135deg, rgba(15, 81, 50, 0.95) 0%, rgba(11, 61, 38, 0.99) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background:
+      radial-gradient(circle at 88% 18%, rgba(190, 249, 227, 0.22), transparent 42%),
+      radial-gradient(circle at 12% 90%, rgba(219, 213, 251, 0.16), transparent 44%),
+      linear-gradient(135deg, #14171F 0%, #1E222D 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: var(--yb-radius-card);
     box-shadow: var(--yb-shadow-emerald-3d);
     color: #FFFFFF;
   }
 
-  /* A component class, so `p-0` or `p-4` on a card wins over it */
+  /* Active Luminous Mint Pill (exact reference "1 Flow" pill) */
+  .spatial-pill-mint {
+    background: #BEF9E3;
+    color: #002C14;
+    border: 1px solid rgba(0, 44, 20, 0.06);
+  }
+
+  .spatial-pill-lavender {
+    background: #E5E1FA;
+    color: #1C1347;
+    border: 1px solid rgba(28, 19, 71, 0.06);
+  }
+
+  .spatial-pill-lime {
+    background: #F0FBB9;
+    color: #14180F;
+    border: 1px solid rgba(20, 24, 15, 0.06);
+  }
+
+  .spatial-hotspot-ring {
+    animation: spatial-hotspot-pulse 2.6s ease-in-out infinite;
+  }
+
+  .spatial-wave-bar {
+    animation: spatial-wave-bar 1.3s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spatial-hotspot-ring,
+    .spatial-wave-bar {
+      animation: none;
+    }
+  }
+
   .yb-card-pad {
     padding: 1.5rem;
   }
 
-  .yb-interactive {
-    transition: box-shadow 240ms ease-out;
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .yb-interactive {
+    transition: transform 220ms ease-out, box-shadow 240ms ease-out;
+  }
+
   @media (hover: hover) {
     .yb-interactive:hover {
+      transform: translateY(-2px);
       box-shadow: var(--yb-shadow-hover);
     }
     .yb-glass-emerald.yb-interactive:hover {
-      box-shadow: var(--yb-shadow-emerald-3d), var(--yb-shadow-hover);
+      box-shadow:
+        0 24px 48px -12px rgba(17, 19, 24, 0.36),
+        0 0 0 1px rgba(101, 250, 195, 0.38);
     }
   }
 }

@@ -14,11 +14,11 @@ function ToastList() {
       <Toast.Root
         key={toast.id}
         toast={toast}
-        className="yb-glass-card flex items-center gap-3 bg-white/95 p-4 text-sm font-semibold transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
+        className="yb-glass-card flex items-center gap-3 bg-surface/95 p-4 text-sm font-semibold text-ink transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
       >
         <Icon
           aria-hidden
-          className={cn('size-5 shrink-0', failed ? 'text-danger' : 'text-emerald-deep')}
+          className={cn('size-5 shrink-0', failed ? 'text-danger' : 'text-emerald-accent')}
         />
         <Toast.Title>{toast.title}</Toast.Title>
       </Toast.Root>

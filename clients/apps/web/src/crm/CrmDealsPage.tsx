@@ -239,7 +239,7 @@ export function CrmDealsPage() {
                             aria-label={t.developerCrm.actions.changeStage}
                             value={nextStage || String(summary.status)}
                             onChange={(e) => setNextStage(e.target.value)}
-                            className="min-w-44 flex-1 rounded-panel border border-hairline bg-white px-3 py-2 text-sm text-ink"
+                            className="min-w-44 flex-1 rounded-panel border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                           >
                             {DEAL_STAGES_ORDERED.map((st) => (
                               <option key={st} value={st}>
@@ -274,7 +274,7 @@ export function CrmDealsPage() {
                             value={stageReason}
                             onChange={(e) => setStageReason(e.target.value)}
                             placeholder={t.developerCrm.actions.reasonPlaceholder}
-                            className="rounded-panel border border-hairline bg-white px-3 py-2 text-sm text-ink"
+                            className="rounded-panel border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                           />
                         )}
                       </div>
@@ -287,7 +287,7 @@ export function CrmDealsPage() {
                           <select
                             value={docCategory}
                             onChange={(e) => setDocCategory(Number(e.target.value) as DealDocumentCategoryValue)}
-                            className="rounded-panel border border-hairline bg-white px-2.5 py-1.5 text-xs text-ink"
+                            className="rounded-panel border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
                           >
                             {Object.values(DealDocumentCategory).map((c) => (
                               <option key={c} value={c}>

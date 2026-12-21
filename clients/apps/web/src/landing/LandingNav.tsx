@@ -1,6 +1,13 @@
-import { BrandLockup, buttonClass, cn, LocaleToggle, useLocale } from '@yallabroker/ui';
-import { Link } from 'react-router';
 import type { CompanyRole } from '@yallabroker/core';
+import {
+  BrandLockup,
+  buttonClass,
+  cn,
+  LocaleToggle,
+  ThemeToggle,
+  useLocale,
+} from '@yallabroker/ui';
+import { Link } from 'react-router';
 import { brand } from '../brand';
 import type { LandingCopy } from './copy';
 
@@ -11,14 +18,15 @@ interface LandingNavProps {
 
 export function LandingNav({ copy, onAudience }: LandingNavProps) {
   const { locale } = useLocale();
-  const linkClass = 'rounded-input px-3 py-2 text-ink-soft transition-colors hover:text-emerald-deep';
+  const linkClass =
+    'rounded-full px-3.5 py-2 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink';
 
   return (
-    <header className="yb-glass-card top-4 z-20 mt-4 md:sticky flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3">
-      <Link to="/">
+    <header className="yb-glass-card top-4 z-20 mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-full px-4 py-2.5 sm:px-5 md:sticky">
+      <Link to="/" className="shrink-0">
         <BrandLockup {...brand[locale]} />
       </Link>
-      <nav aria-label={copy.navLabel} className="flex text-[15px] font-semibold max-lg:hidden">
+      <nav aria-label={copy.navLabel} className="flex items-center gap-1 max-lg:hidden">
         <a href="#platform" className={linkClass}>
           {copy.nav.platform}
         </a>
@@ -33,11 +41,12 @@ export function LandingNav({ copy, onAudience }: LandingNavProps) {
         </a>
       </nav>
       <div className="flex items-center gap-2">
+        <ThemeToggle className="max-sm:hidden" />
         <LocaleToggle />
-        <Link to="/sign-in" className={buttonClass({ variant: 'ghost' })}>
+        <Link to="/sign-in" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           {copy.signIn}
         </Link>
-        <Link to="/apply" className={cn(buttonClass(), 'max-md:hidden')}>
+        <Link to="/apply" className={cn(buttonClass({ variant: 'primary', size: 'sm' }), 'max-md:hidden')}>
           {copy.apply}
         </Link>
       </div>

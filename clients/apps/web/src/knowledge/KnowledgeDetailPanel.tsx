@@ -211,10 +211,10 @@ export function KnowledgeDetailPanel({
       ) : null}
 
       {summary.faqQuestion || detail.faqAnswer ? (
-        <div className="space-y-2 rounded-panel border border-emerald-500/25 bg-emerald-500/5 p-4">
+        <div className="space-y-2 rounded-panel border border-hairline bg-mint-tint/35 p-4">
           {summary.faqQuestion ? (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+              <p className="text-xs font-bold uppercase tracking-wide text-mint-ink">
                 {t.faqQuestionLabel}
               </p>
               <p className="mt-0.5 text-sm font-bold text-ink">{summary.faqQuestion}</p>
@@ -222,7 +222,7 @@ export function KnowledgeDetailPanel({
           ) : null}
           {detail.faqAnswer ? (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+              <p className="text-xs font-bold uppercase tracking-wide text-mint-ink">
                 {t.faqAnswerLabel}
               </p>
               <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink">
@@ -308,7 +308,7 @@ export function KnowledgeDetailPanel({
 
       <div className="space-y-2.5">
         <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
-          <History aria-hidden className="size-4 text-emerald-600" />
+          <History aria-hidden className="size-4 text-ink-soft" />
           {t.versionsTitle} ({detail.versions.length})
         </h3>
         {detail.versions.length === 0 ? (
@@ -322,7 +322,7 @@ export function KnowledgeDetailPanel({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="spatial-pill-mint rounded-full px-2 py-0.5 font-mono text-xs font-bold">
                       {t.versionLabel(ver.versionNumber)}
                     </span>
                     <span className="truncate font-semibold text-ink">{ver.changeNote}</span>

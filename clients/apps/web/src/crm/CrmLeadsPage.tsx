@@ -365,7 +365,7 @@ export function CrmLeadsPage() {
                           value={decisionReason}
                           onChange={(e) => setDecisionReason(e.target.value)}
                           placeholder={t.developerCrm.actions.reasonPlaceholder}
-                          className="rounded-panel border border-hairline bg-white px-3 py-2 text-sm text-ink"
+                          className="rounded-panel border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                         />
                         <div className="flex justify-end gap-2">
                           <GlassButton type="button" variant="ghost" size="sm" onClick={() => setDecisionPrompt(null)}>
@@ -405,7 +405,7 @@ export function CrmLeadsPage() {
                           <select
                             value={assigneeId}
                             onChange={(e) => setAssigneeId(e.target.value)}
-                            className="rounded-panel border border-hairline bg-white px-3 py-1.5 text-sm text-ink"
+                            className="rounded-panel border border-hairline bg-surface px-3 py-1.5 text-sm text-ink"
                           >
                             <option value="">{t.developerCrm.actions.assignPlaceholder}</option>
                             {teamMembers.data.map((m) => (

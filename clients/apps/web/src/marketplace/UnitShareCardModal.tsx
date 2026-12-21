@@ -39,10 +39,11 @@ export function UnitShareCardModal({ unitId, onClose }: UnitShareCardModalProps)
           return (
             <div className="flex flex-col gap-5">
               {data.coverImageUrl && (
-                <div className="aspect-video overflow-hidden rounded-panel bg-ink/5">
+                <div className="aspect-video overflow-hidden rounded-panel bg-surface-muted">
                   <img
                     src={data.coverImageUrl}
                     alt={data.projectName}
+                    referrerPolicy="no-referrer"
                     loading="lazy"
                     className="size-full object-cover"
                   />

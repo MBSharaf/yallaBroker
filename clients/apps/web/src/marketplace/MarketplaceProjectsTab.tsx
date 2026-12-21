@@ -151,12 +151,13 @@ export function MarketplaceProjectCardView({
   return (
     <GlassCard interactive className="flex flex-col gap-4">
       {project.coverImageUrl && (
-        <div className="aspect-video overflow-hidden rounded-panel bg-ink/5">
+        <div className="aspect-[16/10] overflow-hidden rounded-panel bg-surface-muted">
           <img
             src={project.coverImageUrl}
             alt={project.name}
+            referrerPolicy="no-referrer"
             loading="lazy"
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-500 hover:scale-105"
           />
         </div>
       )}

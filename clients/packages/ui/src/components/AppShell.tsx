@@ -35,10 +35,10 @@ function MobileMenu({
         </Dialog.Trigger>
       </div>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-ink/25 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 bg-ink/30 backdrop-blur-[2px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           aria-label={nav.label}
-          className="yb-glass-card fixed inset-y-3 start-3 flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-8 overflow-y-auto bg-white/95 p-4 transition-transform duration-200 motion-reduce:transition-none ltr:data-ending-style:-translate-x-[110%] ltr:data-starting-style:-translate-x-[110%] rtl:data-ending-style:translate-x-[110%] rtl:data-starting-style:translate-x-[110%]"
+          className="yb-glass-card fixed inset-y-3 start-3 flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-8 overflow-y-auto bg-surface/95 p-4 transition-transform duration-200 motion-reduce:transition-none ltr:data-ending-style:-translate-x-[110%] ltr:data-starting-style:-translate-x-[110%] rtl:data-ending-style:translate-x-[110%] rtl:data-starting-style:translate-x-[110%]"
         >
           <div className="flex items-center justify-between">
             <BrandLockup {...brand} />

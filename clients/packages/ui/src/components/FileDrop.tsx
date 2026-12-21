@@ -41,10 +41,10 @@ export function FileDrop({
           if (file) onSelect(file);
         }}
         className={cn(
-          'flex h-full min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-panel border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-deep',
-          fileName ? 'border-solid bg-white' : 'border-dashed bg-ink/[0.02] hover:bg-mint-tint/30',
+          'flex h-full min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-panel border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-accent',
+          fileName ? 'border-solid bg-surface' : 'border-dashed bg-surface-muted/50 hover:bg-mint-tint/35',
           dragging && 'bg-mint-tint/60',
-          error ? 'border-danger' : 'border-ink/20',
+          error ? 'border-danger' : 'border-hairline',
         )}
       >
         <span className="text-sm font-semibold">{label}</span>
@@ -63,11 +63,11 @@ export function FileDrop({
         />
         {fileName ? (
           <span className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 rounded-input bg-mint-tint px-3 py-1.5 text-sm text-emerald-deep">
+            <span className="flex min-w-0 items-center gap-2 rounded-full bg-mint-tint px-3 py-1.5 text-sm font-medium text-mint-ink">
               <FileText aria-hidden className="size-4 shrink-0" />
               <bdi className="truncate">{fileName}</bdi>
             </span>
-            <span className="shrink-0 text-sm font-semibold text-emerald-deep">
+            <span className="shrink-0 text-sm font-semibold text-ink">
               {labels.replace}
             </span>
           </span>

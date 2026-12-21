@@ -8,20 +8,24 @@ export function Hero({ copy }: { copy: LandingCopy }) {
   return (
     <section
       id="platform"
-      className="grid scroll-mt-28 items-center gap-14 py-14 lg:grid-cols-2 lg:gap-10 lg:py-24"
+      className="grid scroll-mt-28 items-center gap-10 py-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-12 lg:py-18"
     >
       <Reveal>
-        <p className="inline-flex items-center gap-2 rounded-full border border-emerald-deep/15 bg-mint-tint/60 px-4 py-2 text-sm font-semibold text-emerald-deep">
+        <p className="spatial-pill-mint inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold shadow-xs">
           <BadgeCheck aria-hidden className="size-4" />
           {copy.badge}
         </p>
-        <h1 className="mt-6 text-4xl leading-tight font-extrabold text-balance sm:text-5xl sm:leading-tight">
+        <h1 className="mt-6 text-4xl leading-[1.12] font-extrabold tracking-tight text-ink text-balance sm:text-5xl">
           {copy.headline.start}
-          <span className="text-emerald-deep">{copy.headline.accent}</span>
+          <span className="mt-1 inline-block rounded-2xl bg-[#BEF9E3]/70 px-2.5 py-0.5 text-[#002C14] dark:bg-[#BEF9E3]/18 dark:text-[#BEF9E3]">
+            {copy.headline.accent}
+          </span>
         </h1>
-        <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-ink-soft">{copy.lead}</p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link to="/apply?role=developer" className={buttonClass()}>
+        <p className="mt-5 max-w-[52ch] text-base leading-relaxed text-ink-soft sm:text-lg">
+          {copy.lead}
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link to="/apply?role=developer" className={buttonClass({ variant: 'primary' })}>
             {copy.joinDeveloper}
             <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
           </Link>

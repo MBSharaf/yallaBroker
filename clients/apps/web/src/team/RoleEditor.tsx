@@ -89,7 +89,7 @@ export function RoleEditor({ role, catalog, onSaved, onDeleted }: RoleEditorProp
               <fieldset
                 key={module}
                 disabled={!editable}
-                className="rounded-panel border border-ink/10 bg-white p-4"
+                className="rounded-panel border border-hairline bg-surface p-4"
               >
                 <legend className="sr-only">{t.modules[module] ?? module}</legend>
                 <div className="mb-1 flex items-center justify-between">

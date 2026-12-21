@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
+import { resolveProjectPhoto } from '../spatial/demoMedia';
 import { ProjectStatusPill, VisibilityPill } from './pills';
 import { ProjectDialog } from './ProjectDialog';
 import { projectsQuery } from './queries';
@@ -34,7 +35,16 @@ export function ProjectsPage() {
           ) : (
             <BentoGrid className="sm:grid-cols-2 xl:grid-cols-3">
               {items.map((project) => (
-                <GlassCard key={project.id} interactive className="flex flex-col gap-4">
+                <GlassCard key={project.id} interactive className="flex flex-col gap-4 overflow-hidden">
+                  <div className="aspect-[16/10] overflow-hidden rounded-panel bg-surface-muted">
+                    <img
+                      src={resolveProjectPhoto(project.id, project.type)}
+                      alt={project.name}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="size-full object-cover transition-transform duration-500 hover:scale-105"
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <ProjectStatusPill status={project.status} />
                     <VisibilityPill item={project} />

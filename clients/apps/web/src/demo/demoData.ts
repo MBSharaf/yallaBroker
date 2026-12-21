@@ -33,6 +33,7 @@ import {
   type VipPartner,
   type VisibilityGrant,
 } from '@yallabroker/core';
+import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
 
 /**
  * TEMPORARY DEMO DATA FOR GITHUB PAGES PARTNER PREVIEW ONLY.
@@ -423,9 +424,54 @@ export function createInitialDemoState(): DemoState {
     ],
     assets: [
       {
+        id: 'ast-profile-logo', ownerKind: CatalogAssetOwnerKind.CompanyProfile, ownerId: 'c-palm-crest', role: CatalogAssetRole.Logo,
+        fileName: 'Palm-Crest-Architectural-Mark.jpg', contentType: 'image/jpeg', sizeBytes: 420_000, sortOrder: 0,
+        signedUrl: PINTEREST_ARCHITECTURE.villaGlassPavilion, createdAtUtc: ago(48),
+      },
+      {
+        id: 'ast-profile-cover', ownerKind: CatalogAssetOwnerKind.CompanyProfile, ownerId: 'c-palm-crest', role: CatalogAssetRole.Cover,
+        fileName: 'Palm-Crest-Golden-Cover.jpg', contentType: 'image/jpeg', sizeBytes: 860_000, sortOrder: 1,
+        signedUrl: PINTEREST_ARCHITECTURE.villaGoldenSunset, createdAtUtc: ago(48),
+      },
+      {
+        id: 'ast-pc-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-palm-crest', role: CatalogAssetRole.Cover,
+        fileName: 'Palm-Crest-East-Signature-Villa.jpg', contentType: 'image/jpeg', sizeBytes: 940_000, sortOrder: 0,
+        signedUrl: PINTEREST_ARCHITECTURE.villaHeroTwilight, createdAtUtc: ago(24),
+      },
+      {
+        id: 'ast-pc-2', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-palm-crest', role: CatalogAssetRole.GalleryImage,
+        fileName: 'Palm-Crest-Residences-Warm-Facade.jpg', contentType: 'image/jpeg', sizeBytes: 810_000, sortOrder: 1,
+        signedUrl: PINTEREST_ARCHITECTURE.compoundWarmLouvers, createdAtUtc: ago(23),
+      },
+      {
+        id: 'ast-pc-3', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-palm-crest', role: CatalogAssetRole.GalleryImage,
+        fileName: 'Palm-Crest-Penthouse-Interior.jpg', contentType: 'image/jpeg', sizeBytes: 790_000, sortOrder: 2,
+        signedUrl: PINTEREST_ARCHITECTURE.interiorPenthouseCove, createdAtUtc: ago(22),
+      },
+      {
         id: 'ast-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-palm-crest', role: CatalogAssetRole.BrochurePdf,
-        fileName: 'Palm-Crest-East-Brochure-2026.pdf', contentType: 'application/pdf', sizeBytes: 2_840_000, sortOrder: 0,
+        fileName: 'Palm-Crest-East-Brochure-2026.pdf', contentType: 'application/pdf', sizeBytes: 2_840_000, sortOrder: 3,
         signedUrl: '#demo-brochure', createdAtUtc: ago(20),
+      },
+      {
+        id: 'ast-sc-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-sidi-cove', role: CatalogAssetRole.Cover,
+        fileName: 'Sidi-Cove-Coastal-Infinity-Pool.jpg', contentType: 'image/jpeg', sizeBytes: 910_000, sortOrder: 0,
+        signedUrl: PINTEREST_ARCHITECTURE.coastalInfinitySea, createdAtUtc: ago(18),
+      },
+      {
+        id: 'ast-sc-2', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-sidi-cove', role: CatalogAssetRole.GalleryImage,
+        fileName: 'Sidi-Cove-Mediterranean-Lanterns.jpg', contentType: 'image/jpeg', sizeBytes: 870_000, sortOrder: 1,
+        signedUrl: PINTEREST_ARCHITECTURE.coastalArchedLanterns, createdAtUtc: ago(18),
+      },
+      {
+        id: 'ast-ch-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-crest-hub', role: CatalogAssetRole.Cover,
+        fileName: 'Crest-Business-Hub-Atrium.jpg', contentType: 'image/jpeg', sizeBytes: 980_000, sortOrder: 0,
+        signedUrl: PINTEREST_ARCHITECTURE.hubCurvedAtrium, createdAtUtc: ago(16),
+      },
+      {
+        id: 'ast-ch-2', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-crest-hub', role: CatalogAssetRole.GalleryImage,
+        fileName: 'Crest-Business-Hub-Plaza.jpg', contentType: 'image/jpeg', sizeBytes: 890_000, sortOrder: 1,
+        signedUrl: PINTEREST_ARCHITECTURE.hubWhiteLedPlaza, createdAtUtc: ago(16),
       },
     ],
     companies,

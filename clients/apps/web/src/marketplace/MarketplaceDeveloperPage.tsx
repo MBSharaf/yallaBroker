@@ -35,10 +35,30 @@ export function MarketplaceDeveloperPage() {
       <QueryView query={profile}>
         {(dev) => (
           <>
-            <GlassCard className="flex flex-col gap-4">
+            <GlassCard className="flex flex-col gap-4 overflow-hidden">
+              {dev.coverUrl && (
+                <div className="relative h-48 overflow-hidden rounded-panel bg-surface-muted sm:h-56">
+                  <img
+                    src={dev.coverUrl}
+                    alt={dev.name}
+                    referrerPolicy="no-referrer"
+                    className="size-full object-cover"
+                  />
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent"
+                  />
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-4">
                 {dev.logoUrl ? (
-                  <img src={dev.logoUrl} alt={dev.name} loading="lazy" className="size-16 rounded-panel object-cover" />
+                  <img
+                    src={dev.logoUrl}
+                    alt={dev.name}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    className="size-16 rounded-panel object-cover shadow-xs"
+                  />
                 ) : (
                   <div className="grid size-16 shrink-0 place-items-center rounded-panel bg-mint-tint text-emerald-deep">
                     <Building2 aria-hidden className="size-8" />

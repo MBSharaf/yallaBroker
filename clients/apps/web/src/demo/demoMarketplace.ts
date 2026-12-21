@@ -1,10 +1,55 @@
 import { ProjectStatus, SavedTargetKind, UnitStatus, VisibilityMode, type CommunityDto } from '@yallabroker/core';
+import {
+  PINTEREST_ARCHITECTURE,
+  resolveProjectGallery,
+  resolveProjectPhoto,
+  resolveUnitPhoto,
+} from '../spatial/demoMedia';
 import type { DemoState } from './demoData';
 
 const DEMO_COMMUNITIES: CommunityDto[] = [
-  { id: 'comm-1', slug: 'new-capital', nameEn: 'New Capital', nameAr: 'العاصمة الإدارية الجديدة', descriptionEn: 'New Capital launches', descriptionAr: 'إطلاقات العاصمة الإدارية', coverImageUrl: null, postingRules: null, isActive: true, isArchived: false, displayOrder: 1, postsCount: 2 },
-  { id: 'comm-2', slug: 'new-cairo', nameEn: 'New Cairo', nameAr: 'القاهرة الجديدة', descriptionEn: 'Fifth Settlement & Mostakbal City', descriptionAr: 'التجمع الخامس ومدينة المستقبل', coverImageUrl: null, postingRules: null, isActive: true, isArchived: false, displayOrder: 2, postsCount: 1 },
-  { id: 'comm-3', slug: 'north-coast', nameEn: 'North Coast', nameAr: 'الساحل الشمالي', descriptionEn: 'Ras El Hekma & coastal launches', descriptionAr: 'رأس الحكمة ومشروعات الساحل الشمالي', coverImageUrl: null, postingRules: null, isActive: true, isArchived: false, displayOrder: 3, postsCount: 1 },
+  {
+    id: 'comm-1',
+    slug: 'new-capital',
+    nameEn: 'New Capital',
+    nameAr: 'العاصمة الإدارية الجديدة',
+    descriptionEn: 'New Capital launches',
+    descriptionAr: 'إطلاقات العاصمة الإدارية',
+    coverImageUrl: PINTEREST_ARCHITECTURE.hubCurvedAtrium,
+    postingRules: null,
+    isActive: true,
+    isArchived: false,
+    displayOrder: 1,
+    postsCount: 2,
+  },
+  {
+    id: 'comm-2',
+    slug: 'new-cairo',
+    nameEn: 'New Cairo',
+    nameAr: 'القاهرة الجديدة',
+    descriptionEn: 'Fifth Settlement & Mostakbal City',
+    descriptionAr: 'التجمع الخامس ومدينة المستقبل',
+    coverImageUrl: PINTEREST_ARCHITECTURE.compoundWarmLouvers,
+    postingRules: null,
+    isActive: true,
+    isArchived: false,
+    displayOrder: 2,
+    postsCount: 1,
+  },
+  {
+    id: 'comm-3',
+    slug: 'north-coast',
+    nameEn: 'North Coast',
+    nameAr: 'الساحل الشمالي',
+    descriptionEn: 'Ras El Hekma & coastal launches',
+    descriptionAr: 'رأس الحكمة ومشروعات الساحل الشمالي',
+    coverImageUrl: PINTEREST_ARCHITECTURE.coastalInfinitySea,
+    postingRules: null,
+    isActive: true,
+    isArchived: false,
+    displayOrder: 3,
+    postsCount: 1,
+  },
 ];
 
 const savedProjects = new Set<string>();
@@ -20,7 +65,7 @@ export function handleDemoMarketplace(method: string, path: string, url: URL, st
   const pubProjects = state.projects.filter((p) => p.status === ProjectStatus.Published);
   const toProjectCard = (p: (typeof pubProjects)[number]) => ({
     id: p.id, developerId: 'dev-demo', developerName: state.profile.companyName, name: p.name, type: p.type,
-    city: p.city, district: p.district, coverImageUrl: null, deliveryDate: p.deliveryDate,
+    city: p.city, district: p.district, coverImageUrl: resolveProjectPhoto(p.id, p.type), deliveryDate: p.deliveryDate,
     downPaymentPercent: p.downPaymentPercent, installmentYears: p.installmentYears,
     visibilityMode: p.visibilityMode, earlyAccessEndsAtUtc: p.earlyAccessEndsAtUtc,
     isPrivateVipAccess: p.visibilityMode === VisibilityMode.MyVipPartnersOnly,
@@ -67,11 +112,18 @@ export function handleDemoMarketplace(method: string, path: string, url: URL, st
   if (projectMatch && method === 'GET') {
     const p = pubProjects.find((x) => x.id === projectMatch[1]);
     if (!p) return json({ errorCode: 'TARGET_NOT_FOUND' }, 404);
+    const gallery = resolveProjectGallery(p.id).map((urlItem, idx) => ({
+      id: `${p.id}-gal-${idx}`,
+      role: idx === 0 ? 2 : 3,
+      fileName: `${p.name} — View ${idx + 1}.jpg`,
+      contentType: 'image/jpeg',
+      url: urlItem,
+    }));
     return json({
       summary: toProjectCard(p), description: p.description, facilities: p.facilities,
       developerAbout: state.profile.about, developerWebsite: state.profile.website,
       developerPhone: state.profile.phone, developerEmail: state.profile.email,
-      assets: [], offers: [],
+      assets: gallery, offers: [],
       units: p.visibilityMode === VisibilityMode.SummaryOnly ? [] : visibleUnits.filter((u) => u.projectId === p.id).map(toUnitCard),
       summaryOnlyModels: p.visibilityMode === VisibilityMode.SummaryOnly ? [{ unitType: 1, bedrooms: 3, minAreaSqm: 155, maxAreaSqm: 210, fromPrice: p.fromPrice ?? 6_500_000, currencyCode: 'EGP' }] : [],
     });
@@ -90,21 +142,71 @@ export function handleDemoMarketplace(method: string, path: string, url: URL, st
     return json({
       developerName: state.profile.companyName, projectName: p?.name ?? '', city: p?.city ?? 'Cairo', district: p?.district ?? 'New Cairo',
       unitType: u.type, areaSqm: u.areaSqm, bedrooms: u.bedrooms, bathrooms: u.bathrooms, floor: u.floor, view: u.view, finishing: u.finishing,
-      price: u.price, currencyCode: 'EGP', downPayment: u.downPayment, installmentYears: p?.installmentYears ?? 8, deliveryDate: p?.deliveryDate ?? null, coverImageUrl: null,
+      price: u.price, currencyCode: 'EGP', downPayment: u.downPayment, installmentYears: p?.installmentYears ?? 8, deliveryDate: p?.deliveryDate ?? null,
+      coverImageUrl: resolveUnitPhoto(u.id, u.projectId),
       shareTextAr: `*${p?.name ?? ''}* — ${state.profile.companyName}\nالمساحة: ${u.areaSqm} م²\nالسعر: ${u.price.toLocaleString('en-US')} EGP`,
       shareTextEn: `${p?.name ?? ''} by ${state.profile.companyName}\nArea: ${u.areaSqm} sqm\nPrice: EGP ${u.price.toLocaleString('en-US')}`,
     });
   }
 
   if (path === '/marketplace/developers' && method === 'GET') {
-    return json({ items: [{ id: 'dev-demo', name: state.profile.companyName, countryCode: 'EG', about: state.profile.about, website: state.profile.website, logoUrl: null, visibleProjectsCount: pubProjects.length, activeOffersCount: state.offers.filter((o) => o.isActive).length }], totalCount: 1, page: 1, pageSize: 20 });
+    return json({
+      items: [
+        {
+          id: 'dev-demo',
+          name: state.profile.companyName,
+          countryCode: 'EG',
+          about: state.profile.about,
+          website: state.profile.website,
+          logoUrl: PINTEREST_ARCHITECTURE.villaGlassPavilion,
+          visibleProjectsCount: pubProjects.length,
+          activeOffersCount: state.offers.filter((o) => o.isActive).length,
+        },
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+    });
   }
 
   if (path.startsWith('/marketplace/developers/') && method === 'GET') {
     return json({
-      id: 'dev-demo', name: state.profile.companyName, countryCode: 'EG', about: state.profile.about, website: state.profile.website,
-      phone: state.profile.phone, email: state.profile.email, logoUrl: null, coverUrl: null,
-      projects: pubProjects.map(toProjectCard), recentPosts: [], activeOffers: [],
+      id: 'dev-demo',
+      name: state.profile.companyName,
+      countryCode: 'EG',
+      about: state.profile.about,
+      website: state.profile.website,
+      phone: state.profile.phone,
+      email: state.profile.email,
+      logoUrl: PINTEREST_ARCHITECTURE.villaGlassPavilion,
+      coverUrl: PINTEREST_ARCHITECTURE.villaGoldenSunset,
+      projects: pubProjects.map(toProjectCard),
+      recentPosts: state.posts.map((p) => ({
+        id: p.id,
+        developerId: 'dev-demo',
+        developerName: state.profile.companyName,
+        projectId: p.projectId,
+        projectName: p.projectName,
+        unitId: p.unitId,
+        title: p.title,
+        body: p.body,
+        postType: p.type,
+        visibilityMode: p.visibilityMode,
+        earlyAccessEndsAtUtc: p.earlyAccessEndsAtUtc,
+        publishedAtUtc: p.publishedAtUtc ?? p.createdAtUtc,
+        assets: p.projectId
+          ? [
+              {
+                id: `${p.id}-img`,
+                role: 7,
+                fileName: `${p.title}.jpg`,
+                contentType: 'image/jpeg',
+                url: resolveProjectPhoto(p.projectId),
+              },
+            ]
+          : [],
+      })),
+      activeOffers: [],
     });
   }
 
@@ -124,7 +226,22 @@ export function handleDemoMarketplace(method: string, path: string, url: URL, st
 
   if (path === '/marketplace/feed' && method === 'GET') {
     const items = state.posts.map((p, idx) => ({
-      post: { id: p.id, developerId: 'dev-demo', developerName: state.profile.companyName, projectId: p.projectId, projectName: p.projectName, unitId: null, title: p.title, body: p.body, postType: p.type, visibilityMode: p.visibilityMode, earlyAccessEndsAtUtc: p.earlyAccessEndsAtUtc, publishedAtUtc: p.publishedAtUtc ?? p.createdAtUtc, assets: [] },
+      post: {
+        id: p.id, developerId: 'dev-demo', developerName: state.profile.companyName, projectId: p.projectId, projectName: p.projectName,
+        unitId: null, title: p.title, body: p.body, postType: p.type, visibilityMode: p.visibilityMode,
+        earlyAccessEndsAtUtc: p.earlyAccessEndsAtUtc, publishedAtUtc: p.publishedAtUtc ?? p.createdAtUtc,
+        assets: p.projectId
+          ? [
+              {
+                id: `${p.id}-feed-img`,
+                role: 7,
+                fileName: `${p.title}.jpg`,
+                contentType: 'image/jpeg',
+                url: p.unitId ? resolveUnitPhoto(p.unitId, p.projectId) : resolveProjectPhoto(p.projectId),
+              },
+            ]
+          : [],
+      },
       communityIds: ['comm-1'],
       isPinned: idx === 0,
     }));

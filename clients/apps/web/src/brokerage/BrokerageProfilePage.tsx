@@ -7,6 +7,7 @@ import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
 import { BROKERAGE_KEY, brokerageProfileQuery } from './queries';
 
 export function BrokerageProfilePage() {
@@ -38,7 +39,19 @@ function BrokerageProfileForm({ profile }: { profile: BrokerageProfile }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <GlassCard className="flex flex-col gap-4 lg:col-span-1">
+      <GlassCard className="flex flex-col gap-4 overflow-hidden lg:col-span-1">
+        <div className="relative h-36 overflow-hidden rounded-panel bg-surface-muted">
+          <img
+            src={PINTEREST_ARCHITECTURE.interiorSunbeams}
+            alt={profile.legalName}
+            referrerPolicy="no-referrer"
+            className="size-full object-cover"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"
+          />
+        </div>
         <h3 className="text-base font-extrabold">{t.verifiedDetails}</h3>
         <div className="flex flex-wrap gap-2">
           {profile.isPlatformVip ? (

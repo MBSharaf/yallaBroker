@@ -15,7 +15,7 @@ export function TextField({ label, hint, error, className, ...control }: TextFie
     <Field.Root invalid={Boolean(error)} className={cn('flex flex-col gap-2', className)}>
       <Field.Label className="text-sm font-semibold text-ink">{label}</Field.Label>
       <Field.Control
-        className="h-12 w-full rounded-input border border-ink/15 bg-white px-4 text-[15px] text-ink transition-colors placeholder:text-ink-muted hover:border-ink/30 data-invalid:border-danger rtl:text-right"
+        className="h-12 w-full rounded-input border border-hairline bg-surface px-4 text-[15px] text-ink transition-colors placeholder:text-ink-muted hover:border-ink/25 data-invalid:border-danger rtl:text-right"
         {...control}
       />
       {hint && !error && (

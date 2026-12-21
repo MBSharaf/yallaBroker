@@ -71,12 +71,13 @@ export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((asset) => (
-                <div key={asset.id} className="flex flex-col gap-2 rounded-panel border border-hairline bg-white/80 p-3">
+                <div key={asset.id} className="flex flex-col gap-2 rounded-panel border border-hairline bg-surface/90 p-3">
                   {asset.contentType.startsWith('image/') ? (
                     <div className="aspect-video w-full overflow-hidden rounded-input bg-ink/5">
                       <img
                         src={resolveUrl(asset.signedUrl)}
                         alt={asset.fileName}
+                        referrerPolicy="no-referrer"
                         loading="lazy"
                         className="size-full object-cover"
                       />

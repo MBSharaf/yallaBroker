@@ -78,16 +78,16 @@ export function KnowledgeCenterPage() {
     <div className="space-y-6">
       <EmeraldHeroCard className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-100/90">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#BEF9E3]">
             <BookOpen aria-hidden className="size-4" />
             {t.title}
           </div>
-          <p className="max-w-2xl text-sm text-emerald-50/90">
+          <p className="max-w-2xl text-sm text-white/80">
             {isDeveloper ? t.subtitleDev : t.subtitleBrok}
           </p>
         </div>
         {canCreate ? (
-          <GlassButton onClick={() => setCreateOpen(true)}>
+          <GlassButton variant="mint" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden className="me-1.5 size-4" />
             {t.newDoc}
           </GlassButton>
@@ -110,7 +110,7 @@ export function KnowledgeCenterPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={t.searchPlaceholder}
-            className="w-full rounded-control border border-hairline bg-canvas py-2 pe-3 ps-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="w-full rounded-input border border-hairline bg-canvas py-2 pe-3 ps-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent"
           />
         </div>
 
@@ -149,7 +149,7 @@ export function KnowledgeCenterPage() {
                 type="checkbox"
                 checked={aiOnly}
                 onChange={(e) => setAiOnly(e.target.checked)}
-                className="size-4 accent-emerald-700"
+                className="size-4 accent-emerald-deep"
               />
               <span>{t.aiOnlyFilter}</span>
             </label>
@@ -184,10 +184,10 @@ export function KnowledgeCenterPage() {
                         type="button"
                         onClick={() => setSelectedId(doc.id)}
                         className={cn(
-                          'w-full rounded-panel border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                          'w-full rounded-panel border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent',
                           isActive
-                            ? 'border-emerald-600 bg-emerald-500/10 shadow-sm'
-                            : 'border-hairline bg-surface hover:border-emerald-500/40',
+                            ? 'border-[#65FAC3] bg-mint-tint/45 shadow-sm'
+                            : 'border-hairline bg-surface hover:border-ink/20',
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -195,7 +195,7 @@ export function KnowledgeCenterPage() {
                           {doc.isAiSourceEnabled ? (
                             <span
                               title={t.aiSourceOn}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                              className="spatial-pill-mint inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
                             >
                               <Bot aria-hidden className="size-3" />
                               AI

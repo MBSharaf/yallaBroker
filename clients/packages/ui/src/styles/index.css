@@ -1,14 +1,24 @@
 @import './fonts.css';
 @import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
 @import './tokens.css';
 
 @source '../';
 
 @theme inline {
   --color-canvas: var(--yb-canvas);
+  --color-surface: var(--yb-surface);
+  --color-surface-muted: var(--yb-surface-muted);
   --color-emerald-deep: var(--yb-emerald-deep);
   --color-emerald-accent: var(--yb-emerald-accent);
   --color-mint-tint: var(--yb-mint-tint);
+  --color-mint-glow: var(--yb-mint-glow);
+  --color-mint-ink: var(--yb-mint-ink);
+  --color-lavender: var(--yb-lavender);
+  --color-lavender-soft: var(--yb-lavender-soft);
+  --color-lavender-ink: var(--yb-lavender-ink);
+  --color-lime-glow: var(--yb-lime);
+  --color-lime-ink: var(--yb-lime-ink);
   --color-vip-gold: var(--yb-vip-gold);
   --color-vip-gold-bg: var(--yb-vip-gold-bg);
   --color-vip-gold-ink: var(--yb-vip-gold-ink);

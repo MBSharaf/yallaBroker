@@ -29,8 +29,8 @@ export function Stepper({ label, steps, current }: StepperProps) {
               className={cn(
                 'flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap sm:px-4',
                 active && 'yb-glass-emerald',
-                done && 'bg-mint-tint text-emerald-deep',
-                !active && !done && 'border border-ink/15 text-ink-soft',
+                done && 'spatial-pill-mint',
+                !active && !done && 'border border-hairline bg-surface text-ink-soft',
               )}
             >
               {done ? (

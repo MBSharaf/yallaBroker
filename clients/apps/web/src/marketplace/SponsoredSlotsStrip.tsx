@@ -27,7 +27,22 @@ export function SponsoredSlotsStrip({ slots }: { slots: readonly SponsoredSlotDt
       <h2 className="text-lg font-extrabold text-emerald-deep">{t.sections.featured}</h2>
       <BentoGrid className="grid-cols-1 md:grid-cols-2">
         {slots.map((slot) => (
-          <EmeraldHeroCard key={slot.campaignId} className="flex flex-col gap-4">
+          <EmeraldHeroCard key={slot.campaignId} className="flex flex-col gap-4 overflow-hidden">
+            {slot.project.coverImageUrl && (
+              <div className="relative h-44 overflow-hidden rounded-panel bg-white/10">
+                <img
+                  src={slot.project.coverImageUrl}
+                  alt={slot.project.name}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="size-full object-cover"
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"
+                />
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <FeaturedSlotBadge label={locale === 'ar' ? slot.badgeLabelAr : slot.badgeLabelEn} />
               <span className="text-xs font-semibold text-mint-tint">{slot.project.developerName}</span>
@@ -40,7 +55,7 @@ export function SponsoredSlotsStrip({ slots }: { slots: readonly SponsoredSlotDt
               </p>
             </div>
             {slot.project.fromPrice !== null && (
-              <p className="text-sm text-mint-tint">
+              <p className="text-sm text-[#BEF9E3]/90">
                 {t.fromPrice}{' '}
                 <strong className="text-lg font-extrabold text-white tabular-nums">
                   <bdi>{formatCurrency(slot.project.fromPrice, slot.project.currencyCode, locale)}</bdi>
@@ -50,7 +65,7 @@ export function SponsoredSlotsStrip({ slots }: { slots: readonly SponsoredSlotDt
             <Link
               to={`/portal/marketplace/projects/${slot.project.id}`}
               onClick={() => void marketplace.recordClick(slot.campaignId).catch(() => undefined)}
-              className={cn(buttonClass({ variant: 'glass', size: 'sm' }), 'mt-auto self-start bg-white')}
+              className={cn(buttonClass({ variant: 'mint', size: 'sm' }), 'mt-auto self-start')}
             >
               {t.actions.viewProject}
             </Link>

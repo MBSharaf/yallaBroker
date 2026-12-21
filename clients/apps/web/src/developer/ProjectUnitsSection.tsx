@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
+import { resolveUnitPhoto } from '../spatial/demoMedia';
 import { BulkUpdateDialog } from './BulkUpdateDialog';
 import { optionsOf } from './formValues';
 import { UnitStatusPill, VisibilityPill } from './pills';
@@ -97,7 +98,22 @@ export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
                       />
                     ),
                   },
-                  { key: 'code', header: t.unit, cell: (unit) => <bdi dir="ltr" className="font-semibold">{unit.code}</bdi> },
+                  {
+                    key: 'code',
+                    header: t.unit,
+                    cell: (unit) => (
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={resolveUnitPhoto(unit.id, unit.projectId)}
+                          alt={unit.code}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="size-10 shrink-0 rounded-xl object-cover shadow-xs"
+                        />
+                        <bdi dir="ltr" className="font-bold">{unit.code}</bdi>
+                      </div>
+                    ),
+                  },
                   { key: 'type', header: t.details, cell: (unit) => `${t.unitTypes[unit.type]} · ${unit.areaSqm} ${t.sqm}` },
                   { key: 'price', header: t.fieldPrice, cell: (unit) => <span className="font-semibold tabular-nums">{formatMoney(unit.price, locale)}</span> },
                   { key: 'status', header: t.status, cell: (unit) => <span className="flex gap-2"><UnitStatusPill status={unit.status} /><VisibilityPill item={unit} /></span> },

@@ -16,6 +16,13 @@ export { RoleCards, type RoleCardsProps, type RoleOption } from './components/Ro
 export { SegmentedTabs, type SegmentedTabsProps } from './components/SegmentedTabs';
 export { SelectField, type SelectFieldProps, type SelectOption } from './components/SelectField';
 export type { NavItem, SidebarNavProps } from './components/SidebarNav';
+export {
+  ThemeToggle,
+  VerticalPillGauge,
+  VoiceCommandPill,
+  type VerticalPillGaugeProps,
+  type VoiceCommandPillProps,
+} from './components/SpatialPrimitives';
 export { StatCard, type StatCardProps } from './components/StatCard';
 export { StatusPill, type StatusPillProps } from './components/StatusPill';
 export { Stepper, type StepperProps } from './components/Stepper';
@@ -24,4 +31,5 @@ export { ToastProvider, useToast } from './components/Toast';
 export type { TopbarProps } from './components/Topbar';
 export { cn } from './lib/cn';
 export { LocaleProvider, useLocale, type Locale } from './locale/LocaleProvider';
+export { ThemeProvider, useTheme, type ThemeMode } from './locale/ThemeProvider';
 export { usePulse } from './motion/usePulse';

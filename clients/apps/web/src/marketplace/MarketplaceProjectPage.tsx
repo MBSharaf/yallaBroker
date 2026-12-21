@@ -42,6 +42,20 @@ export function MarketplaceProjectPage() {
           return (
             <>
               <GlassCard className="flex flex-col gap-5">
+                {summary.coverImageUrl && (
+                  <div className="relative h-56 overflow-hidden rounded-panel bg-surface-muted sm:h-72">
+                    <img
+                      src={summary.coverImageUrl}
+                      alt={summary.name}
+                      referrerPolicy="no-referrer"
+                      className="size-full object-cover"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent"
+                    />
+                  </div>
+                )}
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap gap-2">
@@ -95,8 +109,8 @@ export function MarketplaceProjectPage() {
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {data.assets.map((asset) =>
                       asset.contentType.startsWith('image/') ? (
-                        <div key={asset.id} className="aspect-video overflow-hidden rounded-panel bg-ink/5">
-                          <img src={asset.url} alt={asset.fileName} loading="lazy" className="size-full object-cover" />
+                        <div key={asset.id} className="aspect-video overflow-hidden rounded-panel bg-surface-muted">
+                          <img src={asset.url} alt={asset.fileName} referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" />
                         </div>
                       ) : (
                         <a

@@ -9,9 +9,9 @@ export interface BarChartDatum {
 }
 
 const BAR_TONE_CLASS = {
-  emerald: 'bg-emerald-600 dark:bg-emerald-500',
-  gold: 'bg-amber-500 dark:bg-amber-400',
-  slate: 'bg-slate-500 dark:bg-slate-400',
+  emerald: 'bg-[#65FAC3]',
+  gold: 'bg-[#A89CF7]',
+  slate: 'bg-ink/70',
   danger: 'bg-rose-500 dark:bg-rose-400',
 } as const;
 

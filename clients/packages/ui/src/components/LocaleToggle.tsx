@@ -6,7 +6,13 @@ export function LocaleToggle() {
   const { locale, setLocale } = useLocale();
   const next = locale === 'ar' ? 'en' : 'ar';
   return (
-    <GlassButton variant="glass" lang={next} onClick={() => setLocale(next)}>
+    <GlassButton
+      variant="glass"
+      size="sm"
+      lang={next}
+      onClick={() => setLocale(next)}
+      className="px-3.5 text-xs font-semibold"
+    >
       {next === 'ar' ? 'العربية' : 'English'}
     </GlassButton>
   );

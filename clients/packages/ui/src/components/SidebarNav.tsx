@@ -58,9 +58,9 @@ export function SidebarNav({ label, items, activeId, onNavigate }: SidebarNavPro
         ref={pillRef}
         hidden
         data-active-pill
-        className="yb-glass-emerald pointer-events-none absolute inset-x-0 h-[46px] rounded-btn"
+        className="spatial-pill-mint pointer-events-none absolute inset-x-0 h-[46px] rounded-btn shadow-[0_6px_20px_-8px_rgba(0,44,20,0.22)]"
       />
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-1.5">
         {items.map((item) => {
           const active = item.id === activeId;
           const Icon = item.icon;
@@ -75,19 +75,21 @@ export function SidebarNav({ label, items, activeId, onNavigate }: SidebarNavPro
                   onNavigate(item);
                 }}
                 className={cn(
-                  'relative flex h-[46px] items-center gap-3 rounded-btn px-4 text-[15px] transition-colors duration-200',
+                  'relative flex h-[46px] items-center gap-3 rounded-btn px-4 text-[14px] transition-colors duration-200',
                   active
-                    ? 'font-semibold text-white'
-                    : 'text-ink-soft hover:bg-mint-tint/40 hover:text-ink',
+                    ? 'font-bold text-[#002C14]'
+                    : 'font-medium text-ink-soft hover:bg-ink/[0.04] hover:text-ink',
                 )}
               >
-                <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
+                <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.8} />
                 <span className="truncate">{item.label}</span>
                 {item.badge !== undefined && (
                   <span
                     className={cn(
-                      'ms-auto rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
-                      active ? 'bg-white/20' : 'bg-mint-tint text-emerald-deep',
+                      'ms-auto rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                      active
+                        ? 'bg-[#002C14]/12 text-[#002C14]'
+                        : 'bg-surface-muted text-ink-soft',
                     )}
                   >
                     {item.badge}

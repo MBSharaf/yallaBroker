@@ -24,7 +24,7 @@ interface CreateKnowledgeModalProps {
 }
 
 const INPUT_CLASS =
-  'mt-1 w-full rounded-control border border-hairline bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
+  'mt-1 w-full rounded-input border border-hairline bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent';
 
 export function CreateKnowledgeModal({
   open,
@@ -242,7 +242,7 @@ export function CreateKnowledgeModal({
             type="checkbox"
             checked={isAiSourceEnabled}
             onChange={(e) => setIsAiSourceEnabled(e.target.checked)}
-            className="size-4 accent-emerald-700"
+            className="size-4 accent-emerald-deep"
           />
           <span className="font-medium text-ink">{t.form.aiToggleLabel}</span>
         </label>

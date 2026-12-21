@@ -40,7 +40,7 @@ export function SelectField({
               ))}
             </select>
           }
-          className="h-12 w-full cursor-pointer appearance-none rounded-input border border-ink/15 bg-white ps-4 pe-10 text-[15px] text-ink hover:border-ink/30 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-12 w-full cursor-pointer appearance-none rounded-input border border-hairline bg-surface ps-4 pe-10 text-[15px] text-ink hover:border-ink/25 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <ChevronDown
           aria-hidden

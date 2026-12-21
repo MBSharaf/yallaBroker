@@ -40,7 +40,7 @@ export function GroupsPanel() {
           ) : (
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((group) => (
-                <li key={group.id} className="flex flex-col gap-3 rounded-panel border border-ink/10 bg-white p-5">
+                <li key={group.id} className="flex flex-col gap-3 rounded-panel border border-hairline bg-surface p-5">
                   <div>
                     <h3 className="font-bold">{group.name}</h3>
                     {group.description && <p className="mt-1 text-sm text-ink-soft">{group.description}</p>}

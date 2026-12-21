@@ -33,7 +33,7 @@ export function Topbar({ title, subtitle, search, actions }: TopbarProps) {
             name="q"
             aria-label={search.label}
             placeholder={search.placeholder}
-            className="h-11 w-full rounded-input border border-hairline bg-white ps-11 pe-4 text-sm text-ink placeholder:text-ink-muted"
+            className="h-11 w-full rounded-full border border-hairline bg-surface ps-11 pe-4 text-sm text-ink placeholder:text-ink-muted shadow-xs transition-colors focus:border-ink/25"
           />
         </form>
       )}
