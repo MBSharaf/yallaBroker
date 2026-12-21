@@ -271,6 +271,22 @@ const signedInRoutes: RouteObject[] = [
         permission: 'pipeline.leads.view',
         load: async () => (await import('./crm/PipelinePage')).PipelinePage,
       }),
+      pageRoute({
+        path: 'commissions',
+        page: 'commissions',
+        load: async () => (await import('./commissions/CommissionsPage')).CommissionsPage,
+      }),
+      pageRoute({
+        path: 'knowledge',
+        page: 'knowledge',
+        load: async () => (await import('./knowledge/KnowledgeCenterPage')).KnowledgeCenterPage,
+      }),
+      pageRoute({
+        path: 'reports',
+        page: 'reports',
+        permission: 'reports.view',
+        load: async () => (await import('./reports/ReportsPage')).ReportsPage,
+      }),
     ],
   },
 ];

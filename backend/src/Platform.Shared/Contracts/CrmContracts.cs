@@ -41,7 +41,8 @@ public sealed record CrmCatalogUnitSnapshot(
     decimal Price,
     string CurrencyCode,
     byte Status,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    byte UnitType = 0);
 
 /// <summary>
 /// Cross-module contract owned by Catalog allowing CRM Deals to validate developer project/unit ownership

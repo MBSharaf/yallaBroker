@@ -146,3 +146,45 @@ public static class ChatAttachmentRules
         _ => false
     };
 }
+
+/// <summary>
+/// Strict content-type, size, and magic-byte rules for Knowledge Center official files
+/// (Brochures, Price Lists, Payment Plans, Sales Guidelines, Marketing Materials).
+/// </summary>
+public static class KnowledgeFileRules
+{
+    public const int HeadLength = 16;
+    public const long MaxDocumentBytes = 25 * 1024 * 1024; // 25 MB for high-resolution brochures & price lists
+
+    private static readonly Dictionary<string, string> Allowed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["application/pdf"] = ".pdf",
+        ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] = ".docx",
+        ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] = ".xlsx",
+        ["text/csv"] = ".csv",
+        ["text/plain"] = ".txt",
+        ["image/jpeg"] = ".jpg",
+        ["image/png"] = ".png",
+        ["image/webp"] = ".webp"
+    };
+
+    public static bool IsSupported(string contentType) => Allowed.ContainsKey(contentType.Trim());
+
+    public static string NewKnowledgeStorageKey(Guid developerTenantId, Guid documentId, int versionNumber, string contentType)
+    {
+        var ext = Allowed[contentType.Trim()];
+        return $"tenants/{developerTenantId:N}/knowledge/{documentId:N}/v{versionNumber}_{Guid.CreateVersion7():N}{ext}";
+    }
+
+    public static bool MatchesMagicBytes(ReadOnlySpan<byte> head, string contentType) => contentType.Trim().ToLowerInvariant() switch
+    {
+        "application/pdf" => head.StartsWith("%PDF-"u8),
+        "image/jpeg" => head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
+        "image/png" => head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        "image/webp" => head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]),
+        "text/csv" or "text/plain" => head.Length > 0 && !head.Contains((byte)0x00),
+        _ => false
+    };
+}

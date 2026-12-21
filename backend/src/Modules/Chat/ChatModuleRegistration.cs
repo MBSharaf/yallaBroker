@@ -51,6 +51,8 @@ public static class ChatModuleRegistration
         services.AddSingleton<IWebhookSignatureService, WebhookSignatureService>();
         services.AddScoped<IChatRealtimeBroadcaster, SignalRChatBroadcaster>();
         services.AddScoped<IChatMetricsReader, ChatMetricsReader>();
+        services.AddScoped<IChatReportReader, ChatReportReader>();
+        services.AddScoped<IAiAgentAuthenticator, AiAgentAuthenticator>();
         services.AddScoped<IChatAttachmentService, ChatAttachmentService>();
         services.AddScoped<IAiInventoryGatewayService, AiInventoryGatewayService>();
         services.AddScoped<IInboundAiWebhookService, InboundAiWebhookService>();

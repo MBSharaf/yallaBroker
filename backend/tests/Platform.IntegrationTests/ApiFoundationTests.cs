@@ -15,10 +15,12 @@ using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Chat.Persistence;
+using Platform.Modules.Commissions.Persistence;
 using Platform.Modules.Crm.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
+using Platform.Modules.Knowledge.Persistence;
 using Platform.Modules.Marketplace.Domain;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Notifications.Persistence;
@@ -85,6 +87,8 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             AddSqlite<BrokerageDbContext>(services);
             AddSqlite<ChatDbContext>(services);
             AddSqlite<CrmDbContext>(services);
+            AddSqlite<CommissionsDbContext>(services);
+            AddSqlite<KnowledgeDbContext>(services);
         });
     }
 
@@ -127,6 +131,8 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<ChatDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<CommissionsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);

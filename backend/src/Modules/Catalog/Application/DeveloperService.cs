@@ -29,7 +29,8 @@ public sealed class DeveloperService(
     TenantContext tenant,
     IDateTimeProvider clock,
     ICompanyDirectory companies,
-    WebAppLinks links) : IDeveloperService
+    WebAppLinks links,
+    IWhatsAppAnalyticsRecorder? whatsAppAnalytics = null) : IDeveloperService
 {
     private const int SearchResults = 10;
     private const int MinSearchLength = 2;
@@ -154,6 +155,12 @@ public sealed class DeveloperService(
         text.Append('\n');
         Line("للاستفسار عن التوفر والأسعار:", "For availability and prices:");
         text.Append(link);
+
+        if (whatsAppAnalytics is not null)
+        {
+            await whatsAppAnalytics.RecordBroadcastGeneratedAsync(tenant.TenantId!.Value, project.Id, project.Name, arabic ? "ar" : "en", ct);
+        }
+
         return new WhatsAppMessage(text.ToString(), link);
     }
 
@@ -168,6 +175,12 @@ public sealed class DeveloperService(
         }
 
         var fromPrice = await OpenUnits(project.Id).MinAsync(u => (decimal?)u.Price, ct);
+
+        if (whatsAppAnalytics is not null)
+        {
+            await whatsAppAnalytics.RecordTeaserLinkOpenedAsync(project.TenantId, project.Id, project.Name, ct);
+        }
+
         return new PublicProjectDto(project.Name, developer, project.Type, project.City, project.District, fromPrice);
     }
 

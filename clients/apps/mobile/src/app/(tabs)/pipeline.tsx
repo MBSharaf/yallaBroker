@@ -163,12 +163,29 @@ export default function PipelineTabScreen() {
         }
       }}
     >
-      {!isDeveloper && (
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {!isDeveloper && (
+          <Button
+            label={t.pipeline.registerCta}
+            onPress={() => router.push('/crm/register-lead' as never)}
+          />
+        )}
         <Button
-          label={t.pipeline.registerCta}
-          onPress={() => router.push('/crm/register-lead' as never)}
+          variant="glass"
+          label={locale === 'ar' ? 'العمولات والدفعات' : 'Commissions'}
+          onPress={() => router.push('/commissions' as never)}
         />
-      )}
+        <Button
+          variant="glass"
+          label={locale === 'ar' ? 'مركز المعرفة' : 'Knowledge'}
+          onPress={() => router.push('/knowledge' as never)}
+        />
+        <Button
+          variant="glass"
+          label={locale === 'ar' ? 'التقارير' : 'Reports'}
+          onPress={() => router.push('/reports' as never)}
+        />
+      </View>
 
       {!isDeveloper && pipelineQuery.data && (
         <Card hero style={{ gap: 10 }}>

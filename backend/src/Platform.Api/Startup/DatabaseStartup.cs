@@ -6,9 +6,11 @@ using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Chat.Application;
 using Platform.Modules.Chat.Persistence;
+using Platform.Modules.Commissions.Persistence;
 using Platform.Modules.Crm.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Knowledge.Persistence;
 using Platform.Modules.Marketplace.Application;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Notifications.Persistence;
@@ -44,6 +46,8 @@ internal static class DatabaseStartup
             await services.GetRequiredService<BrokerageDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<ChatDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<CrmDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<CommissionsDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<KnowledgeDbContext>().Database.MigrateAsync();
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)

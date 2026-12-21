@@ -49,7 +49,8 @@ public sealed class CatalogUnitLifecycleWriter(
                 u.Price,
                 u.CurrencyCode,
                 (byte)u.Status,
-                u.RowVersion))
+                u.RowVersion,
+                (byte)u.Type))
             .FirstOrDefaultAsync(ct);
 
         return unit is null

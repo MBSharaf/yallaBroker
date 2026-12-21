@@ -9,6 +9,8 @@
     <ProjectReference Include="..\Modules\Brokerage\Platform.Modules.Brokerage.csproj" />
     <ProjectReference Include="..\Modules\Chat\Platform.Modules.Chat.csproj" />
     <ProjectReference Include="..\Modules\Crm\Platform.Modules.Crm.csproj" />
+    <ProjectReference Include="..\Modules\Commissions\Platform.Modules.Commissions.csproj" />
+    <ProjectReference Include="..\Modules\Knowledge\Platform.Modules.Knowledge.csproj" />
     <ProjectReference Include="..\Modules\Teams\Platform.Modules.Teams.csproj" />
   </ItemGroup>
   <ItemGroup>

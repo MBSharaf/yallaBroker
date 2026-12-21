@@ -251,6 +251,54 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'Another colleague just updated this lead. Refresh and try again.',
     ar: 'حدّث زميل آخر بيانات هذا العميل للتو. حدّث الصفحة وحاول مرة أخرى.',
   },
+  DEVELOPER_ONLY: {
+    en: 'This action belongs exclusively to the developer company.',
+    ar: 'هذا الإجراء متاح لشركة التطوير العقاري فقط.',
+  },
+  COMMISSION_ALREADY_EXISTS_FOR_DEAL: {
+    en: 'An active commission record already exists for this deal.',
+    ar: 'يوجد سجل عمولة نشط لهذه الصفقة بالفعل.',
+  },
+  COMMISSION_NOT_PAYABLE: {
+    en: 'Approve the commission before recording a payout.',
+    ar: 'يجب اعتماد العمولة أولاً قبل تسجيل أي دفعة صرف.',
+  },
+  PAYMENT_EXCEEDS_REMAINING: {
+    en: 'Payout amount cannot exceed the remaining commission balance.',
+    ar: 'لا يمكن تسجيل دفعة أكبر من الرصيد المتبقي للعمولة.',
+  },
+  COMMISSION_HAS_PAYMENTS: {
+    en: 'Cannot cancel a commission record that already has recorded payouts.',
+    ar: 'لا يمكن إلغاء عمولة تم تسجيل دفعات صرف عليها بالفعل.',
+  },
+  COMMISSION_CLOSED: {
+    en: 'Paid or cancelled commissions cannot be modified.',
+    ar: 'لا يمكن تعديل عمولة مدفوعة بالكامل أو ملغاة.',
+  },
+  COMMISSION_BELOW_PAID: {
+    en: 'Adjusted commission total cannot be lower than the amount already paid.',
+    ar: 'لا يمكن تقليل إجمالي العمولة عن المبلغ المدفوع بالفعل.',
+  },
+  COMMISSION_CONCURRENCY_CONFLICT: {
+    en: 'Another colleague just updated this commission. Refresh and try again.',
+    ar: 'حدّث زميل آخر هذه العمولة للتو. حدّث الصفحة وحاول مرة أخرى.',
+  },
+  KNOWLEDGE_DOC_NOT_FOUND: {
+    en: 'This knowledge document was not found or is not shared with your company.',
+    ar: 'هذا المستند غير موجود أو غير متاح لشركتك.',
+  },
+  KNOWLEDGE_FILE_NOT_FOUND: {
+    en: 'No verified file is attached to this knowledge item yet.',
+    ar: 'لا يوجد ملف موثق مرفق بهذا العنصر بعد.',
+  },
+  FILE_TOO_LARGE: {
+    en: 'The selected file exceeds the maximum allowed size limit.',
+    ar: 'حجم الملف يتجاوز الحد الأقصى المسموح به.',
+  },
+  KNOWLEDGE_DOC_CONFLICT: {
+    en: 'Another colleague just edited this knowledge item. Refresh and try again.',
+    ar: 'عدّل زميل آخر هذا العنصر للتو. حدّث الصفحة وحاول مرة أخرى.',
+  },
 };
 
 const UNKNOWN: Record<Locale, string> = {

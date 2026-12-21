@@ -12,6 +12,9 @@ import MarketplaceTabScreen from '../src/app/(tabs)/marketplace';
 import NotificationsTabScreen from '../src/app/(tabs)/notifications';
 import PipelineTabScreen from '../src/app/(tabs)/pipeline';
 import RegisterLeadScreen from '../src/app/crm/register-lead';
+import MobileCommissionsScreen from '../src/app/commissions/index';
+import MobileKnowledgeScreen from '../src/app/knowledge/index';
+import MobileReportsScreen from '../src/app/reports/index';
 import CilPreview from '../src/preview/Cils';
 import SignInScreen from '../src/app/sign-in';
 import { LocaleProvider } from '../src/session/locale';
@@ -479,4 +482,168 @@ it('renders Mobile My Business Pipeline and issues an immutable CIL Timestamp Re
   await fireEvent.press(screen.getByRole('button', { name: 'Submit & Issue CIL Receipt' }));
   await waitFor(() => expect(screen.getByText('CIL-20261221-CERT99')).toBeTruthy());
   expect(screen.getByText('Certified Timestamp Receipt')).toBeTruthy();
+});
+
+it('renders Mobile Commissions Ledger with 0% sovereignty summary and payout balances', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-com');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-com');
+
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-dev-1',
+        tenantId: 't-dev-1',
+        companyType: 1,
+        companyName: 'Palm Crest Developments',
+        fullName: 'Karim El-Masry',
+        email: 'karim@palmcrest.eg',
+        isPlatformVip: false,
+      }));
+    }
+    if (url.includes('/commissions/summary')) {
+      return Promise.resolve(json(200, {
+        totalRecords: 1,
+        pendingCount: 0,
+        eligibleCount: 0,
+        approvedCount: 0,
+        partiallyPaidCount: 1,
+        paidCount: 0,
+        cancelledCount: 0,
+        totalCommissionAmount: 350000,
+        totalPaidAmount: 150000,
+        totalRemainingAmount: 200000,
+        currencyCode: 'EGP',
+      }));
+    }
+    if (url.includes('/commissions/records')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'com-mob-1',
+          referenceCode: 'COM-20261221-MOB01',
+          dealId: 'deal-1',
+          dealReference: 'DL-20261220-77C019',
+          developerTenantId: 't-dev-1',
+          developerName: 'Palm Crest Developments',
+          brokerageTenantId: 't-brk-1',
+          brokerageName: 'Nile Horizon Properties',
+          brokerUserId: 'u-brk-1',
+          brokerDisplayName: 'Salma Mansour',
+          projectId: 'p-1',
+          projectName: 'Palm Crest East',
+          unitId: 'u-2',
+          unitCode: 'PC-B204',
+          appliedPlanName: '2026 Flagship Plan',
+          appliedRuleSummary: 'VIP Partner 3% + Temp Booster 0.5%',
+          dealValue: 10000000,
+          calculationType: 1,
+          appliedRatePercent: 3.0,
+          baseCommissionAmount: 300000,
+          bonusAmount: 50000,
+          totalCommissionAmount: 350000,
+          paidAmount: 150000,
+          remainingAmount: 200000,
+          currencyCode: 'EGP',
+          status: 4,
+          isDisclosedToBrokerage: true,
+          eligibilityNotes: '50% on contract',
+          internalFinanceNotes: 'Internal',
+          cancellationReason: null,
+          eligibleAtUtc: null,
+          approvedAtUtc: '2026-12-20T12:00:00Z',
+          paidInFullAtUtc: null,
+          createdAtUtc: '2026-12-20T09:00:00Z',
+          rowVersion: 'AQ==',
+        }],
+        page: 1,
+        pageSize: 30,
+        totalCount: 1,
+        hasNextPage: false,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<MobileCommissionsScreen />);
+  await waitFor(() => expect(screen.getByText('COM-20261221-MOB01')).toBeTruthy());
+  expect(screen.getByText('Partially Paid')).toBeTruthy();
+  expect(screen.getByText('Commissions Ledger (0% Cut)')).toBeTruthy();
+});
+
+it('renders Mobile Knowledge Center brochures with AI source badge and Mobile Enterprise Reports with live WhatsApp clicks', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-knw');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-knw');
+
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-dev-1',
+        tenantId: 't-dev-1',
+        companyType: 1,
+        companyName: 'Palm Crest Developments',
+        fullName: 'Karim El-Masry',
+        email: 'karim@palmcrest.eg',
+        isPlatformVip: false,
+      }));
+    }
+    if (url.includes('/knowledge/developer/documents')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'knw-mob-1',
+          developerTenantId: 't-dev-1',
+          developerName: 'Palm Crest Developments',
+          title: 'Palm Crest Official Brochure 2026',
+          description: 'Master plan and 8-year payment schedule',
+          category: 2,
+          projectId: 'p-1',
+          projectName: 'Palm Crest East',
+          unitId: null,
+          unitCode: null,
+          visibilityMode: 2,
+          status: 2,
+          isAiSourceEnabled: true,
+          languageCode: 'both',
+          tagsCsv: 'brochure',
+          faqQuestion: null,
+          faqAnswerPreview: null,
+          currentVersionNumber: 2,
+          currentFileName: 'brochure-v2.pdf',
+          currentContentType: 'application/pdf',
+          currentFileSizeBytes: 1200000,
+          hasVerifiedFile: true,
+          publishedAtUtc: '2026-12-21T10:00:00Z',
+          createdAtUtc: '2026-12-20T10:00:00Z',
+          updatedAtUtc: '2026-12-21T10:00:00Z',
+        }],
+        page: 1,
+        pageSize: 30,
+        totalCount: 1,
+        hasNextPage: false,
+      }));
+    }
+    if (url.includes('/reports/developer')) {
+      return Promise.resolve(json(200, {
+        developerTenantId: 't-dev-1',
+        companyName: 'Palm Crest Developments',
+        fromUtc: '2026-11-21T00:00:00Z',
+        toUtc: '2026-12-21T00:00:00Z',
+        appliedDataScope: 3,
+        generatedAtUtc: '2026-12-21T18:00:00Z',
+        inventory: { totalProjects: 2, publishedProjects: 2, totalUnits: 50, availableUnits: 30, reservedUnits: 10, soldUnits: 10, unavailableUnits: 0, publishedPostsInPeriod: 4, priceChangesInPeriod: 5, activeOffersCount: 2, privateVipPartnersCount: 3, projects: [] },
+        crm: { totalLeadsInPeriod: 20, pendingLeads: 4, acceptedLeads: 8, rejectedLeads: 1, convertedLeads: 7, totalDealsInPeriod: 7, activeDeals: 4, reservedDeals: 1, soldDeals: 3, lostOrRejectedDeals: 0, totalPipelineValue: 35000000, closedSoldValue: 26800000, currencyCode: 'EGP', leadToDealConversionPercent: 35, dealWinRatePercent: 42.9, leadsByStatus: [], dealsByStatus: [], employeePerformance: [{ userId: 'u-dev-1', displayName: 'Karim El-Masry', assignedLeads: 12, acceptedLeads: 9, activeDeals: 2, soldDeals: 3, closedDealValue: 26800000, conversionRatePercent: 50 }], topBrokerages: [], projectBreakdown: [] },
+        commissions: { totalRecords: 3, pendingCount: 0, eligibleCount: 1, approvedCount: 1, partiallyPaidCount: 0, paidCount: 1, cancelledCount: 0, totalAccruedAmount: 900000, totalPaidAmount: 450000, totalRemainingAmount: 450000, currencyCode: 'EGP' },
+        chat: { conversationsInPeriod: 32, aiActiveCount: 20, waitingForHumanCount: 2, humanActiveCount: 4, closedOrArchivedCount: 6, totalTakeoverEventsInPeriod: 8, aiMessagesInPeriod: 150, humanDeveloperMessagesInPeriod: 30, brokerMessagesInPeriod: 140, humanTakeoverRatePercent: 25 },
+        whatsAppEffectiveness: { totalBroadcastsGenerated: 10, totalTeaserClicks: 184, totalLeadsInPeriod: 20, overallClickToLeadRatePercent: 10.9, byProject: [] },
+        knowledge: { totalDocuments: 6, activeDocuments: 5, aiEnabledDocuments: 4, publicDocuments: 3, vipRestrictedDocuments: 1, internalOnlyDocuments: 1 },
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<MobileKnowledgeScreen />);
+  await waitFor(() => expect(screen.getByText('Palm Crest Official Brochure 2026')).toBeTruthy());
+  expect(screen.getByText('AI Source Active')).toBeTruthy();
+
+  await open(<MobileReportsScreen />);
+  await waitFor(() => expect(screen.getByText('184')).toBeTruthy());
+  expect(screen.getByText('Karim El-Masry')).toBeTruthy();
 });

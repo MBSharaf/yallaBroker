@@ -28,6 +28,11 @@ function Navigation() {
         <Stack.Screen name="crm/register-lead" />
         <Stack.Screen name="crm/lead/[id]" />
         <Stack.Screen name="crm/deal/[id]" />
+        <Stack.Screen name="commissions/index" />
+        <Stack.Screen name="commissions/[id]" />
+        <Stack.Screen name="knowledge/index" />
+        <Stack.Screen name="knowledge/[id]" />
+        <Stack.Screen name="reports/index" />
         <Stack.Screen name="marketplace/project/[id]" />
         <Stack.Screen name="marketplace/developer/[id]" />
         <Stack.Screen name="company/[id]" />

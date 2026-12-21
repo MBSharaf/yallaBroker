@@ -202,6 +202,21 @@ export function toMobileDeepLink(deepLink: string): string {
   if (deepLink.startsWith('/portal/pipeline') || deepLink.startsWith('/portal/crm')) {
     return '/pipeline';
   }
+  const comParamMatch = /[?&]recordId=([^&#]+)/.exec(deepLink);
+  if (deepLink.startsWith('/portal/commissions') && comParamMatch) {
+    return `/commissions/${comParamMatch[1]}`;
+  }
+  const comPathMatch = /^\/portal\/commissions\/([^/?#]+)/.exec(deepLink);
+  if (comPathMatch) return `/commissions/${comPathMatch[1]}`;
+  if (deepLink.startsWith('/portal/commissions')) return '/commissions';
+  const knwParamMatch = /[?&]docId=([^&#]+)/.exec(deepLink);
+  if (deepLink.startsWith('/portal/knowledge') && knwParamMatch) {
+    return `/knowledge/${knwParamMatch[1]}`;
+  }
+  const knwPathMatch = /^\/portal\/knowledge\/([^/?#]+)/.exec(deepLink);
+  if (knwPathMatch) return `/knowledge/${knwPathMatch[1]}`;
+  if (deepLink.startsWith('/portal/knowledge')) return '/knowledge';
+  if (deepLink.startsWith('/portal/reports')) return '/reports';
   if (deepLink.startsWith('/portal/marketplace')) return '/marketplace';
   if (deepLink.startsWith('/portal/saved')) return '/saved';
   return '/notifications';

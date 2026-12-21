@@ -23,6 +23,11 @@ import {
 import { handleDemoBrokerage } from './demoBrokerage';
 import { handleDemoChat, resetDemoChat } from './demoChat';
 import { getDemoCrmMetrics, handleDemoCrm, resetDemoCrm } from './demoCrm';
+import { handleDemoCommissions, resetDemoCommissions } from './demoCommissions';
+import {
+  handleDemoKnowledgeAndReports,
+  resetDemoKnowledgeAndReports,
+} from './demoKnowledgeAndReports';
 import { handleDemoMarketplace } from './demoMarketplace';
 import { handleDemoNotifications } from './demoNotifications';
 
@@ -61,6 +66,8 @@ export function resetDemoState() {
   imports.clear();
   resetDemoChat();
   resetDemoCrm();
+  resetDemoCommissions();
+  resetDemoKnowledgeAndReports();
   listeners.forEach((fn) => fn());
 }
 
@@ -770,6 +777,16 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
 
   if (path.startsWith('/crm')) {
     const handled = handleDemoCrm(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
+  }
+
+  if (path.startsWith('/commissions')) {
+    const handled = handleDemoCommissions(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
+  }
+
+  if (path.startsWith('/knowledge') || path.startsWith('/reports')) {
+    const handled = handleDemoKnowledgeAndReports(method, path, urlObj, state, await parseBody(init));
     if (handled) return handled;
   }
 

@@ -158,6 +158,20 @@ export const DEMO_PERMISSIONS: PermissionItem[] = [
   { key: 'pipeline.leads.edit_allowed', module: 'pipeline', displayNameEn: 'Edit Allowed Lead Fields', displayNameAr: 'تعديل بيانات العميل المسموح بها' },
   { key: 'pipeline.leads.notes.add', module: 'pipeline', displayNameEn: 'Add Pipeline Follow-up Notes', displayNameAr: 'إضافة ملاحظات متابعة' },
   { key: 'pipeline.deals.view', module: 'pipeline', displayNameEn: 'View My Deals', displayNameAr: 'عرض صفقاتي' },
+  { key: 'pipeline.commissions.view', module: 'pipeline', displayNameEn: 'View Disclosed Commissions', displayNameAr: 'عرض العمولات المعلنة' },
+  { key: 'commissions.view', module: 'commissions', displayNameEn: 'View Commissions', displayNameAr: 'عرض العمولات' },
+  { key: 'commissions.plans.manage', module: 'commissions', displayNameEn: 'Manage Commission Plans & Rules', displayNameAr: 'إدارة خطط وقواعد العمولات' },
+  { key: 'commissions.records.create', module: 'commissions', displayNameEn: 'Create Commission Records', displayNameAr: 'إنشاء سجلات العمولات' },
+  { key: 'commissions.approve', module: 'commissions', displayNameEn: 'Approve Commissions', displayNameAr: 'اعتماد العمولات' },
+  { key: 'commissions.payments.manage', module: 'commissions', displayNameEn: 'Record Commission Payments', displayNameAr: 'تسجيل دفعات العمولات' },
+  { key: 'commissions.export', module: 'commissions', displayNameEn: 'Export Commissions CSV', displayNameAr: 'تصدير العمولات CSV' },
+  { key: 'knowledge.view', module: 'knowledge', displayNameEn: 'View Knowledge Center', displayNameAr: 'عرض مركز المعرفة' },
+  { key: 'knowledge.create', module: 'knowledge', displayNameEn: 'Add Knowledge Items', displayNameAr: 'إضافة ملفات مركز المعرفة' },
+  { key: 'knowledge.edit', module: 'knowledge', displayNameEn: 'Edit & Version Knowledge', displayNameAr: 'تعديل وإصدارات مركز المعرفة' },
+  { key: 'knowledge.delete', module: 'knowledge', displayNameEn: 'Delete Knowledge Items', displayNameAr: 'حذف ملفات مركز المعرفة' },
+  { key: 'knowledge.ai_sources.manage', module: 'knowledge', displayNameEn: 'Manage AI Knowledge Sources', displayNameAr: 'إدارة مصادر المساعد الذكي' },
+  { key: 'reports.view', module: 'reports', displayNameEn: 'View Enterprise Reports', displayNameAr: 'عرض التقارير والتحليلات' },
+  { key: 'reports.export', module: 'reports', displayNameEn: 'Export Audited CSV Reports', displayNameAr: 'تصدير التقارير CSV بأمان' },
 ];
 
 export const ADMIN_PERMISSIONS = [
@@ -452,9 +466,9 @@ export const PROJECT_PROGRESS: PhaseProgressItem[] = [
   { phase: 11, titleAr: 'لوحة شركات التسويق والـBroker', titleEn: 'Brokerage & Broker Dashboard', status: 'done', percent: 100, highlightsAr: 'مكتب شركة التسويق، المساحة الشخصية للوسيط، ملف الشركة، وإشراف الفريق بـDataScope (Own/Team/Company) وRLS', highlightsEn: 'Brokerage home, personal broker workspace, company profile, DataScope (Own/Team/Company) supervision & RLS' },
   { phase: 12, titleAr: 'شات الـAI المعزول وHuman Takeover', titleEn: 'Tenant AI Chat & Human Takeover', status: 'done', percent: 100, highlightsAr: 'شات 3 أعمدة، مرفقات وصوت، Webhooks موقعة بـHMAC + Idempotency + DLQ، بوابة مخزون حي بـDual VIP، واستلام بشري فوري (ويب وموبايل) وSQL RLS', highlightsEn: '3-pane live chat, voice/files, HMAC-SHA256 webhooks + DLQ, Dual-VIP Live Inventory Gateway, Human Takeover (Web + Mobile) & SQL RLS' },
   { phase: 13, titleAr: 'إدارة العملاء (CIL) والصفقات وخط الأعمال', titleEn: 'Leads (CIL), Deals & Business Pipeline', status: 'done', percent: 100, highlightsAr: 'إيصال توقيت CIL الموثق، قفل البيانات بعد قرار المطور، 11 مرحلة للصفقة مع قفل ذري للوحدات، ملاحظات سرية محمية بـSQL Server RLS، وخط أعمال البروكر (ويب وموبايل)', highlightsEn: 'Certified CIL timestamp receipts, broker core-lock, 11-stage deal lifecycle with atomic unit lock, SQL RLS internal note secrecy, and My Business Pipeline (Web + Mobile)' },
-  { phase: 14, titleAr: 'نظام إدارة العمولات (بسيادة المطور)', titleEn: 'Commission Management', status: 'next', percent: 0, highlightsAr: 'خطط وسجلات ودفعات العمولات بدون استقطاع 0%', highlightsEn: 'Developer-owned commission plans & payouts (0% cut)' },
-  { phase: 15, titleAr: 'مركز المعرفة والتقارير والتحليلات', titleEn: 'Knowledge Center & Analytics', status: 'planned', percent: 0, highlightsAr: 'ملفات AI Knowledge Base + تقارير الأداء والتصدير', highlightsEn: 'AI Knowledge Center + performance analytics' },
-  { phase: 16, titleAr: 'لوحة إدارة المنصة وLaunch Boost', titleEn: 'Platform Admin & Launch Boost', status: 'planned', percent: 0, highlightsAr: 'إدارة الحملات بحد إشعار يومي Anti-Spam + مراقبة النظام', highlightsEn: 'Campaigns with daily anti-spam limit + observability' },
+  { phase: 14, titleAr: 'نظام إدارة العمولات (بسيادة المطور 0%)', titleEn: 'Commission Management Engine (0% Cut)', status: 'done', percent: 100, highlightsAr: 'خطط وقواعد متعددة الأبعاد + عروض عمولة مؤقتة + دقة مالية DECIMAL(18,2) + دفعات جزئية وكاملة + عزل SQL Server RLS + كشف قراءة فقط لشركة التسويق (ويب وموبايل)', highlightsEn: 'Multi-scope plans & temporary bonus rules, exact DECIMAL(18,2) partial/full payouts, SQL Server RLS developer sovereignty (0% cut), and read-only brokerage statements (Web + Mobile)' },
+  { phase: 15, titleAr: 'مركز المعرفة ومصادر AI والتقارير', titleEn: 'Knowledge Center (AI Sources) & Reports', status: 'done', percent: 100, highlightsAr: 'مركز معرفة بإصدارات وفحص Magic Bytes + بوابة قراءة AI معزولة بـHMAC وDual VIP + تقارير حية 100% + فعالية روابط واتساب + تصدير CSV آمن ومسجل في AuditLogs (ويب وموبايل) وSQL RLS', highlightsEn: 'Versioned Knowledge Center with Magic-Byte verification, Zero-Trust HMAC Dual-VIP AI Knowledge Gateway, 100% live Enterprise Reports, WhatsApp link effectiveness, audited CSV export (Web + Mobile) & SQL RLS' },
+  { phase: 16, titleAr: 'لوحة إدارة المنصة وLaunch Boost', titleEn: 'Platform Admin & Launch Boost', status: 'next', percent: 0, highlightsAr: 'إدارة الحملات بحد إشعار يومي Anti-Spam + مراقبة النظام', highlightsEn: 'Campaigns with daily anti-spam limit + observability' },
   { phase: 17, titleAr: 'الاختبارات الشاملة والتأمين والأداء', titleEn: 'Hardening, Load & Security QA', status: 'planned', percent: 0, highlightsAr: 'k6 Load Testing + OWASP + E2E Regression', highlightsEn: 'k6 load tests + OWASP security audit + full regression' },
   { phase: 18, titleAr: 'الإطلاق الإنتاجي والباقات التجارية', titleEn: 'Production Launch & Monetization', status: 'planned', percent: 0, highlightsAr: 'النشر السحابي + تفعيل الفوترة والاشتراكات', highlightsEn: 'Cloud launch + billing & subscription activation' },
 ];

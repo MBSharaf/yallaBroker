@@ -107,6 +107,13 @@ it('maps CRM lead, deal, pipeline and chat web deep links to mobile routes and l
   expect(toMobileDeepLink('/portal/crm/leads/lead-99')).toBe('/crm/lead/lead-99');
   expect(toMobileDeepLink('/portal/crm/deals/deal-88')).toBe('/crm/deal/deal-88');
   expect(toMobileDeepLink('/portal/pipeline')).toBe('/pipeline');
+  expect(toMobileDeepLink('/portal/commissions?recordId=com-123')).toBe('/commissions/com-123');
+  expect(toMobileDeepLink('/portal/commissions')).toBe('/commissions');
+  expect(toMobileDeepLink('/portal/knowledge?docId=doc-55')).toBe('/knowledge/doc-55');
+  expect(toMobileDeepLink('/portal/knowledge')).toBe('/knowledge');
+  expect(toMobileDeepLink('/portal/reports')).toBe('/reports');
   expect(errorMessage(new ApiError('LEAD_CORE_LOCKED'), 'ar')).toContain('قفل');
   expect(errorMessage(new ApiError('UNIT_ALREADY_LOCKED'), 'en')).toContain('already reserved or sold');
+  expect(errorMessage(new ApiError('PAYMENT_EXCEEDS_REMAINING'), 'ar')).toContain('المتبقي');
+  expect(errorMessage(new ApiError('INVALID_FILE_SIGNATURE'), 'ar')).toContain('لا يطابق');
 });
