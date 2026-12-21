@@ -244,7 +244,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const perms = state.persona === 'admin'
       ? ADMIN_PERMISSIONS
       : state.persona === 'brokerage'
-        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key)
+        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'reports', 'marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key)
         : DEMO_PERMISSIONS.filter((p) => !['marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key);
     return json({ dataScope: DataScope.Company, isCompanyOwner: user.isCompanyOwner, effectivePermissions: perms });
   }
