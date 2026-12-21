@@ -5,6 +5,9 @@ using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Marketplace.Application;
+using Platform.Modules.Marketplace.Persistence;
+using Platform.Modules.Notifications.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
@@ -32,6 +35,8 @@ internal static class DatabaseStartup
             await services.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<TeamsDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<MarketplaceDbContext>().Database.MigrateAsync();
+            await services.GetRequiredService<NotificationsDbContext>().Database.MigrateAsync();
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)
@@ -52,6 +57,10 @@ internal static class DatabaseStartup
             recurring.AddOrUpdate<EarlyAccessReleaser>(
                 "catalog-release-early-access",
                 releaser => releaser.ReleaseDueAsync(CancellationToken.None),
+                Cron.Minutely);
+            recurring.AddOrUpdate<ISponsoredSlotService>(
+                "marketplace-expire-sponsored-campaigns",
+                svc => svc.ExpireDueCampaignsAsync(CancellationToken.None),
                 Cron.Minutely);
         }
 

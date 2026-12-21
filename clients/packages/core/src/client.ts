@@ -111,8 +111,8 @@ export const api = {
 export const resolveUrl = (url: string) =>
   url.startsWith('/') ? `${currentTransport().baseUrl}${url}` : url;
 
-export function query(params: Record<string, string | number | undefined>) {
-  const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== '');
+export function query(params: Record<string, string | number | boolean | undefined>) {
+  const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== false);
   return entries.length === 0
     ? ''
     : `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)])).toString()}`;

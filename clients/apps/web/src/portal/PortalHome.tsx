@@ -5,6 +5,12 @@ import { usePermissions } from './permissions';
 export function PortalHome() {
   const { can, loading } = usePermissions();
   if (loading) return null;
-  const home = can('projects.view') ? '/portal/overview' : can('team.view') ? '/portal/team' : '/account/security';
+  const home = can('projects.view')
+    ? '/portal/overview'
+    : can('marketplace.view')
+      ? '/portal/marketplace'
+      : can('team.view')
+        ? '/portal/team'
+        : '/account/security';
   return <Navigate to={home} replace />;
 }

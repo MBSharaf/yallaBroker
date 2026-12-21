@@ -44,6 +44,14 @@ async function renew() {
     .catch(() => false);
 }
 
+export function getCurrentAccessToken() {
+  return accessToken;
+}
+
+export function getCurrentDeviceId() {
+  return deviceId;
+}
+
 export function configureMobileApi(onSignedOut: () => void) {
   configureApi({
     baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5080',

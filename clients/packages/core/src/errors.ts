@@ -183,6 +183,18 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'This file was already saved or discarded.',
     ar: 'تم حفظ هذا الملف أو تجاهله من قبل.',
   },
+  SPONSORED_PUSH_DAILY_LIMIT_REACHED: {
+    en: 'Anti-Spam daily limit reached for Sponsored Launch Boost pushes today.',
+    ar: 'تم الوصول للحد اليومي المسموح لإشعارات الإطلاق المميزة اليوم (حماية منع الإزعاج).',
+  },
+  CAMPAIGN_NOT_ACTIVE: {
+    en: 'This campaign must be active and within its schedule before sending a Launch Boost push.',
+    ar: 'يجب أن تكون الحملة نشطة وضمن موعدها قبل إرسال إشعار الإطلاق المميز.',
+  },
+  NOTIFICATION_NOT_FOUND: {
+    en: 'Notification was not found.',
+    ar: 'الإشعار غير موجود.',
+  },
 };
 
 const UNKNOWN: Record<Locale, string> = {

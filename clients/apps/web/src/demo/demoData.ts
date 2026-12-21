@@ -129,6 +129,10 @@ export const DEMO_PERMISSIONS: PermissionItem[] = [
   { key: 'posts.delete', module: 'posts', displayNameEn: 'Delete Posts', displayNameAr: 'حذف المنشورات' },
   { key: 'posts.publish', module: 'posts', displayNameEn: 'Publish Posts', displayNameAr: 'نشر المنشورات' },
   { key: 'posts.whatsapp_broadcast', module: 'posts', displayNameEn: 'WhatsApp Update Broadcast', displayNameAr: 'تجهيز رسالة واتساب' },
+  { key: 'marketplace.view', module: 'marketplace', displayNameEn: 'Explore Marketplace', displayNameAr: 'تصفح السوق العقاري' },
+  { key: 'marketplace.follow.manage', module: 'marketplace', displayNameEn: 'Follow Developers', displayNameAr: 'متابعة المطورين' },
+  { key: 'marketplace.saved.manage', module: 'marketplace', displayNameEn: 'Save Projects & Units', displayNameAr: 'حفظ المشروعات والوحدات' },
+  { key: 'marketplace.share_card', module: 'marketplace', displayNameEn: 'Share Clean Buyer Card', displayNameAr: 'مشاركة كارت العميل' },
 ];
 
 export const ADMIN_PERMISSIONS = [
@@ -139,6 +143,15 @@ export const ADMIN_PERMISSIONS = [
   'platform.companies.suspend',
   'platform.companies.vip_badge.manage',
   'platform.verification_docs.manage',
+  'platform.communities.view',
+  'platform.communities.create',
+  'platform.communities.edit',
+  'platform.communities.delete',
+  'platform.communities.pin',
+  'platform.campaigns.view',
+  'platform.campaigns.create',
+  'platform.campaigns.activate_stop',
+  'platform.campaigns.antispam.manage',
 ];
 
 export interface DemoState {
@@ -409,9 +422,9 @@ export const PROJECT_PROGRESS: PhaseProgressItem[] = [
   { phase: 6, titleAr: 'الهوية وتسجيل الشركات وGOEIC', titleEn: 'Auth, MFA, KYC & GOEIC', status: 'done', percent: 100, highlightsAr: 'Dual Auth + MFA + فحص Magic Bytes + طابور التوثيق', highlightsEn: 'Dual Auth + MFA + Magic Bytes + KYC verification' },
   { phase: 7, titleAr: 'إدارة الفرق وباني الصلاحيات', titleEn: 'Teams & Permission Builder', status: 'done', percent: 100, highlightsAr: 'أدوار مخصصة + استثناءات + منع التصعيد + طرد فوري', highlightsEn: 'Custom roles + overrides + anti-escalation + instant revoke' },
   { phase: 8, titleAr: 'مساحة عمل المطور بالكامل', titleEn: 'Full Developer Workspace', status: 'done', percent: 100, highlightsAr: 'المشاريع، الوحدات، استيراد Excel الذكي، Dual VIP RLS، واتساب، الصور، المنشورات، العروض، التعديل الجماعي', highlightsEn: 'Projects, Units, AI Excel Import, Dual VIP RLS, WhatsApp, Media, Posts, Offers, Bulk Update' },
-  { phase: 9, titleAr: 'السوق العقاري والمجتمعات والبحث', titleEn: 'Global Marketplace & Communities', status: 'next', percent: 0, highlightsAr: 'دليل المطورين، البحث المتقدم، المجتمعات، وحملات Launch Boost', highlightsEn: 'Directories, advanced search, communities, Launch Boost slots' },
-  { phase: 10, titleAr: 'المتابعة والإشعارات الفورية (SignalR)', titleEn: 'Following & Real-Time Notifications', status: 'planned', percent: 0, highlightsAr: 'SignalR + Push Notifications + أولوية إشعارات VIP', highlightsEn: 'SignalR + Push Notifications + VIP priority delivery' },
-  { phase: 11, titleAr: 'لوحة شركات التسويق والـBroker', titleEn: 'Brokerage & Broker Dashboard', status: 'planned', percent: 0, highlightsAr: 'المساحة الشخصية للوسيط والمحفوظات والـPipeline', highlightsEn: 'Broker workspace, saved units, activity & pipeline' },
+  { phase: 9, titleAr: 'السوق العقاري والمجتمعات والبحث', titleEn: 'Global Marketplace & Communities', status: 'done', percent: 100, highlightsAr: 'دليل المطورين، البحث المتقدم، المجتمعات، عزل Dual VIP RLS، وحملات Launch Boost', highlightsEn: 'Directories, advanced search, communities, Dual VIP RLS, Launch Boost slots' },
+  { phase: 10, titleAr: 'المتابعة والإشعارات الفورية (SignalR)', titleEn: 'Following & Real-Time Notifications', status: 'done', percent: 100, highlightsAr: 'SignalR + Redis Backplane + Push Notifications + أولوية Dual VIP + قفل Anti-Spam اليومي', highlightsEn: 'SignalR + Redis Backplane + Push Notifications + Dual VIP routing + atomic Anti-Spam limit' },
+  { phase: 11, titleAr: 'لوحة شركات التسويق والـBroker', titleEn: 'Brokerage & Broker Dashboard', status: 'next', percent: 0, highlightsAr: 'المساحة الشخصية للوسيط والمحفوظات والـPipeline', highlightsEn: 'Broker workspace, saved units, activity & pipeline' },
   { phase: 12, titleAr: 'شات الـAI المعزول وHuman Takeover', titleEn: 'Tenant AI Chat & Human Takeover', status: 'planned', percent: 0, highlightsAr: 'مساعد ذكي معزول لكل مطور + استلام بشري لحظي', highlightsEn: 'Isolated developer AI agents + seamless human takeover' },
   { phase: 13, titleAr: 'إدارة العملاء (CIL) والصفقات', titleEn: 'Leads (CIL) & Deals CRM', status: 'planned', percent: 0, highlightsAr: 'إيصال التوقيت الموثق + دورة حياة الصفقة الكاملة', highlightsEn: 'Certified timestamp receipts + full deal lifecycle' },
   { phase: 14, titleAr: 'نظام إدارة العمولات (بسيادة المطور)', titleEn: 'Commission Management', status: 'planned', percent: 0, highlightsAr: 'خطط وسجلات ودفعات العمولات بدون استقطاع 0%', highlightsEn: 'Developer-owned commission plans & payouts (0% cut)' },

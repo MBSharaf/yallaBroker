@@ -16,6 +16,10 @@ using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
+using Platform.Modules.Marketplace.Domain;
+using Platform.Modules.Marketplace.Persistence;
+using Platform.Modules.Notifications.Persistence;
+using Platform.Modules.Notifications.Push;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Contracts;
 using Platform.Shared.Security;
@@ -39,6 +43,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
     public const string TestSigningKey = "TestOnly_Deterministic_JwtSigningKey_AtLeast64CharactersLong_2026!!";
 
     public RecordingEmailSender Emails { get; } = new();
+    public RecordingPushSender Pushes { get; } = new();
 
     protected virtual int CredentialsPerMinute => 10_000;
 
@@ -62,6 +67,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IEmailSender>(Emails);
+            services.AddSingleton<IPushNotificationSender>(Pushes);
             if (_sqlServer is not null)
             {
                 return;
@@ -71,6 +77,8 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             AddSqlite<IdentityDbContext>(services);
             AddSqlite<TeamsDbContext>(services);
             AddSqlite<CatalogDbContext>(services);
+            AddSqlite<MarketplaceDbContext>(services);
+            AddSqlite<NotificationsDbContext>(services);
         });
     }
 
@@ -107,9 +115,13 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<TeamsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        var marketplaceDb = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
+        await marketplaceDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);
+        await SeedSqliteMarketplaceCommunitiesAsync(marketplaceDb);
     }
 
     /// <summary>Delivers waiting outbox events now, instead of waiting for the background worker.</summary>
@@ -155,6 +167,23 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "TAX_CARD", "البطاقة الضريبية", "Tax Card", "البطاقة الضريبية السارية.", "Valid corporate Tax Card.", true, 2),
             VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "GOEIC_REGISTRY_CERT", "شهادة القيد (GOEIC)", "GOEIC Registry Certificate", "شهادة القيد بسجل الوسطاء العقاريين.", "GOEIC brokerage registry certificate.", true, 3),
             VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "AUTHORIZED_SIGNATORY_ID", "بطاقة المفوض", "Authorized Signatory ID", "هوية المفوض.", "Signatory ID.", true, 4));
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedSqliteMarketplaceCommunitiesAsync(MarketplaceDbContext db)
+    {
+        if (await db.Communities.AnyAsync())
+        {
+            return;
+        }
+
+        db.Communities.AddRange(
+            Community.Create("new-capital", "New Capital", "العاصمة الإدارية الجديدة", "Residential, administrative and commercial launches.", "إطلاقات سكنية وإدارية وتجارية.", null, null, 1),
+            Community.Create("new-cairo", "New Cairo", "القاهرة الجديدة", "Fifth Settlement and Mostakbal City developments.", "مشروعات التجمع الخامس ومدينة المستقبل.", null, null, 2),
+            Community.Create("north-coast", "North Coast", "الساحل الشمالي", "Coastal vacation communities.", "مشروعات الساحل الشمالي.", null, null, 3),
+            Community.Create("west-cairo", "Sheikh Zayed & October", "الشيخ زايد وأكتوبر", "West Cairo residential compounds.", "مجمعات غرب القاهرة.", null, null, 4),
+            Community.Create("commercial-admin", "Commercial & Admin", "التجاري والإداري", "Malls, offices and clinics.", "المولات والمكاتب والعيادات.", null, null, 5),
+            Community.Create("luxury-coastal", "Luxury & Coastal", "العقارات الفاخرة والساحلية", "Signature villas and prime residences.", "الفيلات الفاخرة والوحدات المميزة.", null, null, 6));
         await db.SaveChangesAsync();
     }
 

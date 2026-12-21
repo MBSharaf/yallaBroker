@@ -20,8 +20,11 @@ function Navigation() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="plans" />
+      <Stack.Screen name="p/[projectId]" />
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="marketplace/project/[id]" />
+        <Stack.Screen name="marketplace/developer/[id]" />
         <Stack.Screen name="company/[id]" />
         <Stack.Screen name="member/[id]" />
         <Stack.Screen name="project/[id]" />

@@ -16,6 +16,7 @@ public sealed class TenantSessionContextInterceptor(ITenantContext tenantContext
 {
     private const string SetContextSql = """
         EXEC sys.sp_set_session_context @key = N'TenantId',       @value = @TenantId,       @read_only = 0;
+        EXEC sys.sp_set_session_context @key = N'UserId',         @value = @UserId,         @read_only = 0;
         EXEC sys.sp_set_session_context @key = N'CompanyType',    @value = @CompanyType,    @read_only = 0;
         EXEC sys.sp_set_session_context @key = N'IsPlatformVip',  @value = @IsPlatformVip,  @read_only = 0;
         EXEC sys.sp_set_session_context @key = N'IsSystemBypass', @value = @IsSystemBypass, @read_only = 0;
@@ -67,6 +68,10 @@ public sealed class TenantSessionContextInterceptor(ITenantContext tenantContext
         command.Parameters.Add(new SqlParameter("@TenantId", SqlDbType.UniqueIdentifier)
         {
             Value = tenantContext.TenantId.HasValue ? tenantContext.TenantId.Value : DBNull.Value
+        });
+        command.Parameters.Add(new SqlParameter("@UserId", SqlDbType.UniqueIdentifier)
+        {
+            Value = tenantContext.UserId.HasValue ? tenantContext.UserId.Value : DBNull.Value
         });
         command.Parameters.Add(new SqlParameter("@CompanyType", SqlDbType.TinyInt)
         {

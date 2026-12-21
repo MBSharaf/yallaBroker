@@ -42,6 +42,11 @@ const pageRoute = ({ path, page, permission, load }: PageRoute): RouteObject => 
 
 const signedInRoutes: RouteObject[] = [
   pageRoute({
+    path: '/notifications',
+    page: 'notifications',
+    load: async () => (await import('./notifications/NotificationsPage')).NotificationsPage,
+  }),
+  pageRoute({
     path: '/account/security',
     page: 'security',
     load: async () => (await import('./account/SecurityPage')).SecurityPage,
@@ -85,6 +90,12 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/CompanyPage')).CompanyPage,
       }),
       pageRoute({
+        path: 'communities',
+        page: 'adminCommunities',
+        permission: 'platform.communities.view',
+        load: async () => (await import('./admin/AdminCommunitiesPage')).AdminCommunitiesPage,
+      }),
+      pageRoute({
         path: 'settings',
         page: 'settings',
         permission: 'platform.verification_docs.manage',
@@ -105,6 +116,36 @@ const signedInRoutes: RouteObject[] = [
         page: 'developerHome',
         permission: 'projects.view',
         load: async () => (await import('./developer/OverviewPage')).OverviewPage,
+      }),
+      pageRoute({
+        path: 'marketplace',
+        page: 'marketplace',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplacePage')).MarketplacePage,
+      }),
+      pageRoute({
+        path: 'marketplace/projects/:projectId',
+        page: 'marketplaceProject',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceProjectPage')).MarketplaceProjectPage,
+      }),
+      pageRoute({
+        path: 'marketplace/developers/:developerId',
+        page: 'marketplaceDeveloper',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceDeveloperPage')).MarketplaceDeveloperPage,
+      }),
+      pageRoute({
+        path: 'communities',
+        page: 'communities',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/CommunitiesPage')).CommunitiesPage,
+      }),
+      pageRoute({
+        path: 'saved',
+        page: 'saved',
+        permission: 'marketplace.saved.manage',
+        load: async () => (await import('./marketplace/SavedPage')).SavedPage,
       }),
       pageRoute({
         path: 'projects',

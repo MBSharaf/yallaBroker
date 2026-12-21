@@ -4,6 +4,8 @@
     <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Identity\Platform.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Catalog\Platform.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Marketplace\Platform.Modules.Marketplace.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Platform.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Teams\Platform.Modules.Teams.csproj" />
   </ItemGroup>
   <ItemGroup>

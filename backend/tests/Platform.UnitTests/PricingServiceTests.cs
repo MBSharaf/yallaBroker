@@ -291,6 +291,10 @@ public sealed class PricingServiceTests : IAsyncDisposable
             => Task.FromResult<IReadOnlyList<CompanyListing>>([]);
         public Task<IReadOnlyList<CompanyListing>> SearchBrokeragesAsync(string namePart, int take, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<CompanyListing>>([]);
+        public Task<IReadOnlyList<ApprovedDeveloperSummary>> ListApprovedDevelopersAsync(string? search, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<ApprovedDeveloperSummary>>([]);
+        public Task<ApprovedDeveloperSummary?> GetApprovedDeveloperAsync(Guid companyId, CancellationToken cancellationToken = default)
+            => Task.FromResult<ApprovedDeveloperSummary?>(null);
     }
 
     private sealed class StubHttpClientFactory(HttpClient client) : IHttpClientFactory

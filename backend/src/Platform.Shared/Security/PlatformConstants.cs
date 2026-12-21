@@ -3,6 +3,7 @@ namespace Platform.Shared.Security;
 public static class SqlSessionContextKeys
 {
     public const string TenantId = "TenantId";
+    public const string UserId = "UserId";
     public const string CompanyType = "CompanyType";
     public const string IsPlatformVip = "IsPlatformVip";
     public const string IsSystemBypass = "IsSystemBypass";

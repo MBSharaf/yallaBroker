@@ -197,7 +197,11 @@ public sealed class InventoryService(
 
     public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
     {
-        if (!await db.Projects.AsNoTracking().AnyAsync(p => p.Id == request.ProjectId, ct))
+        var projectStatus = await db.Projects.AsNoTracking()
+            .Where(p => p.Id == request.ProjectId)
+            .Select(p => (ProjectStatus?)p.Status)
+            .FirstOrDefaultAsync(ct);
+        if (projectStatus is null)
         {
             return CatalogErrors.ProjectNotFound;
         }
@@ -205,6 +209,11 @@ public sealed class InventoryService(
         var unit = Unit.Create(tenant.TenantId!.Value, request.ProjectId, request.ToDetails(), request.Price);
         db.Units.Add(unit);
         Audit("UNIT_CREATED", unit, null, request);
+        if (projectStatus == ProjectStatus.Published)
+        {
+            Announce(unit.ProjectId, "unit_created", 1, unit.Id);
+        }
+
         return await SaveUnitAsync(unit, ct);
     }
 
@@ -222,7 +231,7 @@ public sealed class InventoryService(
             {
                 db.UnitPriceHistory.Add(change);
                 Audit("UNIT_PRICE_CHANGED", unit, new { Price = change.OldPrice }, new { Price = change.NewPrice });
-                Announce(unit.ProjectId, "prices", 1);
+                Announce(unit.ProjectId, "prices", 1, unit.Id);
             }
         }, ct);
 
@@ -233,6 +242,7 @@ public sealed class InventoryService(
             {
                 db.UnitStatusHistory.Add(change);
                 Audit("UNIT_STATUS_CHANGED", unit, new { Status = change.OldStatus }, new { Status = change.NewStatus });
+                Announce(unit.ProjectId, "status", 1, unit.Id);
             }
         }, ct);
 
@@ -301,19 +311,53 @@ public sealed class InventoryService(
         }
 
         var changed = await ChangeVisibilityAsync(project, request, ct);
-        return changed.IsSuccess ? await SaveProjectAsync(project, ct) : changed.Error;
+        if (changed.IsFailure)
+        {
+            return changed.Error;
+        }
+
+        if (project.Status == ProjectStatus.Published)
+        {
+            if (request.Mode == VisibilityMode.PlatformVipEarlyAccess)
+            {
+                Announce(project.Id, "early_access", 0);
+            }
+            else if (request.Mode == VisibilityMode.MyVipPartnersOnly)
+            {
+                Announce(project.Id, "private_vip", 0);
+            }
+        }
+
+        return await SaveProjectAsync(project, ct);
     }
 
     public async Task<Result<UnitDto>> SetUnitVisibilityAsync(Guid id, SetVisibilityRequest request, CancellationToken ct)
     {
-        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        var unit = await db.Units.Include(u => u.Project).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (unit is null)
         {
             return CatalogErrors.UnitNotFound;
         }
 
         var changed = await ChangeVisibilityAsync(unit, request, ct);
-        return changed.IsSuccess ? await SaveUnitAsync(unit, ct) : changed.Error;
+        if (changed.IsFailure)
+        {
+            return changed.Error;
+        }
+
+        if (unit.Project?.Status == ProjectStatus.Published)
+        {
+            if (request.Mode == VisibilityMode.PlatformVipEarlyAccess)
+            {
+                Announce(unit.ProjectId, "early_access", 1, unit.Id);
+            }
+            else if (request.Mode == VisibilityMode.MyVipPartnersOnly)
+            {
+                Announce(unit.ProjectId, "private_vip", 1, unit.Id);
+            }
+        }
+
+        return await SaveUnitAsync(unit, ct);
     }
 
     /// <summary>Atomic manual bulk update across up to 200 units with fine-grained permission enforcement and full history.</summary>
@@ -428,8 +472,8 @@ public sealed class InventoryService(
         => db.AddAuditEntry(clock, new AuditEntry(action, entity.GetType().Name, entity.Id.ToString(),
             before is null ? null : AuditJson.Serialize(before), after is null ? null : AuditJson.Serialize(after)));
 
-    private void Announce(Guid projectId, string change, int units)
-        => db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units));
+    private void Announce(Guid projectId, string change, int units, Guid? unitId = null)
+        => db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units, unitId));
 
     private async Task<Result> SaveAsync(Error duplicate, Error stale, CancellationToken ct)
     {

@@ -325,7 +325,11 @@ flowchart TD
 
 ---
 
-### PHASE 9 — Global Marketplace, Communities, Feed, Search, Visibility Enforcement & Deep-Link Teaser (Web + Mobile)
+### PHASE 9 — Global Marketplace, Communities, Feed, Search, Visibility Enforcement & Deep-Link Teaser (Web + Mobile) *(مكتمل 100% ✅ — Backend + Shared Core + Web + Mobile + SQL Server 2022 RLS + 165/165 Tests)*
+* **المنجز الفعلي ✅:**
+  * **Backend (`Platform.Modules.Marketplace` + `MarketplaceCatalogReader`):** موديول `mkt` مستقل بالكامل بـMigration رسمي (`MarketplaceSchemaAndRls`) وبذر 6 مجتمعات افتراضية وسياسة `SQL Server RLS` (`sec.MarketplaceIsolationPolicy`) تعزل `[mkt].[SavedItems]` بقيد `FILTER + BLOCK`، مع قراءة ثنائية الطبقة (`EF LINQ + SQL Server RLS` بدون `IsSystemBypass`) تطبق قواعد `Dual VIP` (`Public`, `SummaryOnly` بصفر تسريب للأكواد والأعداد، `MyVipPartnersOnly` ضد IDOR حتى من VIP الغرباء، و`PlatformVipEarlyAccess` بالانتهاء التلقائي عبر `Hangfire`), دليل المطورين وملفاتهم العامة، البحث والفلاتر، بطاقة المشاركة النظيفة للعميل (`share-card`)، المجتمعات والـFeed والمنشورات المثبتة، وحملات `Sponsored / Launch Boost` مع تتبع `Impressions / Clicks` يومياً ورفض المسودات/الـVIP وانتهاء تلقائي عبر `Hangfire`.
+  * **Shared Core + Web + Mobile:** عقود TypeScript وترجمات ثنائية اللغة في `@yallabroker/core`، صفحات السوق العقاري والمشروع والمطور والمجتمعات والمحفوظات وإدارة المجتمعات (Lazy-Loaded على الويب) وتبويبات `Market` و`Saved` وشاشات التفاصيل والـDeep Link (`/p/:projectId`) و`Native Share Sheet` على الموبايل + تحديث نسخة Demo على GitHub Pages.
+  * **الاختبارات الفعلية:** **165/165 Passed (100%)** (`105` Backend SQLite + `13` Real SQL Server 2022 RLS/Migrations عبر Docker + `47` Frontend/Mobile) + `0 Warnings` في Debug & Release + Vite Production & Demo Build + Expo Android Bundle (`1,542 modules`).
 * **الهدف:** بناء السوق العقاري المركزي والمجتمعات والـFeed والبحث الفائق المتزامن لحظياً، مع تطبيق صارم لمستويات خصوصية المخزون (`Public / Summary Only / VIP`) ومسار جذب البروكرز عبر روابط واتساب (Deep Links) على الويب والموبايل.
 * **المهام:**
   * **Backend:**
@@ -358,7 +362,11 @@ flowchart TD
 
 ---
 
-### PHASE 10 — Following System, SignalR & Real-Time + Priority VIP Push Notifications (Web + Mobile)
+### PHASE 10 — Following System, SignalR & Real-Time + Priority VIP Push Notifications (Web + Mobile) *(مكتمل 100% ✅ — Backend + Shared Core + Web + Mobile + SQL Server 2022 RLS + 170/170 Tests)*
+* **المنجز الفعلي ✅:**
+  * **Backend (`Platform.Modules.Notifications` — Schema `ntf`):** نظام المتابعة (`DeveloperFollows`)، محرك الإشعارات الموحد (`NotificationDispatchEngine` + `OutboxDispatcher` متعدد المشتركين + `Hangfire`)، توجيه `Dual VIP` الذكي (`VipEarlyAccess` لـ`IsPlatformVip = true` فقط قبل انتهاء الوقت ثم إطلاق عام تلقائي عبر `EarlyAccessReleaser`؛ `PrivateVipInventory` لشركاء المطور الخاصين فقط؛ ومنع تسريب الأكواد والأعداد لـ`SummaryOnly`)، إعادة استخدام نفس المحرك لإشعار **`SponsoredLaunchBoost`** مع استهداف المجتمعات وقفل **`Anti-Spam Daily Limit` الذري** (`SQL Server sp_getapplock` + قيد `UNIQUE (DispatchDateUtc, SequenceNumber)` + سجل تدقيق إداري)، `SignalR Hub` (`/hubs/notifications`) + `StackExchangeRedis` Backplane (مع `MessagePack 2.5.307` و`10.0.16` بـ0 ثغرات)، `ExpoPushNotificationSender` مع إلغاء فوري لـ`PushDeviceTokens` عند الخروج أو تعطيل/حذف الموظف، وسياسة **`SQL Server RLS` (`sec.NotificationsIsolationPolicy`)** تعزل كل الجداول على مستوى `(TenantId + UserId)` بقيد `FILTER + BLOCK`.
+  * **Shared Core + Web + Mobile:** عميل `@microsoft/signalr` في `@yallabroker/core`، جرس الإشعارات اللحظي ومركز الإشعارات والتفضيلات وأزرار المتابعة ولوحة تحكم حصة `Launch Boost Anti-Spam` على الويب (Lazy-Loaded)، وتبويب الإشعارات + المتابعة + تسجيل/إلغاء `Push Token` + الـ`Deep Links` على الموبايل + تحديث عرض الشركاء التفاعلي على GitHub Pages (58% — 11/19 مرحلة).
+  * **الاختبارات الفعلية:** **170/170 Passed (100%)** (`107` Backend SQLite + `14` Real SQL Server 2022 RLS/Migrations عبر Docker + `49` Frontend/Mobile) + `0 Warnings` في Debug & Release + Vite Production & Demo Build + Expo Android Bundle.
 * **الهدف:** ربط شركات التسويق والوسطاء بالمطورين عبر المتابعة والإشعارات الفورية داخل التطبيق وإشعارات Push الأصلية على الموبايل مع احترام صارم لقواعد الإطلاق المبكر (`Platform VIP Early Access`) و`My VIP Partners`.
 * **المهام:**
   * **Backend:** Follow/Unfollow Developers، محرك الإشعارات لجميع الأحداث الـ15 (PART 11) + **توجيه إشعارات `Dual VIP` الذكي** عبر Transactional Outbox + Hangfire:

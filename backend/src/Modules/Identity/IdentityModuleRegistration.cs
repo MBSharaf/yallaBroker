@@ -104,6 +104,7 @@ public static class IdentityModuleRegistration
         services.AddScoped<IVerificationAdminService, VerificationAdminService>();
         services.AddScoped<IUserAccountBridge, UserAccountBridge>();
         services.AddScoped<ICompanyDirectory, CompanyDirectory>();
+        services.AddScoped<INotificationAudienceDirectory, NotificationAudienceDirectory>();
         services.AddScoped<FirstPlatformAdmin>();
 
         services.AddScoped<IOutboxEventHandler, EmailVerificationEmailHandler>();
@@ -135,7 +136,16 @@ public static class IdentityModuleRegistration
                 {
                     OnMessageReceived = context =>
                     {
-                        // Dual Auth: prefer Authorization Bearer (Mobile), fall back to HttpOnly Cookie (Web)
+                        // Dual Auth: prefer Authorization Bearer (Mobile), then SignalR WebSocket query token on /hubs,
+                        // and fall back to HttpOnly Cookie (Web).
+                        if (string.IsNullOrEmpty(context.Token)
+                            && context.HttpContext.Request.Path.StartsWithSegments("/hubs")
+                            && context.Request.Query.TryGetValue("access_token", out var hubToken)
+                            && !string.IsNullOrWhiteSpace(hubToken))
+                        {
+                            context.Token = hubToken.ToString();
+                        }
+
                         if (string.IsNullOrEmpty(context.Token) &&
                             context.Request.Cookies.TryGetValue(PlatformCookieNames.AccessToken, out var cookieToken) &&
                             !string.IsNullOrWhiteSpace(cookieToken))

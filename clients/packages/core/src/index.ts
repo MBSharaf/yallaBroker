@@ -6,7 +6,10 @@ export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './cl
 export * from './documents';
 export { errorMessage, type Locale } from './errors';
 export * from './format';
+export * from './marketplace';
+export * from './notifications';
 export * from './onboarding';
 export * from './pricing';
+export * from './realtime';
 export * from './team';
 export * from './tokens';

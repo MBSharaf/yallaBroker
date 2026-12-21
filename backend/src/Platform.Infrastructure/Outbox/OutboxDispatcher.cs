@@ -25,8 +25,8 @@ public sealed class OutboxDispatcher(
     public async Task<int> DispatchPendingAsync(CancellationToken cancellationToken = default)
     {
         tenantContext.SetSystemWorkerContext("outbox-dispatcher");
-        var handlersByType = handlers.ToDictionary(h => h.EventType);
-        var eventTypes = handlersByType.Keys.ToArray();
+        var handlersByType = handlers.ToLookup(h => h.EventType);
+        var eventTypes = handlersByType.Select(g => g.Key).ToArray();
         var now = clock.UtcNow;
 
         // A claim that outlived its lease belonged to a process that died, so it is due again.
@@ -49,7 +49,11 @@ public sealed class OutboxDispatcher(
 
             try
             {
-                await handlersByType[message.EventType].HandleAsync(message.PayloadJson, cancellationToken);
+                foreach (var handler in handlersByType[message.EventType])
+                {
+                    await handler.HandleAsync(message.PayloadJson, cancellationToken);
+                }
+
                 message.MarkProcessed(clock.UtcNow);
                 delivered++;
             }

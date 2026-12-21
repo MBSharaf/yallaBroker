@@ -14,6 +14,8 @@ using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Marketplace.Persistence;
+using Platform.Modules.Notifications.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
@@ -63,6 +65,18 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<MarketplaceDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
+
+            services.AddDbContext<NotificationsDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -79,6 +93,8 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
         await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
     }
 
     public new async Task DisposeAsync()

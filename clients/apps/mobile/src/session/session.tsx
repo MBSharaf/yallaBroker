@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { auth, type CurrentUser, type LoginOutcomeResponse } from '@yallabroker/core';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { unregisterMobilePushDevice } from './pushDevice';
 import { clearSession, configureMobileApi, loadSession, saveSession } from './tokens';
 
 interface SessionValue {
@@ -43,6 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSignedIn(true);
       },
       signOut: async () => {
+        await unregisterMobilePushDevice();
         await auth.logout().catch(() => undefined);
         await forget();
       },

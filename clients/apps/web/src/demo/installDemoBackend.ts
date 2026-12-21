@@ -20,6 +20,8 @@ import {
   type DemoPersona,
   type DemoState,
 } from './demoData';
+import { handleDemoMarketplace } from './demoMarketplace';
+import { handleDemoNotifications } from './demoNotifications';
 
 const STORAGE_KEY = 'yb-github-demo-persona';
 let state: DemoState = createInitialDemoState();
@@ -230,8 +232,8 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const perms = state.persona === 'admin'
       ? ADMIN_PERMISSIONS
       : state.persona === 'brokerage'
-        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles'].includes(p.module)).map((p) => p.key)
-        : DEMO_PERMISSIONS.map((p) => p.key);
+        ? DEMO_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'marketplace'].includes(p.module)).map((p) => p.key)
+        : DEMO_PERMISSIONS.filter((p) => p.module !== 'marketplace').map((p) => p.key);
     return json({ dataScope: DataScope.Company, isCompanyOwner: user.isCompanyOwner, effectivePermissions: perms });
   }
   if (path === '/team/permissions/catalog' && method === 'GET') return json(DEMO_PERMISSIONS);
@@ -753,6 +755,20 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       isFallbackToDefault: !exact,
       plans,
     });
+  }
+
+  if (
+    path.startsWith('/notifications')
+    || path.startsWith('/marketplace/follows')
+    || path.startsWith('/admin/sponsored-campaigns')
+  ) {
+    const handled = handleDemoNotifications(method, path, urlObj, await parseBody(init));
+    if (handled) return handled;
+  }
+
+  if (path.startsWith('/marketplace') || path.startsWith('/admin/communities')) {
+    const handled = handleDemoMarketplace(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
   }
 
   return problem(404, 'NOT_FOUND', `Demo endpoint not mapped: ${method} ${path}`);

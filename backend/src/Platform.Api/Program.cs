@@ -5,6 +5,8 @@ using Platform.Infrastructure;
 using Platform.Modules.Catalog;
 using Platform.Modules.Identity;
 using Platform.Modules.Identity.Security;
+using Platform.Modules.Marketplace;
+using Platform.Modules.Notifications;
 using Platform.Modules.Teams;
 using Scalar.AspNetCore;
 using Serilog;
@@ -21,6 +23,8 @@ builder.Services.AddPlatformInfrastructure(builder.Configuration, builder.Enviro
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
 builder.Services.AddTeamsModule(builder.Configuration);
 builder.Services.AddCatalogModule(builder.Configuration);
+builder.Services.AddMarketplaceModule(builder.Configuration);
+builder.Services.AddNotificationsModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -57,6 +61,9 @@ v1.MapSystemEndpoints();
 v1.MapIdentityEndpoints();
 v1.MapTeamsEndpoints();
 v1.MapCatalogEndpoints();
+v1.MapMarketplaceEndpoints();
+v1.MapNotificationsEndpoints();
+app.MapNotificationsHub();
 app.MapControllers();
 
 await app.PrepareDatabaseAsync();

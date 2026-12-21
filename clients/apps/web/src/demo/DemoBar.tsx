@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { GlassButton, StatusPill, useLocale } from '@yallabroker/ui';
 import { Building2, Crown, Globe, LayoutDashboard, RotateCcw, Shield, Sparkles } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import type { DemoPersona } from './demoData';
+import { PROJECT_PROGRESS, type DemoPersona } from './demoData';
 import { getDemoPersona, resetDemoState, setDemoPersona, subscribeDemo } from './installDemoBackend';
 
 export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -10,6 +10,9 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
   const ar = locale === 'ar';
   const queryClient = useQueryClient();
   const persona = useSyncExternalStore(subscribeDemo, getDemoPersona, getDemoPersona);
+  const percent = Math.round(
+    (PROJECT_PROGRESS.filter((p) => p.status === 'done').length / PROJECT_PROGRESS.length) * 100,
+  );
 
   const switchTo = (next: DemoPersona, path: string) => {
     setDemoPersona(next);
@@ -31,7 +34,7 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
         <div className="ms-auto flex flex-wrap items-center gap-1.5">
           <GlassButton size="sm" variant="glass" onClick={() => onNavigate('/progress')}>
             <LayoutDashboard className="size-3.5" />
-            {ar ? 'التقدم (47%)' : 'Progress (47%)'}
+            {ar ? `التقدم (${percent}%)` : `Progress (${percent}%)`}
           </GlassButton>
           <GlassButton
             size="sm"
@@ -44,7 +47,7 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
           <GlassButton
             size="sm"
             variant={persona === 'brokerage' ? 'primary' : 'glass'}
-            onClick={() => switchTo('brokerage', '/portal/team')}
+            onClick={() => switchTo('brokerage', '/portal/marketplace')}
           >
             <Crown className="size-3.5" />
             {ar ? 'شركة التسويق VIP' : 'VIP Brokerage'}

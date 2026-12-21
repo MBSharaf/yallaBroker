@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ApplyScreen from '../src/app/apply';
+import MarketplaceTabScreen from '../src/app/(tabs)/marketplace';
+import NotificationsTabScreen from '../src/app/(tabs)/notifications';
 import CilPreview from '../src/preview/Cils';
 import SignInScreen from '../src/app/sign-in';
 import { LocaleProvider } from '../src/session/locale';
@@ -117,4 +119,118 @@ it('locks a CIL in one tap and shows its certificate', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Lock CIL' }));
   expect(screen.getByText('CIL Timestamp Locked')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Share Certificate' })).toBeTruthy();
+});
+
+it('renders Marketplace with VIP badge and Summary Only project card on mobile', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-mkt');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-mkt');
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/marketplace/overview')) {
+      return Promise.resolve(json(200, {
+        isPlatformVip: true,
+        featuredSlots: [],
+        communities: [],
+        latestOffers: [],
+        latestProjects: [],
+        latestFeed: [],
+      }));
+    }
+    if (url.includes('/marketplace/projects')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'proj-summary-1',
+          developerId: 'dev-1',
+          developerName: 'Palm Oasis Developments',
+          name: 'Nile Summary Tower',
+          type: 1,
+          city: 'Cairo',
+          district: 'New Capital',
+          deliveryYear: 2028,
+          coverImageUrl: null,
+          fromPrice: 5200000,
+          currencyCode: 'EGP',
+          availableUnitsCount: null,
+          isSummaryOnly: true,
+          isPrivateVipAccess: false,
+          isEarlyAccessActive: false,
+          earlyAccessEndsAtUtc: null,
+          publishedAtUtc: '2026-12-20T00:00:00Z',
+          updatedAtUtc: '2026-12-21T00:00:00Z',
+        }],
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+      }));
+    }
+    if (url.includes('/marketplace/saved')) {
+      return Promise.resolve(json(200, { projects: [], units: [] }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<MarketplaceTabScreen />);
+  await waitFor(() => expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('Nile Summary Tower')).toBeTruthy());
+  expect(screen.getByText('Summary Only')).toBeTruthy();
+});
+
+it('renders VIP Early Access notification on mobile and navigates via Deep Link', async () => {
+  const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+  router.push.mockClear();
+  await SecureStore.setItemAsync('yb-access-token', 'access-ntf');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-ntf');
+  fetchMock.mockImplementation((url, init) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-1',
+        email: 'broker@example.eg',
+        fullName: 'Broker',
+        actorType: 1,
+        companyId: 'c-1',
+        companyName: 'Nile Brok',
+        companyType: 2,
+        companyStatus: 3,
+        isPlatformVip: true,
+        isCompanyOwner: true,
+        platformRole: null,
+        mfaEnabled: false,
+        emailConfirmed: true,
+      }));
+    }
+    if (url.includes('/notifications/ntf-1/read') && init.method === 'POST') {
+      return Promise.resolve(json(204, {}));
+    }
+    if (url.includes('/notifications')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'ntf-1',
+          type: 7,
+          priority: 2,
+          titleEn: '⚡ VIP Early Access: Nile Pearl',
+          titleAr: '⚡ إطلاق مبكر VIP: لؤلؤة النيل',
+          bodyEn: '24h exclusive window.',
+          bodyAr: 'حصرية لمدة 24 ساعة.',
+          deepLink: '/portal/marketplace/projects/proj-pearl-1',
+          entityType: 'Project',
+          entityId: 'proj-pearl-1',
+          sourceDeveloperTenantId: 'dev-1',
+          isRead: false,
+          readAtUtc: null,
+          createdAtUtc: '2026-12-21T10:00:00Z',
+        }],
+        page: 1,
+        pageSize: 25,
+        totalCount: 1,
+        unreadCount: 1,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<NotificationsTabScreen />);
+  await waitFor(() => expect(screen.getByText('⚡ VIP Early Access: Nile Pearl')).toBeTruthy());
+  expect(screen.getByText('⚡ VIP Early Access')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'View details' }));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/marketplace/project/proj-pearl-1'));
 });

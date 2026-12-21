@@ -1,19 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, catalog, formatMoney } from '@yallabroker/core';
+import { ApiError, catalog, CompanyStatus, CompanyType, formatMoney } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { BrandLockup, buttonClass, GlassCard, LocaleToggle, useLocale } from '@yallabroker/ui';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { brand } from '../brand';
 import { QueryView } from '../session/QueryView';
+import { currentUserQuery } from '../session/session';
 
-/** Where the WhatsApp link leads: public facts about the project and a way to join. */
+/** Where the WhatsApp link leads: redirects signed-in brokerages directly to Marketplace, or shows safe public teaser. */
 export function ProjectTeaserPage() {
   const { projectId = '' } = useParams();
   const { locale } = useLocale();
   const t = catalogCopy[locale].publicPage;
   const names = catalogCopy[locale];
+  const session = useQuery({ ...currentUserQuery, retry: false });
   const project = useQuery({ queryKey: ['public-project', projectId], queryFn: () => catalog.publicProject(projectId), retry: false });
   const missing = project.error instanceof ApiError && project.error.status === 404;
+
+  // Signed-in approved brokerage clicking a WhatsApp Deep Link goes straight into the full Marketplace project view!
+  if (session.data?.companyType === CompanyType.Brokerage && session.data.companyStatus === CompanyStatus.Approved) {
+    return <Navigate to={`/portal/marketplace/projects/${projectId}`} replace />;
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 p-5 sm:p-8">

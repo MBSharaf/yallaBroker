@@ -2,6 +2,12 @@ namespace Platform.Shared.Contracts;
 
 public sealed record CompanyListing(Guid Id, string Name, bool IsPlatformVip);
 
+public sealed record ApprovedDeveloperSummary(
+    Guid Id,
+    string Name,
+    string CountryCode,
+    DateTime? VerifiedAtUtc);
+
 /// <summary>Public facts about approved companies, for modules that must not read Identity tables.</summary>
 public interface ICompanyDirectory
 {
@@ -12,4 +18,8 @@ public interface ICompanyDirectory
     Task<IReadOnlyList<CompanyListing>> GetBrokeragesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CompanyListing>> SearchBrokeragesAsync(string namePart, int take, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ApprovedDeveloperSummary>> ListApprovedDevelopersAsync(string? search, CancellationToken cancellationToken = default);
+
+    Task<ApprovedDeveloperSummary?> GetApprovedDeveloperAsync(Guid companyId, CancellationToken cancellationToken = default);
 }

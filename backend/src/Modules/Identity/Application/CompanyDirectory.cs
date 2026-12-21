@@ -33,6 +33,37 @@ public sealed class CompanyDirectory(IdentityDbContext db, TenantContext tenantC
     public Task<IReadOnlyList<CompanyListing>> SearchBrokeragesAsync(string namePart, int take, CancellationToken cancellationToken = default)
         => BrokeragesAsync(c => c.Name.Contains(namePart), take, cancellationToken);
 
+    public async Task<IReadOnlyList<ApprovedDeveloperSummary>> ListApprovedDevelopersAsync(
+        string? search,
+        CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        var query = db.Companies.AsNoTracking()
+            .Where(c => c.CompanyType == CompanyType.Developer && c.Status == CompanyStatus.Approved);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(c => c.Name.Contains(term));
+        }
+
+        return await query
+            .OrderBy(c => c.Name)
+            .Select(c => new ApprovedDeveloperSummary(c.Id, c.Name, c.CountryCode, c.VerifiedAtUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ApprovedDeveloperSummary?> GetApprovedDeveloperAsync(
+        Guid companyId,
+        CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        return await db.Companies.AsNoTracking()
+            .Where(c => c.Id == companyId && c.CompanyType == CompanyType.Developer && c.Status == CompanyStatus.Approved)
+            .Select(c => new ApprovedDeveloperSummary(c.Id, c.Name, c.CountryCode, c.VerifiedAtUtc))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     private async Task<IReadOnlyList<CompanyListing>> BrokeragesAsync(
         Expression<Func<Company, bool>> filter, int take, CancellationToken cancellationToken)
     {

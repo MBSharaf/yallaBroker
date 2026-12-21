@@ -65,7 +65,8 @@ public sealed class AuthService(
     ITotpMfaService totpService,
     ISecretProtector secretProtector,
     IDateTimeProvider clock,
-    IOptions<AuthOptions> authOptions) : IAuthService
+    IOptions<AuthOptions> authOptions,
+    IPushDeviceRevoker? pushRevoker = null) : IAuthService
 {
     private const int MaxActiveSessions = 50;
     private const string TotpIssuer = "RealEstateB2B";
@@ -349,6 +350,10 @@ public sealed class AuthService(
 
             db.AddAuditEntry(clock, new AuditEntry("AUTH_LOGOUT", "UserDevice", device.Id.ToString(), null, null, AuditOperationResult.Success, ipAddress, device.TenantId), userId);
             await db.SaveChangesAsync(cancellationToken);
+            if (pushRevoker is not null)
+            {
+                await pushRevoker.RevokeForUserDeviceAsync(userId, device.DeviceIdentifier, cancellationToken);
+            }
         }
 
         return Result.Success();
@@ -579,6 +584,11 @@ public sealed class AuthService(
 
         db.AddAuditEntry(clock, new AuditEntry("AUTH_SESSION_REVOKED", "UserDevice", device.Id.ToString(), null, AuditJson.Serialize(new { platform = device.ClientPlatform }), AuditOperationResult.Success, ipAddress, device.TenantId), userId);
         await db.SaveChangesAsync(cancellationToken);
+        if (pushRevoker is not null)
+        {
+            await pushRevoker.RevokeForUserDeviceAsync(userId, device.DeviceIdentifier, cancellationToken);
+        }
+
         return Result.Success();
     }
 

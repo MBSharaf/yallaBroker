@@ -7,6 +7,7 @@
     <!-- ASP.NET Core, Auth & OpenAPI (.NET 10 LTS latest patched) -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
     <PackageVersion Include="Asp.Versioning.Http" Version="8.1.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.1.1" />
 
@@ -44,6 +45,7 @@
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
 
     <!-- Security-Patched Transitive Pins (Zero NuGet Audit Vulnerabilities) -->
+    <PackageVersion Include="MessagePack" Version="2.5.307" />
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />

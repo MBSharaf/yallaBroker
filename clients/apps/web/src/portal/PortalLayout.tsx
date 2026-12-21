@@ -2,9 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { admin, CompanyStatus, CompanyType, homeAreaOf } from '@yallabroker/core';
 import { AppShell, GlassButton, LocaleToggle, useLocale, type NavItem } from '@yallabroker/ui';
 import {
+  Bell,
+  Bookmark,
   Building2,
+  Compass,
   Crown,
   FolderKanban,
+  Globe,
   House,
   KeyRound,
   ListChecks,
@@ -19,6 +23,7 @@ import {
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import { ApplicationLayout } from '../application/ApplicationLayout';
 import { brand } from '../brand';
+import { unreadCountQuery, useNotificationsRealtime } from '../notifications/queries';
 import { useSignOut, useUser } from '../session/session';
 import { portalCopy, type PageId } from './copy';
 import { usePermissions } from './permissions';
@@ -30,12 +35,15 @@ interface NavEntry {
   permission?: string;
 }
 
+const NOTIFICATIONS: NavEntry = { id: 'notifications', path: '/notifications', icon: Bell };
 const SECURITY: NavEntry = { id: 'security', path: '/account/security', icon: ShieldCheck };
 const ADMIN_NAV: NavEntry[] = [
   { id: 'overview', path: '/admin', icon: House, permission: 'platform.companies.view' },
   { id: 'verification', path: '/admin/verification', icon: ListChecks, permission: 'platform.companies.verify' },
   { id: 'companies', path: '/admin/companies', icon: Building2, permission: 'platform.companies.view' },
+  { id: 'adminCommunities', path: '/admin/communities', icon: Globe, permission: 'platform.communities.view' },
   { id: 'settings', path: '/admin/settings', icon: Settings, permission: 'platform.verification_docs.manage' },
+  NOTIFICATIONS,
   SECURITY,
 ];
 const DEVELOPER_NAV: NavEntry[] = [
@@ -47,9 +55,14 @@ const DEVELOPER_NAV: NavEntry[] = [
   { id: 'profile', path: '/portal/profile', icon: Building2, permission: 'company.profile.view' },
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
+  NOTIFICATIONS,
   SECURITY,
 ];
 const BROKERAGE_NAV: NavEntry[] = [
+  { id: 'marketplace', path: '/portal/marketplace', icon: Compass, permission: 'marketplace.view' },
+  { id: 'communities', path: '/portal/communities', icon: Globe, permission: 'marketplace.view' },
+  { id: 'saved', path: '/portal/saved', icon: Bookmark, permission: 'marketplace.saved.manage' },
+  NOTIFICATIONS,
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
   SECURITY,
@@ -83,6 +96,8 @@ function PortalLayout() {
     ...pendingCountQuery,
     enabled: isAdmin && can('platform.companies.verify'),
   }).data?.totalCount;
+  const unreadNotifications = useQuery(unreadCountQuery).data?.unreadCount;
+  useNotificationsRealtime(import.meta.env.VITE_GITHUB_DEMO !== 'true');
 
   const navSet = isAdmin
     ? ADMIN_NAV
@@ -95,7 +110,12 @@ function PortalLayout() {
     icon,
     href: path,
     label: t.pages[id].title,
-    badge: id === 'verification' && pending ? pending : undefined,
+    badge:
+      id === 'verification' && pending
+        ? pending
+        : id === 'notifications' && unreadNotifications
+          ? unreadNotifications
+          : undefined,
   }));
   // The longest match wins, so /admin/companies/1 marks Companies and not Overview.
   const activeId =
