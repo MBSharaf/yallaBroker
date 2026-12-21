@@ -69,6 +69,11 @@ export default function SignInScreen() {
         <Button variant="glass" label={t.forgot} onPress={() => router.push('/forgot-password')} />
       </Card>
       <Button variant="glass" label={`${t.noAccount} ${t.apply}`} onPress={() => router.push('/apply')} />
+      <Button
+        variant="glass"
+        label={locale === 'ar' ? 'عرض الباقات والأسعار' : 'View Subscription Plans'}
+        onPress={() => router.push('/plans')}
+      />
     </Screen>
   );
 }

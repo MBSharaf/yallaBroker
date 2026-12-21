@@ -1,4 +1,4 @@
-import { api, query } from './client';
+import { api, ApiError, query, resolveUrl } from './client';
 import type { UploadFile } from './onboarding';
 
 export const ProjectType = { Residential: 1, Commercial: 2, Administrative: 3, Medical: 4, Coastal: 5, MixedUse: 6 } as const;
@@ -292,6 +292,34 @@ export const catalog = {
     api.post<{ storageKey: string; uploadUrl: string; method: string; expiresAtUtc: string; requiredHeaders: Record<string, string> }>(`${DEV}/assets/presign`, input),
   attachAsset: (input: { ownerKind: number; ownerId: string; role: number; fileName: string; storageKey: string; contentType: string; sizeBytes: number; sortOrder?: number }) =>
     api.post<CatalogAsset>(`${DEV}/assets`, input),
+  async uploadAsset(ownerKind: number, ownerId: string, role: number, file: UploadFile): Promise<CatalogAsset> {
+    const contentType = file.type || 'application/octet-stream';
+    const presigned = await catalog.presignAsset({
+      ownerKind,
+      ownerId,
+      role,
+      fileName: file.name,
+      contentType,
+      sizeBytes: file.size,
+    });
+    const stored = await fetch(resolveUrl(presigned.uploadUrl), {
+      method: presigned.method,
+      headers: presigned.requiredHeaders,
+      body: file.body,
+    }).catch(() => {
+      throw new ApiError('NETWORK');
+    });
+    if (!stored.ok) throw new ApiError('STORAGE_REJECTED', stored.status);
+    return catalog.attachAsset({
+      ownerKind,
+      ownerId,
+      role,
+      fileName: file.name,
+      storageKey: presigned.storageKey,
+      contentType,
+      sizeBytes: file.size,
+    });
+  },
   deleteAsset: (id: string) => api.delete(`${DEV}/assets/${id}`),
 
   posts: (filter: { status?: number; projectId?: string } = {}) =>

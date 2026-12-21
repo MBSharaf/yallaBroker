@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { GlassButton, StatusPill, useLocale } from '@yallabroker/ui';
 import { Building2, Crown, Globe, LayoutDashboard, RotateCcw, Shield, Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { DemoPersona } from './demoData';
 import { getDemoPersona, resetDemoState, setDemoPersona, subscribeDemo } from './installDemoBackend';
 
@@ -9,9 +9,7 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
   const { locale } = useLocale();
   const ar = locale === 'ar';
   const queryClient = useQueryClient();
-  const [persona, setPersona] = useState<DemoPersona>(getDemoPersona);
-
-  useEffect(() => subscribeDemo(() => setPersona(getDemoPersona())), []);
+  const persona = useSyncExternalStore(subscribeDemo, getDemoPersona, getDemoPersona);
 
   const switchTo = (next: DemoPersona, path: string) => {
     setDemoPersona(next);
@@ -70,7 +68,7 @@ export function DemoBar({ onNavigate }: { onNavigate: (path: string) => void }) 
           <GlassButton
             size="icon"
             variant="ghost"
-            className="text-white!"
+            className="text-white"
             aria-label={ar ? 'إعادة ضبط البيانات التجريبية' : 'Reset demo data'}
             onClick={() => {
               resetDemoState();

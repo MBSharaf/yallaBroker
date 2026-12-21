@@ -15,17 +15,19 @@ import { Txt } from '../ui/Txt';
 export default function ChatPreview() {
   const tr = useTr();
   const [draft, setDraft] = useState('');
-  const [questions, setQuestions] = useState<string[]>([]);
+  const [questions, setQuestions] = useState<{ id: string; text: string }[]>([]);
   const send = () => {
-    setQuestions((current) => [...current, draft.trim()]);
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    setQuestions((current) => [...current, { id: `q-${Date.now()}-${current.length}`, text: trimmed }]);
     setDraft('');
   };
   return (
     <Screen title={tr('Palm Crest AI Agent', 'مساعد بالم كريست الذكي')} action={<Pill tone="success" label={tr('Live 24/7', 'متاح 24/7')} />}>
       <Bubble text={tr('Hello. I am an AI assistant. Ask me about units and prices.', 'أهلًا. أنا مساعد ذكي. اسألني عن الوحدات والأسعار.')} />
-      {questions.map((question, index) => (
-        <View key={index} style={{ gap: 12 }}>
-          <Bubble mine text={question} />
+      {questions.map((question) => (
+        <View key={question.id} style={{ gap: 12 }}>
+          <Bubble mine text={question.text} />
           <Card style={{ backgroundColor: 'rgba(209, 231, 221, 0.6)' }}>
             <Txt>{tr('Unit PC-A104 (165 m²) is available at EGP 8.95M, 10% down over 8 years.', 'الوحدة PC-A104 (165 م²) متاحة بسعر 8.95 مليون جنيه، مقدم 10% على 8 سنوات.')}</Txt>
             <Button icon={Lock} label={tr('Lock CIL Now', 'وثّق العميل الآن')} onPress={() => router.push('/preview/cils')} />

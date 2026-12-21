@@ -26,20 +26,44 @@ public sealed class RoleAndPermissionBuilderService(
     ITeamManagementService teamService,
     IDateTimeProvider clock) : IRoleBuilderService
 {
+    private const int MaxRolesLimit = 200;
+
     public async Task<Result<IReadOnlyList<RoleDetailDto>>> ListRolesAsync(CancellationToken cancellationToken = default)
     {
         var tenantId = tenantContext.TenantId!.Value;
         var roles = await db.Roles
             .AsNoTracking()
-            .Include(r => r.RolePermissions)
-            .Include(r => r.MembershipRoles)
-                .ThenInclude(mr => mr.Membership)
+            .AsSplitQuery()
             .Where(r => r.TenantId == tenantId)
             .OrderByDescending(r => r.IsOwnerRole)
             .ThenBy(r => r.Name)
+            .Take(MaxRolesLimit)
+            .Select(r => new
+            {
+                r.Id,
+                r.Name,
+                r.Description,
+                r.Scope,
+                r.IsSystemDefault,
+                r.IsOwnerRole,
+                ActiveMembersCount = r.MembershipRoles.Count(mr =>
+                    mr.Membership != null && mr.Membership.Status == MembershipStatus.Active && !mr.Membership.IsDeleted),
+                Permissions = r.RolePermissions.Select(rp => rp.PermissionKey).ToList()
+            })
             .ToListAsync(cancellationToken);
 
-        var items = roles.Select(MapRole).ToList();
+        var items = roles
+            .Select(r => new RoleDetailDto(
+                r.Id,
+                r.Name,
+                r.Description,
+                r.Scope,
+                r.IsSystemDefault,
+                r.IsOwnerRole,
+                r.ActiveMembersCount,
+                r.Permissions.OrderBy(k => k).ToList()))
+            .ToList();
+
         return Result<IReadOnlyList<RoleDetailDto>>.Success(items);
     }
 
@@ -50,7 +74,7 @@ public sealed class RoleAndPermissionBuilderService(
         var companyType = tenantContext.CompanyType;
 
         var normalizedName = request.Name.Trim().ToUpperInvariant();
-        if (await db.Roles.AnyAsync(r => r.TenantId == tenantId && r.NormalizedName == normalizedName, cancellationToken))
+        if (await db.Roles.AsNoTracking().AnyAsync(r => r.TenantId == tenantId && r.NormalizedName == normalizedName, cancellationToken))
         {
             return Result<RoleDetailDto>.Failure(Error.Conflict("DUPLICATE_ROLE_NAME", "A role with this name already exists in your company."));
         }
@@ -74,7 +98,7 @@ public sealed class RoleAndPermissionBuilderService(
             db.RolePermissions.Add(RolePermission.Create(role.Id, tenantId, key));
         }
 
-        db.AddAuditEntry(clock, new AuditEntry("ROLE_CREATED", "Role", role.Id.ToString(), null, $"{{\"name\":\"{role.Name}\",\"permissionsCount\":{distinctKeys.Count}}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("ROLE_CREATED", "Role", role.Id.ToString(), null, AuditJson.Serialize(new { name = role.Name, permissionsCount = distinctKeys.Count }), AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<RoleDetailDto>.Success(new RoleDetailDto(role.Id, role.Name, role.Description, role.Scope, role.IsSystemDefault, role.IsOwnerRole, 0, distinctKeys));
@@ -88,8 +112,6 @@ public sealed class RoleAndPermissionBuilderService(
 
         var role = await db.Roles
             .Include(r => r.RolePermissions)
-            .Include(r => r.MembershipRoles)
-                .ThenInclude(mr => mr.Membership)
             .FirstOrDefaultAsync(r => r.Id == roleId && r.TenantId == tenantId, cancellationToken);
 
         if (role is null)
@@ -109,7 +131,7 @@ public sealed class RoleAndPermissionBuilderService(
         }
 
         var normalizedName = request.Name.Trim().ToUpperInvariant();
-        if (await db.Roles.AnyAsync(r => r.TenantId == tenantId && r.NormalizedName == normalizedName && r.Id != role.Id, cancellationToken))
+        if (await db.Roles.AsNoTracking().AnyAsync(r => r.TenantId == tenantId && r.NormalizedName == normalizedName && r.Id != role.Id, cancellationToken))
         {
             return Result<RoleDetailDto>.Failure(Error.Conflict("DUPLICATE_ROLE_NAME", "Another role with this name already exists."));
         }
@@ -140,10 +162,14 @@ public sealed class RoleAndPermissionBuilderService(
             db.RolePermissions.Add(RolePermission.Create(role.Id, tenantId, key));
         }
 
-        db.AddAuditEntry(clock, new AuditEntry("ROLE_UPDATED", "Role", role.Id.ToString(), null, $"{{\"name\":\"{role.Name}\",\"permissionsCount\":{distinctKeys.Count}}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("ROLE_UPDATED", "Role", role.Id.ToString(), null, AuditJson.Serialize(new { name = role.Name, permissionsCount = distinctKeys.Count }), AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
 
-        var activeCount = role.MembershipRoles.Count(mr => mr.Membership is { Status: MembershipStatus.Active, IsDeleted: false });
+        var activeCount = await db.MembershipRoles
+            .AsNoTracking()
+            .CountAsync(
+                mr => mr.RoleId == role.Id && mr.Membership != null && mr.Membership.Status == MembershipStatus.Active && !mr.Membership.IsDeleted,
+                cancellationToken);
         return Result<RoleDetailDto>.Success(new RoleDetailDto(role.Id, role.Name, role.Description, role.Scope, role.IsSystemDefault, role.IsOwnerRole, activeCount, distinctKeys));
     }
 
@@ -151,8 +177,6 @@ public sealed class RoleAndPermissionBuilderService(
     {
         var tenantId = tenantContext.TenantId!.Value;
         var role = await db.Roles
-            .Include(r => r.MembershipRoles)
-                .ThenInclude(mr => mr.Membership)
             .FirstOrDefaultAsync(r => r.Id == roleId && r.TenantId == tenantId, cancellationToken);
 
         if (role is null)
@@ -165,14 +189,18 @@ public sealed class RoleAndPermissionBuilderService(
             return Result.Failure(Error.Conflict("OWNER_ROLE_PROTECTED", "The Company Owner role cannot be deleted."));
         }
 
-        var activeAssignees = role.MembershipRoles.Count(mr => mr.Membership is { Status: MembershipStatus.Active, IsDeleted: false });
+        var activeAssignees = await db.MembershipRoles
+            .AsNoTracking()
+            .CountAsync(
+                mr => mr.RoleId == role.Id && mr.Membership != null && mr.Membership.Status == MembershipStatus.Active && !mr.Membership.IsDeleted,
+                cancellationToken);
         if (activeAssignees > 0)
         {
             return Result.Failure(Error.Conflict("ROLE_IN_USE", $"Cannot delete role '{role.Name}' because {activeAssignees} active employee(s) are assigned to it."));
         }
 
         db.Roles.Remove(role);
-        db.AddAuditEntry(clock, new AuditEntry("ROLE_DELETED", "Role", role.Id.ToString(), $"{{\"name\":\"{role.Name}\"}}", null, AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("ROLE_DELETED", "Role", role.Id.ToString(), AuditJson.Serialize(new { name = role.Name }), null, AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -211,7 +239,7 @@ public sealed class RoleAndPermissionBuilderService(
         var grants = request.Overrides.Where(o => o.IsGranted).Select(o => o.PermissionKey.Trim().ToLowerInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (member.UserId == actorUserId && grants.Any(k => !actorEffective.Has(k)))
         {
-            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, "{\"reason\":\"SELF_ESCALATION\"}", AuditOperationResult.Denied, ipAddress, tenantId));
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { reason = "SELF_ESCALATION" }), AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot grant yourself permissions you do not possess."));
         }
@@ -222,7 +250,7 @@ public sealed class RoleAndPermissionBuilderService(
             !o.IsDeleted && !o.IsGranted && !requestedKeys.Contains(o.PermissionKey) && !actorEffective.Has(o.PermissionKey));
         if (liftedDeny is not null)
         {
-            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedDenyRemoval\":\"{liftedDeny.PermissionKey}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { attemptedDenyRemoval = liftedDeny.PermissionKey }), AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", $"You cannot restore permission '{liftedDeny.PermissionKey}' because you do not hold it yourself."));
         }
@@ -238,7 +266,7 @@ public sealed class RoleAndPermissionBuilderService(
 
             if (ov.IsGranted && !actorEffective.Has(key))
             {
-                db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedGrant\":\"{key}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+                db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { attemptedGrant = key }), AuditOperationResult.Denied, ipAddress, tenantId));
                 await db.SaveChangesAsync(cancellationToken);
                 return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", $"You cannot grant permission '{key}' because you do not hold it yourself."));
             }
@@ -273,7 +301,7 @@ public sealed class RoleAndPermissionBuilderService(
         }
 
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "PERMISSION_OVERRIDES_UPDATED", "CompanyMembership", member.Id.ToString(), $"Updated individual permission overrides for {member.FullName}.", clock.UtcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_PERMISSION_OVERRIDES_UPDATED", "CompanyMembership", member.Id.ToString(), null, $"{{\"overridesCount\":{request.Overrides.Count}}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_PERMISSION_OVERRIDES_UPDATED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { overridesCount = request.Overrides.Count }), AuditOperationResult.Success, ipAddress, tenantId));
 
         await db.SaveChangesAsync(cancellationToken);
         return await teamService.GetMemberDetailAsync(member.Id, cancellationToken);
@@ -305,21 +333,11 @@ public sealed class RoleAndPermissionBuilderService(
         var unauthorized = permissionKeys.Where(k => !actorEffective.Has(k)).ToList();
         if (unauthorized.Count > 0)
         {
-            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "Role", auditTarget, null, $"{{\"attemptedPermissions\":\"{string.Join(',', unauthorized)}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "Role", auditTarget, null, AuditJson.Serialize(new { attemptedPermissions = unauthorized }), AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", $"Cannot assign permissions you do not hold: {string.Join(", ", unauthorized)}.");
         }
 
         return null;
     }
-
-    private static RoleDetailDto MapRole(Role r) => new(
-        r.Id,
-        r.Name,
-        r.Description,
-        r.Scope,
-        r.IsSystemDefault,
-        r.IsOwnerRole,
-        r.MembershipRoles.Count(mr => mr.Membership is { Status: MembershipStatus.Active, IsDeleted: false }),
-        r.RolePermissions.Select(rp => rp.PermissionKey).OrderBy(k => k).ToList());
 }

@@ -716,6 +716,45 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     return new Response(null, { status: 204 });
   }
 
+  // Regional Geo-IP Pricing (mirrors seeded backend PlanPrices for EG, SA, AE, DEFAULT)
+  if (path === '/pricing/plans' && method === 'GET') {
+    const headerBag = new Headers(init?.headers);
+    const rawCountry = (headerBag.get('CF-IPCountry') ?? headerBag.get('X-Test-Country') ?? 'EG').trim().toUpperCase();
+    const audienceParam = urlObj.searchParams.get('audience')?.toLowerCase() ?? null;
+    const defaultRegion = { currency: 'USD', prices: { starter: [240, 320], growth: [480, 640], enterprise: [1050, 1400], free: [0, null], pro: [75, 100], business: [165, 220], vip: [240, 320] } as Record<string, [number, number | null]> };
+    const regionTable: Record<string, { currency: string; prices: Record<string, [number, number | null]> }> = {
+      EG: { currency: 'EGP', prices: { starter: [8550, 11400], growth: [16500, 22000], enterprise: [36000, 48000], free: [0, null], pro: [2550, 3400], business: [5550, 7400], vip: [8550, 11400] } },
+      SA: { currency: 'SAR', prices: { starter: [900, 1200], growth: [1800, 2400], enterprise: [3750, 5000], free: [0, null], pro: [300, 400], business: [600, 800], vip: [900, 1200] } },
+      AE: { currency: 'AED', prices: { starter: [900, 1200], growth: [1800, 2400], enterprise: [3750, 5000], free: [0, null], pro: [300, 400], business: [600, 800], vip: [900, 1200] } },
+      DEFAULT: defaultRegion,
+    };
+    const exact = rawCountry !== 'DEFAULT' && rawCountry in regionTable;
+    const resolvedKey = exact ? rawCountry : 'DEFAULT';
+    const region = regionTable[resolvedKey] ?? defaultRegion;
+    const meta = [
+      { planCode: 'starter', audience: 'developer', displayNameEn: 'Starter', displayNameAr: 'بداية', startsAt: false, isHighlighted: false },
+      { planCode: 'growth', audience: 'developer', displayNameEn: 'Growth', displayNameAr: 'نمو', startsAt: false, isHighlighted: true },
+      { planCode: 'enterprise', audience: 'developer', displayNameEn: 'Enterprise', displayNameAr: 'كبار المطورين', startsAt: true, isHighlighted: false },
+      { planCode: 'free', audience: 'brokerage', displayNameEn: 'Free', displayNameAr: 'مجانية', startsAt: false, isHighlighted: false },
+      { planCode: 'pro', audience: 'brokerage', displayNameEn: 'Pro', displayNameAr: 'برو', startsAt: false, isHighlighted: false },
+      { planCode: 'business', audience: 'brokerage', displayNameEn: 'Business', displayNameAr: 'بيزنس', startsAt: false, isHighlighted: false },
+      { planCode: 'vip', audience: 'brokerage', displayNameEn: 'VIP', displayNameAr: 'VIP', startsAt: false, isHighlighted: true },
+    ];
+    const plans = meta
+      .filter((m) => !audienceParam || m.audience === audienceParam)
+      .map((m) => {
+        const [amount, regularAmount] = region.prices[m.planCode] ?? [0, null];
+        return { ...m, amount, regularAmount, currency: region.currency, isFallbackPrice: !exact };
+      });
+    return json({
+      detectedCountryCode: rawCountry || 'DEFAULT',
+      resolvedCountryCode: resolvedKey,
+      currency: region.currency,
+      isFallbackToDefault: !exact,
+      plans,
+    });
+  }
+
   return problem(404, 'NOT_FOUND', `Demo endpoint not mapped: ${method} ${path}`);
 }
 

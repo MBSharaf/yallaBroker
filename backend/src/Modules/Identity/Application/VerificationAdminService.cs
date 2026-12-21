@@ -40,6 +40,7 @@ public sealed class VerificationAdminService(
     IDocumentStorage storage,
     IDateTimeProvider clock) : IVerificationAdminService
 {
+    private const int MaxListSize = 200;
     public async Task<Result<PagedResult<AdminCompanyListItemDto>>> ListCompaniesAsync(
         CompanyStatus? status,
         CompanyType? companyType,
@@ -120,13 +121,26 @@ public sealed class VerificationAdminService(
                 .AsNoTracking()
                 .Where(r => r.CountryCode == company.CountryCode && r.CompanyType == company.CompanyType && r.IsActive)
                 .OrderBy(r => r.DisplayOrder)
-                .Select(r => OnboardingService.MapRequirement(r))
+                .Select(OnboardingService.RequirementProjection)
                 .ToListAsync(cancellationToken);
 
             var rawDocs = await db.CompanyVerificationDocuments
                 .AsNoTracking()
                 .Where(d => d.CompanyId == company.Id)
                 .OrderByDescending(d => d.CreatedAtUtc)
+                .Take(MaxListSize)
+                .Select(d => new
+                {
+                    d.Id,
+                    d.DocumentCode,
+                    d.OriginalFileName,
+                    d.ContentType,
+                    d.FileSizeBytes,
+                    d.VerificationStatus,
+                    d.ReviewNotes,
+                    d.CreatedAtUtc,
+                    d.StorageKey
+                })
                 .ToListAsync(cancellationToken);
 
             var docs = rawDocs.Select(d =>
@@ -153,7 +167,7 @@ public sealed class VerificationAdminService(
 
             db.AddAuditEntry(
                 clock,
-                new AuditEntry("ADMIN_VERIFICATION_DOCS_VIEWED", "Company", company.Id.ToString(), null, $"{{\"documentsCount\":{docs.Count}}}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin),
+                new AuditEntry("ADMIN_VERIFICATION_DOCS_VIEWED", "Company", company.Id.ToString(), null, AuditJson.Serialize(new { documentsCount = docs.Count }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin),
                 adminUserId);
             await db.SaveChangesAsync(cancellationToken);
 
@@ -198,7 +212,7 @@ public sealed class VerificationAdminService(
 
         var prev = company.Status;
         company.MarkUnderReview();
-        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_UNDER_REVIEW", "Company", company.Id.ToString(), $"{{\"status\":\"{prev}\"}}", "{\"status\":\"UnderReview\"}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_UNDER_REVIEW", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = prev }), AuditJson.Serialize(new { status = CompanyStatus.UnderReview }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
         db.AddOutboxEvent(new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prev, CompanyStatus.UnderReview, null, false, clock.UtcNow), company.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -246,7 +260,7 @@ public sealed class VerificationAdminService(
                 doc.SetReviewResult(DocumentVerificationStatus.Accepted, "Verified upon company approval.");
             }
 
-            db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_APPROVED", "Company", company.Id.ToString(), $"{{\"status\":\"{prev}\"}}", "{\"status\":\"Approved\"}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+            db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_APPROVED", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = prev }), AuditJson.Serialize(new { status = CompanyStatus.Approved }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
             db.AddOutboxEvent(new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prev, CompanyStatus.Approved, null, false, utcNow), company.Id);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
@@ -275,7 +289,7 @@ public sealed class VerificationAdminService(
         var prev = company.Status;
         company.Reject(request.Reason, request.AllowResubmission, adminUserId, utcNow);
 
-        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_REJECTED", "Company", company.Id.ToString(), $"{{\"status\":\"{prev}\"}}", $"{{\"status\":\"Rejected\",\"allowResubmission\":{request.AllowResubmission.ToString().ToLowerInvariant()}}}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_REJECTED", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = prev }), AuditJson.Serialize(new { status = CompanyStatus.Rejected, allowResubmission = request.AllowResubmission }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
         db.AddOutboxEvent(new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prev, CompanyStatus.Rejected, request.Reason.Trim(), request.AllowResubmission, utcNow), company.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -326,7 +340,7 @@ public sealed class VerificationAdminService(
             d.Revoke(utcNow);
         }
 
-        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_SUSPENDED", "Company", company.Id.ToString(), $"{{\"status\":\"{prev}\"}}", $"{{\"status\":\"Suspended\",\"revokedUsers\":{companyUsers.Count},\"revokedTokens\":{activeTokens.Count}}}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_SUSPENDED", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = prev }), AuditJson.Serialize(new { status = CompanyStatus.Suspended, revokedUsers = companyUsers.Count, revokedTokens = activeTokens.Count }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
         db.AddOutboxEvent(new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prev, CompanyStatus.Suspended, request.Reason.Trim(), false, utcNow), company.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -349,7 +363,7 @@ public sealed class VerificationAdminService(
         var prev = company.Status;
         company.Reactivate(adminUserId, utcNow);
 
-        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_REACTIVATED", "Company", company.Id.ToString(), $"{{\"status\":\"{prev}\"}}", "{\"status\":\"Approved\"}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_REACTIVATED", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = prev }), AuditJson.Serialize(new { status = CompanyStatus.Approved }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
         db.AddOutboxEvent(new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prev, CompanyStatus.Approved, null, false, utcNow), company.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
@@ -371,7 +385,7 @@ public sealed class VerificationAdminService(
         var prev = company.IsPlatformVip;
         company.SetPlatformVip(request.IsPlatformVip);
 
-        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_PLATFORM_VIP_UPDATED", "Company", company.Id.ToString(), $"{{\"isPlatformVip\":{prev.ToString().ToLowerInvariant()}}}", $"{{\"isPlatformVip\":{request.IsPlatformVip.ToString().ToLowerInvariant()}}}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
+        db.AddAuditEntry(clock, new AuditEntry("ADMIN_COMPANY_PLATFORM_VIP_UPDATED", "Company", company.Id.ToString(), AuditJson.Serialize(new { isPlatformVip = prev }), AuditJson.Serialize(new { isPlatformVip = request.IsPlatformVip }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.PlatformAdmin), adminUserId);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -397,7 +411,8 @@ public sealed class VerificationAdminService(
             .OrderBy(r => r.CountryCode)
             .ThenBy(r => r.CompanyType)
             .ThenBy(r => r.DisplayOrder)
-            .Select(r => OnboardingService.MapRequirement(r))
+            .Take(MaxListSize)
+            .Select(OnboardingService.RequirementProjection)
             .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<VerificationRequirementDto>>.Success(items);
@@ -430,7 +445,7 @@ public sealed class VerificationAdminService(
                 request.AllowedMimeTypes,
                 request.MaxFileSizeBytes);
             db.VerificationDocumentRequirements.Add(existing);
-            db.AddAuditEntry(clock, new AuditEntry("ADMIN_VERIFICATION_REQ_CREATED", "VerificationDocumentRequirement", existing.Id.ToString(), null, $"{{\"code\":\"{code}\",\"isRequired\":{request.IsRequired.ToString().ToLowerInvariant()}}}", AuditOperationResult.Success, ipAddress, null, ActorType.PlatformAdmin), adminUserId);
+            db.AddAuditEntry(clock, new AuditEntry("ADMIN_VERIFICATION_REQ_CREATED", "VerificationDocumentRequirement", existing.Id.ToString(), null, AuditJson.Serialize(new { code, isRequired = request.IsRequired }), AuditOperationResult.Success, ipAddress, null, ActorType.PlatformAdmin), adminUserId);
         }
         else
         {
@@ -445,7 +460,7 @@ public sealed class VerificationAdminService(
                 request.DisplayOrder,
                 string.IsNullOrWhiteSpace(request.AllowedMimeTypes) ? existing.AllowedMimeTypes : request.AllowedMimeTypes,
                 request.MaxFileSizeBytes);
-            db.AddAuditEntry(clock, new AuditEntry("ADMIN_VERIFICATION_REQ_UPDATED", "VerificationDocumentRequirement", existing.Id.ToString(), $"{{\"isRequired\":{prevRequired.ToString().ToLowerInvariant()}}}", $"{{\"isRequired\":{request.IsRequired.ToString().ToLowerInvariant()},\"isActive\":{request.IsActive.ToString().ToLowerInvariant()}}}", AuditOperationResult.Success, ipAddress, null, ActorType.PlatformAdmin), adminUserId);
+            db.AddAuditEntry(clock, new AuditEntry("ADMIN_VERIFICATION_REQ_UPDATED", "VerificationDocumentRequirement", existing.Id.ToString(), AuditJson.Serialize(new { isRequired = prevRequired }), AuditJson.Serialize(new { isRequired = request.IsRequired, isActive = request.IsActive }), AuditOperationResult.Success, ipAddress, null, ActorType.PlatformAdmin), adminUserId);
         }
 
         await db.SaveChangesAsync(cancellationToken);

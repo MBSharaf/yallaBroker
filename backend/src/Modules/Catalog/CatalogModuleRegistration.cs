@@ -32,12 +32,19 @@ public static class CatalogModuleRegistration
             });
         }
 
-        services.AddHttpClient("AiParsing");
+        services.AddHttpClient("AiParsing", client =>
+        {
+            var timeoutSeconds = configuration.GetValue("AI_PARSING_TIMEOUT_SECONDS", 15);
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 3, 45));
+        });
         services.AddScoped<IColumnMappingAdvisor, HybridColumnMappingAdvisor>();
-        services.AddScoped<InventoryService>();
-        services.AddScoped<DeveloperService>();
-        services.AddScoped<CatalogMediaAndContentService>();
-        services.AddScoped<ImportService>();
+        services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IDeveloperService, DeveloperService>();
+        services.AddScoped<ICatalogAssetService, CatalogAssetService>();
+        services.AddScoped<IPostService, PostService>();
+        services.AddScoped<IOfferService, OfferService>();
+        services.AddScoped<IVisibilityGrantService, VisibilityGrantService>();
+        services.AddScoped<IImportService, ImportService>();
         services.AddScoped<EarlyAccessReleaser>();
 
         // When Hangfire is enabled on SQL Server, DatabaseStartup registers EarlyAccessReleaser as a recurring Hangfire job.

@@ -7,7 +7,7 @@ import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
-import { DEVELOPER_KEY } from './queries';
+import { brokerageSearchQuery, DEVELOPER_KEY, grantsQuery } from './queries';
 
 export function GrantsSection({ targetKind, targetId }: { targetKind: number; targetId: string }) {
   const { locale } = useLocale();
@@ -16,13 +16,11 @@ export function GrantsSection({ targetKind, targetId }: { targetKind: number; ta
   const [search, setSearch] = useState('');
   const enabled = can('visibility.vip_partners.manage');
   const grants = useQuery({
-    queryKey: [...DEVELOPER_KEY, 'grants', targetKind, targetId],
-    queryFn: () => catalog.visibilityGrants(targetKind, targetId),
+    ...grantsQuery(targetKind, targetId),
     enabled,
   });
   const matches = useQuery({
-    queryKey: [...DEVELOPER_KEY, 'brokerages', search],
-    queryFn: () => catalog.searchBrokerages(search),
+    ...brokerageSearchQuery(search),
     enabled: enabled && search.length > 1,
   });
   const add = useAction((brokerageId: string) => catalog.addVisibilityGrant(targetKind, targetId, brokerageId), {
@@ -34,6 +32,8 @@ export function GrantsSection({ targetKind, targetId }: { targetKind: number; ta
     refresh: [DEVELOPER_KEY],
   });
   if (!enabled) return null;
+
+  const grantedIds = new Set(grants.data?.map((grant) => grant.brokerageId));
 
   return (
     <div className="flex flex-col gap-4 border-t border-hairline pt-5">
@@ -65,17 +65,32 @@ export function GrantsSection({ targetKind, targetId }: { targetKind: number; ta
         <TextField name="name" label={t.partners.search} minLength={2} required className="flex-1" />
         <GlassButton type="submit" size="sm" variant="glass">{t.searchButton}</GlassButton>
       </form>
-      {matches.data && matches.data.length > 0 && (
-        <ul className="flex flex-col divide-y divide-ink/10 rounded-panel border border-hairline p-2">
-          {matches.data.map((company) => (
-            <li key={company.id} className="flex items-center gap-2 py-2 text-sm">
-              <span>{company.name}</span>
-              <GlassButton size="sm" variant="glass" className="ms-auto" disabled={add.busy} onClick={() => add.run(company.id)}>
-                {t.partners.add}
-              </GlassButton>
-            </li>
-          ))}
-        </ul>
+      {matches.isEnabled && (
+        <QueryView query={matches}>
+          {(items) =>
+            items.length === 0 ? (
+              <p role="status" className="py-3 text-center text-xs text-ink-soft">{t.partners.noResults}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-ink/10 rounded-panel border border-hairline p-2">
+                {items.map((company) => (
+                  <li key={company.id} className="flex items-center gap-2 py-2 text-sm">
+                    <span>{company.name}</span>
+                    {company.isPlatformVip && <StatusPill tone="gold">VIP</StatusPill>}
+                    <GlassButton
+                      size="sm"
+                      variant="glass"
+                      className="ms-auto"
+                      disabled={add.busy || grantedIds.has(company.id)}
+                      onClick={() => add.run(company.id)}
+                    >
+                      {t.partners.add}
+                    </GlassButton>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </QueryView>
       )}
     </div>
   );

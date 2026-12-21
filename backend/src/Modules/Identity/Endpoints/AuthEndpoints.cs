@@ -1,8 +1,8 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
+using Platform.Infrastructure.Http;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Security;
 using Platform.Shared.Abstractions;
@@ -18,67 +18,47 @@ internal static class AuthEndpoints
 
         auth.MapPost("/login", async (
             LoginRequest request,
-            IValidator<LoginRequest> validator,
             IAuthService authService,
             IOptions<AuthOptions> authOptions,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             var platform = EndpointHelpers.GetClientPlatform(httpContext);
             var result = await authService.LoginAsync(
                 request,
                 platform,
                 EndpointHelpers.GetDeviceIdentifier(httpContext),
-                EndpointHelpers.GetClientIp(httpContext),
+                httpContext.GetClientIp(),
                 httpContext.Request.Headers.UserAgent.FirstOrDefault(),
                 cancellationToken);
 
-            if (result.IsFailure)
-            {
-                return result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
-            }
-
-            return BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
+            return result.IsFailure
+                ? result.Error.ToProblemResult(httpContext)
+                : BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
         })
+        .ValidateRequest<LoginRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("Login");
 
         auth.MapPost("/mfa/challenge", async (
             MfaChallengeRequest request,
-            IValidator<MfaChallengeRequest> validator,
             IAuthService authService,
             IOptions<AuthOptions> authOptions,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             var result = await authService.CompleteMfaChallengeAsync(
                 request,
-                EndpointHelpers.GetClientIp(httpContext),
+                httpContext.GetClientIp(),
                 httpContext.Request.Headers.UserAgent.FirstOrDefault(),
                 cancellationToken);
 
-            if (result.IsFailure)
-            {
-                return result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
-            }
-
-            return BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
+            return result.IsFailure
+                ? result.Error.ToProblemResult(httpContext)
+                : BuildDualAuthResponse(result.Value!, httpContext, authOptions.Value);
         })
+        .ValidateRequest<MfaChallengeRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("CompleteMfaChallenge");
@@ -87,7 +67,6 @@ internal static class AuthEndpoints
             RefreshTokenRequest? body,
             IAuthService authService,
             IOptions<AuthOptions> authOptions,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
@@ -99,25 +78,15 @@ internal static class AuthEndpoints
             var result = await authService.RefreshAsync(
                 rawRefresh,
                 platform,
-                EndpointHelpers.GetClientIp(httpContext),
+                httpContext.GetClientIp(),
                 cancellationToken);
 
             if (result.IsFailure)
             {
-                return result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+                return result.Error.ToProblemResult(httpContext);
             }
 
-            var tokens = result.Value!;
-            var isWeb = string.Equals(platform, "web", StringComparison.OrdinalIgnoreCase);
-            if (isWeb)
-            {
-                EndpointHelpers.WriteWebAuthCookies(httpContext, tokens, authOptions.Value);
-                return Results.Ok(new LoginOutcomeResponse(
-                    false, null, null, "web", tokens.SessionDeviceId, tokens.AccessTokenExpiresAtUtc, null, null, null, tokens.User));
-            }
-
-            return Results.Ok(new LoginOutcomeResponse(
-                false, null, null, platform, tokens.SessionDeviceId, tokens.AccessTokenExpiresAtUtc, tokens.AccessToken, tokens.RefreshToken, tokens.RefreshTokenExpiresAtUtc, tokens.User));
+            return BuildTokenResponse(result.Value!, platform, httpContext, authOptions.Value);
         })
         .AllowAnonymous()
         .WithName("RefreshToken");
@@ -132,7 +101,7 @@ internal static class AuthEndpoints
             var sessionDeviceId = EndpointHelpers.GetSessionDeviceId(httpContext.User);
             if (tenantContext.UserId.HasValue && sessionDeviceId.HasValue)
             {
-                await authService.LogoutAsync(tenantContext.UserId.Value, sessionDeviceId.Value, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
+                await authService.LogoutAsync(tenantContext.UserId.Value, sessionDeviceId.Value, httpContext.GetClientIp(), cancellationToken);
             }
 
             EndpointHelpers.ClearWebAuthCookies(httpContext, authOptions.Value);
@@ -153,9 +122,7 @@ internal static class AuthEndpoints
             }
 
             var result = await authService.GetCurrentUserAsync(tenantContext.UserId.Value, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .WithName("GetCurrentUser");
@@ -172,78 +139,57 @@ internal static class AuthEndpoints
             }
 
             var result = await authService.BeginMfaSetupAsync(tenantContext.UserId.Value, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .WithName("BeginMfaSetup");
 
         auth.MapPost("/mfa/verify", async (
             MfaVerifyRequest request,
-            IValidator<MfaVerifyRequest> validator,
             IAuthService authService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             if (!tenantContext.UserId.HasValue)
             {
                 return Results.Unauthorized();
             }
 
-            var result = await authService.VerifyAndEnableMfaAsync(tenantContext.UserId.Value, request.Code, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            var result = await authService.VerifyAndEnableMfaAsync(tenantContext.UserId.Value, request.Code, httpContext.GetClientIp(), cancellationToken);
+            return result.ToHttpResult(httpContext);
         })
+        .ValidateRequest<MfaVerifyRequest>()
         .RequireAuthorization()
         .WithName("VerifyAndEnableMfa");
 
         auth.MapPost("/mfa/disable", async (
             MfaDisableRequest request,
-            IValidator<MfaDisableRequest> validator,
             IAuthService authService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             if (!tenantContext.UserId.HasValue)
             {
                 return Results.Unauthorized();
             }
 
-            var result = await authService.DisableMfaAsync(tenantContext.UserId.Value, request, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            var result = await authService.DisableMfaAsync(tenantContext.UserId.Value, request, httpContext.GetClientIp(), cancellationToken);
+            return result.ToHttpResult(httpContext);
         })
+        .ValidateRequest<MfaDisableRequest>()
         .RequireAuthorization()
         .WithName("DisableMfa");
 
         auth.MapPost("/email/verify", async (
             VerifyEmailRequest request,
             IAuthService authService,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var result = await authService.VerifyEmailAsync(request.Token, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            var result = await authService.VerifyEmailAsync(request.Token, httpContext.GetClientIp(), cancellationToken);
+            return result.ToHttpResult(httpContext);
         })
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
@@ -261,9 +207,7 @@ internal static class AuthEndpoints
             }
 
             var result = await authService.ResendEmailVerificationAsync(tenantContext.UserId.Value, cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
@@ -271,44 +215,28 @@ internal static class AuthEndpoints
 
         auth.MapPost("/password/forgot", async (
             ForgotPasswordRequest request,
-            IValidator<ForgotPasswordRequest> validator,
-            ITenantContext tenantContext,
             IAuthService authService,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
-            await authService.ForgotPasswordAsync(request.Email, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
+            await authService.ForgotPasswordAsync(request.Email, httpContext.GetClientIp(), cancellationToken);
             return Results.Accepted(value: new { message = "If an account exists for that email, a password reset link has been scheduled." });
         })
+        .ValidateRequest<ForgotPasswordRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("ForgotPassword");
 
         auth.MapPost("/password/reset", async (
             ResetPasswordRequest request,
-            IValidator<ResetPasswordRequest> validator,
             IAuthService authService,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
-            var result = await authService.ResetPasswordAsync(request, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            var result = await authService.ResetPasswordAsync(request, httpContext.GetClientIp(), cancellationToken);
+            return result.ToHttpResult(httpContext);
         })
+        .ValidateRequest<ResetPasswordRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("ResetPassword");
@@ -326,9 +254,7 @@ internal static class AuthEndpoints
 
             var currentDeviceId = EndpointHelpers.GetSessionDeviceId(httpContext.User) ?? Guid.Empty;
             var result = await authService.GetActiveSessionsAsync(tenantContext.UserId.Value, currentDeviceId, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .WithName("GetActiveSessions");
@@ -345,10 +271,8 @@ internal static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
-            var result = await authService.RevokeSessionAsync(tenantContext.UserId.Value, deviceId, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            var result = await authService.RevokeSessionAsync(tenantContext.UserId.Value, deviceId, httpContext.GetClientIp(), cancellationToken);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .WithName("RevokeSession");
@@ -366,9 +290,7 @@ internal static class AuthEndpoints
             }
 
             var result = await authService.GetLoginActivityAsync(tenantContext.UserId.Value, limit ?? 25, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization()
         .WithName("GetLoginActivity");
@@ -405,9 +327,16 @@ internal static class AuthEndpoints
                 User: null));
         }
 
-        var tokens = outcome.Tokens!;
-        var isWeb = string.Equals(outcome.ClientPlatform, "web", StringComparison.OrdinalIgnoreCase);
+        return BuildTokenResponse(outcome.Tokens!, outcome.ClientPlatform, httpContext, options);
+    }
 
+    private static IResult BuildTokenResponse(
+        AuthTokensPayload tokens,
+        string clientPlatform,
+        HttpContext httpContext,
+        AuthOptions options)
+    {
+        var isWeb = string.Equals(clientPlatform, "web", StringComparison.OrdinalIgnoreCase);
         if (isWeb)
         {
             EndpointHelpers.WriteWebAuthCookies(httpContext, tokens, options);
@@ -428,7 +357,7 @@ internal static class AuthEndpoints
             RequiresMfa: false,
             MfaChallengeToken: null,
             MfaChallengeExpiresAtUtc: null,
-            ClientPlatform: outcome.ClientPlatform,
+            ClientPlatform: clientPlatform,
             SessionDeviceId: tokens.SessionDeviceId,
             AccessTokenExpiresAtUtc: tokens.AccessTokenExpiresAtUtc,
             AccessToken: tokens.AccessToken,

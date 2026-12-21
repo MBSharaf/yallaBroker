@@ -1,5 +1,5 @@
-import { clsx } from 'clsx';
 import { Check } from 'lucide-react';
+import { cn } from '../lib/cn';
 
 export interface StepperProps {
   label: string;
@@ -22,11 +22,11 @@ export function Stepper({ label, steps, current }: StepperProps) {
           >
             {index > 0 && (
               <span
-                className={clsx('h-0.5 w-4 sm:w-8', done || active ? 'bg-emerald-deep' : 'bg-ink/15')}
+                className={cn('h-0.5 w-4 sm:w-8', done || active ? 'bg-emerald-deep' : 'bg-ink/15')}
               />
             )}
             <span
-              className={clsx(
+              className={cn(
                 'flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap sm:px-4',
                 active && 'yb-glass-emerald',
                 done && 'bg-mint-tint text-emerald-deep',
@@ -38,7 +38,7 @@ export function Stepper({ label, steps, current }: StepperProps) {
               ) : (
                 <span className="tabular-nums">{index + 1}</span>
               )}
-              <span className={clsx(!active && 'max-md:sr-only')}>{step}</span>
+              <span className={cn(!active && 'max-md:sr-only')}>{step}</span>
             </span>
           </li>
         );

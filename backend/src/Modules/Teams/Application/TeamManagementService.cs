@@ -43,6 +43,8 @@ public sealed class TeamManagementService(
     IDateTimeProvider clock) : ITeamManagementService
 {
     private const int InvitationValidityDays = 7;
+    private const int MaxTeamsListSize = 200;
+    private const int MaxListSize = 500;
 
     public async Task<Result<IReadOnlyList<TeamGroupDto>>> ListTeamsAsync(CancellationToken cancellationToken = default)
     {
@@ -51,6 +53,7 @@ public sealed class TeamManagementService(
             .AsNoTracking()
             .Where(t => t.TenantId == tenantId)
             .OrderBy(t => t.Name)
+            .Take(MaxTeamsListSize)
             .Select(t => new TeamGroupDto(
                 t.Id,
                 t.Name,
@@ -67,7 +70,7 @@ public sealed class TeamManagementService(
     {
         var tenantId = tenantContext.TenantId!.Value;
         var trimmed = request.Name.Trim();
-        var exists = await db.Teams.AnyAsync(t => t.TenantId == tenantId && t.Name == trimmed, cancellationToken);
+        var exists = await db.Teams.AsNoTracking().AnyAsync(t => t.TenantId == tenantId && t.Name == trimmed, cancellationToken);
         if (exists)
         {
             return Result<TeamGroupDto>.Failure(Error.Conflict("DUPLICATE_TEAM_NAME", "A team with this name already exists in your company."));
@@ -80,7 +83,7 @@ public sealed class TeamManagementService(
 
         var team = TeamGroup.Create(tenantId, trimmed, request.Description, request.LeaderMembershipId);
         db.Teams.Add(team);
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_CREATED", "TeamGroup", team.Id.ToString(), null, $"{{\"name\":\"{team.Name}\"}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_CREATED", "TeamGroup", team.Id.ToString(), null, AuditJson.Serialize(new { name = team.Name }), AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<TeamGroupDto>.Success(new TeamGroupDto(team.Id, team.Name, team.Description, team.LeaderMembershipId, 0, team.CreatedAtUtc));
@@ -96,7 +99,7 @@ public sealed class TeamManagementService(
         }
 
         var trimmed = request.Name.Trim();
-        if (await db.Teams.AnyAsync(t => t.TenantId == tenantId && t.Name == trimmed && t.Id != team.Id, cancellationToken))
+        if (await db.Teams.AsNoTracking().AnyAsync(t => t.TenantId == tenantId && t.Name == trimmed && t.Id != team.Id, cancellationToken))
         {
             return Result<TeamGroupDto>.Failure(Error.Conflict("DUPLICATE_TEAM_NAME", "A team with this name already exists in your company."));
         }
@@ -107,10 +110,10 @@ public sealed class TeamManagementService(
         }
 
         team.Update(request.Name, request.Description, request.LeaderMembershipId);
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_UPDATED", "TeamGroup", team.Id.ToString(), null, $"{{\"name\":\"{team.Name}\"}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_UPDATED", "TeamGroup", team.Id.ToString(), null, AuditJson.Serialize(new { name = team.Name }), AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
 
-        var membersCount = await db.CompanyMemberships.CountAsync(m => m.TenantId == tenantId && m.TeamId == team.Id && m.Status == MembershipStatus.Active, cancellationToken);
+        var membersCount = await db.CompanyMemberships.AsNoTracking().CountAsync(m => m.TenantId == tenantId && m.TeamId == team.Id && m.Status == MembershipStatus.Active, cancellationToken);
         return Result<TeamGroupDto>.Success(new TeamGroupDto(team.Id, team.Name, team.Description, team.LeaderMembershipId, membersCount, team.CreatedAtUtc));
     }
 
@@ -130,7 +133,7 @@ public sealed class TeamManagementService(
         }
 
         db.Teams.Remove(team);
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_DELETED", "TeamGroup", team.Id.ToString(), $"{{\"name\":\"{team.Name}\"}}", null, AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_GROUP_DELETED", "TeamGroup", team.Id.ToString(), AuditJson.Serialize(new { name = team.Name }), null, AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -138,7 +141,7 @@ public sealed class TeamManagementService(
     public async Task<Result<IReadOnlyList<InvitationDto>>> ListInvitationsAsync(InvitationStatus? status, CancellationToken cancellationToken = default)
     {
         var tenantId = tenantContext.TenantId!.Value;
-        var query = db.Invitations.AsNoTracking().Include(i => i.Role).Where(i => i.TenantId == tenantId);
+        var query = db.Invitations.AsNoTracking().Where(i => i.TenantId == tenantId);
         if (status.HasValue)
         {
             query = query.Where(i => i.Status == status.Value);
@@ -146,7 +149,21 @@ public sealed class TeamManagementService(
 
         var items = await query
             .OrderByDescending(i => i.CreatedAtUtc)
-            .Select(i => MapInvitation(i, i.Role != null ? i.Role.Name : string.Empty))
+            .Take(MaxListSize)
+            .Select(i => new InvitationDto(
+                i.Id,
+                i.Email,
+                i.FullName,
+                i.JobTitle,
+                i.RoleId,
+                i.Role != null ? i.Role.Name : string.Empty,
+                i.TeamId,
+                i.DataScope,
+                i.Status,
+                i.ExpiresAtUtc,
+                i.ResentCount,
+                i.CreatedAtUtc,
+                i.AcceptedAtUtc))
             .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<InvitationDto>>.Success(items);
@@ -174,14 +191,14 @@ public sealed class TeamManagementService(
             request.DataScope > actorEffective.DataScope ||
             targetRole.RolePermissions.Any(rp => !actorEffective.Has(rp.PermissionKey)))
         {
-            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "Invitation", targetRole.Id.ToString(), null, $"{{\"targetRole\":\"{targetRole.Name}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "Invitation", targetRole.Id.ToString(), null, AuditJson.Serialize(new { targetRole = targetRole.Name }), AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Result<InvitationCreatedResult>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot invite an employee with a role containing permissions higher than your own."));
         }
 
         if (request.TeamId.HasValue)
         {
-            var teamExists = await db.Teams.AnyAsync(t => t.Id == request.TeamId.Value && t.TenantId == tenantId, cancellationToken);
+            var teamExists = await db.Teams.AsNoTracking().AnyAsync(t => t.Id == request.TeamId.Value && t.TenantId == tenantId, cancellationToken);
             if (!teamExists)
             {
                 return Result<InvitationCreatedResult>.Failure(Error.NotFound("TEAM_NOT_FOUND", "Selected team does not exist in your company."));
@@ -189,7 +206,7 @@ public sealed class TeamManagementService(
         }
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
-        if (await db.Invitations.AnyAsync(i => i.TenantId == tenantId && i.NormalizedEmail == normalizedEmail && i.Status == InvitationStatus.Pending, cancellationToken))
+        if (await db.Invitations.AsNoTracking().AnyAsync(i => i.TenantId == tenantId && i.NormalizedEmail == normalizedEmail && i.Status == InvitationStatus.Pending, cancellationToken))
         {
             return Result<InvitationCreatedResult>.Failure(Error.Conflict("PENDING_INVITATION_EXISTS", "A pending invitation already exists for this email."));
         }
@@ -217,7 +234,7 @@ public sealed class TeamManagementService(
 
         db.Invitations.Add(invitation);
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "INVITATION_SENT", "Invitation", invitation.Id.ToString(), $"Invited {invitation.FullName} ({invitation.Email}) as {targetRole.Name}.", utcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_SENT", "Invitation", invitation.Id.ToString(), null, $"{{\"email\":\"{invitation.Email}\",\"role\":\"{targetRole.Name}\"}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_SENT", "Invitation", invitation.Id.ToString(), null, AuditJson.Serialize(new { email = invitation.Email, role = targetRole.Name }), AuditOperationResult.Success, ipAddress, tenantId));
         db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, targetRole.Id, secretProtector.Protect(rawToken), expiresAt, utcNow), tenantId);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -246,7 +263,7 @@ public sealed class TeamManagementService(
         var rawToken = GenerateToken();
         invitation.Resend(HashSha256(rawToken), utcNow.AddDays(InvitationValidityDays));
 
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_RESENT", "Invitation", invitation.Id.ToString(), null, $"{{\"resentCount\":{invitation.ResentCount}}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_RESENT", "Invitation", invitation.Id.ToString(), null, AuditJson.Serialize(new { resentCount = invitation.ResentCount }), AuditOperationResult.Success, ipAddress, tenantId));
         db.AddOutboxEvent(new EmployeeInvitedDomainEvent(Guid.CreateVersion7(), tenantId, invitation.Id, invitation.Email, invitation.FullName, invitation.RoleId, secretProtector.Protect(rawToken), invitation.ExpiresAtUtc, utcNow), tenantId);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -268,7 +285,7 @@ public sealed class TeamManagementService(
         }
 
         invitation.Cancel();
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_CANCELLED", "Invitation", invitation.Id.ToString(), "{\"status\":\"Pending\"}", "{\"status\":\"Cancelled\"}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_CANCELLED", "Invitation", invitation.Id.ToString(), AuditJson.Serialize(new { status = InvitationStatus.Pending }), AuditJson.Serialize(new { status = InvitationStatus.Cancelled }), AuditOperationResult.Success, ipAddress, tenantId));
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -340,7 +357,7 @@ public sealed class TeamManagementService(
             invitation.MarkAccepted(createdUser.UserId, utcNow);
 
             db.ActivityLogs.Add(ActivityLog.Create(invitation.TenantId, createdUser.UserId, ActorType.CompanyEmployee, "EMPLOYEE_JOINED", "CompanyMembership", membership.Id.ToString(), $"{displayName} accepted invitation and joined the company.", utcNow));
-            db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_ACCEPTED", "CompanyMembership", membership.Id.ToString(), null, $"{{\"email\":\"{createdUser.Email}\",\"roleId\":\"{invitation.RoleId}\"}}", AuditOperationResult.Success, ipAddress, invitation.TenantId, ActorType.CompanyEmployee), createdUser.UserId);
+            db.AddAuditEntry(clock, new AuditEntry("TEAM_INVITATION_ACCEPTED", "CompanyMembership", membership.Id.ToString(), null, AuditJson.Serialize(new { email = createdUser.Email, roleId = invitation.RoleId }), AuditOperationResult.Success, ipAddress, invitation.TenantId, ActorType.CompanyEmployee), createdUser.UserId);
             db.AddOutboxEvent(new EmployeeJoinedDomainEvent(Guid.CreateVersion7(), invitation.TenantId, membership.Id, createdUser.UserId, createdUser.Email, utcNow), invitation.TenantId);
 
             await db.SaveChangesAsync(cancellationToken);
@@ -365,9 +382,7 @@ public sealed class TeamManagementService(
         var tenantId = tenantContext.TenantId!.Value;
         var query = db.CompanyMemberships
             .AsNoTracking()
-            .Include(m => m.Team)
-            .Include(m => m.MembershipRoles)
-                .ThenInclude(mr => mr.Role)
+            .AsSplitQuery()
             .Where(m => m.TenantId == tenantId);
 
         if (status.HasValue)
@@ -391,24 +406,27 @@ public sealed class TeamManagementService(
             query = query.Where(m => m.FullName.Contains(term) || m.Email.Contains(term) || m.JobTitle.Contains(term));
         }
 
-        var rows = await query.OrderBy(m => m.FullName).ToListAsync(cancellationToken);
-        var items = rows.Select(m => new MemberListItemDto(
-            m.Id,
-            m.UserId,
-            m.Email,
-            m.FullName,
-            m.PhoneNumber,
-            m.JobTitle,
-            m.TeamId,
-            m.Team?.Name,
-            m.DataScope,
-            m.IsCompanyOwner,
-            m.Status,
-            m.JoinedAtUtc,
-            m.MembershipRoles
-                .Where(mr => mr.Role is not null && !mr.Role.IsDeleted)
-                .Select(mr => new RoleSummaryDto(mr.Role!.Id, mr.Role.Name, mr.Role.IsSystemDefault, mr.Role.IsOwnerRole))
-                .ToList())).ToList();
+        var items = await query
+            .OrderBy(m => m.FullName)
+            .Take(MaxListSize)
+            .Select(m => new MemberListItemDto(
+                m.Id,
+                m.UserId,
+                m.Email,
+                m.FullName,
+                m.PhoneNumber,
+                m.JobTitle,
+                m.TeamId,
+                m.Team != null ? m.Team.Name : null,
+                m.DataScope,
+                m.IsCompanyOwner,
+                m.Status,
+                m.JoinedAtUtc,
+                m.MembershipRoles
+                    .Where(mr => mr.Role != null && !mr.Role.IsDeleted)
+                    .Select(mr => new RoleSummaryDto(mr.Role!.Id, mr.Role.Name, mr.Role.IsSystemDefault, mr.Role.IsOwnerRole))
+                    .ToList()))
+            .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<MemberListItemDto>>.Success(items);
     }
@@ -418,11 +436,32 @@ public sealed class TeamManagementService(
         var tenantId = tenantContext.TenantId!.Value;
         var member = await db.CompanyMemberships
             .AsNoTracking()
-            .Include(m => m.Team)
-            .Include(m => m.MembershipRoles)
-                .ThenInclude(mr => mr.Role)
-            .Include(m => m.PermissionOverrides)
-            .FirstOrDefaultAsync(m => m.Id == membershipId && m.TenantId == tenantId, cancellationToken);
+            .AsSplitQuery()
+            .Where(m => m.Id == membershipId && m.TenantId == tenantId)
+            .Select(m => new
+            {
+                m.Id,
+                m.UserId,
+                m.Email,
+                m.FullName,
+                m.PhoneNumber,
+                m.JobTitle,
+                m.TeamId,
+                TeamName = m.Team != null ? m.Team.Name : null,
+                m.DataScope,
+                m.IsCompanyOwner,
+                m.Status,
+                m.JoinedAtUtc,
+                Roles = m.MembershipRoles
+                    .Where(mr => mr.Role != null && !mr.Role.IsDeleted)
+                    .Select(mr => new RoleSummaryDto(mr.Role!.Id, mr.Role.Name, mr.Role.IsSystemDefault, mr.Role.IsOwnerRole))
+                    .ToList(),
+                Overrides = m.PermissionOverrides
+                    .Where(o => !o.IsDeleted)
+                    .Select(o => new PermissionOverrideDto(o.PermissionKey, o.IsGranted, o.Reason))
+                    .ToList()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (member is null)
         {
@@ -440,20 +479,13 @@ public sealed class TeamManagementService(
             member.PhoneNumber,
             member.JobTitle,
             member.TeamId,
-            member.Team?.Name,
+            member.TeamName,
             member.DataScope,
             member.IsCompanyOwner,
             member.Status,
             member.JoinedAtUtc,
-            member.MembershipRoles
-                .Where(mr => mr.Role is not null && !mr.Role.IsDeleted)
-                .Select(mr => new RoleSummaryDto(mr.Role!.Id, mr.Role.Name, mr.Role.IsSystemDefault, mr.Role.IsOwnerRole))
-                .ToList(),
-            member.PermissionOverrides
-                .Where(o => !o.IsDeleted)
-                .Select(o => new PermissionOverrideDto(o.PermissionKey, o.IsGranted, o.Reason))
-                .OrderBy(o => o.PermissionKey)
-                .ToList(),
+            member.Roles,
+            member.Overrides.OrderBy(o => o.PermissionKey).ToList(),
             effective?.Permissions.OrderBy(p => p).ToList() ?? []));
     }
 
@@ -485,14 +517,14 @@ public sealed class TeamManagementService(
         // BR-04: widening a data scope beyond your own (for a colleague or for yourself) is an escalation too.
         if (request.DataScope > member.DataScope && request.DataScope > actorEffective.DataScope)
         {
-            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedDataScope\":\"{request.DataScope}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+            db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { attemptedDataScope = request.DataScope }), AuditOperationResult.Denied, ipAddress, tenantId));
             await db.SaveChangesAsync(cancellationToken);
             return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot grant a wider data scope than your own."));
         }
 
         if (request.TeamId.HasValue)
         {
-            var teamExists = await db.Teams.AnyAsync(t => t.Id == request.TeamId.Value && t.TenantId == tenantId, cancellationToken);
+            var teamExists = await db.Teams.AsNoTracking().AnyAsync(t => t.Id == request.TeamId.Value && t.TenantId == tenantId, cancellationToken);
             if (!teamExists)
             {
                 return Result<MemberDetailDto>.Failure(Error.NotFound("TEAM_NOT_FOUND", "Selected team not found."));
@@ -524,7 +556,7 @@ public sealed class TeamManagementService(
                 if ((role.IsOwnerRole && !actorEffective.IsCompanyOwner) ||
                     role.RolePermissions.Any(rp => !actorEffective.Has(rp.PermissionKey)))
                 {
-                    db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, $"{{\"attemptedRole\":\"{role.Name}\"}}", AuditOperationResult.Denied, ipAddress, tenantId));
+                    db.AddAuditEntry(clock, new AuditEntry("SECURITY_PRIVILEGE_ESCALATION_BLOCKED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { attemptedRole = role.Name }), AuditOperationResult.Denied, ipAddress, tenantId));
                     await db.SaveChangesAsync(cancellationToken);
                     return Result<MemberDetailDto>.Failure(Error.Forbidden("PRIVILEGE_ESCALATION_BLOCKED", "You cannot assign a role containing permissions you do not possess."));
                 }
@@ -533,7 +565,7 @@ public sealed class TeamManagementService(
             var willStillBeOwner = targetRoles.Any(r => r.IsOwnerRole);
             if (member.IsCompanyOwner && !willStillBeOwner)
             {
-                var otherActiveOwners = await db.CompanyMemberships.CountAsync(
+                var otherActiveOwners = await db.CompanyMemberships.AsNoTracking().CountAsync(
                     m => m.TenantId == tenantId && m.IsCompanyOwner && m.Status == MembershipStatus.Active && m.Id != member.Id,
                     cancellationToken);
                 if (otherActiveOwners == 0)
@@ -555,7 +587,7 @@ public sealed class TeamManagementService(
         member.UpdateDetails(request.FullName, request.PhoneNumber, request.JobTitle, request.TeamId, request.DataScope);
 
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "EMPLOYEE_UPDATED", "CompanyMembership", member.Id.ToString(), $"Updated profile/roles for {member.FullName}.", clock.UtcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_UPDATED", "CompanyMembership", member.Id.ToString(), null, $"{{\"jobTitle\":\"{member.JobTitle}\",\"dataScope\":\"{member.DataScope}\",\"rolesChanged\":{rolesChanged.ToString().ToLowerInvariant()}}}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_UPDATED", "CompanyMembership", member.Id.ToString(), null, AuditJson.Serialize(new { jobTitle = member.JobTitle, dataScope = member.DataScope, rolesChanged }), AuditOperationResult.Success, ipAddress, tenantId));
 
         await db.SaveChangesAsync(cancellationToken);
         return await GetMemberDetailAsync(member.Id, cancellationToken);
@@ -581,7 +613,7 @@ public sealed class TeamManagementService(
 
         if (member.IsCompanyOwner)
         {
-            var otherActiveOwners = await db.CompanyMemberships.CountAsync(
+            var otherActiveOwners = await db.CompanyMemberships.AsNoTracking().CountAsync(
                 m => m.TenantId == tenantId && m.IsCompanyOwner && m.Status == MembershipStatus.Active && m.Id != member.Id,
                 cancellationToken);
             if (otherActiveOwners == 0)
@@ -594,7 +626,7 @@ public sealed class TeamManagementService(
         await userAccountBridge.DeactivateUserAndRevokeAllSessionsAsync(member.UserId, "EMPLOYEE_DEACTIVATED", cancellationToken);
 
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "EMPLOYEE_DEACTIVATED", "CompanyMembership", member.Id.ToString(), $"Deactivated employee {member.FullName} and terminated all active sessions.", utcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_DEACTIVATED", "CompanyMembership", member.Id.ToString(), "{\"status\":\"Active\"}", "{\"status\":\"Deactivated\",\"sessionsRevoked\":true}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_DEACTIVATED", "CompanyMembership", member.Id.ToString(), AuditJson.Serialize(new { status = MembershipStatus.Active }), AuditJson.Serialize(new { status = MembershipStatus.Deactivated, sessionsRevoked = true }), AuditOperationResult.Success, ipAddress, tenantId));
         db.AddOutboxEvent(new EmployeeLifecycleChangedDomainEvent(Guid.CreateVersion7(), tenantId, member.Id, member.UserId, "DEACTIVATED", utcNow), tenantId);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -628,7 +660,7 @@ public sealed class TeamManagementService(
         await userAccountBridge.ReactivateUserAsync(member.UserId, cancellationToken);
 
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "EMPLOYEE_REACTIVATED", "CompanyMembership", member.Id.ToString(), $"Reactivated employee {member.FullName}.", utcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_REACTIVATED", "CompanyMembership", member.Id.ToString(), "{\"status\":\"Deactivated\"}", "{\"status\":\"Active\"}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_REACTIVATED", "CompanyMembership", member.Id.ToString(), AuditJson.Serialize(new { status = MembershipStatus.Deactivated }), AuditJson.Serialize(new { status = MembershipStatus.Active }), AuditOperationResult.Success, ipAddress, tenantId));
         db.AddOutboxEvent(new EmployeeLifecycleChangedDomainEvent(Guid.CreateVersion7(), tenantId, member.Id, member.UserId, "REACTIVATED", utcNow), tenantId);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -655,7 +687,7 @@ public sealed class TeamManagementService(
 
         if (member.IsCompanyOwner)
         {
-            var otherActiveOwners = await db.CompanyMemberships.CountAsync(
+            var otherActiveOwners = await db.CompanyMemberships.AsNoTracking().CountAsync(
                 m => m.TenantId == tenantId && m.IsCompanyOwner && m.Status == MembershipStatus.Active && m.Id != member.Id,
                 cancellationToken);
             if (otherActiveOwners == 0)
@@ -679,7 +711,7 @@ public sealed class TeamManagementService(
         await userAccountBridge.SoftDeleteUserAndRevokeAllSessionsAsync(member.UserId, actorUserId, "EMPLOYEE_DELETED", cancellationToken);
 
         db.ActivityLogs.Add(ActivityLog.Create(tenantId, actorUserId, ActorType.CompanyEmployee, "EMPLOYEE_DELETED", "CompanyMembership", member.Id.ToString(), $"Deleted employee {member.FullName} (sessions revoked; operational & audit history preserved).", utcNow));
-        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_DELETED", "CompanyMembership", member.Id.ToString(), $"{{\"email\":\"{member.Email}\"}}", "{\"status\":\"Deleted\",\"sessionsRevoked\":true,\"auditHistoryPreserved\":true}", AuditOperationResult.Success, ipAddress, tenantId));
+        db.AddAuditEntry(clock, new AuditEntry("TEAM_MEMBER_DELETED", "CompanyMembership", member.Id.ToString(), AuditJson.Serialize(new { email = member.Email }), AuditJson.Serialize(new { status = "Deleted", sessionsRevoked = true, auditHistoryPreserved = true }), AuditOperationResult.Success, ipAddress, tenantId));
         db.AddOutboxEvent(new EmployeeLifecycleChangedDomainEvent(Guid.CreateVersion7(), tenantId, member.Id, member.UserId, "DELETED", utcNow), tenantId);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -713,7 +745,7 @@ public sealed class TeamManagementService(
 
     private async Task<bool> IsValidLeaderAsync(Guid tenantId, Guid? membershipId, CancellationToken cancellationToken)
         => membershipId is null
-            || await db.CompanyMemberships.AnyAsync(
+            || await db.CompanyMemberships.AsNoTracking().AnyAsync(
                 m => m.Id == membershipId && m.TenantId == tenantId && m.Status == MembershipStatus.Active,
                 cancellationToken);
 

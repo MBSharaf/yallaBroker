@@ -47,8 +47,8 @@ export default function OverviewScreen() {
             </View>
             <Txt look="heading">{t.overview.recent}</Txt>
             {data.recentChanges.length === 0 && <Txt color={colors.slate600}>{t.overview.noRecent}</Txt>}
-            {data.recentChanges.map((change, index) => (
-              <Card key={index}>
+            {data.recentChanges.map((change) => (
+              <Card key={`${change.projectName}-${change.unitCode}-${change.changedAtUtc}-${change.newStatus ?? change.newPrice}`}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <Txt code bold>{change.unitCode}</Txt>

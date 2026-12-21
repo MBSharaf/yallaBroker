@@ -226,3 +226,37 @@ public sealed class SaveOfferValidator : AbstractValidator<SaveOfferRequest>
         RuleFor(x => x.EndsAtUtc).GreaterThan(x => x.StartsAtUtc).When(x => x.EndsAtUtc.HasValue);
     }
 }
+
+public sealed class SetProjectStatusValidator : AbstractValidator<SetProjectStatusRequest>
+{
+    public SetProjectStatusValidator() => RuleFor(x => x.Status).IsInEnum().WithMessage("Unknown project status.");
+}
+
+public sealed class SetPostStatusValidator : AbstractValidator<SetPostStatusRequest>
+{
+    public SetPostStatusValidator() => RuleFor(x => x.Status).IsInEnum().WithMessage("Unknown post status.");
+}
+
+public sealed class AddVipPartnerValidator : AbstractValidator<AddVipPartnerRequest>
+{
+    public AddVipPartnerValidator() => RuleFor(x => x.BrokerageId).NotEmpty();
+}
+
+public sealed class WhatsAppRequestValidator : AbstractValidator<WhatsAppRequest>
+{
+    public WhatsAppRequestValidator()
+    {
+        RuleFor(x => x.ProjectId).NotEmpty();
+        RuleFor(x => x.Language).NotEmpty().MaximumLength(10);
+    }
+}
+
+public sealed class AddVisibilityGrantValidator : AbstractValidator<AddVisibilityGrantRequest>
+{
+    public AddVisibilityGrantValidator()
+    {
+        RuleFor(x => x.TargetKind).IsInEnum().WithMessage("Invalid visibility grant target.");
+        RuleFor(x => x.TargetId).NotEmpty();
+        RuleFor(x => x.BrokerageId).NotEmpty();
+    }
+}

@@ -1,7 +1,14 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { errorMessage } from '@yallabroker/core';
-import { GlassButton, Notice, useLocale } from '@yallabroker/ui';
+import { cn, GlassButton, Notice, useLocale } from '@yallabroker/ui';
 import type { ReactNode } from 'react';
+
+const SKELETON_ROWS = [
+  { id: 'skeleton-heading', width: 'w-1/3' },
+  { id: 'skeleton-row-1', width: 'w-full' },
+  { id: 'skeleton-row-2', width: 'w-full' },
+  { id: 'skeleton-row-3', width: 'w-2/3' },
+] as const;
 
 const copy = {
   en: { loading: 'Loading…', retry: 'Try again' },
@@ -36,10 +43,10 @@ export function QueryView<T>({ query, fullPage = false, children }: QueryViewPro
       ) : (
         <div role="status" className="flex flex-col gap-3">
           <span className="sr-only">{t.loading}</span>
-          {['w-1/3', 'w-full', 'w-full', 'w-2/3'].map((width, index) => (
+          {SKELETON_ROWS.map((row) => (
             <span
-              key={index}
-              className={`h-12 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none ${width}`}
+              key={row.id}
+              className={cn('h-12 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none', row.width)}
             />
           ))}
         </div>

@@ -1,7 +1,7 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Platform.Infrastructure.Http;
 using Platform.Modules.Identity.Application;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
@@ -18,37 +18,27 @@ internal static class OnboardingEndpoints
             string? country,
             CompanyType companyType,
             IOnboardingService onboardingService,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
             var result = await onboardingService.GetDocumentRequirementsAsync(country ?? "EG", companyType, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .AllowAnonymous()
         .WithName("GetVerificationDocumentRequirements");
 
         onboarding.MapPost("/companies/register", async (
             RegisterCompanyRequest request,
-            IValidator<RegisterCompanyRequest> validator,
             IOnboardingService onboardingService,
-            ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
-            var result = await onboardingService.RegisterCompanyAsync(request, EndpointHelpers.GetClientIp(httpContext), cancellationToken);
+            var result = await onboardingService.RegisterCompanyAsync(request, httpContext.GetClientIp(), cancellationToken);
             return result.IsSuccess
                 ? Results.Created($"/api/v1/onboarding/companies/{result.Value!.Response.CompanyId}", result.Value.Response)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+                : result.Error.ToProblemResult(httpContext);
         })
+        .ValidateRequest<RegisterCompanyRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.Credentials)
         .WithName("RegisterCompany");
@@ -56,46 +46,31 @@ internal static class OnboardingEndpoints
         onboarding.MapPost("/companies/{companyId:guid}/documents/presign", async (
             Guid companyId,
             PresignDocumentRequest request,
-            IValidator<PresignDocumentRequest> validator,
             IOnboardingService onboardingService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             if (!tenantContext.TenantId.HasValue)
             {
                 return Results.Forbid();
             }
 
             var result = await onboardingService.CreateDocumentPresignAsync(companyId, tenantContext.TenantId.Value, request, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
+        .ValidateRequest<PresignDocumentRequest>()
         .RequireAuthorization(IdentityAuthPolicies.CompanyUserOnly)
         .WithName("PresignVerificationDocumentUpload");
 
         onboarding.MapPost("/companies/{companyId:guid}/documents", async (
             Guid companyId,
             AttachDocumentRequest request,
-            IValidator<AttachDocumentRequest> validator,
             IOnboardingService onboardingService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             if (!tenantContext.TenantId.HasValue || !tenantContext.UserId.HasValue)
             {
                 return Results.Forbid();
@@ -106,13 +81,12 @@ internal static class OnboardingEndpoints
                 tenantContext.TenantId.Value,
                 tenantContext.UserId.Value,
                 request,
-                EndpointHelpers.GetClientIp(httpContext),
+                httpContext.GetClientIp(),
                 cancellationToken);
 
-            return result.IsSuccess
-                ? Results.Created($"/api/v1/onboarding/companies/{companyId}/documents/{result.Value!.Id}", result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToCreatedResult(doc => $"/api/v1/onboarding/companies/{companyId}/documents/{doc.Id}", httpContext);
         })
+        .ValidateRequest<AttachDocumentRequest>()
         .RequireAuthorization(IdentityAuthPolicies.CompanyUserOnly)
         .WithName("AttachVerificationDocument");
 
@@ -128,27 +102,18 @@ internal static class OnboardingEndpoints
             }
 
             var result = await onboardingService.GetMyStatusAsync(tenantContext.TenantId.Value, cancellationToken);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
         .RequireAuthorization(IdentityAuthPolicies.CompanyUserOnly)
         .WithName("GetMyOnboardingStatus");
 
         onboarding.MapPut("/companies/me/resubmit", async (
             ResubmitCompanyRequest request,
-            IValidator<ResubmitCompanyRequest> validator,
             IOnboardingService onboardingService,
             ITenantContext tenantContext,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
         {
-            var validationError = await EndpointHelpers.ValidateRequestAsync(request, validator, httpContext, tenantContext.CorrelationId, cancellationToken);
-            if (validationError is not null)
-            {
-                return validationError;
-            }
-
             if (!tenantContext.TenantId.HasValue || !tenantContext.UserId.HasValue)
             {
                 return Results.Forbid();
@@ -158,13 +123,12 @@ internal static class OnboardingEndpoints
                 tenantContext.TenantId.Value,
                 tenantContext.UserId.Value,
                 request,
-                EndpointHelpers.GetClientIp(httpContext),
+                httpContext.GetClientIp(),
                 cancellationToken);
 
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : result.Error.ToIdentityProblemResult(httpContext, tenantContext.CorrelationId);
+            return result.ToHttpResult(httpContext);
         })
+        .ValidateRequest<ResubmitCompanyRequest>()
         .RequireAuthorization(IdentityAuthPolicies.CompanyUserOnly)
         .WithName("ResubmitRejectedCompany");
 

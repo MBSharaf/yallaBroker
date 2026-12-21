@@ -11,16 +11,29 @@ using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Catalog.Application;
 
+public interface IDeveloperService
+{
+    Task<ProfileDto> ProfileAsync(CancellationToken ct = default);
+    Task<ProfileDto> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<VipPartnerDto>> PartnersAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CompanyListing>> SearchBrokeragesAsync(string? name, CancellationToken ct = default);
+    Task<Result> AddPartnerAsync(Guid brokerageId, CancellationToken ct = default);
+    Task RemovePartnerAsync(Guid brokerageId, CancellationToken ct = default);
+    Task<Result<WhatsAppMessage>> WhatsAppAsync(WhatsAppRequest request, CancellationToken ct = default);
+    Task<Result<PublicProjectDto>> PublicProjectAsync(Guid id, CancellationToken ct = default);
+}
+
 /// <summary>The developer's public profile, private VIP partners, and WhatsApp messages.</summary>
 public sealed class DeveloperService(
     CatalogDbContext db,
     TenantContext tenant,
     IDateTimeProvider clock,
     ICompanyDirectory companies,
-    WebAppLinks links)
+    WebAppLinks links) : IDeveloperService
 {
     private const int SearchResults = 10;
     private const int MinSearchLength = 2;
+    private const int MaxPartnersList = 500;
 
     public async Task<ProfileDto> ProfileAsync(CancellationToken ct)
     {
@@ -46,7 +59,10 @@ public sealed class DeveloperService(
 
     public async Task<IReadOnlyList<VipPartnerDto>> PartnersAsync(CancellationToken ct)
     {
-        var partners = await db.VipPartners.AsNoTracking().ToDictionaryAsync(p => p.BrokerageTenantId, p => p.AddedAtUtc, ct);
+        var partners = await db.VipPartners.AsNoTracking()
+            .OrderByDescending(p => p.AddedAtUtc)
+            .Take(MaxPartnersList)
+            .ToDictionaryAsync(p => p.BrokerageTenantId, p => p.AddedAtUtc, ct);
         return (await companies.GetBrokeragesAsync(partners.Keys, ct))
             .Select(c => new VipPartnerDto(c.Id, c.Name, c.IsPlatformVip, partners[c.Id]))
             .ToList();
@@ -63,7 +79,7 @@ public sealed class DeveloperService(
             return Result.Failure(CatalogErrors.BrokerageNotFound);
         }
 
-        if (!await db.VipPartners.AnyAsync(p => p.BrokerageTenantId == brokerageId, ct))
+        if (!await db.VipPartners.AsNoTracking().AnyAsync(p => p.BrokerageTenantId == brokerageId, ct))
         {
             db.VipPartners.Add(new VipPartner { TenantId = tenant.TenantId!.Value, BrokerageTenantId = brokerageId, AddedAtUtc = clock.UtcNow });
             db.AddAuditEntry(clock, new AuditEntry("VIP_PARTNER_ADDED", nameof(VipPartner), brokerageId.ToString()));
@@ -159,6 +175,6 @@ public sealed class DeveloperService(
         => project.Status == ProjectStatus.Published && project.VisibilityMode is (VisibilityMode.Public or VisibilityMode.SummaryOnly);
 
     private IQueryable<Unit> OpenUnits(Guid projectId)
-        => db.Units.Where(u => u.ProjectId == projectId && u.Status == UnitStatus.Available
+        => db.Units.AsNoTracking().Where(u => u.ProjectId == projectId && u.Status == UnitStatus.Available
             && (u.VisibilityMode == VisibilityMode.Public || u.VisibilityMode == VisibilityMode.SummaryOnly));
 }

@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '../lib/cn';
 import { GlassButton } from './GlassButton';
 
 export interface ModalProps {
@@ -29,7 +30,10 @@ export function Modal({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/30 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Viewport className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4">
           <Dialog.Popup
-            className={`yb-glass-card w-full bg-white/95 p-6 transition-[opacity,scale] duration-200 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:p-8 ${size === 'wide' ? 'max-w-4xl' : 'max-w-lg'}`}
+            className={cn(
+              'yb-glass-card w-full bg-white/95 p-6 transition-[opacity,scale] duration-200 outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:p-8',
+              size === 'wide' ? 'max-w-4xl' : 'max-w-lg',
+            )}
           >
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>

@@ -1,5 +1,4 @@
-import { GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { clsx } from 'clsx';
+import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Chat } from './Chat';
 import { THREADS, UNITS, type Message } from './sample';
@@ -51,7 +50,7 @@ export function InboxScreen() {
                 type="button"
                 aria-pressed={item.id === thread.id}
                 onClick={() => setThreadId(item.id)}
-                className={clsx(
+                className={cn(
                   'flex w-full cursor-pointer flex-col items-start gap-2 rounded-btn border p-3.5 text-start text-sm transition-colors',
                   item.id === thread.id ? 'border-emerald-deep/40 bg-mint-tint/50' : 'border-transparent hover:bg-mint-tint/30',
                 )}
@@ -84,10 +83,16 @@ export function InboxScreen() {
           disabled={!human}
           placeholder={human ? tr('Reply as the sales team…', 'رد باسم فريق المبيعات…') : tr('Take over to reply', 'استلم المحادثة للرد')}
           onSend={(text) =>
-            setReplies((current) => ({
-              ...current,
-              [thread.id]: [...(current[thread.id] ?? []), { from: 'employee', text: { en: text, ar: text } }],
-            }))
+            setReplies((current) => {
+              const existing = current[thread.id] ?? [];
+              return {
+                ...current,
+                [thread.id]: [
+                  ...existing,
+                  { id: `${thread.id}-reply-${Date.now()}-${existing.length}`, from: 'employee', text: { en: text, ar: text } },
+                ],
+              };
+            })
           }
         />
       </GlassCard>

@@ -34,3 +34,42 @@ export function formatMoney(value: number, locale: Locale, short = false) {
   if (locale === 'ar') return `${amount}${millions ? ' مليون' : ''} ج.م`;
   return `EGP ${amount}${millions ? 'M' : ''}`;
 }
+
+const CURRENCY_LOCALE: Record<Locale, string> = { en: 'en-US', ar: 'ar-EG-u-nu-latn' };
+
+/** Formats a regional SaaS price with Intl.NumberFormat using ISO-4217 currency and Western digits. */
+export function formatCurrency(
+  value: number,
+  currency: string,
+  locale: Locale,
+  options?: { startsAt?: boolean },
+): string {
+  const code = currency.trim().toUpperCase();
+  const fractionDigits = Number.isInteger(value) ? 0 : 2;
+  let formatted: string;
+  try {
+    formatted = new Intl.NumberFormat(CURRENCY_LOCALE[locale], {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: fractionDigits,
+      minimumFractionDigits: fractionDigits,
+    }).format(value);
+  } catch {
+    formatted = `${FULL.format(value)} ${code}`;
+  }
+  return options?.startsAt ? `${formatted}+` : formatted;
+}
+
+/** Human-readable region name for a 2-letter ISO code (or International for DEFAULT). */
+export function formatRegionName(countryCode: string, locale: Locale): string {
+  const normalized = countryCode.trim().toUpperCase();
+  if (!normalized || normalized === 'DEFAULT') {
+    return locale === 'ar' ? 'التسعير الدولي' : 'International';
+  }
+  try {
+    const names = new Intl.DisplayNames([TAG[locale]], { type: 'region' });
+    return names.of(normalized) ?? normalized;
+  } catch {
+    return normalized;
+  }
+}

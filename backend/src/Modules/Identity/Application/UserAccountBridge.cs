@@ -19,6 +19,7 @@ public sealed class UserAccountBridge(
 {
     public Task<string?> GetPlatformRoleAsync(Guid userId, CancellationToken cancellationToken = default)
         => db.Users
+            .AsNoTracking()
             .Where(u => u.Id == userId && u.IsPlatformUser && u.Status == UserStatus.Active)
             .Select(u => u.PlatformRole)
             .FirstOrDefaultAsync(cancellationToken);
@@ -26,7 +27,7 @@ public sealed class UserAccountBridge(
     public async Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToUpperInvariant();
-        return await db.Users.AnyAsync(u => u.NormalizedEmail == normalized, cancellationToken);
+        return await db.Users.AsNoTracking().AnyAsync(u => u.NormalizedEmail == normalized, cancellationToken);
     }
 
     public async Task<Result<CreatedEmployeeUser>> CreateInvitedEmployeeUserAsync(
@@ -38,7 +39,7 @@ public sealed class UserAccountBridge(
         CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToUpperInvariant();
-        if (await db.Users.AnyAsync(u => u.NormalizedEmail == normalized, cancellationToken))
+        if (await db.Users.AsNoTracking().AnyAsync(u => u.NormalizedEmail == normalized, cancellationToken))
         {
             return Result<CreatedEmployeeUser>.Failure(
                 Error.Conflict("DUPLICATE_EMAIL", "A user account with this email already exists."));

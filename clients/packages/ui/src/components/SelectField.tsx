@@ -1,7 +1,7 @@
 import { Field } from '@base-ui/react/field';
-import { clsx } from 'clsx';
 import { ChevronDown } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { cn } from '../lib/cn';
 
 export interface SelectOption {
   value: string;
@@ -25,7 +25,7 @@ export function SelectField({
   ...select
 }: SelectFieldProps) {
   return (
-    <Field.Root className={clsx('flex flex-col gap-2', className)}>
+    <Field.Root className={cn('flex flex-col gap-2', className)}>
       <Field.Label className={hideLabel ? 'sr-only' : 'text-sm font-semibold text-ink'}>
         {label}
       </Field.Label>

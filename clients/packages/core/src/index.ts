@@ -7,5 +7,6 @@ export * from './documents';
 export { errorMessage, type Locale } from './errors';
 export * from './format';
 export * from './onboarding';
+export * from './pricing';
 export * from './team';
 export * from './tokens';

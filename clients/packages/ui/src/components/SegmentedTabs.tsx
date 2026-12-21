@@ -1,5 +1,5 @@
 import { Tabs } from '@base-ui/react/tabs';
-import { clsx } from 'clsx';
+import { cn } from '../lib/cn';
 
 export interface SegmentedTabsProps<Value extends string> {
   label: string;
@@ -16,7 +16,7 @@ export function SegmentedTabs<Value extends string>({
   return (
     <Tabs.List
       aria-label={label}
-      className={clsx('relative flex w-fit max-w-full overflow-x-auto rounded-full bg-ink/6 p-1', className)}
+      className={cn('relative flex w-fit max-w-full overflow-x-auto rounded-full bg-ink/6 p-1', className)}
     >
       <Tabs.Indicator className="yb-glass-emerald absolute top-1 bottom-1 left-(--active-tab-left) w-(--active-tab-width) rounded-full shadow-none transition-all duration-300 motion-reduce:transition-none" />
       {options.map((option) => (

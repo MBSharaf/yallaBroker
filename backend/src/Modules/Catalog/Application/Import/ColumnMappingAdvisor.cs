@@ -23,7 +23,7 @@ public interface IColumnMappingAdvisor
 public sealed class HybridColumnMappingAdvisor(
     IConfiguration configuration,
     ILogger<HybridColumnMappingAdvisor> logger,
-    IHttpClientFactory? httpClientFactory = null) : IColumnMappingAdvisor
+    IHttpClientFactory httpClientFactory) : IColumnMappingAdvisor
 {
     public async Task<Dictionary<string, string>> SuggestMappingAsync(
         Guid tenantId,
@@ -43,7 +43,7 @@ public sealed class HybridColumnMappingAdvisor(
 
         try
         {
-            using var client = httpClientFactory?.CreateClient("AiParsing") ?? new HttpClient();
+            using var client = httpClientFactory.CreateClient("AiParsing");
             var timeoutSeconds = configuration.GetValue("AI_PARSING_TIMEOUT_SECONDS", 15);
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 3, 45));
 

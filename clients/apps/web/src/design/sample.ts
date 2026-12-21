@@ -69,6 +69,7 @@ export const DIFF: DiffRow[] = [
 ];
 
 export interface Message {
+  id: string;
   from: 'broker' | 'ai' | 'employee';
   text: Text;
 }
@@ -90,9 +91,9 @@ export const THREADS: Thread[] = [
     needsHuman: true,
     vip: true,
     messages: [
-      { from: 'broker', text: { en: 'Is PC-B4-201 open to the 10-year plan with 5% down?', ar: 'هل الوحدة PC-B4-201 متاحة على 10 سنوات بمقدم 5%؟' } },
-      { from: 'ai', text: { en: 'Yes. It is EGP 7.65M with 5% down over 10 years. Delivery is Q4 2028.', ar: 'نعم. سعرها 7.65 مليون جنيه بمقدم 5% على 10 سنوات، والتسليم في الربع الأخير من 2028.' } },
-      { from: 'broker', text: { en: 'The client wants a 5% cash discount approved.', ar: 'العميل يريد الموافقة على خصم نقدي 5%.' } },
+      { id: 'nile-1', from: 'broker', text: { en: 'Is PC-B4-201 open to the 10-year plan with 5% down?', ar: 'هل الوحدة PC-B4-201 متاحة على 10 سنوات بمقدم 5%؟' } },
+      { id: 'nile-2', from: 'ai', text: { en: 'Yes. It is EGP 7.65M with 5% down over 10 years. Delivery is Q4 2028.', ar: 'نعم. سعرها 7.65 مليون جنيه بمقدم 5% على 10 سنوات، والتسليم في الربع الأخير من 2028.' } },
+      { id: 'nile-3', from: 'broker', text: { en: 'The client wants a 5% cash discount approved.', ar: 'العميل يريد الموافقة على خصم نقدي 5%.' } },
     ],
   },
   {
@@ -102,8 +103,8 @@ export const THREADS: Thread[] = [
     needsHuman: false,
     vip: false,
     messages: [
-      { from: 'broker', text: { en: 'Can you send the brochure?', ar: 'ممكن ترسل البروشور؟' } },
-      { from: 'ai', text: { en: 'Here is the newest brochure as a PDF.', ar: 'هذا أحدث بروشور بصيغة PDF.' } },
+      { id: 'west-1', from: 'broker', text: { en: 'Can you send the brochure?', ar: 'ممكن ترسل البروشور؟' } },
+      { id: 'west-2', from: 'ai', text: { en: 'Here is the newest brochure as a PDF.', ar: 'هذا أحدث بروشور بصيغة PDF.' } },
     ],
   },
   {
@@ -113,8 +114,8 @@ export const THREADS: Thread[] = [
     needsHuman: false,
     vip: true,
     messages: [
-      { from: 'broker', text: { en: 'What is the price of PC-B4-201?', ar: 'كم سعر PC-B4-201؟' } },
-      { from: 'ai', text: { en: 'It is EGP 7,650,000.', ar: 'السعر 7,650,000 جنيه.' } },
+      { id: 'prime-1', from: 'broker', text: { en: 'What is the price of PC-B4-201?', ar: 'كم سعر PC-B4-201؟' } },
+      { id: 'prime-2', from: 'ai', text: { en: 'It is EGP 7,650,000.', ar: 'السعر 7,650,000 جنيه.' } },
     ],
   },
 ];

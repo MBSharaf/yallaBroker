@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence.Configurations;
 using Platform.Infrastructure.Persistence.Entities;
+using Platform.Infrastructure.Pricing.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 
@@ -11,6 +13,8 @@ public sealed class PlatformDbContext(
 {
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<PlanPrice> PlanPrices => Set<PlanPrice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,6 +25,8 @@ public sealed class PlatformDbContext(
         ConfigureSharedFoundationTables(modelBuilder, excludeFromMigrations: false);
         ConfigurePlatformSettings(modelBuilder, isSqlServer);
         ConfigureTenantSettings(modelBuilder, isSqlServer);
+        modelBuilder.ApplyConfiguration(new SubscriptionPlanConfiguration(isSqlServer));
+        modelBuilder.ApplyConfiguration(new PlanPriceConfiguration(isSqlServer));
 
         ApplyGlobalFilters(modelBuilder);
     }

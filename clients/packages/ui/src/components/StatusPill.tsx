@@ -1,5 +1,5 @@
-import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
+import { cn } from '../lib/cn';
 
 const tones = {
   success: 'bg-mint-tint text-emerald-deep',
@@ -18,7 +18,7 @@ export interface StatusPillProps {
 export function StatusPill({ tone = 'neutral', dot = false, children }: StatusPillProps) {
   return (
     <span
-      className={clsx(
+      className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
         tones[tone],
       )}

@@ -9,7 +9,7 @@ import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
 import { optionsOf } from './formValues';
-import { DEVELOPER_KEY, projectsQuery } from './queries';
+import { DEVELOPER_KEY, postsQuery, projectsQuery } from './queries';
 
 const STATUS_TONE: Record<number, StatusPillProps['tone']> = {
   [PostStatus.Published]: 'success',
@@ -22,7 +22,7 @@ export function PostsPage() {
   const t = catalogCopy[locale];
   const { can } = usePermissions();
   const [creating, setCreating] = useState(false);
-  const posts = useQuery({ queryKey: [...DEVELOPER_KEY, 'posts'], queryFn: () => catalog.posts() });
+  const posts = useQuery(postsQuery);
   const projects = useQuery(projectsQuery).data ?? [];
   const setStatus = useAction(
     ({ id, status }: { id: string; status: number }) => catalog.setPostStatus(id, status),
@@ -100,7 +100,7 @@ function PostCard({
           <GlassButton size="sm" variant="glass" disabled={busy} onClick={onArchive}>{t.posts.archive}</GlassButton>
         )}
         {can('posts.delete') && (
-          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger!" disabled={busy} onClick={onDelete}>
+          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger" disabled={busy} onClick={onDelete}>
             <Trash2 aria-hidden className="size-4" />
             {t.delete}
           </GlassButton>

@@ -67,6 +67,8 @@ public sealed class AuthService(
     IDateTimeProvider clock,
     IOptions<AuthOptions> authOptions) : IAuthService
 {
+    private const int MaxActiveSessions = 50;
+    private const string TotpIssuer = "RealEstateB2B";
     private readonly AuthOptions _options = authOptions.Value;
 
     public async Task<Result<AuthServiceResult>> LoginAsync(
@@ -80,7 +82,7 @@ public sealed class AuthService(
         var utcNow = clock.UtcNow;
         var platform = UserDevice.NormalizePlatform(clientPlatform);
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
-        var effectiveDeviceId = ResolveDeviceIdentifier(platform, deviceIdentifier, userAgent);
+        var effectiveDeviceId = ResolveDeviceIdentifier(platform, deviceIdentifier);
 
         var user = await db.Users
             .Include(u => u.Company)
@@ -122,7 +124,7 @@ public sealed class AuthService(
             db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, request.Email, platform, effectiveDeviceId, ipAddress, userAgent, outcome, utcNow));
             if (justLocked)
             {
-                db.AddAuditEntry(clock, new AuditEntry("AUTH_ACCOUNT_LOCKED", "User", user.Id.ToString(), null, $"{{\"failedCount\":{user.FailedLoginCount},\"lockoutEndUtc\":\"{user.LockoutEndUtc:O}\"}}", AuditOperationResult.Denied, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+                db.AddAuditEntry(clock, new AuditEntry("AUTH_ACCOUNT_LOCKED", "User", user.Id.ToString(), null, AuditJson.Serialize(new { failedCount = user.FailedLoginCount, lockoutEndUtc = user.LockoutEndUtc }), AuditOperationResult.Denied, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -214,7 +216,7 @@ public sealed class AuthService(
         db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, user.Email, platform, deviceIdentifier, ipAddress, userAgent, justLocked ? LoginOutcome.AccountLocked : LoginOutcome.MfaFailed, utcNow));
         if (justLocked)
         {
-            db.AddAuditEntry(clock, new AuditEntry("AUTH_ACCOUNT_LOCKED", "User", user.Id.ToString(), null, "{\"reason\":\"MFA_FAILURES\"}", AuditOperationResult.Denied, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+            db.AddAuditEntry(clock, new AuditEntry("AUTH_ACCOUNT_LOCKED", "User", user.Id.ToString(), null, AuditJson.Serialize(new { reason = "MFA_FAILURES" }), AuditOperationResult.Denied, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -273,7 +275,7 @@ public sealed class AuthService(
                     "RefreshToken",
                     existingToken.Id.ToString(),
                     null,
-                    $"{{\"tokenFamilyId\":\"{existingToken.TokenFamilyId}\",\"deviceId\":\"{device.Id}\"}}",
+                    AuditJson.Serialize(new { tokenFamilyId = existingToken.TokenFamilyId, deviceId = device.Id }),
                     AuditOperationResult.Denied,
                     ipAddress,
                     user.CompanyId,
@@ -364,7 +366,7 @@ public sealed class AuthService(
         user.BeginMfaSetup(totpService.ProtectSecret(secret));
         await db.SaveChangesAsync(cancellationToken);
 
-        var uri = totpService.BuildProvisioningUri("RealEstateB2B", user.Email, secret);
+        var uri = totpService.BuildProvisioningUri(TotpIssuer, user.Email, secret);
         return Result<MfaSetupResponse>.Success(new MfaSetupResponse(secret, uri));
     }
 
@@ -388,7 +390,7 @@ public sealed class AuthService(
         }
 
         user.ConfirmMfaSetup();
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_MFA_ENABLED", "User", user.Id.ToString(), null, "{\"mfaEnabled\":true}", AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_MFA_ENABLED", "User", user.Id.ToString(), null, AuditJson.Serialize(new { mfaEnabled = true }), AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -416,7 +418,7 @@ public sealed class AuthService(
         }
 
         user.DisableMfa();
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_MFA_DISABLED", "User", user.Id.ToString(), "{\"mfaEnabled\":true}", "{\"mfaEnabled\":false}", AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_MFA_DISABLED", "User", user.Id.ToString(), AuditJson.Serialize(new { mfaEnabled = true }), AuditJson.Serialize(new { mfaEnabled = false }), AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -441,7 +443,7 @@ public sealed class AuthService(
 
         token.MarkConsumed(utcNow);
         token.User.ConfirmEmail();
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_EMAIL_VERIFIED", "User", token.User.Id.ToString(), null, "{\"emailConfirmed\":true}", AuditOperationResult.Success, ipAddress, token.User.CompanyId, ResolveActorType(token.User)), token.User.Id);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_EMAIL_VERIFIED", "User", token.User.Id.ToString(), null, AuditJson.Serialize(new { emailConfirmed = true }), AuditOperationResult.Success, ipAddress, token.User.CompanyId, ResolveActorType(token.User)), token.User.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -532,7 +534,7 @@ public sealed class AuthService(
             d.Revoke(utcNow);
         }
 
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_PASSWORD_RESET_COMPLETED", "User", user.Id.ToString(), null, "{\"allSessionsRevoked\":true}", AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_PASSWORD_RESET_COMPLETED", "User", user.Id.ToString(), null, AuditJson.Serialize(new { allSessionsRevoked = true }), AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -543,6 +545,7 @@ public sealed class AuthService(
             .AsNoTracking()
             .Where(d => d.UserId == userId && !d.IsRevoked)
             .OrderByDescending(d => d.LastSeenAtUtc)
+            .Take(MaxActiveSessions)
             .Select(d => new ActiveSessionDto(
                 d.Id,
                 d.DeviceIdentifier,
@@ -574,7 +577,7 @@ public sealed class AuthService(
             rt.Revoke(utcNow, "REMOTE_SESSION_REVOKED");
         }
 
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_SESSION_REVOKED", "UserDevice", device.Id.ToString(), null, $"{{\"platform\":\"{device.ClientPlatform}\"}}", AuditOperationResult.Success, ipAddress, device.TenantId), userId);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_SESSION_REVOKED", "UserDevice", device.Id.ToString(), null, AuditJson.Serialize(new { platform = device.ClientPlatform }), AuditOperationResult.Success, ipAddress, device.TenantId), userId);
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
@@ -601,13 +604,33 @@ public sealed class AuthService(
 
     public async Task<Result<CurrentUserDto>> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var user = await db.Users.AsNoTracking().Include(u => u.Company).FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        if (user is null)
+        var currentUser = await db.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new CurrentUserDto(
+                u.Id,
+                u.Email,
+                u.FullName,
+                u.IsPlatformUser ? ActorType.PlatformAdmin : ActorType.CompanyEmployee,
+                u.CompanyId,
+                u.Company != null ? u.Company.Name : null,
+                u.IsPlatformUser
+                    ? CompanyType.Platform
+                    : (u.Company != null ? u.Company.CompanyType : CompanyType.Platform),
+                u.Company != null ? (CompanyStatus?)u.Company.Status : null,
+                u.IsCompanyOwner,
+                !u.IsPlatformUser && u.Company != null && u.Company.CompanyType == CompanyType.Brokerage && u.Company.IsPlatformVip,
+                u.PlatformRole,
+                u.EmailConfirmed,
+                u.MfaEnabled))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (currentUser is null)
         {
             return Result<CurrentUserDto>.Failure(Error.NotFound("USER_NOT_FOUND", "User not found."));
         }
 
-        return Result<CurrentUserDto>.Success(MapCurrentUser(user));
+        return Result<CurrentUserDto>.Success(currentUser);
     }
 
     private async Task<AuthTokensPayload> IssueNewSessionAsync(
@@ -652,7 +675,7 @@ public sealed class AuthService(
 
         db.RefreshTokens.Add(refreshToken);
         db.LoginActivities.Add(LoginActivity.Record(user.Id, user.CompanyId, user.Email, platform, effectiveDeviceId, ipAddress, userAgent, LoginOutcome.Success, utcNow));
-        db.AddAuditEntry(clock, new AuditEntry("AUTH_LOGIN_SUCCESS", "UserDevice", device.Id.ToString(), null, $"{{\"platform\":\"{platform}\"}}", AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
+        db.AddAuditEntry(clock, new AuditEntry("AUTH_LOGIN_SUCCESS", "UserDevice", device.Id.ToString(), null, AuditJson.Serialize(new { platform }), AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
 
         var access = jwtService.IssueAccessToken(user, user.Company, device, utcNow);
         var csrfToken = passwordHasher.GenerateOpaqueToken(24);
@@ -668,7 +691,7 @@ public sealed class AuthService(
             MapCurrentUser(user));
     }
 
-    private static string ResolveDeviceIdentifier(string platform, string? headerDeviceId, string? userAgent)
+    private static string ResolveDeviceIdentifier(string platform, string? headerDeviceId)
     {
         if (!string.IsNullOrWhiteSpace(headerDeviceId))
         {

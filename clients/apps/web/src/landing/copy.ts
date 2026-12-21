@@ -38,6 +38,13 @@ const en = {
     currency: 'EGP',
     perMonth: '/mo',
     was: 'Regular price',
+    loading: 'Loading regional plans…',
+    retry: 'Try again',
+    emptyTitle: 'No subscription plans available right now',
+    emptyText: 'Apply directly and our onboarding team will configure a tailored plan for your region.',
+    emptyCta: 'Apply for Access',
+    regionPrices: (region: string, currency: string) => `Prices for ${region} · ${currency}`,
+    fallbackPrices: (currency: string) => `International pricing · ${currency}`,
     plans: {
       starter: {
         name: 'Starter',
@@ -127,6 +134,13 @@ const ar: typeof en = {
     currency: 'ج.م',
     perMonth: '/ شهريًا',
     was: 'السعر الأساسي',
+    loading: 'جارٍ تحميل باقات منطقتك…',
+    retry: 'إعادة المحاولة',
+    emptyTitle: 'لا توجد باقات متاحة حاليًا',
+    emptyText: 'قدّم طلب انضمام مباشرة وسيتواصل معك فريق التفعيل بباقة مناسبة لدولتك.',
+    emptyCta: 'قدّم طلب انضمام',
+    regionPrices: (region: string, currency: string) => `أسعار ${region} · ${currency}`,
+    fallbackPrices: (currency: string) => `التسعير الدولي · ${currency}`,
     plans: {
       starter: {
         name: 'بداية',

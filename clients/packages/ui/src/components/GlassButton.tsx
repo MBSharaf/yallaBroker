@@ -1,6 +1,6 @@
 import { Button } from '@base-ui/react/button';
-import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
+import { cn } from '../lib/cn';
 
 const variants = {
   primary: 'yb-glass-emerald hover:brightness-115',
@@ -23,7 +23,7 @@ interface ButtonLook {
 
 /** The button look, for links. Links must stay `<a>`, so they cannot use `GlassButton`. */
 export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook = {}) {
-  return clsx(
+  return cn(
     'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-btn font-semibold whitespace-nowrap transition active:scale-[0.98] data-disabled:cursor-not-allowed data-disabled:opacity-50 motion-reduce:transition-none',
     variants[variant],
     sizes[size],
@@ -36,5 +36,5 @@ export interface GlassButtonProps
 }
 
 export function GlassButton({ variant, size, className, ...props }: GlassButtonProps) {
-  return <Button className={clsx(buttonClass({ variant, size }), className)} {...props} />;
+  return <Button className={cn(buttonClass({ variant, size }), className)} {...props} />;
 }

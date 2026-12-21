@@ -1,5 +1,4 @@
-import { BrandLockup, buttonClass, LocaleToggle, useLocale } from '@yallabroker/ui';
-import { clsx } from 'clsx';
+import { BrandLockup, buttonClass, cn, LocaleToggle, useLocale } from '@yallabroker/ui';
 import { Link } from 'react-router';
 import type { CompanyRole } from '@yallabroker/core';
 import { brand } from '../brand';
@@ -38,7 +37,7 @@ export function LandingNav({ copy, onAudience }: LandingNavProps) {
         <Link to="/sign-in" className={buttonClass({ variant: 'ghost' })}>
           {copy.signIn}
         </Link>
-        <Link to="/apply" className={clsx(buttonClass(), 'max-md:hidden')}>
+        <Link to="/apply" className={cn(buttonClass(), 'max-md:hidden')}>
           {copy.apply}
         </Link>
       </div>

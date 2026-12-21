@@ -1,5 +1,6 @@
 using FluentValidation;
 using Platform.Shared.Security;
+using Platform.Shared.Validation;
 
 namespace Platform.Modules.Teams.Application;
 
@@ -38,14 +39,7 @@ public sealed class AcceptInvitationRequestValidator : AbstractValidator<AcceptI
     public AcceptInvitationRequestValidator()
     {
         RuleFor(x => x.Token).NotEmpty();
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .MinimumLength(10)
-            .MaximumLength(128)
-            .Matches("[A-Z]").WithMessage("Password must contain at least one uppercase letter.")
-            .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter.")
-            .Matches("[0-9]").WithMessage("Password must contain at least one digit.")
-            .Matches("[^a-zA-Z0-9]").WithMessage("Password must contain at least one special character.");
+        RuleFor(x => x.Password).StrongPassword();
         RuleFor(x => x.FullName).MaximumLength(200);
         RuleFor(x => x.PhoneNumber).MaximumLength(50);
     }

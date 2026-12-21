@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { auth, type LoginOutcomeResponse } from '@yallabroker/core';
-import { GlassButton, Notice, TextField, useLocale } from '@yallabroker/ui';
+import { cn, GlassButton, Notice, TextField, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { currentUserQuery, destinationFor } from '../session/session';
@@ -47,7 +47,7 @@ export function SignInPage() {
         footer={
           <button
             type="button"
-            className={`cursor-pointer ${linkClass}`}
+            className={cn('cursor-pointer', linkClass)}
             onClick={() => {
               setChallenge(undefined);
               verify.reset();
@@ -105,7 +105,7 @@ export function SignInPage() {
         <GlassButton type="submit" disabled={signIn.busy}>
           {t.signIn}
         </GlassButton>
-        <Link to="/forgot-password" className={`text-center text-sm ${linkClass}`}>
+        <Link to="/forgot-password" className={cn('text-center text-sm', linkClass)}>
           {t.forgot}
         </Link>
       </form>

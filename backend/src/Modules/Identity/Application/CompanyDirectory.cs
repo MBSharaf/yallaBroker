@@ -18,6 +18,15 @@ public sealed class CompanyDirectory(IdentityDbContext db, TenantContext tenantC
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<string?> GetCountryCodeAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        return await db.Companies.AsNoTracking()
+            .Where(c => c.Id == companyId && c.Status == CompanyStatus.Approved)
+            .Select(c => c.CountryCode)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<IReadOnlyList<CompanyListing>> GetBrokeragesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
         => BrokeragesAsync(c => ids.Contains(c.Id), ids.Count, cancellationToken);
 

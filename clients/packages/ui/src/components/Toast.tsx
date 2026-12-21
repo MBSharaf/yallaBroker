@@ -1,6 +1,7 @@
 import { Toast } from '@base-ui/react/toast';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '../lib/cn';
 
 type ToastTone = 'success' | 'danger';
 
@@ -17,7 +18,7 @@ function ToastList() {
       >
         <Icon
           aria-hidden
-          className={`size-5 shrink-0 ${failed ? 'text-danger' : 'text-emerald-deep'}`}
+          className={cn('size-5 shrink-0', failed ? 'text-danger' : 'text-emerald-deep')}
         />
         <Toast.Title>{toast.title}</Toast.Title>
       </Toast.Root>

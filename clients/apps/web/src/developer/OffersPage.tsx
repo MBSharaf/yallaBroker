@@ -9,14 +9,14 @@ import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
 import { numberOrNull, textOrNull } from './formValues';
-import { DEVELOPER_KEY, projectsQuery } from './queries';
+import { DEVELOPER_KEY, offersQuery, projectsQuery } from './queries';
 
 export function OffersPage() {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
   const { can } = usePermissions();
   const [creating, setCreating] = useState(false);
-  const offers = useQuery({ queryKey: [...DEVELOPER_KEY, 'offers'], queryFn: () => catalog.offers() });
+  const offers = useQuery(offersQuery);
   const projects = useQuery(projectsQuery).data ?? [];
   const stop = useAction((id: string) => catalog.stopOffer(id), { done: t.saved, refresh: [DEVELOPER_KEY] });
   const remove = useAction((id: string) => catalog.deleteOffer(id), { done: t.deleted, refresh: [DEVELOPER_KEY] });
@@ -89,7 +89,7 @@ function OfferCard({ offer, busy, onStop, onDelete }: { offer: UnitOffer; busy: 
               {t.offers.stop}
             </GlassButton>
           )}
-          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger!" disabled={busy} onClick={onDelete}>
+          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger" disabled={busy} onClick={onDelete}>
             <Trash2 aria-hidden className="size-4" />
             {t.delete}
           </GlassButton>

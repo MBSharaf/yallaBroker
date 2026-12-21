@@ -40,14 +40,24 @@ export function ActivationStep({
   const [status, setStatus] = useState<Record<string, UploadStatus>>({});
   const signedIn = useRef(false);
   const started = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const send = useCallback(
     async (batch: PendingUpload[]) => {
-      const mark = (items: PendingUpload[], next: UploadStatus) =>
+      const mark = (items: PendingUpload[], next: UploadStatus) => {
+        if (!mounted.current) return;
         setStatus((current) => ({
           ...current,
           ...Object.fromEntries(items.map((item) => [item.requirement.documentCode, next])),
         }));
+      };
 
       mark(batch, 'uploading');
       try {

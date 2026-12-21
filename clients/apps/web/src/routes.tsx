@@ -1,10 +1,10 @@
 import { homeAreaOf, type HomeArea } from '@yallabroker/core';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
-import { LandingPage } from './landing/LandingPage';
 import { NotFoundPage } from './NotFoundPage';
 import type { PageId } from './portal/copy';
 import { RequirePermission } from './portal/permissions';
+import { RouteErrorFallback } from './session/RouteErrorFallback';
 import { HOME_PATH, RequireUser, useUser } from './session/session';
 
 /** Sends users of another area to their own home. */
@@ -188,11 +188,25 @@ const previewRoutes: RouteObject[] =
         },
       ];
 
+function RouteLoadingFallback() {
+  return (
+    <div role="status" className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
+      <span className="h-12 w-1/3 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
+      <span className="h-12 w-full animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
+      <span className="h-12 w-2/3 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
+    </div>
+  );
+}
+
 export const routes: RouteObject[] = [
   {
-    HydrateFallback: () => null,
+    HydrateFallback: RouteLoadingFallback,
+    ErrorBoundary: RouteErrorFallback,
     children: [
-      { path: '/', element: <LandingPage /> },
+      {
+        path: '/',
+        lazy: async () => ({ Component: (await import('./landing/LandingPage')).LandingPage }),
+      },
       {
         path: '/apply',
         lazy: async () => ({
@@ -240,6 +254,7 @@ export const routes: RouteObject[] = [
         children: [
           {
             lazy: async () => ({ Component: (await import('./portal/PortalLayout')).AreaLayout }),
+            ErrorBoundary: RouteErrorFallback,
             children: signedInRoutes,
           },
         ],

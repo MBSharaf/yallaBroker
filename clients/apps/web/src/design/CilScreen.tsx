@@ -1,6 +1,5 @@
-import { EmeraldHeroCard, GlassCard, StatCard, StatusPill, useLocale } from '@yallabroker/ui';
+import { cn, EmeraldHeroCard, GlassCard, StatCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { formatDate } from '@yallabroker/core';
-import { clsx } from 'clsx';
 import { Banknote, Handshake, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { CILS, type Cil } from './sample';
@@ -39,7 +38,7 @@ export function CilScreen() {
                   type="button"
                   aria-pressed={cil.id === selectedId}
                   onClick={() => setSelectedId(cil.id)}
-                  className={clsx(
+                  className={cn(
                     'flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-btn border p-4 text-start text-sm transition-colors',
                     cil.id === selectedId ? 'border-emerald-deep/40 bg-mint-tint/50' : 'border-ink/10 bg-white hover:bg-mint-tint/30',
                   )}

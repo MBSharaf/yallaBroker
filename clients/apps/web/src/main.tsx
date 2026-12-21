@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
+import { ErrorBoundary, LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createHashRouter } from 'react-router';
@@ -38,14 +38,16 @@ async function mount() {
 
   createRoot(rootContainer).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <LocaleProvider>
-          <ToastProvider>
-            {DemoBarComponent && <DemoBarComponent onNavigate={(path) => void router.navigate(path)} />}
-            <RouterProvider router={router} />
-          </ToastProvider>
-        </LocaleProvider>
-      </QueryClientProvider>
+      <ErrorBoundary homeHref="/">
+        <QueryClientProvider client={queryClient}>
+          <LocaleProvider>
+            <ToastProvider>
+              {DemoBarComponent && <DemoBarComponent onNavigate={(path) => void router.navigate(path)} />}
+              <RouterProvider router={router} />
+            </ToastProvider>
+          </LocaleProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

@@ -1,5 +1,4 @@
-import { GlassButton, useLocale } from '@yallabroker/ui';
-import { clsx } from 'clsx';
+import { cn, GlassButton, useLocale } from '@yallabroker/ui';
 import { SendHorizontal, Sparkles } from 'lucide-react';
 import { onFields } from '../account/onFields';
 import type { Message } from './sample';
@@ -25,16 +24,16 @@ export function Chat({ messages, viewer, placeholder, disabled = false, onSend }
   return (
     <>
       <ol aria-live="polite" className="flex min-h-64 flex-1 flex-col gap-4 overflow-y-auto p-5">
-        {messages.map((message, index) => {
+        {messages.map((message) => {
           const mine = (message.from === 'broker') === (viewer === 'broker');
           return (
-            <li key={index} className={clsx('flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
+            <li key={message.id} className={cn('flex max-w-[85%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
               <span className="flex items-center gap-1.5 text-xs text-ink-soft">
                 {message.from === 'ai' && <Sparkles aria-hidden className="size-3.5 text-emerald-deep" />}
                 {sender[message.from]}
               </span>
               <span
-                className={clsx(
+                className={cn(
                   'rounded-panel px-4 py-3 text-sm leading-relaxed',
                   message.from === 'broker' && 'border border-ink/10 bg-white',
                   message.from === 'ai' && 'border border-emerald-deep/15 bg-mint-tint/70',

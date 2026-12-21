@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, CatalogAssetRole, resolveUrl } from '@yallabroker/core';
+import { catalog, CatalogAssetRole, resolveUrl, toUploadFile } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, Notice, SelectField, StatusPill, useLocale } from '@yallabroker/ui';
 import { FileText, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
@@ -7,46 +7,23 @@ import { useRef, useState } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
-import { DEVELOPER_KEY } from './queries';
+import { assetsQuery, DEVELOPER_KEY } from './queries';
 
-export function MediaSection({
-  ownerKind, ownerId, roles,
-}: { ownerKind: number; ownerId: string; roles: number[] }) {
+interface MediaSectionProps {
+  ownerKind: number;
+  ownerId: string;
+  roles: number[];
+}
+
+export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
   const { can } = usePermissions();
   const inputRef = useRef<HTMLInputElement>(null);
   const [role, setRole] = useState(String(roles[0] ?? CatalogAssetRole.GalleryImage));
-  const assets = useQuery({
-    queryKey: [...DEVELOPER_KEY, 'assets', ownerKind, ownerId],
-    queryFn: () => catalog.assets(ownerKind, ownerId),
-  });
+  const assets = useQuery(assetsQuery(ownerKind, ownerId));
   const upload = useAction(
-    async (file: File) => {
-      const presigned = await catalog.presignAsset({
-        ownerKind,
-        ownerId,
-        role: Number(role),
-        fileName: file.name,
-        contentType: file.type || 'application/octet-stream',
-        sizeBytes: file.size,
-      });
-      const put = await fetch(resolveUrl(presigned.uploadUrl), {
-        method: presigned.method,
-        headers: presigned.requiredHeaders,
-        body: file,
-      });
-      if (!put.ok) throw new Error('UPLOAD_FAILED');
-      return catalog.attachAsset({
-        ownerKind,
-        ownerId,
-        role: Number(role),
-        fileName: file.name,
-        storageKey: presigned.storageKey,
-        contentType: file.type || 'application/octet-stream',
-        sizeBytes: file.size,
-      });
-    },
+    (file: File) => catalog.uploadAsset(ownerKind, ownerId, Number(role), toUploadFile(file)),
     { done: t.saved, refresh: [DEVELOPER_KEY] },
   );
   const remove = useAction((id: string) => catalog.deleteAsset(id), { done: t.deleted, refresh: [DEVELOPER_KEY] });
@@ -70,6 +47,7 @@ export function MediaSection({
             <input
               ref={inputRef}
               type="file"
+              aria-label={t.media.upload}
               accept="image/jpeg,image/png,image/webp,application/pdf"
               className="sr-only"
               onChange={(event) => {
@@ -95,15 +73,23 @@ export function MediaSection({
               {items.map((asset) => (
                 <div key={asset.id} className="flex flex-col gap-2 rounded-panel border border-hairline bg-white/80 p-3">
                   {asset.contentType.startsWith('image/') ? (
-                    <img src={resolveUrl(asset.signedUrl)} alt={asset.fileName} className="h-32 w-full rounded-input object-cover" />
+                    <div className="aspect-video w-full overflow-hidden rounded-input bg-ink/5">
+                      <img
+                        src={resolveUrl(asset.signedUrl)}
+                        alt={asset.fileName}
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </div>
                   ) : (
                     <a
                       href={resolveUrl(asset.signedUrl)}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex h-32 items-center justify-center rounded-input bg-mint-tint/40 text-emerald-deep"
+                      aria-label={asset.fileName}
+                      className="flex aspect-video items-center justify-center rounded-input bg-mint-tint/40 text-emerald-deep"
                     >
-                      <FileText className="size-8" />
+                      <FileText aria-hidden className="size-8" />
                     </a>
                   )}
                   <div className="flex items-center gap-2">
@@ -111,7 +97,13 @@ export function MediaSection({
                     <span className="truncate text-xs font-semibold">{asset.fileName}</span>
                     <span className="ms-auto"><StatusPill>{t.media.roles[asset.role]}</StatusPill></span>
                     {can('projects.edit') && (
-                      <GlassButton size="icon" variant="ghost" aria-label={t.delete} onClick={() => remove.run(asset.id)}>
+                      <GlassButton
+                        size="icon"
+                        variant="ghost"
+                        disabled={remove.busy}
+                        aria-label={`${t.delete}: ${asset.fileName}`}
+                        onClick={() => remove.run(asset.id)}
+                      >
                         <Trash2 aria-hidden className="size-3.5 text-danger" />
                       </GlassButton>
                     )}

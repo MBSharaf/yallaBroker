@@ -86,12 +86,20 @@ function History({ unitId }: { unitId: string }) {
             <Txt color={colors.slate600}>{t.noHistory}</Txt>
           ) : (
             [
-              ...prices.map((entry) => ({ ...entry, text: `${formatMoney(entry.oldPrice, locale, true)} › ${formatMoney(entry.newPrice, locale, true)}` })),
-              ...statuses.map((entry) => ({ ...entry, text: t.unitStatus[entry.newStatus] ?? '' })),
+              ...prices.map((entry) => ({
+                id: `price-${entry.changedAtUtc}-${entry.oldPrice}-${entry.newPrice}-${entry.source}`,
+                changedAtUtc: entry.changedAtUtc,
+                text: `${formatMoney(entry.oldPrice, locale, true)} › ${formatMoney(entry.newPrice, locale, true)}`,
+              })),
+              ...statuses.map((entry) => ({
+                id: `status-${entry.changedAtUtc}-${entry.oldStatus}-${entry.newStatus}-${entry.source}`,
+                changedAtUtc: entry.changedAtUtc,
+                text: t.unitStatus[entry.newStatus] ?? '',
+              })),
             ]
               .sort((a, b) => b.changedAtUtc.localeCompare(a.changedAtUtc))
-              .map((entry, index) => (
-                <Txt key={index} look="small">{entry.text} · {formatDate(entry.changedAtUtc, locale)}</Txt>
+              .map((entry) => (
+                <Txt key={entry.id} look="small">{entry.text} · {formatDate(entry.changedAtUtc, locale)}</Txt>
               ))
           )
         }

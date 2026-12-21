@@ -9,10 +9,14 @@ using Platform.Infrastructure.Email;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Infrastructure.Pricing.GeoIp;
+using Platform.Infrastructure.Pricing.Services;
+using Platform.Infrastructure.Pricing.Validation;
 using Platform.Infrastructure.Services;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
 using Platform.Shared.Contracts;
+using Platform.Shared.Pricing;
 
 namespace Platform.Infrastructure;
 
@@ -28,6 +32,17 @@ public static class DependencyInjection
 
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+
+        services.AddMemoryCache();
+        services.Configure<GeoIpOptions>(configuration.GetSection(GeoIpOptions.SectionName));
+        services.AddHttpClient(HttpGeoIpResolver.HttpClientName);
+        services.AddScoped<UserLocationContext>();
+        services.AddScoped<IUserLocationContext>(sp => sp.GetRequiredService<UserLocationContext>());
+        services.AddSingleton<IGeoIpResolver, HttpGeoIpResolver>();
+        services.AddSingleton<PricingCacheVersion>();
+        services.AddScoped<IPricingService, PricingService>();
+        services.AddScoped<FluentValidation.IValidator<UpsertPlanPriceRequest>, UpsertPlanPriceRequestValidator>();
+        services.AddScoped<FluentValidation.IValidator<CheckoutQuoteRequest>, CheckoutQuoteRequestValidator>();
 
         services.AddScoped<TenantSessionContextInterceptor>();
         services.AddScoped<AuditAndSoftDeleteInterceptor>();
@@ -79,6 +94,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<IOutboxPublisher, OutboxPublisher>();
+        services.AddScoped<ISystemInfoService, SystemInfoService>();
 
         AddDataProtectionKeys(services, configuration, environment);
         services.AddSingleton<ISecretProtector, SecretProtector>();

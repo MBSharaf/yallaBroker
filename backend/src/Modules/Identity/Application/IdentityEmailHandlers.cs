@@ -65,6 +65,7 @@ public sealed class CompanyStatusEmailHandler(
         }
 
         var ownerEmail = await db.Users
+            .AsNoTracking()
             .Where(u => u.CompanyId == payload.CompanyId && u.IsCompanyOwner && u.Status == UserStatus.Active)
             .OrderBy(u => u.CreatedAtUtc)
             .Select(u => u.Email)

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatMoney } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { BentoGrid, buttonClass, GlassButton, GlassCard, useLocale } from '@yallabroker/ui';
+import { BentoGrid, buttonClass, cn, GlassButton, GlassCard, useLocale } from '@yallabroker/ui';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -47,7 +47,7 @@ export function ProjectsPage() {
                     {project.fromPrice === null ? t.noPrice : <>{t.from} <strong>{formatMoney(project.fromPrice, locale, true)}</strong></>}
                     <span className="block text-ink-soft">{t.unitsAvailable(project.availableCount, project.unitCount)}</span>
                   </p>
-                  <Link to={`/portal/projects/${project.id}`} aria-label={`${t.open}: ${project.name}`} className={`${buttonClass({ variant: 'glass' })} mt-auto`}>
+                  <Link to={`/portal/projects/${project.id}`} aria-label={`${t.open}: ${project.name}`} className={cn(buttonClass({ variant: 'glass' }), 'mt-auto')}>
                     {t.open}
                   </Link>
                 </GlassCard>

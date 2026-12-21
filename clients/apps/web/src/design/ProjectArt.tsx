@@ -1,11 +1,11 @@
-import { clsx } from 'clsx';
+import { cn } from '@yallabroker/ui';
 
 /** Stands in for a project photo until developers upload their own. */
 export function ProjectArt({ gold = false, className }: { gold?: boolean; className?: string }) {
   return (
     <div
       aria-hidden
-      className={clsx(
+      className={cn(
         'overflow-hidden rounded-panel bg-linear-to-br',
         gold ? 'from-emerald-deep to-vip-gold/70' : 'from-emerald-deep to-emerald-accent/70',
         className,

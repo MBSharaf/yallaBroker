@@ -1,6 +1,6 @@
-import { clsx } from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import { useRef, type MouseEvent } from 'react';
+import { cn } from '../lib/cn';
 import { Flip, gsap, prefersReducedMotion, useGSAP } from '../motion/gsap';
 
 export interface NavItem {
@@ -74,7 +74,7 @@ export function SidebarNav({ label, items, activeId, onNavigate }: SidebarNavPro
                   event.preventDefault();
                   onNavigate(item);
                 }}
-                className={clsx(
+                className={cn(
                   'relative flex h-[46px] items-center gap-3 rounded-btn px-4 text-[15px] transition-colors duration-200',
                   active
                     ? 'font-semibold text-white'
@@ -85,7 +85,7 @@ export function SidebarNav({ label, items, activeId, onNavigate }: SidebarNavPro
                 <span className="truncate">{item.label}</span>
                 {item.badge !== undefined && (
                   <span
-                    className={clsx(
+                    className={cn(
                       'ms-auto rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
                       active ? 'bg-white/20' : 'bg-mint-tint text-emerald-deep',
                     )}

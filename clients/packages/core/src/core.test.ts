@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
-import { formatAgo } from './format';
+import { formatAgo, formatCurrency, formatRegionName } from './format';
+import { pricing } from './pricing';
 
 const refresh = vi.fn<() => Promise<boolean>>();
 const onSignedOut = vi.fn();
@@ -64,4 +65,37 @@ it('builds queries without empty values and formats relative time', () => {
 it('applies the password rules of the API', () => {
   expect(isStrongPassword('Str0ng!Passw0rd')).toBe(true);
   expect(isStrongPassword('weakpassword')).toBe(false);
+});
+
+it('formats multi-region currencies with Intl.NumberFormat and resolves region names', () => {
+  expect(formatCurrency(8550, 'EGP', 'en')).toContain('8,550');
+  expect(formatCurrency(900, 'SAR', 'en')).toContain('900');
+  expect(formatCurrency(240, 'USD', 'en')).toBe('$240');
+  expect(formatCurrency(1050, 'USD', 'en', { startsAt: true })).toBe('$1,050+');
+  expect(formatCurrency(8550, 'EGP', 'ar')).toContain('8,550');
+  expect(formatRegionName('EG', 'en')).toBe('Egypt');
+  expect(formatRegionName('SA', 'ar')).toContain('السعودية');
+  expect(formatRegionName('DEFAULT', 'en')).toBe('International');
+});
+
+it('fetches regional plans with optional audience and development test country header', async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      detectedCountryCode: 'SA',
+      resolvedCountryCode: 'SA',
+      currency: 'SAR',
+      isFallbackToDefault: false,
+      plans: [],
+    }),
+  );
+
+  const data = await pricing.getPlans('developer', { testCountry: 'SA' });
+  expect(data.currency).toBe('SAR');
+  expect(fetchMock).toHaveBeenCalledWith(
+    'http://api/api/v1/pricing/plans?audience=developer',
+    expect.objectContaining({
+      method: 'GET',
+      headers: expect.objectContaining({ 'X-Test-Country': 'SA' }) as Record<string, string>,
+    }),
+  );
 });

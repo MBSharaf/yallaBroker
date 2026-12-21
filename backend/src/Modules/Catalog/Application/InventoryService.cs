@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
@@ -12,30 +11,54 @@ using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Catalog.Application;
 
+public interface IInventoryService
+{
+    Task<OverviewDto> OverviewAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<ProjectDto>> ProjectsAsync(CancellationToken ct = default);
+    Task<Result<ProjectDto>> ProjectAsync(Guid id, CancellationToken ct = default);
+    Task<Result<ProjectDto>> CreateProjectAsync(SaveProjectRequest request, CancellationToken ct = default);
+    Task<Result<ProjectDto>> UpdateProjectAsync(Guid id, SaveProjectRequest request, CancellationToken ct = default);
+    Task<Result<ProjectDto>> SetProjectStatusAsync(Guid id, ProjectStatus status, CancellationToken ct = default);
+    Task<Result> DeleteProjectAsync(Guid id, CancellationToken ct = default);
+    Task<PagedResult<UnitDto>> UnitsAsync(UnitFilter filter, CancellationToken ct = default);
+    Task<Result<UnitDto>> UnitAsync(Guid id, CancellationToken ct = default);
+    Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct = default);
+    Task<Result<UnitDto>> UpdateUnitAsync(Guid id, UpdateUnitRequest request, CancellationToken ct = default);
+    Task<Result<UnitDto>> SetPriceAsync(Guid id, SetPriceRequest request, CancellationToken ct = default);
+    Task<Result<UnitDto>> SetUnitStatusAsync(Guid id, SetUnitStatusRequest request, CancellationToken ct = default);
+    Task<Result> DeleteUnitAsync(Guid id, CancellationToken ct = default);
+    Task<Result<UnitHistoryDto>> UnitHistoryAsync(Guid id, CancellationToken ct = default);
+    Task<Result<ProjectDto>> SetProjectVisibilityAsync(Guid id, SetVisibilityRequest request, CancellationToken ct = default);
+    Task<Result<UnitDto>> SetUnitVisibilityAsync(Guid id, SetVisibilityRequest request, CancellationToken ct = default);
+    Task<Result<BulkUpdateUnitsResult>> BulkUpdateUnitsAsync(BulkUpdateUnitsRequest request, CancellationToken ct = default);
+}
+
 /// <summary>Projects and units of the signed-in developer. Every query is limited to its tenant by the context.</summary>
 public sealed class InventoryService(
     CatalogDbContext db,
     ITenantContext tenant,
     IDateTimeProvider clock,
-    IPermissionEvaluator permissions)
+    IPermissionEvaluator permissions) : IInventoryService
 {
     private const int MaxPageSize = 100;
+    private const int MaxProjectsList = 200;
+    private const int MaxHistoryItems = 200;
     private const int RecentChangeCount = 8;
 
     public async Task<OverviewDto> OverviewAsync(CancellationToken ct)
     {
-        var projects = await db.Projects.GroupBy(p => p.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-        var units = await db.Units.GroupBy(u => u.Status).Select(g => new { g.Key, Count = g.Count(), Value = g.Sum(u => u.Price) }).ToListAsync(ct);
-        var earlyAccess = await db.Units.CountAsync(u => u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct)
-            + await db.Projects.CountAsync(p => p.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct);
+        var projects = await db.Projects.AsNoTracking().GroupBy(p => p.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
+        var units = await db.Units.AsNoTracking().GroupBy(u => u.Status).Select(g => new { g.Key, Count = g.Count(), Value = g.Sum(u => u.Price) }).ToListAsync(ct);
+        var earlyAccess = await db.Units.AsNoTracking().CountAsync(u => u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct)
+            + await db.Projects.AsNoTracking().CountAsync(p => p.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess, ct);
 
-        var prices = await (from h in db.UnitPriceHistory
-                            join u in db.Units on h.UnitId equals u.Id
+        var prices = await (from h in db.UnitPriceHistory.AsNoTracking()
+                            join u in db.Units.AsNoTracking() on h.UnitId equals u.Id
                             orderby h.ChangedAtUtc descending
                             select new RecentChange(u.Code, u.Project!.Name, h.ChangedAtUtc, h.OldPrice, h.NewPrice, null, null))
             .Take(RecentChangeCount).ToListAsync(ct);
-        var statuses = await (from h in db.UnitStatusHistory
-                              join u in db.Units on h.UnitId equals u.Id
+        var statuses = await (from h in db.UnitStatusHistory.AsNoTracking()
+                              join u in db.Units.AsNoTracking() on h.UnitId equals u.Id
                               orderby h.ChangedAtUtc descending
                               select new RecentChange(u.Code, u.Project!.Name, h.ChangedAtUtc, null, null, h.OldStatus, h.NewStatus))
             .Take(RecentChangeCount).ToListAsync(ct);
@@ -47,12 +70,12 @@ public sealed class InventoryService(
             new UnitCounts(Count(UnitStatus.Available), Count(UnitStatus.Reserved), Count(UnitStatus.Sold), Count(UnitStatus.Suspended)),
             units.FirstOrDefault(u => u.Key == UnitStatus.Available)?.Value ?? 0,
             earlyAccess,
-            await db.VipPartners.CountAsync(ct),
+            await db.VipPartners.AsNoTracking().CountAsync(ct),
             prices.Concat(statuses).OrderByDescending(c => c.ChangedAtUtc).Take(RecentChangeCount).ToList());
     }
 
     public async Task<IReadOnlyList<ProjectDto>> ProjectsAsync(CancellationToken ct)
-        => await ProjectDtos(db.Projects.OrderByDescending(p => p.CreatedAtUtc)).ToListAsync(ct);
+        => await ProjectDtos(db.Projects.OrderByDescending(p => p.CreatedAtUtc).Take(MaxProjectsList)).ToListAsync(ct);
 
     public async Task<Result<ProjectDto>> ProjectAsync(Guid id, CancellationToken ct)
         => await ProjectDtos(db.Projects.Where(p => p.Id == id)).FirstOrDefaultAsync(ct) is { } dto ? dto : CatalogErrors.ProjectNotFound;
@@ -174,7 +197,7 @@ public sealed class InventoryService(
 
     public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == request.ProjectId, ct))
+        if (!await db.Projects.AsNoTracking().AnyAsync(p => p.Id == request.ProjectId, ct))
         {
             return CatalogErrors.ProjectNotFound;
         }
@@ -257,15 +280,15 @@ public sealed class InventoryService(
 
     public async Task<Result<UnitHistoryDto>> UnitHistoryAsync(Guid id, CancellationToken ct)
     {
-        if (!await db.Units.AnyAsync(u => u.Id == id, ct))
+        if (!await db.Units.AsNoTracking().AnyAsync(u => u.Id == id, ct))
         {
             return CatalogErrors.UnitNotFound;
         }
 
         return new UnitHistoryDto(
-            await db.UnitPriceHistory.Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc)
+            await db.UnitPriceHistory.AsNoTracking().Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc).Take(MaxHistoryItems)
                 .Select(h => new PriceChangeDto(h.OldPrice, h.NewPrice, h.Source, h.ChangedAtUtc)).ToListAsync(ct),
-            await db.UnitStatusHistory.Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc)
+            await db.UnitStatusHistory.AsNoTracking().Where(h => h.UnitId == id).OrderByDescending(h => h.ChangedAtUtc).Take(MaxHistoryItems)
                 .Select(h => new StatusChangeDto(h.OldStatus, h.NewStatus, h.Source, h.ChangedAtUtc)).ToListAsync(ct));
     }
 
@@ -403,7 +426,7 @@ public sealed class InventoryService(
 
     private void Audit(string action, IVisibleItem entity, object? before, object? after)
         => db.AddAuditEntry(clock, new AuditEntry(action, entity.GetType().Name, entity.Id.ToString(),
-            before is null ? null : JsonSerializer.Serialize(before), after is null ? null : JsonSerializer.Serialize(after)));
+            before is null ? null : AuditJson.Serialize(before), after is null ? null : AuditJson.Serialize(after)));
 
     private void Announce(Guid projectId, string change, int units)
         => db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units));

@@ -7,18 +7,16 @@ import { UNITS, type Message } from './sample';
 import { useMoney, useTr } from './useTr';
 
 const OPENING: Message = {
+  id: 'opening',
   from: 'ai',
   text: {
     en: 'Hello. I am the AI assistant of Palm Crest. Ask me about prices, plans or availability.',
     ar: 'أهلًا. أنا المساعد الذكي لشركة بالم كريست. اسألني عن الأسعار أو الخطط أو التوفر.',
   },
 };
-const REPLY: Message = {
-  from: 'ai',
-  text: {
-    en: 'PC-A104 fits: 3 bedrooms, 165 m², EGP 8.95M with 10% down over 8 years.',
-    ar: 'الوحدة PC-A104 مناسبة: 3 غرف، 165 م²، بسعر 8.95 مليون جنيه ومقدم 10% على 8 سنوات.',
-  },
+const REPLY_TEXT = {
+  en: 'PC-A104 fits: 3 bedrooms, 165 m², EGP 8.95M with 10% down over 8 years.',
+  ar: 'الوحدة PC-A104 مناسبة: 3 غرف، 165 م²، بسعر 8.95 مليون جنيه ومقدم 10% على 8 سنوات.',
 };
 
 export function ProjectScreen() {
@@ -108,7 +106,16 @@ export function ProjectScreen() {
           viewer="broker"
           messages={messages}
           placeholder={tr('Ask about a unit…', 'اسأل عن وحدة…')}
-          onSend={(text) => setMessages((current) => [...current, { from: 'broker', text: { en: text, ar: text } }, REPLY])}
+          onSend={(text) =>
+            setMessages((current) => {
+              const stamp = `${Date.now()}-${current.length}`;
+              return [
+                ...current,
+                { id: `broker-${stamp}`, from: 'broker', text: { en: text, ar: text } },
+                { id: `ai-${stamp}`, from: 'ai', text: REPLY_TEXT },
+              ];
+            })
+          }
         />
       </GlassCard>
     </div>

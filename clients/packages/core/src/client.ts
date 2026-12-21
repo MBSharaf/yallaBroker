@@ -59,12 +59,16 @@ async function toApiError(response: Response) {
   return new ApiError(problem.errorCode ?? `HTTP_${response.status}`, response.status, problem);
 }
 
-async function send(path: string, init: RequestInit) {
+async function send(path: string, init: RequestInit, extraHeaders?: Record<string, string>) {
   const { baseUrl, headers } = currentTransport();
   const response = await fetch(`${baseUrl}/api/v1${path}`, {
     ...init,
     // A form sets its own content type, with the boundary between its parts.
-    headers: { ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...headers() },
+    headers: {
+      ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...headers(),
+      ...extraHeaders,
+    },
   }).catch(() => {
     throw new ApiError('NETWORK');
   });
@@ -72,14 +76,14 @@ async function send(path: string, init: RequestInit) {
   return response;
 }
 
-const request = <T>(method: string, path: string, body?: unknown) =>
-  sendWithRenewal<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const request = <T>(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>) =>
+  sendWithRenewal<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, extraHeaders);
 
-async function sendWithRenewal<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await send(path, init).catch(async (error: unknown) => {
+async function sendWithRenewal<T>(path: string, init: RequestInit, extraHeaders?: Record<string, string>): Promise<T> {
+  const response = await send(path, init, extraHeaders).catch(async (error: unknown) => {
     if (!(error instanceof ApiError) || error.code !== UNAUTHENTICATED) throw error;
     const { refresh, onSignedOut } = currentTransport();
-    if (await refresh()) return send(path, init);
+    if (await refresh()) return send(path, init, extraHeaders);
     onSignedOut();
     throw error;
   });
@@ -88,7 +92,7 @@ async function sendWithRenewal<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
+  get: <T>(path: string, extraHeaders?: Record<string, string>) => request<T>('GET', path, undefined, extraHeaders),
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T = void>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),

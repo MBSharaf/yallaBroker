@@ -49,40 +49,40 @@ public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge us
 
         var membership = await db.CompanyMemberships
             .AsNoTracking()
-            .Include(m => m.MembershipRoles)
-                .ThenInclude(mr => mr.Role)
-                    .ThenInclude(r => r!.RolePermissions)
-            .Include(m => m.PermissionOverrides)
-            .FirstOrDefaultAsync(
-                m => m.TenantId == tenantId.Value && m.UserId == userId && m.Status == MembershipStatus.Active,
-                cancellationToken);
+            .Where(m => m.TenantId == tenantId.Value && m.UserId == userId && m.Status == MembershipStatus.Active)
+            .Select(m => new { m.Id, m.DataScope, m.TeamId, m.IsCompanyOwner })
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (membership is null)
         {
             return null;
         }
 
+        var rolePermissionKeys = await db.MembershipRoles
+            .AsNoTracking()
+            .Where(mr => mr.MembershipId == membership.Id && mr.Role != null && !mr.Role.IsDeleted)
+            .SelectMany(mr => mr.Role!.RolePermissions.Select(rp => rp.PermissionKey))
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var overrides = await db.UserPermissionOverrides
+            .AsNoTracking()
+            .Where(o => o.MembershipId == membership.Id)
+            .Select(o => new { o.PermissionKey, o.IsGranted })
+            .ToListAsync(cancellationToken);
+
         var effective = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Union of all assigned roles' permissions
-        foreach (var mr in membership.MembershipRoles)
+        foreach (var permissionKey in rolePermissionKeys)
         {
-            if (mr.Role is null || mr.Role.IsDeleted)
+            if (PlatformPermissions.IsValidForCompanyType(permissionKey, companyType))
             {
-                continue;
-            }
-
-            foreach (var rp in mr.Role.RolePermissions)
-            {
-                if (PlatformPermissions.IsValidForCompanyType(rp.PermissionKey, companyType))
-                {
-                    effective.Add(rp.PermissionKey);
-                }
+                effective.Add(permissionKey);
             }
         }
 
         // Apply individual grants (+), then explicit denies (-)
-        foreach (var ov in membership.PermissionOverrides.Where(o => !o.IsDeleted && o.IsGranted))
+        foreach (var ov in overrides.Where(o => o.IsGranted))
         {
             if (PlatformPermissions.IsValidForCompanyType(ov.PermissionKey, companyType))
             {
@@ -90,7 +90,7 @@ public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge us
             }
         }
 
-        foreach (var ov in membership.PermissionOverrides.Where(o => !o.IsDeleted && !o.IsGranted))
+        foreach (var ov in overrides.Where(o => !o.IsGranted))
         {
             effective.Remove(ov.PermissionKey);
         }

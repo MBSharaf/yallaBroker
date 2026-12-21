@@ -1,6 +1,6 @@
-import { clsx } from 'clsx';
 import { CloudUpload, FileText } from 'lucide-react';
 import { useId, useState } from 'react';
+import { cn } from '../lib/cn';
 
 export interface FileDropProps {
   label: string;
@@ -40,7 +40,7 @@ export function FileDrop({
           const file = event.dataTransfer.files[0];
           if (file) onSelect(file);
         }}
-        className={clsx(
+        className={cn(
           'flex h-full min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-panel border p-4 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-deep',
           fileName ? 'border-solid bg-white' : 'border-dashed bg-ink/[0.02] hover:bg-mint-tint/30',
           dragging && 'bg-mint-tint/60',

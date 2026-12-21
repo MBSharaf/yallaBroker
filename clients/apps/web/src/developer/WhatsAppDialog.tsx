@@ -1,21 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { buttonClass, GlassButton, Modal, SelectField, useLocale, useToast } from '@yallabroker/ui';
+import { buttonClass, cn, GlassButton, Modal, SelectField, useLocale, useToast } from '@yallabroker/ui';
 import { useState } from 'react';
 import { QueryView } from '../session/QueryView';
-import { DEVELOPER_KEY } from './queries';
+import { whatsAppQuery } from './queries';
 
 export function WhatsAppDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
   const notify = useToast();
   const [language, setLanguage] = useState<string>(locale);
-  const message = useQuery({
-    queryKey: [...DEVELOPER_KEY, 'whatsapp', projectId, language],
-    queryFn: () => catalog.whatsApp(projectId, language),
-    retry: false,
-  });
+  const message = useQuery(whatsAppQuery(projectId, language));
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(
       () => notify(t.whatsApp.copied),
@@ -37,7 +32,7 @@ export function WhatsAppDialog({ projectId, onClose }: { projectId: string; onCl
               <p dir={language === 'ar' ? 'rtl' : 'ltr'} className="rounded-panel border border-emerald-deep/15 bg-mint-tint/60 p-4 text-sm leading-relaxed wrap-anywhere whitespace-pre-line">{text}</p>
               <div className="flex flex-wrap gap-3">
                 <GlassButton className="flex-1" onClick={() => void copy(text)}>{t.whatsApp.copy}</GlassButton>
-                <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={`${buttonClass({ variant: 'glass' })} flex-1`}>
+                <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={cn(buttonClass({ variant: 'glass' }), 'flex-1')}>
                   {t.whatsApp.openApp}
                 </a>
               </div>

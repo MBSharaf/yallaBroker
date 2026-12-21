@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
@@ -19,18 +20,27 @@ public sealed record ImportDto(
 
 public sealed record ConfirmImportRequest(bool SkipErrors = false);
 
+public interface IImportService
+{
+    Task<Result<ImportDto>> UploadAsync(Guid projectId, string fileName, byte[] content, CancellationToken ct = default);
+    Task<Result<ImportDto>> GetAsync(Guid id, CancellationToken ct = default);
+    Task<Result<ImportDto>> RemapAsync(Guid id, IReadOnlyDictionary<string, string> mapping, CancellationToken ct = default);
+    Task<Result> CancelAsync(Guid id, CancellationToken ct = default);
+    Task<Result<ImportDto>> ConfirmAsync(Guid id, bool skipErrors, CancellationToken ct = default);
+}
+
 /// <summary>Upload, preview, then one all-or-nothing commit.</summary>
 public sealed class ImportService(
     CatalogDbContext db,
     ITenantContext tenant,
     IDateTimeProvider clock,
-    IColumnMappingAdvisor? mappingAdvisor = null)
+    IValidator<UnitDetails> detailsValidator,
+    IColumnMappingAdvisor? mappingAdvisor = null) : IImportService
 {
-    private static readonly UnitDetailsValidator DetailsValidator = new();
 
     public async Task<Result<ImportDto>> UploadAsync(Guid projectId, string fileName, byte[] content, CancellationToken ct)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == projectId, ct))
+        if (!await db.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, ct))
         {
             return CatalogErrors.ProjectNotFound;
         }
@@ -54,6 +64,7 @@ public sealed class ImportService(
 
         // The same sheet layout as last time keeps the mapping this developer confirmed.
         var remembered = await db.PriceSheetImports
+            .AsNoTracking()
             .Where(i => i.Status == ImportStatus.Committed && i.HeadersJson == headersJson)
             .OrderByDescending(i => i.CommittedAtUtc)
             .Select(i => i.MappingJson)
@@ -264,10 +275,10 @@ public sealed class ImportService(
         }
     }
 
-    private static string? Validate(ParsedRow row, Unit? unit)
+    private string? Validate(ParsedRow row, Unit? unit)
         => unit is null && row.Price is null ? "PRICE_MISSING"
             : unit is null && row.AreaSqm is null ? "AREA_MISSING"
-            : DetailsValidator.Validate(Merge(unit?.ToDetails(), row)).IsValid ? null
+            : detailsValidator.Validate(Merge(unit?.ToDetails(), row)).IsValid ? null
             : "VALUE_OUT_OF_RANGE";
 
     private static List<FieldChange> Changes(Unit? unit, ParsedRow row)

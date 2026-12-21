@@ -15,6 +15,8 @@ public static class PlatformHeaderNames
     public const string ClientPlatform = "X-Client-Platform";
     public const string DeviceId = "X-Device-Id";
     public const string CsrfToken = "X-CSRF-TOKEN";
+    public const string CloudflareCountry = "CF-IPCountry";
+    public const string TestCountry = "X-Test-Country";
 }
 
 public static class PlatformCookieNames

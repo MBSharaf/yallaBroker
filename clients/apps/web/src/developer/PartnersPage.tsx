@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { onFields } from '../account/onFields';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
-import { DEVELOPER_KEY, partnersQuery } from './queries';
+import { brokerageSearchQuery, DEVELOPER_KEY, partnersQuery } from './queries';
 
 export function PartnersPage() {
   const { locale } = useLocale();
@@ -14,8 +14,7 @@ export function PartnersPage() {
   const partners = useQuery(partnersQuery);
   const [name, setName] = useState('');
   const results = useQuery({
-    queryKey: [...DEVELOPER_KEY, 'brokerages', name],
-    queryFn: () => catalog.searchBrokerages(name),
+    ...brokerageSearchQuery(name),
     enabled: name.length > 1,
   });
   const add = useAction(catalog.addPartner, { done: t.added, refresh: [DEVELOPER_KEY] });

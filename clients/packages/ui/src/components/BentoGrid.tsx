@@ -1,5 +1,5 @@
-import { clsx } from 'clsx';
 import { useRef, type ComponentProps } from 'react';
+import { cn } from '../lib/cn';
 import { gsap, prefersReducedMotion, useGSAP } from '../motion/gsap';
 
 /** Card grid whose direct children enter one after another. Remount it (route change) to replay. */
@@ -19,5 +19,5 @@ export function BentoGrid({ className, ...props }: Omit<ComponentProps<'div'>, '
     });
   });
 
-  return <div ref={ref} className={clsx('grid gap-5 lg:gap-6', className)} {...props} />;
+  return <div ref={ref} className={cn('grid gap-5 lg:gap-6', className)} {...props} />;
 }

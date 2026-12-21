@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { House, Inbox } from 'lucide-react';
 import { expect, it, vi } from 'vitest';
-import { AppShell, GlassButton, LocaleProvider, LocaleToggle, useLocale } from '../index';
+import { AppShell, cn, ErrorBoundary, GlassButton, LocaleProvider, LocaleToggle, useLocale } from '../index';
 
 const home = { id: 'home', label: 'Home', href: '/home', icon: House };
 const inbox = { id: 'inbox', label: 'Inbox', href: '/inbox', icon: Inbox, badge: 3 };
@@ -96,4 +96,38 @@ it('does not fire a disabled button', async () => {
   );
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(onClick).not.toHaveBeenCalled();
+});
+
+it('merges conflicting Tailwind classes and custom theme radii cleanly with cn()', () => {
+  expect(cn('text-emerald-deep text-sm', 'text-danger')).toBe('text-sm text-danger');
+  expect(cn('text-ink px-4', 'text-white px-6')).toBe('text-white px-6');
+  expect(cn('rounded-btn', 'rounded-full')).toBe('rounded-full');
+  expect(cn('rounded-card', 'rounded-panel')).toBe('rounded-panel');
+  expect(cn('flex', false, undefined, 'gap-2')).toBe('flex gap-2');
+});
+
+it('catches render errors in ErrorBoundary and recovers on retry', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  let shouldThrow = true;
+
+  function FlakyPanel() {
+    if (shouldThrow) throw new Error('Simulated render failure');
+    return <p>Recovered content</p>;
+  }
+
+  render(
+    <LocaleProvider>
+      <ErrorBoundary homeHref="/">
+        <FlakyPanel />
+      </ErrorBoundary>
+    </LocaleProvider>,
+  );
+
+  expect(screen.getByRole('alert')).toBeVisible();
+  expect(screen.getByText('Something went wrong')).toBeVisible();
+
+  shouldThrow = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(screen.getByText('Recovered content')).toBeVisible();
 });

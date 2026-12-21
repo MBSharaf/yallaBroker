@@ -1,7 +1,7 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { clsx } from 'clsx';
 import { Check, type LucideIcon } from 'lucide-react';
+import { cn } from '../lib/cn';
 
 export interface RoleOption<Value extends string> {
   value: Value;
@@ -38,13 +38,13 @@ export function RoleCards<Value extends string>({
             key={option}
             value={option}
             aria-label={title}
-            className={clsx(
+            className={cn(
               'flex cursor-pointer items-center gap-4 rounded-panel p-5 text-start',
               checked ? 'yb-glass-emerald' : 'yb-glass-card hover:bg-white',
             )}
           >
             <span
-              className={clsx(
+              className={cn(
                 'grid size-12 shrink-0 place-items-center rounded-input',
                 checked ? 'bg-white/15' : 'bg-ink/5 text-ink-soft',
               )}
@@ -53,7 +53,7 @@ export function RoleCards<Value extends string>({
             </span>
             <span className="min-w-0">
               <span className="block font-bold">{title}</span>
-              <span className={clsx('block text-sm', checked ? 'text-mint-tint' : 'text-ink-soft')}>
+              <span className={cn('block text-sm', checked ? 'text-mint-tint' : 'text-ink-soft')}>
                 {description}
               </span>
             </span>

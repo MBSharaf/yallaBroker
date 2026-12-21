@@ -5,6 +5,7 @@ using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Validation;
 
 namespace Platform.Modules.Identity.Application;
 
@@ -19,7 +20,7 @@ public sealed class FirstPlatformAdmin(
 {
     public async Task<bool> EnsureAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        if (await db.Users.AnyAsync(u => u.IsPlatformUser, cancellationToken))
+        if (await db.Users.AsNoTracking().AnyAsync(u => u.IsPlatformUser, cancellationToken))
         {
             return false;
         }

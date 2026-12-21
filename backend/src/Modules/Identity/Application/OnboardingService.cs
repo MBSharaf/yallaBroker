@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Platform.Modules.Identity.Domain;
@@ -79,7 +80,7 @@ public sealed class OnboardingService(
             .AsNoTracking()
             .Where(r => r.CountryCode == normalizedCountry && r.CompanyType == companyType && r.IsActive)
             .OrderBy(r => r.DisplayOrder)
-            .Select(r => MapRequirement(r))
+            .Select(RequirementProjection)
             .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<VerificationRequirementDto>>.Success(reqs);
@@ -102,6 +103,7 @@ public sealed class OnboardingService(
         var normalizedOwnerEmail = request.OwnerEmail.Trim().ToUpperInvariant();
 
         var duplicateCompany = await db.Companies
+            .AsNoTracking()
             .AnyAsync(c => c.CountryCode == country && c.CommercialRegisterNo == commercialReg, cancellationToken);
         if (duplicateCompany)
         {
@@ -110,6 +112,7 @@ public sealed class OnboardingService(
         }
 
         var duplicateUser = await db.Users
+            .AsNoTracking()
             .AnyAsync(u => u.NormalizedEmail == normalizedOwnerEmail, cancellationToken);
         if (duplicateUser)
         {
@@ -158,7 +161,7 @@ public sealed class OnboardingService(
                 "Company",
                 company.Id.ToString(),
                 null,
-                $"{{\"companyName\":\"{company.Name}\",\"companyType\":\"{company.CompanyType}\",\"status\":\"Pending\"}}",
+                AuditJson.Serialize(new { companyName = company.Name, companyType = company.CompanyType, status = CompanyStatus.Pending }),
                 AuditOperationResult.Success,
                 ipAddress,
                 company.Id,
@@ -191,7 +194,7 @@ public sealed class OnboardingService(
             .AsNoTracking()
             .Where(r => r.CountryCode == country && r.CompanyType == company.CompanyType && r.IsActive)
             .OrderBy(r => r.DisplayOrder)
-            .Select(r => MapRequirement(r))
+            .Select(RequirementProjection)
             .ToListAsync(cancellationToken);
 
         var response = new CompanyRegistrationResponse(
@@ -347,7 +350,7 @@ public sealed class OnboardingService(
         db.CompanyVerificationDocuments.Add(doc);
         db.AddAuditEntry(
             clock,
-            new AuditEntry("COMPANY_VERIFICATION_DOCUMENT_UPLOADED", "CompanyVerificationDocument", doc.Id.ToString(), null, $"{{\"documentCode\":\"{doc.DocumentCode}\"}}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.CompanyEmployee),
+            new AuditEntry("COMPANY_VERIFICATION_DOCUMENT_UPLOADED", "CompanyVerificationDocument", doc.Id.ToString(), null, AuditJson.Serialize(new { documentCode = doc.DocumentCode }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.CompanyEmployee),
             callerUserId);
 
         await db.SaveChangesAsync(cancellationToken);
@@ -402,7 +405,7 @@ public sealed class OnboardingService(
         }
 
         var commercialReg = request.CommercialRegisterNo.Trim();
-        if (await db.Companies.AnyAsync(
+        if (await db.Companies.AsNoTracking().AnyAsync(
             c => c.Id != company.Id && c.CountryCode == company.CountryCode && c.CommercialRegisterNo == commercialReg,
             cancellationToken))
         {
@@ -424,7 +427,7 @@ public sealed class OnboardingService(
 
         db.AddAuditEntry(
             clock,
-            new AuditEntry("COMPANY_APPLICATION_RESUBMITTED", "Company", company.Id.ToString(), "{\"status\":\"Rejected\"}", "{\"status\":\"Pending\"}", AuditOperationResult.Success, ipAddress, company.Id, ActorType.CompanyEmployee),
+            new AuditEntry("COMPANY_APPLICATION_RESUBMITTED", "Company", company.Id.ToString(), AuditJson.Serialize(new { status = CompanyStatus.Rejected }), AuditJson.Serialize(new { status = CompanyStatus.Pending }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.CompanyEmployee),
             callerUserId);
 
         db.AddOutboxEvent(
@@ -442,7 +445,7 @@ public sealed class OnboardingService(
             .AsNoTracking()
             .Where(r => r.CountryCode == company.CountryCode && r.CompanyType == company.CompanyType && r.IsActive)
             .OrderBy(r => r.DisplayOrder)
-            .Select(r => MapRequirement(r))
+            .Select(RequirementProjection)
             .ToListAsync(cancellationToken);
 
         // Protected by EF Core Tenant Global Filter + SQL Server RLS
@@ -491,6 +494,21 @@ public sealed class OnboardingService(
             docs,
             missingCodes);
     }
+
+    internal static readonly Expression<Func<VerificationDocumentRequirement, VerificationRequirementDto>> RequirementProjection = r => new VerificationRequirementDto(
+        r.Id,
+        r.CountryCode,
+        r.CompanyType,
+        r.DocumentCode,
+        r.DisplayNameAr,
+        r.DisplayNameEn,
+        r.DescriptionAr,
+        r.DescriptionEn,
+        r.IsRequired,
+        r.IsActive,
+        r.DisplayOrder,
+        r.AllowedMimeTypes,
+        r.MaxFileSizeBytes);
 
     internal static VerificationRequirementDto MapRequirement(VerificationDocumentRequirement r) => new(
         r.Id,

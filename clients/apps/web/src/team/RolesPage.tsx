@@ -1,6 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { clsx } from 'clsx';
+import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { usePermissions } from '../portal/permissions';
@@ -42,7 +41,7 @@ export function RolesPage() {
                     type="button"
                     aria-pressed={current}
                     onClick={() => setSelectedId(role.id)}
-                    className={clsx(
+                    className={cn(
                       'flex cursor-pointer items-center justify-between gap-3 rounded-btn border px-4 py-3 text-start text-sm transition-colors',
                       current
                         ? 'border-emerald-deep/40 bg-mint-tint/50'

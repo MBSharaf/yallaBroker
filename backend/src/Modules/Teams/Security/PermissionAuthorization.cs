@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
@@ -36,12 +37,17 @@ public sealed class PermissionAuthorizationHandler(
             }
         }
 
+        var cancellationToken = context.Resource is HttpContext httpContext
+            ? httpContext.RequestAborted
+            : CancellationToken.None;
+
         var allowed = await permissionEvaluator.HasPermissionAsync(
             tenantContext.UserId.Value,
             tenantContext.TenantId,
             tenantContext.ActorType,
             tenantContext.CompanyType,
-            requirement.PermissionKey);
+            requirement.PermissionKey,
+            cancellationToken);
 
         if (allowed)
         {
