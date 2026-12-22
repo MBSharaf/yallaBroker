@@ -54,8 +54,8 @@ test('a developer adds a project, publishes it and adds a unit', async ({ page }
 test('a price sheet is reviewed, corrected and saved', async ({ page }) => {
   await openProject(page);
   await page.getByRole('link', { name: 'Upload Price Sheet' }).click();
-  // The project page has file inputs of its own.
-  await page.waitForURL(/\/import$/);
+  // The project page has file inputs of its own, and the address changes a moment before the page does.
+  await expect(page.getByRole('heading', { name: 'Update Prices from Excel' })).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({ ...sheet('x'), name: 'photo.png' });
   await expect(page.getByText('Choose an XLSX or CSV file.')).toBeVisible();
 

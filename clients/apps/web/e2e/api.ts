@@ -39,6 +39,8 @@ export async function checkPages(page: Page, paths: string[], locale: string, ou
       await page.waitForLoadState('networkidle');
       // Without this, a redirect to the sign-in page would be checked instead and pass.
       await expect(page).toHaveURL(new RegExp(`${path}$`));
+      // On a busy computer the network falls quiet for a moment before the page has its data.
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 15_000 });
       await expectSoundLayout(page);
       if (name === 'desktop' || name === 'mobile') {
         const file = `${path.slice(1).replaceAll('/', '-')}-${locale}-${name}.png`;

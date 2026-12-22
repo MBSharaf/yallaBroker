@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
+import { FreshQueryClient } from '../src/session/FreshQueryClient';
 import { LocaleProvider } from '../src/session/locale';
 import { useAction } from '../src/session/useAction';
 
-const client = new QueryClient();
+const client = new FreshQueryClient();
 afterAll(() => client.clear());
 
 let answerFirst: (text: string) => void = () => undefined;

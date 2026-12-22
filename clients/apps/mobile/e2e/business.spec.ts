@@ -1,8 +1,9 @@
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { SponsoredCampaignStatus } from '@yallabroker/core';
 import { expect, test } from '../../../e2e/test';
 import { ADMIN_EMAIL, adminPassword, TEST_API } from '../../../e2e/test-api';
 import { approvedCompany, bearer, PASSWORD, V1 } from '../../web/e2e/api';
+import { button, onScreen, openTab, pressToLeave, tab } from './screen';
 
 /**
  * Scenarios 3 to 8 and the phone's part of 11 (docs/06-rtm.md), against the real API and database. The app shows
@@ -23,13 +24,9 @@ let unitId = '';
 let broker: Page;
 let owner: Page;
 
-/** The screens under the open one stay in the page, closed to people with `inert`. */
-const onScreen = (page: Page, found: Locator) => found.and(page.locator(':not([inert], [inert] *)')).filter({ visible: true }).first();
 const visible = (page: Page, text: string | RegExp) => onScreen(page, page.getByText(text));
-const button = (page: Page, name: string | RegExp) => onScreen(page, page.getByRole('button', { name, exact: typeof name === 'string' }));
-const tab = (page: Page, name: RegExp) => onScreen(page, page.getByRole('tab', { name }));
 const field = (page: Page, name: string | RegExp) => onScreen(page, page.getByRole('textbox', { name }));
-const closeScreen = (page: Page) => button(page, /^(Back|Back to Marketplace|Close)$/).click();
+const closeScreen = (page: Page) => pressToLeave(button(page, /^(Back|Back to Marketplace|Close)$/));
 
 async function openApp(browser: Browser, email: string, home: RegExp, password = PASSWORD) {
   const page = await (await browser.newContext()).newPage();
@@ -61,7 +58,7 @@ test.beforeAll(async ({ request, browser }) => {
 });
 
 test('SC-03 and SC-04: a broker finds the project, saves it, follows the developer and hears of a new price', async ({ request }) => {
-  await tab(broker, /Market/).click();
+  await openTab(broker, /Market/);
   await field(broker, 'Search').fill(project);
   await button(broker, 'Open Project').click();
   await expect(visible(broker, 'BY-1')).toBeVisible();
@@ -72,7 +69,7 @@ test('SC-03 and SC-04: a broker finds the project, saves it, follows the develop
   await expect(button(broker, /^Following$/)).toBeVisible();
   await closeScreen(broker);
   await closeScreen(broker);
-  await tab(broker, /Saved/).click();
+  await openTab(broker, /Saved/);
   await expect(visible(broker, project)).toBeVisible();
 
   const headers = await bearer(request, developerOwner, PASSWORD);
@@ -80,8 +77,8 @@ test('SC-03 and SC-04: a broker finds the project, saves it, follows the develop
   const changed = await request.patch(`${V1}/developer/units/${unitId}/price`, { headers, data: { price: 9_400_000, rowVersion: unit.rowVersion } });
   expect(changed.ok()).toBe(true);
   await expect(async () => {
-    await tab(broker, /Saved/).click();
-    await tab(broker, /Alerts/).click();
+    await openTab(broker, /Saved/);
+    await openTab(broker, /Alerts/);
     await button(broker, 'Unread').click();
     await button(broker, 'All').click();
     await expect(visible(broker, new RegExp(`${project}|BY-1`))).toBeVisible({ timeout: 2_000 });
@@ -92,13 +89,15 @@ test('SC-05: an employee takes over from the AI under their own name', async ({ 
   const headers = await bearer(request, brokerOwner, PASSWORD);
   const started = await request.post(`${V1}/chat/conversations`, { headers, data: { developerTenantId: developerId, projectId } });
   expect(started.ok()).toBe(true);
-  await tab(broker, /Chat/).click();
+  await openTab(broker, /Chat/);
   await visible(broker, developer).click();
   await onScreen(broker, broker.getByPlaceholder(MESSAGE)).fill('Which units are open?');
   await button(broker, 'Send').click();
   await expect(visible(broker, 'Which units are open?')).toBeVisible();
+  // The server refuses a take-over in the same moment as the AI saves its answer, so the answer comes first.
+  await expect(visible(broker, /^From live authorized inventory/)).toBeVisible({ timeout: 15_000 });
 
-  await tab(owner, /Chat/).click();
+  await openTab(owner, /Chat/);
   await button(owner, 'Take over from AI').click();
   await expect(visible(owner, 'Which units are open?')).toBeVisible();
   await onScreen(owner, owner.getByPlaceholder(MESSAGE)).fill('This is Owner, I can help you.');
@@ -109,8 +108,8 @@ test('SC-05: an employee takes over from the AI under their own name', async ({ 
 });
 
 test('SC-06: a client is registered with a receipt and the developer accepts', async () => {
-  await tab(broker, /Pipeline/).click();
-  await button(broker, /Register/).click();
+  await openTab(broker, /Pipeline/);
+  await pressToLeave(button(broker, /Register/));
   await visible(broker, developer).click();
   await visible(broker, project).click();
   await field(broker, /Customer Full Name/).fill(customer);
@@ -120,8 +119,8 @@ test('SC-06: a client is registered with a receipt and the developer accepts', a
   await expect(visible(broker, 'Client Registration (CIL) Issued')).toBeVisible();
   await expect(visible(broker, new RegExp(customer))).toBeVisible();
 
-  await tab(owner, /Pipeline/).click();
-  await visible(owner, customer).click();
+  await openTab(owner, /Pipeline/);
+  await pressToLeave(visible(owner, customer));
   await button(owner, 'Accept Lead').click();
   await expect(visible(owner, /^Accepted$/)).toBeVisible();
 });
@@ -136,8 +135,8 @@ test('SC-07: the lead becomes a deal, moves on, and the broker sees it sold', as
   await button(broker, 'My Deals').click();
   // The list was loaded before the sale. Coming back to the tab brings it up to date by itself.
   await expect(async () => {
-    await tab(broker, /Saved/).click();
-    await tab(broker, /Pipeline/).click();
+    await openTab(broker, /Saved/);
+    await openTab(broker, /Pipeline/);
     await expect(visible(broker, customer)).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 45_000 });
   await visible(broker, customer).click();
@@ -158,8 +157,8 @@ test('SC-08: a commission is approved and paid in two parts', async ({ request }
   expect(record.status()).toBe(201);
 
   await closeScreen(owner);
-  await button(owner, 'Commissions').click();
-  await visible(owner, new RegExp(project)).click();
+  await pressToLeave(button(owner, 'Commissions'));
+  await pressToLeave(visible(owner, new RegExp(project)));
   // 2% of 9,400,000.
   await expect(visible(owner, /188,000/)).toBeVisible();
   await button(owner, 'Approve Commission').click();
@@ -185,7 +184,7 @@ test('SC-11: the admin stops a running campaign from the phone, and the audit lo
   const { id } = (await campaign.json()) as { id: string };
 
   const admin = await openApp(browser, ADMIN_EMAIL, /Boost/, adminPassword());
-  await tab(admin, /Boost/).click();
+  await openTab(admin, /Boost/);
   await expect(visible(admin, project)).toBeVisible();
   await button(admin, 'Pause').click();
   await expect(button(admin, 'Activate')).toBeVisible();

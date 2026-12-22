@@ -4,11 +4,12 @@ import { IBMPlexSansArabic_700Bold } from '@expo-google-fonts/ibm-plex-sans-arab
 import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { FreshQueryClient } from '../session/FreshQueryClient';
 import { LocaleProvider } from '../session/locale';
 import { SessionProvider, useSession } from '../session/session';
 import { useFreshData } from '../session/useFreshData';
@@ -70,7 +71,7 @@ function Navigation() {
 }
 
 export default function RootLayout() {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } }));
+  const [queryClient] = useState(() => new FreshQueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } }));
   const [fontsLoaded, fontsFailed] = useFonts({
     Cairo_700Bold,
     IBMPlexSansArabic_500Medium,

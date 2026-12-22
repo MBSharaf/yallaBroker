@@ -20,6 +20,9 @@ public sealed class IdentityDbContext(
     DbContextOptions<IdentityDbContext> options,
     ITenantContext tenantContext) : ModuleDbContextBase(options, tenantContext)
 {
+    /// <summary>One row for each device of a user.</summary>
+    internal const string UserDeviceIndex = "UQ_UserDevices_UserId_DeviceIdentifier";
+
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<VerificationDocumentRequirement> VerificationDocumentRequirements => Set<VerificationDocumentRequirement>();
     public DbSet<CompanyVerificationDocument> CompanyVerificationDocuments => Set<CompanyVerificationDocument>();
@@ -360,7 +363,7 @@ public sealed class IdentityDbContext(
 
             var uq = entity.HasIndex(x => new { x.UserId, x.DeviceIdentifier })
                 .IsUnique()
-                .HasDatabaseName("UQ_UserDevices_UserId_DeviceIdentifier");
+                .HasDatabaseName(UserDeviceIndex);
             uq.HasFilter(isSqlServer ? "[IsDeleted] = 0" : "\"IsDeleted\" = 0");
 
             entity.HasIndex(x => new { x.TenantId, x.UserId })

@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { FreshQueryClient } from '../session/FreshQueryClient';
 
 function Elsewhere() {
   const { pathname, search } = useLocation();
@@ -17,7 +18,7 @@ interface RenderOptions {
 
 /** Renders a screen with everything that the app wraps around it. */
 export function renderApp(screen: ReactNode, { path = '/', at = path }: RenderOptions = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new FreshQueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>

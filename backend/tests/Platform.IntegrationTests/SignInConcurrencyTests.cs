@@ -24,6 +24,20 @@ public sealed class SignInConcurrencyTests(FoundationWebApplicationFactory facto
     }
 
     [Fact]
+    public async Task Login_TwiceAtOnceFromANewDevice_SucceedsBothTimes()
+    {
+        var email = await OwnerEmailAsync();
+
+        // Both register the device. Several rounds, because the two must meet at the same moment.
+        for (var round = 0; round < 5; round++)
+        {
+            var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => LoginAsync(email, Password, $"new-phone-{round}")));
+
+            answers.ShouldAllBe(answer => answer.StatusCode == HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
     public async Task Login_WithWrongPasswordsAtOnce_CountsEveryAttempt()
     {
         var email = await OwnerEmailAsync();

@@ -14,6 +14,8 @@ export default defineConfig({
   retries: isCi ? 2 : 0,
   // On GitHub, a failed test also shows its error on the summary page of the run.
   reporter: isCi ? [['list'], ['github']] : 'list',
+  // The first answers of a newly started API are slow: with the usual 5 seconds, a busy computer fails good tests.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',
@@ -31,6 +33,8 @@ export default defineConfig({
     command: `npm run build -- --mode e2e && npm run preview -- --port ${PORT} --strictPort`,
     env: { API_URL: TEST_API },
     port: PORT,
+    // It includes the build, which takes over half a minute on a busy computer.
+    timeout: 180_000,
     reuseExistingServer: false,
   },
 });

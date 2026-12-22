@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary, LocaleProvider, ThemeProvider, ToastProvider } from '@yallabroker/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,6 +6,7 @@ import { createBrowserRouter, createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import './index.css';
 import { routes } from './routes';
+import { FreshQueryClient } from './session/FreshQueryClient';
 import { configureWebApi } from './session/transport';
 
 const rootEl = document.getElementById('root');
@@ -13,7 +14,7 @@ if (!rootEl) throw new Error('Missing #root element');
 const rootContainer = rootEl;
 
 const isGithubDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: isGithubDemo ? 0 : 1 } } });
+const queryClient = new FreshQueryClient({ defaultOptions: { queries: { retry: isGithubDemo ? 0 : 1 } } });
 const router = isGithubDemo ? createHashRouter(routes) : createBrowserRouter(routes);
 
 // A session that cannot be renewed ends on the sign-in form, with no company data left in memory.

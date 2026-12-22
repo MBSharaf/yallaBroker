@@ -575,6 +575,6 @@ flowchart TD
 | Phase 15 — Knowledge Center (AI Gateway) & Live Enterprise Reports | ✅ Backend + Web + Mobile + RLS | 100% |
 | Phase 16 — Full Platform Admin Control Center & Sponsored Launch Boost | ✅ Backend + Web + Mobile Lite + SQL Server 2022 RLS | 100% |
 | **Billing & Paymob (Stages B1–B3)** — 4-Region Geo-Pricing (`EG/SA/AE/INTL USD`) + Paymob Unified Checkout (`HMAC-SHA512`) + Auto-`BRK_VIP` + Web & Mobile Checkout | ✅ Built; tested in sandbox only, not with real Paymob keys (Details: `docs/PAYMOB_BILLING_EXECUTION_PLAN.md`) | 100% |
-| Phase 17 — Testing, Security & Load (incl. Billing Stage B4) | ✅ 542 اختبار نجحوا، 0 ثغرات حرجة/عالية معروفة في الكود، السيناريوهات الـ11 على الويب. Blocked: جهاز موبايل حقيقي، Paymob حقيقي. غير مثبت: NFR-01/02 لـ500 مستخدم (`docs/16`–`18`) | 100% |
+| Phase 17 — Testing, Security & Load (incl. Billing Stage B4) | ✅ 543 اختبار نجحوا، 0 ثغرات حرجة/عالية معروفة في الكود، السيناريوهات الـ11 على الويب. Blocked: جهاز موبايل حقيقي، Paymob حقيقي. غير مثبت: NFR-01/02 لـ500 مستخدم (`docs/16`–`18`) | 100% |
 | Phase 18 — Deployment, Release & Guides | ⬜ Next | 0% |
 | **الإجمالي الكلي للمشروع (18 / 19 مرحلة + نظام الدفع مبني ومختبر تجريبيًا فقط)** | **جاهز للانتقال إلى Phase 18. النشر نفسه لسه NO-GO لحد ما بنود الاستضافة تخلص (`docs/17-security-assessment.md`)** | **94.7%** |

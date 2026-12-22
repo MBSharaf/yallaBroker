@@ -83,6 +83,8 @@ test('SC-05: the AI answers, then an employee takes over under their own name', 
 
   await owner.goto(new URL(broker.url()).pathname);
   await expect(owner.getByText('Which units are open?').first()).toBeVisible();
+  // The server refuses a take-over in the same moment as the AI saves its answer, so the answer comes first.
+  await expect(owner.getByText(/^From live authorized inventory/).last()).toBeVisible({ timeout: 15_000 });
   await owner.getByRole('button', { name: 'Take over from AI' }).first().click();
   await owner.getByPlaceholder('Type a message…').fill('This is Owner, I can help you.');
   await owner.getByRole('button', { name: 'Send', exact: true }).click();

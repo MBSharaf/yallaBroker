@@ -80,7 +80,7 @@ public sealed class AuthService(
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken = default)
-        => db.RetryOnConflictAsync(() => TryLoginAsync(request, clientPlatform, deviceIdentifier, ipAddress, userAgent, cancellationToken), cancellationToken);
+        => db.RetryOnConflictAsync(() => TryLoginAsync(request, clientPlatform, deviceIdentifier, ipAddress, userAgent, cancellationToken), cancellationToken, IdentityDbContext.UserDeviceIndex);
 
     private async Task<Result<AuthServiceResult>> TryLoginAsync(
         LoginRequest request,
@@ -178,7 +178,7 @@ public sealed class AuthService(
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken = default)
-        => db.RetryOnConflictAsync(() => TryCompleteMfaChallengeAsync(request, ipAddress, userAgent, cancellationToken), cancellationToken);
+        => db.RetryOnConflictAsync(() => TryCompleteMfaChallengeAsync(request, ipAddress, userAgent, cancellationToken), cancellationToken, IdentityDbContext.UserDeviceIndex);
 
     private async Task<Result<AuthServiceResult>> TryCompleteMfaChallengeAsync(
         MfaChallengeRequest request,

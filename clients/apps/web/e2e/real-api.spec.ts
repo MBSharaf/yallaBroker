@@ -228,7 +228,8 @@ test('password reset, then two-step sign-in', async ({ page, allowConsoleErrors 
 });
 
 test('an expired access cookie renews without interrupting the user', async ({ page, context, allowConsoleErrors }) => {
-  allowConsoleErrors(/401 /);
+  // Without cookies, the live notifications are refused as well.
+  allowConsoleErrors(/401 /, /hubs\/notifications.* failed: HTTP Authentication failed/);
   await signInAdmin(page);
   await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
   await context.clearCookies({ name: 'app_auth' });

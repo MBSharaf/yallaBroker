@@ -13,6 +13,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   // The first page waits for the bundler.
   timeout: 90_000,
+  // The first answers of a newly started API are slow: with the usual 5 seconds, a busy computer fails good tests.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',
