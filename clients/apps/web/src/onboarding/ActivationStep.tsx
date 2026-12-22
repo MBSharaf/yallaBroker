@@ -1,5 +1,5 @@
 import { buttonClass, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { CircleCheck, FileText, RotateCw, TriangleAlert, UploadCloud } from 'lucide-react';
+import { CircleCheck, FileText, RotateCw, TriangleAlert, UploadCloud } from '@yallabroker/ui/icons';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import {
@@ -106,7 +106,7 @@ export function ActivationStep({
           <Icon aria-hidden className="size-6" />
         </span>
         <div role="status">
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-extrabold outline-none">
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">
             {t[overall]}
           </h1>
           <p className="mt-2 max-w-prose text-ink-soft">

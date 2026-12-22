@@ -1,275 +1,149 @@
 import { useQuery } from '@tanstack/react-query';
-import { CompanyStatus, errorMessage } from '@yallabroker/core';
-import { adminCopy, platformAdminCopy } from '@yallabroker/core/copy';
-import {
-  BentoGrid,
-  GlassButton,
-  GlassCard,
-  Notice,
-  StatCard,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import {
-  Activity,
-  BadgeCheck,
-  Building2,
-  Megaphone,
-  MessageSquare,
-  Rocket,
-  ShieldAlert,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+import { CompanyStatus, formatMoney, type AdminBillingSummary, type PlatformAnalyticsOverview } from '@yallabroker/core';
+import { adminCopy } from '@yallabroker/core/copy';
+import { Bars, Funnel, GlassCard, Kpis, Lines, Notice, useLocale } from '@yallabroker/ui';
 import { Link } from 'react-router';
+import { Need } from '../developer/OverviewPage';
+import { lastMonths } from '../developer/home/months';
 import { usePermissions } from '../portal/permissions';
+import { QueryView } from '../session/QueryView';
+import { adminBillingSummaryQuery } from './billingQueries';
 import { CompanyTable } from './CompanyTable';
+import { adminHomeCopy } from './copy';
 import { adminAnalyticsQuery } from './platformAdminQueries';
 
 const QUEUE = { status: CompanyStatus.Pending, pageSize: 5 };
-const RETRY_LABEL = { en: 'Try again', ar: 'حاول مرة أخرى' } as const;
-
-function StatValue({ value, loading }: { value?: number | string; loading: boolean }) {
-  if (loading && value === undefined) {
-    return (
-      <span
-        aria-hidden
-        className="inline-block h-9 w-16 animate-pulse rounded-input bg-current/15 align-middle motion-reduce:animate-none"
-      />
-    );
-  }
-  return <span className="tabular-nums">{value ?? '–'}</span>;
-}
 
 export function AdminOverviewPage() {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const t = adminCopy[locale];
-  const pt = platformAdminCopy[locale];
+  const t = adminHomeCopy[locale];
   const { can } = usePermissions();
-
-  const analytics = useQuery({
-    ...adminAnalyticsQuery,
-    enabled: can('platform.analytics.view'),
-  });
-
-  const data = analytics.data;
-  const maxDayEvents = Math.max(
-    1,
-    ...(data?.last7DaysActivity.map((d) => d.auditEventsCount) ?? [1]),
-  );
+  const analytics = useQuery({ ...adminAnalyticsQuery, enabled: can('platform.analytics.view') });
+  const billing = useQuery({ ...adminBillingSummaryQuery, enabled: can('platform.billing.view') }).data;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StatusPill className="whitespace-normal" tone="success">
-          <ShieldCheck aria-hidden className="size-3.5" />
-          {pt.neutralityBadge}
-        </StatusPill>
-        {data && (
-          <StatusPill tone={data.failedWebhooksDlqCount > 0 || data.failedOutboxCount > 0 ? 'gold' : 'neutral'}>
-            <Activity aria-hidden className="size-3.5" />
-            {pt.overview.dlqAlert(data.failedWebhooksDlqCount, data.failedOutboxCount)}
-          </StatusPill>
-        )}
-      </div>
-
-      {analytics.isError && (
-        <Notice
-          tone="danger"
-          action={
-            <GlassButton variant="glass" size="sm" onClick={() => void analytics.refetch()}>
-              {RETRY_LABEL[locale]}
-            </GlassButton>
-          }
-        >
-          {errorMessage(analytics.error, locale)}
-        </Notice>
+    <div className="s-row">
+      {can('platform.analytics.view') && (
+        <QueryView query={analytics}>{(data) => <Numbers data={data} billing={billing} />}</QueryView>
       )}
-
-      <BentoGrid className="md:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          hero
-          icon={BadgeCheck}
-          label={pt.overview.activeCompanies}
-          value={
-            <StatValue
-              value={data ? data.activeDevelopers + data.activeBrokerages : undefined}
-              loading={analytics.isPending}
-            />
-          }
-          note={
-            data
-              ? pt.overview.activeSplit(
-                  data.activeDevelopers,
-                  data.activeBrokerages,
-                  data.platformVipBrokerages,
-                )
-              : t.stats.pendingNote
-          }
-        />
-        <StatCard
-          icon={Building2}
-          label={pt.overview.publishedInventory}
-          value={<StatValue value={data?.publishedUnits} loading={analytics.isPending} />}
-          note={
-            data
-              ? pt.overview.inventorySplit(data.publishedProjects, data.publishedUnits, data.availableUnits)
-              : '–'
-          }
-        />
-        <StatCard
-          icon={MessageSquare}
-          label={pt.overview.liveActivity}
-          value={<StatValue value={data?.activeConversations} loading={analytics.isPending} />}
-          note={
-            data
-              ? pt.overview.activitySplit(data.activeConversations, data.totalLeads, data.totalDeals)
-              : '–'
-          }
-        />
-        <StatCard
-          icon={Rocket}
-          label={pt.overview.campaignsPulse}
-          value={<StatValue value={data?.activeCampaigns} loading={analytics.isPending} />}
-          note={
-            data
-              ? pt.overview.campaignsSplit(
-                  data.activeCampaigns,
-                  data.totalCampaignImpressions,
-                  data.totalCampaignClicks,
-                )
-              : '–'
-          }
-        />
-      </BentoGrid>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {/* 7-Day Live Activity Pulse */}
-        <GlassCard className="xl:col-span-2">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-extrabold text-ink">{pt.overview.activity7dTitle}</h2>
-            {data && (
-              <span className="text-xs font-semibold text-ink-soft tabular-nums">
-                {ar
-                  ? `${data.totalCompanyEmployees} موظف · ${data.activeBrokers} بروكر · ${data.activePlatformAdmins} مسؤول`
-                  : `${data.totalCompanyEmployees} staff · ${data.activeBrokers} brokers · ${data.activePlatformAdmins} admins`}
-              </span>
-            )}
-          </div>
-          {analytics.isPending ? (
-            <div className="grid h-36 grid-cols-7 items-end gap-3">
-              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                <div key={n} className="h-20 animate-pulse rounded-2xl bg-surface-muted motion-reduce:animate-none" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid h-40 grid-cols-7 items-end gap-3 pt-4">
-              {(data?.last7DaysActivity ?? []).map((day) => {
-                const pct = Math.max(12, Math.round((day.auditEventsCount / maxDayEvents) * 100));
-                return (
-                  <div key={day.dateUtc} className="flex h-full flex-col items-center justify-end gap-2">
-                    <span className="text-[11px] font-bold text-ink tabular-nums">
-                      {day.auditEventsCount}
-                    </span>
-                    <div className="relative flex h-24 w-full max-w-12 items-end overflow-hidden rounded-2xl bg-surface-muted">
-                      <div
-                        className="w-full rounded-2xl bg-gradient-to-t from-[#005136] to-[#65FAC3] transition-all"
-                        style={{ height: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] font-semibold text-ink-muted tabular-nums" dir="ltr">
-                      {day.dateUtc.slice(5)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </GlassCard>
-
-        {/* Control Center Quick Shortcuts */}
-        <GlassCard className="flex flex-col gap-3">
-          <h2 className="text-base font-extrabold text-ink">{pt.overview.quickLinks}</h2>
-          <div className="grid grid-cols-1 gap-2.5">
-            {can('platform.campaigns.view') && (
-              <Link
-                to="/admin/campaigns"
-                className="flex items-center justify-between rounded-2xl border border-hairline bg-surface-muted/70 px-4 py-3 text-sm font-bold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Rocket aria-hidden className="size-4 text-emerald-deep" />
-                  {pt.campaigns.title}
-                </span>
-                <span className="rounded-full bg-[#BEF9E3] px-2 py-0.5 text-xs font-extrabold text-[#002C14] tabular-nums">
-                  {data?.activeCampaigns ?? 0}
-                </span>
-              </Link>
-            )}
-            {can('platform.posts.view') && (
-              <Link
-                to="/admin/moderation"
-                className="flex items-center justify-between rounded-2xl border border-hairline bg-surface-muted/70 px-4 py-3 text-sm font-bold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Megaphone aria-hidden className="size-4 text-emerald-deep" />
-                  {ar ? 'مراقبة المحتوى والإعلانات' : 'Moderation & Announcements'}
-                </span>
-                <span className="rounded-full bg-[#DBD5FB] px-2 py-0.5 text-xs font-extrabold text-[#1C1347] tabular-nums">
-                  {data?.publishedPosts ?? 0}
-                </span>
-              </Link>
-            )}
-            {can('platform.users.view') && (
-              <Link
-                to="/admin/staff"
-                className="flex items-center justify-between rounded-2xl border border-hairline bg-surface-muted/70 px-4 py-3 text-sm font-bold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Users aria-hidden className="size-4 text-emerald-deep" />
-                  {ar ? 'مسؤولو المنصة والأدوار' : 'Staff & Custom Roles'}
-                </span>
-                <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-ink-soft tabular-nums">
-                  {data?.activePlatformAdmins ?? 1}
-                </span>
-              </Link>
-            )}
-            {can('platform.audit.view') && (
-              <Link
-                to="/admin/system"
-                className="flex items-center justify-between rounded-2xl border border-hairline bg-surface-muted/70 px-4 py-3 text-sm font-bold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
-              >
-                <span className="flex items-center gap-2.5">
-                  <ShieldAlert aria-hidden className="size-4 text-emerald-deep" />
-                  {ar ? 'النظام والـ DLQ وسجل التدقيق' : 'System Health, DLQ & Audit'}
-                </span>
-                <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-ink-soft tabular-nums">
-                  {data?.failedWebhooksDlqCount ?? 0}
-                </span>
-              </Link>
-            )}
-          </div>
-        </GlassCard>
-      </div>
-
-      {/* Pending Verification Queue */}
       <GlassCard>
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold">{pt.overview.pendingQueue}</h2>
-            {data && (
-              <StatusPill tone={data.pendingCompanies > 0 ? 'gold' : 'success'}>
-                {data.pendingCompanies} {ar ? 'قيد الانتظار' : 'pending'} · {data.underReviewCompanies}{' '}
-                {ar ? 'قيد المراجعة' : 'in review'}
-              </StatusPill>
-            )}
-          </div>
-          <Link to="/admin/verification" className="text-sm font-semibold text-emerald-deep hover:underline">
-            {t.viewAll}
-          </Link>
+        <div className="s-hd">
+          <h2 className="s-h2">{t.queue}</h2>
+          <Link to="/admin/verification" className="s-link">{adminCopy[locale].viewAll}</Link>
         </div>
-        <CompanyTable label={t.queue} filter={QUEUE} />
+        <CompanyTable label={adminCopy[locale].queue} filter={QUEUE} />
       </GlassCard>
+      <p className="s-note">{t.neutral}</p>
     </div>
+  );
+}
+
+function Numbers({ data, billing }: { data: PlatformAnalyticsOverview; billing?: AdminBillingSummary }) {
+  const { locale } = useLocale();
+  const t = adminHomeCopy[locale];
+  const { can } = usePermissions();
+  const undelivered = data.failedWebhooksDlqCount + data.failedOutboxCount;
+  return (
+    <>
+      <Kpis
+        items={[
+          { label: t.developers, value: data.activeDevelopers },
+          { label: t.brokerages, value: data.activeBrokerages },
+          { label: t.brokers, value: data.activeBrokers.toLocaleString('en-US') },
+          billing ? { label: t.subscriptions, value: billing.activeSubscriptions } : { label: t.employees, value: data.totalCompanyEmployees.toLocaleString('en-US') },
+        ]}
+      />
+      <section className="s-row s-g3" aria-label={t.needLabel}>
+        {can('platform.companies.verify') && (
+          <Need count={data.pendingCompanies + data.underReviewCompanies} title={t.review} text={t.reviewText} action={t.reviewAction} to="/admin/verification" warm />
+        )}
+        {can('platform.support.manage') && <Need count={data.openSupportTickets} title={t.tickets} text={t.ticketsText} action={t.ticketsAction} to="/admin/support" />}
+        {can('platform.campaigns.view') && <Need count={data.activeCampaigns} title={t.ads} text={t.adsText(data.scheduledCampaigns)} action={t.adsAction} to="/admin/campaigns" />}
+      </section>
+      {undelivered > 0 && <Notice tone="gold">{t.undelivered(undelivered)}</Notice>}
+      <section className="s-row s-g3">
+        {billing && <Income billing={billing} />}
+        <GlassCard>
+          <h2 className="s-h2 mb-4">{t.results}</h2>
+          <Funnel
+            items={[
+              { label: t.steps.chats, value: data.activeConversations },
+              { label: t.steps.clients, value: data.totalLeads },
+              { label: t.steps.deals, value: data.totalDeals },
+              { label: t.steps.sold, value: data.closedSoldDeals },
+            ]}
+          />
+        </GlassCard>
+        {billing && (
+          <GlassCard>
+            <h2 className="s-h2 mb-4">{t.where}</h2>
+            {billing.regions.length === 0 ? (
+              <p className="s-sub">{t.noSubscribers}</p>
+            ) : (
+              <Lines
+                items={billing.regions.map(({ regionCode, activeSubscriptions }) => ({
+                  label: t.regions[regionCode] ?? regionCode,
+                  value: activeSubscriptions,
+                  percent: (activeSubscriptions / Math.max(1, billing.activeSubscriptions)) * 100,
+                }))}
+              />
+            )}
+          </GlassCard>
+        )}
+      </section>
+      <section className="s-row s-g2">
+        <GlassCard>
+          <h2 className="s-h2 mb-4">{t.market}</h2>
+          <Lines
+            ruled
+            items={[
+              { label: t.projects, value: data.publishedProjects.toLocaleString('en-US') },
+              { label: t.units, value: data.publishedUnits.toLocaleString('en-US') },
+              { label: t.available, value: data.availableUnits.toLocaleString('en-US') },
+              { label: t.posts, value: data.publishedPosts.toLocaleString('en-US') },
+            ]}
+          />
+        </GlassCard>
+        <Week data={data} />
+      </section>
+    </>
+  );
+}
+
+function Income({ billing }: { billing: AdminBillingSummary }) {
+  const { locale } = useLocale();
+  const t = adminHomeCopy[locale];
+  const months = lastMonths(6, locale).map(({ key, label }) => ({
+    key,
+    label,
+    value: billing.revenue.filter((item) => item.currencyCode === 'EGP' && item.month.startsWith(key)).reduce((sum, item) => sum + item.amount, 0),
+  }));
+  return (
+    <div className="s-card s-deep">
+      <h2 className="s-h2">{t.income}</h2>
+      <p className="s-big mt-1">{formatMoney(months.reduce((sum, month) => sum + month.value, 0), locale, true)}</p>
+      <p className="s-sub mb-4">{t.incomeText}</p>
+      <Bars label={t.income} items={months.map((month) => ({ ...month, text: month.value >= 1000 ? `${Math.round(month.value / 1000)}K` : String(month.value) }))} />
+    </div>
+  );
+}
+
+function Week({ data }: { data: PlatformAnalyticsOverview }) {
+  const { locale } = useLocale();
+  const t = adminHomeCopy[locale];
+  const dayName = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', timeZone: 'UTC' });
+  return (
+    <GlassCard>
+      <h2 className="s-h2 mb-4">{t.week}</h2>
+      <Bars
+        label={t.week}
+        items={data.last7DaysActivity.map((day) => ({
+          key: day.dateUtc,
+          label: dayName.format(new Date(day.dateUtc)),
+          value: day.auditEventsCount,
+          text: day.auditEventsCount.toLocaleString('en-US'),
+        }))}
+      />
+    </GlassCard>
   );
 }

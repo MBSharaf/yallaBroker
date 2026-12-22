@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '../icons';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { buttonClass, GlassButton } from './GlassButton';
 import { GlassCard } from './GlassCard';

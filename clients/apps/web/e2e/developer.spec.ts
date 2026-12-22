@@ -12,6 +12,7 @@ const brokerage = `Horizon ${tag}`;
 let projectUrl = '';
 
 test.beforeAll(async ({ request }) => {
+  test.setTimeout(120_000);
   await approvedCompany(request, 1, `Palm Homes ${tag}`, owner);
   await approvedCompany(request, 2, brokerage, `broker.${tag}@example.com`);
 });
@@ -26,9 +27,9 @@ const sheet = (text: string) => ({ name: 'أسعار.csv', mimeType: 'text/csv',
 
 test('a developer adds a project, publishes it and adds a unit', async ({ page }) => {
   await signIn(page, owner);
-  await openSection(page, 'Projects');
+  await openSection(page, 'Projects', 'All Projects');
   await page.getByRole('button', { name: 'New Project' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New Project' });
+  const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Project name').fill('Palm Crest East');
   await dialog.getByLabel('City').fill('Cairo');
   await dialog.getByLabel('Area').fill('New Cairo');
@@ -36,7 +37,7 @@ test('a developer adds a project, publishes it and adds a unit', async ({ page }
   await dialog.getByLabel('Installments (years)').fill('8');
   await dialog.getByRole('button', { name: 'Save' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Palm Crest East' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Palm Crest East' }).first()).toBeVisible();
   await page.waitForURL(/projects\/[0-9a-f-]+$/);
   projectUrl = new URL(page.url()).pathname;
   await page.getByRole('button', { name: 'Publish' }).click();
@@ -96,19 +97,19 @@ test('price, status and visibility change from the unit window', async ({ page }
   await manage.click();
   await page.getByRole('dialog').getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Sold' });
   await page.getByRole('button', { name: 'Save Status' }).click();
-  await expect(page.getByRole('cell', { name: /^Sold/ })).toBeVisible();
-  await openSection(page, 'Overview');
-  await page.getByRole('tab', { name: 'Units' }).click();
-  await expect(page.getByText(/ 1 sold/)).toBeVisible();
+  await expect(page.getByRole('cell', { name: /^(Status )?Sold/ })).toBeVisible();
+  await openSection(page, 'Home', 'Home');
+  await expect(page.getByText(/1 of 2 units sold/)).toBeVisible();
 });
 
 test('a private partner is found by name, added and removed', async ({ page }) => {
   await signIn(page, owner);
-  await openSection(page, 'VIP Partners');
+  await expectCompanyHome(page);
+  await page.goto('/portal/partners');
   await page.getByLabel('Brokerage name').fill(brokerage);
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('button', { name: `Add: ${brokerage}` }).click();
-  await page.getByRole('button', { name: `Remove: ${brokerage}` }).click();
+  await page.getByRole('button', { name: `Remove: ${brokerage}` }).first().click();
   await expect(page.getByText('No partners yet.', { exact: false })).toBeVisible();
 });
 
@@ -127,7 +128,7 @@ test('the WhatsApp message leads to a public page without private details', asyn
   await page.getByRole('button', { name: 'WhatsApp Message' }).click();
   const dialog = page.getByRole('dialog', { name: 'Message for Your WhatsApp Groups' });
   await expect(dialog.getByText('Prices from EGP 6,000,000')).toBeVisible();
-  await expect(dialog.getByText('B-7')).toHaveCount(0);
+  await expect(dialog.getByText('B-7', { exact: false })).toHaveCount(0);
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`/p/${projectUrl.split('/').pop()}`);

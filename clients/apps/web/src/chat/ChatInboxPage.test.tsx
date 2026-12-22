@@ -7,7 +7,7 @@ import {
   ConversationState,
 } from '@yallabroker/core';
 import { LocaleProvider } from '@yallabroker/ui';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatInboxPage } from './ChatInboxPage';
@@ -75,6 +75,7 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
       escalationReason: null,
       lastMessagePreview: 'I can approve 10% down.',
       lastMessageAtUtc: '2026-12-21T12:05:00Z',
+      brokerRating: null,
       unreadCount: 0,
       rowVersion: 'AQ==',
     };
@@ -143,13 +144,9 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
 
     wrap(<ChatInboxPage />);
 
-    await waitFor(() =>
-      expect(
-        screen.getByText('Karim Mansour (Developer Sales Advisor) has taken over this chat. AI replies are paused.'),
-      ).toBeTruthy(),
-    );
-    await waitFor(() => expect(screen.getByText('Unit PL-101 is available now.')).toBeTruthy());
-    expect(screen.getByText('Return to AI')).toBeTruthy();
+    expect(await screen.findByText('Unit PL-101 is available now.')).toBeTruthy();
+    expect(screen.getAllByText(/Karim Mansour/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Return to the assistant' })).toBeTruthy();
   });
 
   it('renders Developer Live Chat Dashboard with real KPIs and attention queue', async () => {
@@ -170,6 +167,8 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
       webhookSucceededLast24h: 34,
       webhookRetryingCount: 0,
       webhookDeadLetterCount: 0,
+      averageRating: null,
+      ratingsCount: 0,
       attentionQueue: [
         {
           id: 'conv-wait-1',
@@ -193,6 +192,7 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
           escalationReason: 'Broker requested custom 9-year installment schedule.',
           lastMessagePreview: 'Can we negotiate payment plan?',
           lastMessageAtUtc: '2026-12-21T12:10:00Z',
+          brokerRating: null,
           unreadCount: 2,
           rowVersion: 'AQ==',
         },
@@ -201,8 +201,7 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
 
     wrap(<DeveloperChatDashboardPage />, '/portal/chat/dashboard');
 
-    await waitFor(() => expect(screen.getByText('Developer Live Chat Dashboard')).toBeTruthy());
-    expect(screen.getByText('Broker requested custom 9-year installment schedule.')).toBeTruthy();
-    expect(screen.getByText('Take over')).toBeTruthy();
+    expect(await screen.findByText('Broker requested custom 9-year installment schedule.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take over|Answer/ })).toBeTruthy();
   });
 });

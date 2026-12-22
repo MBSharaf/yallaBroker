@@ -16,7 +16,7 @@ export function LoginActivityCard() {
 
   return (
     <GlassCard className="flex flex-col gap-5">
-      <h2 className="text-lg font-bold">{t.activity}</h2>
+      <h2 className="text-lg font-semibold">{t.activity}</h2>
       <QueryView query={activity}>
         {(items) =>
           items.length === 0 ? (

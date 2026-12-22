@@ -8,7 +8,7 @@ import {
 } from '@yallabroker/core';
 import { crmCopy } from '@yallabroker/core/copy';
 import { GlassButton, Modal, Notice, StatusPill, useLocale, useToast } from '@yallabroker/ui';
-import { Check, CheckCircle2, Copy, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle2, Copy, ShieldCheck } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { developersQuery, projectDetailQuery, projectsSearchQuery } from '../marketplace/queries';
 import { CRM_KEY } from './queries';
@@ -129,7 +129,7 @@ export function RegisterCilModal({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-panel border border-hairline bg-canvas px-4 py-3">
               <div>
                 <p className="text-xs font-semibold text-ink-soft">{t.receipt.reference}</p>
-                <p className="font-mono text-lg font-extrabold tracking-wide text-emerald-deep">
+                <p className="tabular-nums text-lg font-semibold tracking-wide text-emerald-deep">
                   {receipt.referenceCode}
                 </p>
               </div>

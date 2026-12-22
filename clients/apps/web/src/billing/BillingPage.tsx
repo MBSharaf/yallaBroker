@@ -1,528 +1,281 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  BillingAudienceType,
-  CompanyType,
-  PaymentTransactionStatus,
-  ProjectStatus,
-  SubscriptionStatus,
-  VisibilityMode,
   billingApi,
-  errorMessage,
+  CompanyType,
   formatBillingRegionLabel,
   formatCurrency,
-  formatDate,
+  formatDay,
+  SubscriptionStatus,
+  type CompanyUsage,
   type PaymentTransaction,
   type RegionalPlanItem,
 } from '@yallabroker/core';
 import { planFeatureText, publicPagesCopy } from '@yallabroker/core/copy';
-import {
-  cn,
-  EmeraldHeroCard,
-  GlassButton,
-  GlassCard,
-  Notice,
-  SelectField,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import {
-  Check,
-  CreditCard,
-  Crown,
-  ExternalLink,
-  Globe,
-  Lock,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
-import { useState } from 'react';
+import { cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { Check, Minus, Plus } from '@yallabroker/ui/icons';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { projectsQuery } from '../developer/queries';
+import { usePermissions } from '../portal/permissions';
+import { planCatalogQuery, subscriptionQuery } from '../portal/SideMenu';
+import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
+import { membersQuery } from '../team/queries';
+import { billingCopy } from './copy';
+import { useCheckout } from './useCheckout';
+import { useNow } from '../session/useNow';
+
+const DAY = 86_400_000;
+const NEAR_LIMIT = 85;
+const MAX_QUANTITY = 20;
+const PAYMENT_TONE = { 1: 'gold', 2: 'success', 3: 'danger', 4: 'neutral' } as const;
+
+const usageQuery = { queryKey: ['billing', 'usage'] as const, queryFn: billingApi.getUsage };
 
 export function BillingPage() {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const user = useUser();
-  const isBrokerage = user.companyType === CompanyType.Brokerage;
-  const [boostProjectId, setBoostProjectId] = useState('');
-  const projectsList = useQuery({ ...projectsQuery, enabled: !isBrokerage });
-  const boostProjects = (projectsList.data ?? []).filter(
-    (project) =>
-      project.status === ProjectStatus.Published &&
-      (project.visibilityMode === VisibilityMode.Public || project.visibilityMode === VisibilityMode.SummaryOnly),
-  );
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [activePlanCode, setActivePlanCode] = useState<string | null>(null);
-
-  const catalogQuery = useQuery({
-    queryKey: ['billing', 'pricing', 'workspace'] as const,
-    queryFn: () => billingApi.getPricing(),
-  });
-
-  const subscriptionQuery = useQuery({
-    queryKey: ['billing', 'subscription'] as const,
-    queryFn: () => billingApi.getSubscription(),
-  });
-
-  const transactionsQuery = useQuery({
-    queryKey: ['billing', 'transactions'] as const,
-    queryFn: () => billingApi.listTransactions(1, 20),
-  });
-
-  const checkoutMutation = useMutation({
-    mutationFn: (plan: RegionalPlanItem) => {
-      setCheckoutError(null);
-      setActivePlanCode(plan.planCode);
-      // Server-Side Price Authority: NEVER send amount, currency, or discount from client!
-      return billingApi.createPaymobCheckout({
-        planCode: plan.planCode,
-        quantity: 1,
-        targetProjectId: plan.audienceType === BillingAudienceType.LaunchBoost ? boostProjectId : undefined,
-      });
-    },
-    onSuccess: (resp) => {
-      window.location.assign(resp.checkoutUrl);
-    },
-    onError: (err) => {
-      setActivePlanCode(null);
-      setCheckoutError(errorMessage(err, locale));
-    },
-  });
-
-  const catalog = catalogQuery.data;
-  const savedSubscription = subscriptionQuery.data;
-  const subscription = savedSubscription?.status === SubscriptionStatus.Active ? savedSubscription : null;
-  const endedSubscription = savedSubscription && !subscription ? savedSubscription : null;
-  const transactions = transactionsQuery.data?.items ?? [];
-
-  const mainPlans = catalog
-    ? isBrokerage
-      ? catalog.brokeragePlans
-      : catalog.developerPlans
-    : [];
-  const companyAddOns = (catalog?.addOns ?? []).filter((item) =>
-    isBrokerage ? item.planCode !== 'ADDON_SEAT_DEV' : item.planCode !== 'ADDON_SEAT_BRK',
-  );
-  const launchBoosts = !isBrokerage ? (catalog?.launchBoosts ?? []) : [];
+  const t = billingCopy[locale];
+  const isBrokerage = useUser().companyType === CompanyType.Brokerage;
+  const plansRef = useRef<HTMLElement>(null);
+  const catalog = useQuery(planCatalogQuery);
+  const saved = useQuery(subscriptionQuery).data;
+  const checkout = useCheckout();
+  const now = useNow();
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* 1. Active Subscription & KYC Region Lock Banner */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <EmeraldHeroCard className="flex flex-col justify-between gap-4 lg:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusPill tone="gold">
-                  <ShieldCheck aria-hidden className="size-3.5" />
-                  {ar ? '0% عمولة على الصفقات العقارية' : '0% Real Estate Sales Commission'}
-                </StatusPill>
-                {subscription?.grantsPlatformVip && (
-                  <StatusPill tone="success">
-                    <Crown aria-hidden className="size-3.5" />
-                    {ar ? 'شركة VIP معتمدة · إطلاق مبكر 48 ساعة' : 'Verified VIP · 48h Early Access'}
-                  </StatusPill>
-                )}
-              </div>
-              <h2 className="mt-3 text-2xl font-extrabold tracking-tight">
-                {subscription
-                  ? `${ar ? 'باقتك النشطة:' : 'Active Plan:'} ${subscription.planCode}`
-                  : isBrokerage
-                    ? ar
-                      ? 'الباقة المجانية الأساسية (BRK_FREE)'
-                      : 'Free Starter Plan (BRK_FREE)'
-                    : ar
-                      ? 'لم يتم تفعيل اشتراك مدفوع بعد'
-                      : 'No Active Paid Subscription Yet'}
-              </h2>
-              <p className="mt-1 text-sm text-[#BEF9E3]/85">
-                {subscription
-                  ? ar
-                    ? `بينتهي يوم ${formatDate(subscription.currentPeriodEndUtc, locale)}. مفيش تجديد تلقائي: ادفع قبلها عشان يكمل.`
-                    : `Ends on ${formatDate(subscription.currentPeriodEndUtc, locale)}. It does not renew by itself; pay again to extend it.`
-                  : endedSubscription
-                    ? ar
-                      ? `اشتراك ${endedSubscription.planCode} انتهى يوم ${formatDate(endedSubscription.currentPeriodEndUtc, locale)}. ادفع عشان ترجعه.`
-                      : `${endedSubscription.planCode} ended on ${formatDate(endedSubscription.currentPeriodEndUtc, locale)}. Pay to restart it.`
-                  : ar
-                    ? 'اختر باقة من الأسفل لإتمام التفعيل الفوري عبر بوابة Paymob المعتمدة.'
-                    : 'Choose a plan below to activate immediately via Paymob Unified Checkout.'}
-              </p>
-            </div>
-            {subscription && (
-              <div className="rounded-2xl bg-black/20 px-4 py-3 text-end tabular-nums">
-                <p className="text-xs text-[#BEF9E3]/80">{ar ? 'السعر المقفل' : 'Locked Rate'}</p>
-                <p className="text-xl font-extrabold">
-                  {formatCurrency(subscription.lockedActualAmount, subscription.currencyCode, locale)}
+    <QueryView query={catalog}>
+      {(prices) => {
+        const plans = isBrokerage ? prices.brokeragePlans : prices.developerPlans;
+        const nameOf = (code: string) => {
+          const plan = [...plans, ...prices.addOns, ...prices.launchBoosts].find((item) => item.planCode === code);
+          return plan ? (locale === 'ar' ? plan.nameAr : plan.nameEn) : code;
+        };
+        const active = saved?.status === SubscriptionStatus.Active ? saved : null;
+        const days = active ? Math.max(0, Math.ceil((Date.parse(active.currentPeriodEndUtc) - now) / DAY)) : 0;
+        const length = active ? Date.parse(active.currentPeriodEndUtc) - Date.parse(active.currentPeriodStartUtc) : 1;
+        return (
+          <div className="s-row">
+            {checkout.error && <Notice tone="danger">{checkout.error}</Notice>}
+            <section className="s-hero slim">
+              <div className="s-hero-text">
+                <p className="s-sub">{active ? t.plan(nameOf(active.planCode)) : isBrokerage ? t.free : t.noPlan}</p>
+                <h2 className="s-title">{active ? t.daysLeft(days) : t.plans}</h2>
+                <p className="s-sub">
+                  {active
+                    ? t.ends(formatDay(active.currentPeriodEndUtc, locale), formatCurrency(active.lockedActualAmount, active.currencyCode, locale))
+                    : saved
+                      ? t.ended(nameOf(saved.planCode), formatDay(saved.currentPeriodEndUtc, locale))
+                      : t.choose}
                 </p>
+                {active && <span aria-hidden className="s-meter w-full"><i style={{ width: `${Math.min(100, 100 - (days * DAY * 100) / length)}%` }} /></span>}
+                <p className="s-chips">
+                  <StatusPill>{t.region(formatBillingRegionLabel(prices.resolvedRegion, prices.currencyCode, locale))}</StatusPill>
+                  {active?.grantsPlatformVip && <StatusPill tone="vip">{t.vip}</StatusPill>}
+                </p>
+                <div className="s-chips mt-auto pt-1">
+                  {saved && (
+                    <GlassButton disabled={checkout.busy} onClick={() => checkout.pay({ planCode: saved.planCode, quantity: 1 })}>{t.renew}</GlassButton>
+                  )}
+                  <GlassButton variant="glass" onClick={() => plansRef.current?.scrollIntoView({ behavior: 'smooth' })}>{t.bigger}</GlassButton>
+                </div>
               </div>
-            )}
-          </div>
+              <Usage isBrokerage={isBrokerage} />
+            </section>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#BEF9E3]/90">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1">
-              <Lock aria-hidden className="size-3.5" />
-              {catalog
-                ? `${formatBillingRegionLabel(catalog.resolvedRegion, catalog.currencyCode, locale)}${
-                    catalog.isGeoLocked ? (ar ? ' (مقفول ببيانات التوثيق)' : ' (KYC Locked)') : ''
-                  }`
-                : ar
-                  ? 'جارٍ التحقق من دولة الشركة...'
-                  : 'Verifying company country...'}
-            </span>
-            {subscription && (
-              <>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 tabular-nums">
-                  {ar
-                    ? `مقاعد إضافية: ${subscription.extraSeatsPurchased}`
-                    : `Extra seats: ${subscription.extraSeatsPurchased}`}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 tabular-nums">
-                  <Sparkles aria-hidden className="size-3.5" />
-                  {ar
-                    ? `رصيد AI إضافي: ${subscription.extraAiMessagesBalance.toLocaleString()}`
-                    : `Extra AI credits: ${subscription.extraAiMessagesBalance.toLocaleString()}`}
-                </span>
-              </>
-            )}
-          </div>
-        </EmeraldHeroCard>
-
-        <GlassCard className="flex flex-col justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-ink">
-              <CreditCard aria-hidden className="size-5" />
-              <h3 className="text-base font-bold">
-                {ar ? 'حماية الدفع عبر Paymob' : 'Paymob Security Guarantee'}
-              </h3>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-              {ar
-                ? 'يتم احتساب العملة والسعر النهائي حصرياً من الخادم وفق دولة شركتك المسجلة لمنع التلاعب، ويُفعَّل الاشتراك والشارة أوتوماتيكياً فور استلام توقيع Paymob الموثّق (HMAC-SHA512).'
-                : 'Currency and final charge are locked server-side from your verified KYC country. Subscriptions and VIP badges activate automatically only after signed Paymob HMAC-SHA512 confirmation.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-            <Globe aria-hidden className="size-4 shrink-0" />
-            <span>
-              {ar ? 'مصر (EGP) · السعودية (SAR) · الإمارات (AED) · دولي (USD)' : 'EG (EGP) · SA (SAR) · AE (AED) · INTL (USD)'}
-            </span>
-          </div>
-        </GlassCard>
-      </div>
-
-      {checkoutError && <Notice tone="danger">{checkoutError}</Notice>}
-
-      {/* 2. Main Subscription Plans Grid */}
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-ink">
-              {isBrokerage
-                ? ar
-                  ? 'باقات شركات التسويق العقاري'
-                  : 'Brokerage Subscription Plans'
-                : ar
-                  ? 'باقات شركات التطوير العقاري'
-                  : 'Developer Subscription Plans'}
-            </h2>
-            <p className="text-xs text-ink-soft">
-              {ar
-                ? 'خصم الإطلاق 25% مطبق بالفعل داخل السعر النهائي المعروض (بدون أي رسوم مخفية).'
-                : 'The 25% launch offer is already baked into the final billed price shown below.'}
-            </p>
-          </div>
-          <GlassButton
-            variant="glass"
-            size="sm"
-            onClick={() => {
-              void catalogQuery.refetch();
-              void subscriptionQuery.refetch();
-              void transactionsQuery.refetch();
-            }}
-          >
-            <RefreshCw aria-hidden className="size-3.5" />
-            {ar ? 'تحديث' : 'Refresh'}
-          </GlassButton>
-        </div>
-
-        {catalogQuery.isPending ? (
-          <div role="status" className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
-              <GlassCard key={n} className="min-h-[280px] animate-pulse motion-reduce:animate-none">
-                <div className="h-6 w-28 rounded bg-ink/10" />
-                <div className="mt-4 h-10 w-36 rounded bg-ink/10" />
-              </GlassCard>
-            ))}
-          </div>
-        ) : catalogQuery.isError ? (
-          <Notice tone="danger">{errorMessage(catalogQuery.error, locale)}</Notice>
-        ) : (
-          <div
-            className={cn(
-              'grid grid-cols-1 gap-5 md:grid-cols-2',
-              isBrokerage ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
-            )}
-          >
-            {mainPlans.map((plan) => (
-              <BillingPlanActionCard
-                key={plan.planCode}
-                plan={plan}
-                isCurrent={subscription?.planCode === plan.planCode}
-                isBusy={checkoutMutation.isPending && activePlanCode === plan.planCode}
-                disabled={checkoutMutation.isPending}
-                onPay={() => checkoutMutation.mutate(plan)}
+            <div className="s-row s-g53">
+              <AddOns
+                items={prices.addOns.filter((item) => item.planCode !== (isBrokerage ? 'ADDON_SEAT_DEV' : 'ADDON_SEAT_BRK') && !(isBrokerage && item.planCode.includes('AI')))}
+                busy={checkout.busy}
+                onPay={checkout.pay}
               />
-            ))}
-          </div>
-        )}
-      </section>
+              <Payments nameOf={nameOf} />
+            </div>
 
-      {/* 3. Add-Ons & Launch Boosts */}
-      {(companyAddOns.length > 0 || launchBoosts.length > 0) && (
-        <section className="flex flex-col gap-5">
-          <h2 className="text-xl font-extrabold text-ink">
-            {ar ? 'الإضافات وحملات الإطلاق (Paymob)' : 'Add-Ons & Launch Boosts (Paymob)'}
-          </h2>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {launchBoosts.length > 0 && (
-              <div className="md:col-span-2 lg:col-span-3">
-                {projectsList.isError ? (
-                  <Notice tone="danger">{errorMessage(projectsList.error, locale)}</Notice>
-                ) : projectsList.isSuccess && boostProjects.length === 0 ? (
-                  <Notice tone="gold">
-                    {ar
-                      ? 'عشان تشتري حملة إطلاق، انشر مشروع الأول وخليه ظاهر لكل شركات التسويق.'
-                      : 'To buy a Launch Boost, first publish a project that every brokerage can see.'}
-                  </Notice>
-                ) : (
-                  <SelectField
-                    label={ar ? 'المشروع اللي حملة الإطلاق هتعلن عنه' : 'Project the Launch Boost promotes'}
-                    value={boostProjectId}
-                    onChange={(event) => setBoostProjectId(event.target.value)}
-                    options={[
-                      { value: '', label: ar ? 'اختر المشروع' : 'Choose a project' },
-                      ...boostProjects.map((project) => ({ value: project.id, label: project.name })),
-                    ]}
-                    className="max-w-md"
+            <section ref={plansRef} className="s-row scroll-mt-4">
+              <p className="s-chips px-1.5">
+                <StatusPill tone="vip">{t.offer}</StatusPill>
+                <StatusPill tone="success">{t.noCommission}</StatusPill>
+              </p>
+              <div className={cn('s-row', plans.length > 3 ? 's-g4' : 's-g3')}>
+                {plans.map((plan) => (
+                  <PlanOption
+                    key={plan.planCode}
+                    plan={plan}
+                    isCurrent={active ? active.planCode === plan.planCode : plan.actualAmount === 0}
+                    opening={checkout.busyPlan === plan.planCode}
+                    disabled={checkout.busy}
+                    onPay={() => checkout.pay({ planCode: plan.planCode, quantity: 1 })}
                   />
-                )}
-              </div>
-            )}
-            {[...companyAddOns, ...launchBoosts].map((item) => (
-              <BillingPlanActionCard
-                key={item.planCode}
-                plan={item}
-                isCurrent={false}
-                isBusy={checkoutMutation.isPending && activePlanCode === item.planCode}
-                disabled={
-                  checkoutMutation.isPending ||
-                  (item.audienceType === BillingAudienceType.LaunchBoost && boostProjectId === '')
-                }
-                onPay={() => checkoutMutation.mutate(item)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 4. Payment Transactions History */}
-      <section className="flex flex-col gap-4">
-        <h2 className="text-xl font-extrabold text-ink">
-          {ar ? 'سجل المدفوعات والفواتير' : 'Payment History'}
-        </h2>
-        <GlassCard className="overflow-x-auto p-0">
-          {transactionsQuery.isPending ? (
-            <p className="p-6 text-sm text-ink-soft" role="status">
-              {ar ? 'جارٍ تحميل سجل المدفوعات...' : 'Loading payment history...'}
-            </p>
-          ) : transactionsQuery.isError ? (
-            <div className="p-4">
-              <Notice tone="danger">{errorMessage(transactionsQuery.error, locale)}</Notice>
-            </div>
-          ) : transactions.length === 0 ? (
-            <p className="p-6 text-sm text-ink-soft">
-              {ar ? 'لا توجد معاملات دفع مسجلة حتى الآن.' : 'No payment transactions yet.'}
-            </p>
-          ) : (
-            <table className="w-full min-w-[680px] border-collapse text-start text-sm">
-              <thead>
-                <tr className="border-b border-hairline text-xs uppercase tracking-wider text-ink-soft">
-                  <th className="px-4 py-3 font-bold">{ar ? 'الباقة' : 'Plan'}</th>
-                  <th className="px-4 py-3 font-bold">{ar ? 'المنطقة' : 'Region'}</th>
-                  <th className="px-4 py-3 font-bold">{ar ? 'المبلغ' : 'Amount'}</th>
-                  <th className="px-4 py-3 font-bold">{ar ? 'الحالة' : 'Status'}</th>
-                  <th className="px-4 py-3 font-bold">{ar ? 'التاريخ' : 'Date'}</th>
-                  <th className="px-4 py-3 font-bold">{ar ? 'التفاصيل' : 'Details'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline/60">
-                {transactions.map((tx) => (
-                  <TransactionRow key={tx.id} tx={tx} locale={locale} />
                 ))}
-              </tbody>
-            </table>
-          )}
-        </GlassCard>
-        <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
-          <Link to="/refunds" className="text-emerald-deep hover:underline">
-            {publicPagesCopy[locale].billing.refunds}
-          </Link>
-          <Link to="/contact?topic=billing" className="text-emerald-deep hover:underline">
-            {publicPagesCopy[locale].billing.problem}
-          </Link>
-        </p>
-      </section>
+              </div>
+            </section>
+          </div>
+        );
+      }}
+    </QueryView>
+  );
+}
+
+function Usage({ isBrokerage }: { isBrokerage: boolean }) {
+  const { locale } = useLocale();
+  const t = billingCopy[locale];
+  const { can } = usePermissions();
+  const usage = useQuery(usageQuery).data;
+  const people = useQuery({ ...membersQuery(''), enabled: can('team.view') }).data;
+  const projects = useQuery({ ...projectsQuery, enabled: !isBrokerage && can('projects.view') }).data;
+  if (!usage) return <div className="s-card" aria-busy />;
+
+  const line = (label: string, used: number | undefined, max: number | null) => ({
+    label,
+    value: used === undefined ? '—' : t.of(used.toLocaleString('en-US'), max === null ? t.unlimited : max.toLocaleString('en-US')),
+    percent: used === undefined || max === null || max === 0 ? 0 : (used / max) * 100,
+  });
+  const lines = [
+    ...(isBrokerage ? [] : [line(t.messages, usage.aiMessagesUsedThisMonth, usage.monthlyAiMessages)]),
+    line(t.people, countPeople(people), usage.maxSeats),
+    ...(isBrokerage ? [] : [line(t.projects, projects?.length, usage.maxProjects)]),
+  ];
+  return (
+    <div className="s-card">
+      <h2 className="s-h2 mb-3">{t.usage}</h2>
+      <Lines items={lines} />
+      <UsageNote usage={usage} near={lines.some(({ percent }) => percent >= NEAR_LIMIT)} />
     </div>
   );
 }
 
-interface BillingPlanActionCardProps {
-  plan: RegionalPlanItem;
-  isCurrent: boolean;
-  isBusy: boolean;
-  disabled: boolean;
-  onPay: () => void;
-}
+const countPeople = (people: unknown) =>
+  Array.isArray(people) ? people.length : (people as { totalCount?: number } | undefined)?.totalCount;
 
-function BillingPlanActionCard({
-  plan,
-  isCurrent,
-  isBusy,
-  disabled,
-  onPay,
-}: BillingPlanActionCardProps) {
+function UsageNote({ usage, near }: { usage: CompanyUsage; near: boolean }) {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const Card = plan.isHighlighted ? EmeraldHeroCard : GlassCard;
-  const softText = plan.isHighlighted ? 'text-[#BEF9E3]/85' : 'text-ink-soft';
-  const isMonthly =
-    plan.audienceType === BillingAudienceType.Developer ||
-    plan.audienceType === BillingAudienceType.Brokerage ||
-    plan.planCode.startsWith('ADDON_SEAT_');
-
-  const formattedActual = formatCurrency(plan.actualAmount, plan.currencyCode, locale, {
-    startsAt: plan.startsAt,
-  });
-  const formattedOriginal =
-    plan.displayOriginalAmount !== null
-      ? formatCurrency(plan.displayOriginalAmount, plan.currencyCode, locale, {
-          startsAt: plan.startsAt,
-        })
-      : null;
-
+  const t = billingCopy[locale];
   return (
-    <Card className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-bold">{ar ? plan.nameAr : plan.nameEn}</h3>
-        <div className="flex items-center gap-1.5">
-          {plan.marketingDiscountBadge && (
-            <StatusPill tone="gold">{plan.marketingDiscountBadge}</StatusPill>
-          )}
-          {isCurrent && (
-            <StatusPill tone="success">{ar ? 'الباقة الحالية' : 'Current'}</StatusPill>
-          )}
-        </div>
-      </div>
-
-      <p className={cn('mt-1.5 text-xs leading-relaxed', softText)}>
-        {ar ? plan.descriptionAr : plan.descriptionEn}
-      </p>
-
-      <div className="mt-4 flex flex-wrap items-baseline gap-1.5 tabular-nums">
-        <bdi className="text-3xl font-extrabold">{formattedActual}</bdi>
-        {isMonthly && (
-          <span className={cn('text-xs', softText)}>{ar ? '/ شهرياً' : '/ mo'}</span>
-        )}
-      </div>
-
-      <p className={cn('mt-1 min-h-5 text-xs tabular-nums', softText)}>
-        {formattedOriginal && (
-          <s>
-            <bdi>{formattedOriginal}</bdi>
-          </s>
-        )}
-      </p>
-
-      <ul className="mt-4 mb-6 flex flex-col gap-2 text-xs">
-        {plan.features.map((f) => (
-          <li key={f} className="flex items-start gap-2">
-            <Check
-              aria-hidden
-              className={cn(
-                'mt-0.5 size-3.5 shrink-0',
-                plan.isHighlighted ? 'text-[#65FAC3]' : 'text-ink',
-              )}
-            />
-            <span>{planFeatureText(f, locale)}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-auto">
-        {plan.actualAmount === 0 ? (
-          <GlassButton variant="glass" className="w-full" disabled>
-            {ar ? 'مشمولة مجاناً' : 'Included Free'}
-          </GlassButton>
-        ) : (
-          <GlassButton
-            variant={plan.isHighlighted ? 'mint' : 'primary'}
-            className="w-full"
-            disabled={disabled}
-            onClick={onPay}
-          >
-            <CreditCard aria-hidden className="size-4" />
-            {isBusy
-              ? ar
-                ? 'جارٍ تحويلك إلى Paymob...'
-                : 'Opening Paymob Checkout...'
-              : ar
-                ? 'ادفع عبر Paymob'
-                : 'Pay via Paymob'}
-          </GlassButton>
-        )}
-      </div>
-    </Card>
+    <p className="s-note mt-3">
+      {near ? t.nearly : t.enough}
+      {usage.purchasedAiMessages > 0 && ` ${t.extra(usage.purchasedAiMessages.toLocaleString('en-US'))}`}
+    </p>
   );
 }
 
-function TransactionRow({ tx, locale }: { tx: PaymentTransaction; locale: 'en' | 'ar' }) {
-  const ar = locale === 'ar';
-  const statusLabel =
-    tx.status === PaymentTransactionStatus.Succeeded
-      ? { tone: 'success' as const, text: ar ? 'مكتمل' : 'Succeeded' }
-      : tx.status === PaymentTransactionStatus.Failed
-        ? { tone: 'danger' as const, text: ar ? 'فشل' : 'Failed' }
-        : tx.status === PaymentTransactionStatus.Refunded
-          ? { tone: 'neutral' as const, text: ar ? 'مسترد' : 'Refunded' }
-          : { tone: 'gold' as const, text: ar ? 'قيد التأكيد' : 'Pending' };
-
+function AddOns({ items, busy, onPay }: { items: RegionalPlanItem[]; busy: boolean; onPay: (order: { planCode: string; quantity: number }) => void }) {
+  const { locale } = useLocale();
+  const t = billingCopy[locale];
+  // The payment page takes one kind of add-on at a time.
+  const [chosen, setChosen] = useState({ planCode: '', quantity: 0 });
+  const item = items.find(({ planCode }) => planCode === chosen.planCode);
   return (
-    <tr>
-      <td className="px-4 py-3 font-semibold text-ink">{tx.planCode}</td>
-      <td className="px-4 py-3 text-ink-soft">
-        {tx.regionCode} · {tx.currencyCode}
-      </td>
-      <td className="px-4 py-3 font-semibold tabular-nums text-ink">
-        {formatCurrency(tx.expectedAmountCents / 100, tx.currencyCode, locale)}
-      </td>
-      <td className="px-4 py-3">
-        <StatusPill tone={statusLabel.tone}>{statusLabel.text}</StatusPill>
-      </td>
-      <td className="px-4 py-3 text-xs text-ink-soft tabular-nums">
-        {formatDate(tx.createdAtUtc, locale)}
-      </td>
-      <td className="px-4 py-3">
-        <Link
-          to={`/billing/success?tx=${encodeURIComponent(tx.id)}`}
-          className="inline-flex items-center gap-1 text-xs font-bold text-ink underline-offset-4 hover:underline"
+    <GlassCard>
+      <h2 className="s-h2">{t.addOns}</h2>
+      <p className="s-sub mb-2">{t.addOnsText}</p>
+      <ul className="divide-y divide-hairline">
+        {items.map((addOn) => {
+          const name = locale === 'ar' ? addOn.nameAr : addOn.nameEn;
+          const quantity = addOn.planCode === chosen.planCode ? chosen.quantity : 0;
+          const set = (next: number) => setChosen({ planCode: addOn.planCode, quantity: Math.min(MAX_QUANTITY, Math.max(0, next)) });
+          return (
+            <li key={addOn.planCode} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">{name}</h3>
+                <p className="s-sub">{formatCurrency(addOn.actualAmount, addOn.currencyCode, locale)} {t.each}</p>
+              </div>
+              <button type="button" className="s-ico cursor-pointer" aria-label={t.less(name)} disabled={quantity === 0} onClick={() => set(quantity - 1)}><Minus aria-hidden className="size-4" /></button>
+              <output aria-live="polite" className="w-7 text-center font-semibold tabular-nums">{quantity}</output>
+              <button type="button" className="s-ico cursor-pointer" aria-label={t.more(name)} onClick={() => set(quantity + 1)}><Plus aria-hidden className="size-4" /></button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="s-hd mt-2 mb-0 border-t border-hairline pt-3">
+        <div>
+          <p className="s-sub">{t.total}</p>
+          <p className="s-big">{formatCurrency((item?.actualAmount ?? 0) * chosen.quantity, items[0]?.currencyCode ?? 'EGP', locale)}</p>
+        </div>
+        <GlassButton disabled={busy || !item || chosen.quantity === 0} onClick={() => onPay(chosen)}>{t.pay}</GlassButton>
+      </div>
+      <p className="s-sub mt-1">{t.oneAtATime}</p>
+    </GlassCard>
+  );
+}
+
+function Payments({ nameOf }: { nameOf: (code: string) => string }) {
+  const { locale } = useLocale();
+  const t = billingCopy[locale];
+  const payments = useQuery({ queryKey: ['billing', 'transactions'] as const, queryFn: () => billingApi.listTransactions(1, 20) });
+  return (
+    <GlassCard>
+      <h2 className="s-h2 mb-2">{t.invoices}</h2>
+      <QueryView query={payments}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <p className="s-sub py-4">{t.noInvoices}</p>
+          ) : (
+            <DataTable<PaymentTransaction>
+              label={t.invoices}
+              rows={items}
+              rowKey={(payment) => payment.id}
+              columns={[
+                {
+                  key: 'item',
+                  header: t.item,
+                  cell: (payment) => (
+                    <Link to={`/billing/success?tx=${encodeURIComponent(payment.id)}`} className="font-medium underline-offset-4 hover:underline">
+                      {nameOf(payment.planCode)}
+                      <small className="s-sub block">{formatDay(payment.createdAtUtc, locale)}</small>
+                    </Link>
+                  ),
+                },
+                { key: 'amount', header: t.amount, cell: (payment) => formatCurrency(payment.expectedAmountCents / 100, payment.currencyCode, locale) },
+                { key: 'status', header: t.status, cell: (payment) => <StatusPill tone={PAYMENT_TONE[payment.status]}>{t.statuses[payment.status]}</StatusPill> },
+              ]}
+            />
+          )
+        }
+      </QueryView>
+      <p className="s-chips mt-3">
+        <Link to="/refunds" className="s-link">{publicPagesCopy[locale].billing.refunds}</Link>
+        <Link to="/portal/support" className="s-link">{publicPagesCopy[locale].billing.problem}</Link>
+      </p>
+    </GlassCard>
+  );
+}
+
+function PlanOption({ plan, isCurrent, opening, disabled, onPay }: { plan: RegionalPlanItem; isCurrent: boolean; opening: boolean; disabled: boolean; onPay: () => void }) {
+  const { locale } = useLocale();
+  const t = billingCopy[locale];
+  const price = (amount: number) => formatCurrency(amount, plan.currencyCode, locale, { startsAt: plan.startsAt });
+  return (
+    <article className={cn('s-card flex flex-col gap-3', isCurrent && 'outline-2 outline-[#1fa97b]')}>
+      <div className="s-hd mb-0">
+        <h3 className="s-h2">{locale === 'ar' ? plan.nameAr : plan.nameEn}</h3>
+        {isCurrent ? <StatusPill tone="success">{t.current}</StatusPill> : plan.marketingDiscountBadge && <StatusPill tone="vip"><bdi dir="ltr">{plan.marketingDiscountBadge}</bdi></StatusPill>}
+      </div>
+      <div>
+        <p className="s-big">{plan.actualAmount === 0 ? t.included : price(plan.actualAmount)}</p>
+        <p className="s-sub">
+          {plan.displayOriginalAmount !== null && <><s>{price(plan.displayOriginalAmount)}</s>{' '}</>}
+          {plan.actualAmount > 0 && t.perMonth}
+        </p>
+      </div>
+      <ul className="grid gap-1.5 text-sm">
+        {plan.features.map((feature) => (
+          <li key={feature} className="flex gap-2">
+            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-(--s-available)" />
+            {planFeatureText(feature, locale)}
+          </li>
+        ))}
+      </ul>
+      {plan.actualAmount > 0 && !isCurrent && (
+        <GlassButton
+          variant={plan.isHighlighted ? 'primary' : 'glass'}
+          className="mt-auto self-start"
+          aria-label={`${t.choosePlan}: ${locale === 'ar' ? plan.nameAr : plan.nameEn}`}
+          disabled={disabled}
+          onClick={onPay}
         >
-          {ar ? 'التحقق' : 'Inspect'}
-          <ExternalLink aria-hidden className="size-3" />
-        </Link>
-      </td>
-    </tr>
+          {opening ? t.opening : t.choosePlan}
+        </GlassButton>
+      )}
+    </article>
   );
 }

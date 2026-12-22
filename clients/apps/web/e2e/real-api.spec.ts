@@ -78,9 +78,9 @@ test('the emailed link confirms the address', async ({ page }) => {
 test('an administrator rejects, the owner corrects, the administrator approves', async ({ browser }) => {
   const admin = await (await browser.newContext()).newPage();
   await signInAdmin(admin);
-  await expect(admin.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
-  await openSection(admin, 'Companies');
-  await admin.getByLabel('Search by name').fill(company);
+  await admin.waitForURL(/\/admin$/);
+  await openSection(admin, 'Companies', 'All Companies');
+  await admin.getByRole('searchbox', { name: 'Search by name' }).fill(company);
   await admin.getByRole('button', { name: 'Search' }).click();
   await admin.getByRole('link', { name: `Review: ${company}` }).click();
 
@@ -111,7 +111,7 @@ test('an administrator rejects, the owner corrects, the administrator approves',
   await expect(admin.getByText('tax-2027.pdf')).toBeVisible();
   await admin.getByRole('button', { name: 'Approve' }).click();
   await expect(admin.getByText('Approved')).toBeVisible();
-  await admin.getByRole('switch', { name: 'Verified VIP Badge' }).click();
+  await admin.getByRole('switch', { name: 'VIP company' }).click();
   await expect(admin.getByText('VIP', { exact: true })).toBeVisible();
 
   await page.reload();
@@ -124,14 +124,14 @@ test('the owner builds a role, a team, and invites an employee who joins with it
   const page = await (await browser.newContext()).newPage();
   await signIn(page, owner);
 
-  await openSection(page, 'Roles & Permissions');
+  await openSection(page, 'Company & Team', 'Permissions');
   await page.getByRole('button', { name: 'New Role' }).click();
   await page.getByLabel('Role name').fill('Coordinator');
   await page.getByRole('group', { name: 'Team' }).getByLabel('View Team Members').check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: /Coordinator/ })).toBeVisible();
 
-  await openSection(page, 'Team & Seats');
+  await openSection(page, 'Company & Team', 'Team');
   await page.getByRole('tab', { name: 'Teams' }).click();
   await page.getByRole('button', { name: 'New Team' }).click();
   await page.getByLabel('Name', { exact: true }).fill('North Coast');
@@ -155,22 +155,22 @@ test('the owner builds a role, a team, and invites an employee who joins with it
   await expect(joiner.getByText('Your account is ready.')).toBeVisible();
 
   await signIn(joiner, employee);
-  await expect(joiner.getByRole('heading', { name: 'Team & Seats' })).toBeVisible();
+  await expect(joiner).toHaveURL(/\/portal\/team$/);
   await expect(joiner.getByRole('button', { name: 'Invite Employee' })).toHaveCount(0);
-  await expect(joiner.getByRole('button', { name: 'Roles & Permissions' })).toHaveCount(0);
+  await expect(joiner.getByRole('link', { name: 'Permissions' })).toHaveCount(0);
   await joiner.goto('/portal/roles');
   await expect(joiner.getByRole('heading', { name: 'You Do Not Have Access' })).toBeVisible();
   await joiner.goto('/admin');
-  await expect(joiner.getByRole('heading', { name: 'Team & Seats' })).toBeVisible();
+  await expect(joiner).toHaveURL(/\/portal\/team$/);
 
   await page.reload();
   await page.getByRole('button', { name: 'Manage: Karim Adel' }).click();
   await page.getByRole('tab', { name: 'Permissions' }).click();
   await page.getByLabel('View Roles').selectOption({ label: 'Allow' });
-  await page.getByRole('dialog', { name: 'Karim Adel', exact: true }).getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('tabpanel', { name: 'Permissions' }).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await joiner.goto('/portal/roles');
-  await expect(joiner.getByRole('heading', { name: 'Roles & Permissions' })).toBeVisible();
+  await expect(joiner.getByRole('link', { name: 'Permissions' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Profile' }).click();
   await page.getByRole('button', { name: 'Deactivate' }).click();
@@ -214,9 +214,10 @@ test('password reset, then two-step sign-in', async ({ page, allowConsoleErrors 
   await signIn(page, owner, PASSWORD);
   await expect(page.getByRole('alert')).toContainText('not correct');
   await signIn(page, owner, newPassword);
-  await openSection(page, 'Account Security');
+  await expectCompanyHome(page);
+  await page.goto('/account/security');
   await page.getByRole('button', { name: 'Turn On' }).click();
-  const secret = (await page.locator('bdi.font-mono').innerText()).trim();
+  const secret = (await page.locator('bdi.break-all').innerText()).trim();
   await page.getByLabel('6-digit code').fill(totp(secret));
   await page.getByRole('button', { name: 'Verify' }).click();
 
@@ -231,10 +232,10 @@ test('an expired access cookie renews without interrupting the user', async ({ p
   // Without cookies, the live notifications are refused as well.
   allowConsoleErrors(/401 /, /hubs\/notifications.* failed: HTTP Authentication failed/);
   await signInAdmin(page);
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByText('Active brokers')).toBeVisible();
   await context.clearCookies({ name: 'app_auth' });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByText('Active brokers')).toBeVisible();
   await context.clearCookies();
   await page.reload();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fadmin$/);

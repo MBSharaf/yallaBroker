@@ -11,8 +11,9 @@ import {
   type LeadStatusValue,
   type LeadSummary,
 } from '@yallabroker/core';
-import { crmCopy } from '@yallabroker/core/copy';
+import { activityText, crmCopy } from '@yallabroker/core/copy';
 import {
+  Avatar,
   cn,
   GlassButton,
   GlassCard,
@@ -32,7 +33,7 @@ import {
   Trash2,
   UserCheck,
   XCircle,
-} from 'lucide-react';
+} from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
@@ -40,6 +41,7 @@ import { QueryView } from '../session/QueryView';
 import { membersQuery } from '../team/queries';
 import { leadStatusTone } from './crmStyles';
 import { CRM_KEY, crmLeadDetailQuery, crmLeadsQuery } from './queries';
+import { revealDetail } from '../session/revealDetail';
 
 export function CrmLeadsPage() {
   const { leadId: routeLeadId } = useParams();
@@ -161,7 +163,6 @@ export function CrmLeadsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Notice tone="gold">{t.developerCrm.sovereigntyNotice}</Notice>
 
       <GlassCard className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1">
@@ -189,20 +190,23 @@ export function CrmLeadsPage() {
         </select>
       </GlassCard>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <GlassCard className="flex flex-col gap-2 lg:col-span-5">
+      <div className="s-row s-g53">
+        <GlassCard className="self-start p-3!">
           <QueryView query={list}>
             {(page) =>
               page.items.length === 0 ? (
                 <p className="py-10 text-center text-sm text-ink-soft">{t.developerCrm.emptyLeads}</p>
               ) : (
-                <ul className="divide-y divide-hairline">
+                <ul className="s-list">
                   {page.items.map((lead) => (
                     <LeadRow
                       key={lead.id}
                       lead={lead}
                       active={lead.id === activeLeadId}
-                      onSelect={() => setSelectedId(lead.id)}
+                      onSelect={() => {
+                        setSelectedId(lead.id);
+                        revealDetail();
+                      }}
                     />
                   ))}
                 </ul>
@@ -211,7 +215,7 @@ export function CrmLeadsPage() {
           </QueryView>
         </GlassCard>
 
-        <GlassCard className="flex flex-col gap-5 lg:col-span-7">
+        <GlassCard id="detail" className="flex scroll-mt-20 flex-col gap-4">
           {!activeLeadId ? (
             <p className="py-12 text-center text-sm text-ink-soft">{t.developerCrm.selectLeadHint}</p>
           ) : (
@@ -225,26 +229,23 @@ export function CrmLeadsPage() {
                   summary.status !== LeadStatus.Archived;
                 return (
                   <>
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+                    <div className="s-hd mb-0">
                       <div>
-                        <div className="mb-1 flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-emerald-deep">{summary.referenceCode}</span>
-                          <StatusPill tone={leadStatusTone(summary.status)}>
-                            {t.leadStatuses[summary.status]}
-                          </StatusPill>
-                        </div>
-                        <h2 className="text-xl font-extrabold">{summary.customerFullName}</h2>
-                        <p className="text-sm text-ink-soft" dir="ltr">
+                        <h2 className="s-h2 text-xl"><bdi>{summary.customerFullName}</bdi></h2>
+                        <p className="s-sub" dir="ltr">
                           {summary.customerPhone}
                           {summary.customerEmail ? ` · ${summary.customerEmail}` : ''}
                         </p>
                       </div>
-                      <span className="text-xs text-ink-soft">
-                        {t.fields.submitted}: {formatDate(summary.submittedAtUtc, locale)}
-                      </span>
+                      <StatusPill tone={leadStatusTone(summary.status)}>{t.leadStatuses[summary.status]}</StatusPill>
+                    </div>
+                    <div className="s-receipt">
+                      <span className="block">{t.receipt.fixedTime}</span>
+                      <b>{formatDate(summary.submittedAtUtc, locale)}</b>
+                      <bdi dir="ltr">{summary.referenceCode}</bdi>
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-3 rounded-panel border border-hairline bg-canvas p-4 text-sm sm:grid-cols-3">
+                    <dl className="grid grid-cols-2 gap-3 rounded-panel bg-surface-muted p-3.5 text-sm sm:grid-cols-3">
                       <MetaField label={t.fields.brokerage} value={summary.brokerageName} />
                       <MetaField label={t.fields.broker} value={summary.brokerDisplayName} />
                       <MetaField label={t.fields.project} value={summary.projectName} />
@@ -428,7 +429,7 @@ export function CrmLeadsPage() {
                     )}
 
                     <section className="flex flex-col gap-3">
-                      <h3 className="text-sm font-extrabold">{t.notes.title}</h3>
+                      <h3 className="text-sm font-semibold">{t.notes.title}</h3>
                       {can('leads.edit') && (
                         <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                           <textarea
@@ -475,7 +476,7 @@ export function CrmLeadsPage() {
                               )}
                             >
                               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold">{n.authorDisplayName}</span>
+                                <span className="font-semibold">{n.authorDisplayName}</span>
                                 <div className="flex items-center gap-2">
                                   <StatusPill tone={n.isInternal ? 'gold' : 'neutral'}>
                                     {n.isInternal ? t.notes.internalBadge : t.notes.sharedBadge}
@@ -491,12 +492,12 @@ export function CrmLeadsPage() {
                     </section>
 
                     <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                      <h3 className="text-sm font-extrabold">{t.timeline.title}</h3>
+                      <h3 className="text-sm font-semibold">{t.timeline.title}</h3>
                       <ol className="divide-y divide-hairline">
                         {data.history.map((item) => (
                           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                             <span>
-                              <strong className="text-emerald-deep">{item.actorDisplayName}</strong> — {item.summary}
+                              <strong className="text-emerald-deep">{item.actorDisplayName}</strong> — {activityText(item.summary, locale)}
                             </span>
                             <span className="text-ink-soft">{formatDate(item.occurredAtUtc, locale)}</span>
                           </li>
@@ -561,36 +562,21 @@ export function CrmLeadsPage() {
   );
 }
 
-function LeadRow({
-  lead,
-  active,
-  onSelect,
-}: {
-  lead: LeadSummary;
-  active: boolean;
-  onSelect: () => void;
-}) {
+function LeadRow({ lead, active, onSelect }: { lead: LeadSummary; active: boolean; onSelect: () => void }) {
   const { locale } = useLocale();
   const t = crmCopy[locale];
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        className={cn(
-          'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-          active && 'bg-mint-tint/50',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-emerald-deep">{lead.referenceCode}</span>
-          <StatusPill tone={leadStatusTone(lead.status)}>{t.leadStatuses[lead.status]}</StatusPill>
-        </div>
-        <p className="font-bold text-ink">{lead.customerFullName}</p>
-        <p className="text-xs text-ink-soft">
-          {lead.projectName} · {lead.brokerageName} ({lead.brokerDisplayName})
-        </p>
-        <span className="text-[11px] text-ink-soft">{formatAgo(lead.lastActivityAtUtc, locale)}</span>
+    <li className="s-list">
+      <button type="button" aria-current={active ? 'true' : undefined} onClick={onSelect}>
+        <Avatar name={lead.customerFullName} />
+        <span className="min-w-0 flex-1 font-medium">
+          <bdi className="block truncate">{lead.customerFullName}</bdi>
+          <small className="truncate">
+            <bdi>{lead.unitCode ?? lead.projectName}</bdi> · <bdi>{lead.brokerageName}</bdi>
+          </small>
+          <small>{formatAgo(lead.submittedAtUtc, locale)}</small>
+        </span>
+        <StatusPill tone={leadStatusTone(lead.status)}>{t.leadStatuses[lead.status]}</StatusPill>
       </button>
     </li>
   );

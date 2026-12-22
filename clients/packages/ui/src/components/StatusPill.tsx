@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
 const tones = {
-  success: 'bg-mint-tint text-mint-ink',
-  gold: 'bg-vip-gold-bg text-vip-gold-ink',
-  lime: 'bg-lime-glow text-lime-ink',
-  danger: 'bg-danger-bg text-danger',
-  neutral: 'bg-ink/6 text-ink-soft',
+  success: 'a',
+  gold: 'r',
+  lime: 's',
+  danger: 'x',
+  vip: 'vip',
+  neutral: '',
 } as const;
 
 export interface StatusPillProps {
@@ -21,7 +22,7 @@ export function StatusPill({ tone = 'neutral', dot = false, className, children 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap',
+        's-tag',
         tones[tone],
         className,
       )}

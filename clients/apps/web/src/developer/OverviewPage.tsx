@@ -1,397 +1,154 @@
 import { useQuery } from '@tanstack/react-query';
-import { CatalogAssetOwnerKind, formatAgo, formatClock, formatMoney, type RecentChange } from '@yallabroker/core';
-import { catalogCopy } from '@yallabroker/core/copy';
-import {
-  buttonClass,
-  DataTable,
-  GlassCard,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import {
-  BarChart3,
-  BookOpen,
-  Bot,
-  Building2,
-  Coins,
-  Crown,
-  FileSpreadsheet,
-  FolderKanban,
-  Handshake,
-  Lock,
-  ShieldCheck,
-  Unlock,
-  UserPlus,
-} from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { formatAgo, formatMoney, type Project, type RecentChange } from '@yallabroker/core';
+import { buttonClass, cn, EmptyState, Meter, useLocale } from '@yallabroker/ui';
+import { FolderKanban } from '@yallabroker/ui/icons';
+import { Link } from 'react-router';
+import { developerReportQuery } from '../knowledge/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { useUser } from '../session/session';
-import {
-  SpatialCommandDashboard,
-  type SpatialFrostedControlItem,
-  type SpatialProjectCardItem,
-  type SpatialTimelineEvent,
-} from '../spatial/SpatialCommandDashboard';
-import { membersQuery } from '../team/queries';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { homeCopy } from './home/copy';
+import { HomeHero } from './home/HomeHero';
+import { AssistantCard, CommissionsCard, CompaniesCard, JourneyCard, SalesCard, TeamCard } from './home/HomeReports';
 import { UnitStatusPill } from './pills';
-import { assetsQuery, overviewQuery, projectsQuery } from './queries';
+import { offersQuery, overviewQuery, projectsQuery } from './queries';
+import { useNow } from '../session/useNow';
+
+const DAY = 86_400_000;
+const WEEK = 7 * DAY;
+const REPORT_DAYS = 30;
+const SHOWN_PROJECTS = 3;
 
 export function OverviewPage() {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const t = catalogCopy[locale];
+  const t = homeCopy[locale];
   const { can } = usePermissions();
-  const navigate = useNavigate();
-  const user = useUser();
-
   const overview = useQuery(overviewQuery);
   const projects = useQuery(projectsQuery);
-  const members = useQuery({ ...membersQuery(''), enabled: can('team.view') });
-
-  const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
-  const stageProjectId = focusedProjectId ?? projects.data?.[0]?.id ?? '';
-  const gallery = useQuery({
-    ...assetsQuery(CatalogAssetOwnerKind.Project, stageProjectId),
-    enabled: stageProjectId !== '',
-  });
+  const offers = useQuery({ ...offersQuery, enabled: can('units.view') });
+  const now = useNow();
+  const range = { fromUtc: new Date(now - REPORT_DAYS * DAY).toISOString() };
+  const report = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data;
+  const ending = (offers.data ?? []).filter((offer) => {
+    const left = offer.endsAtUtc ? Date.parse(offer.endsAtUtc) - now : Infinity;
+    return offer.isActive && left > 0 && left <= WEEK;
+  }).length;
 
   return (
-    <QueryView query={overview}>
-      {(data) => {
-        const totalUnits =
-          data.units.available + data.units.reserved + data.units.sold + data.units.suspended;
-        const availabilityPct =
-          totalUnits > 0 ? Math.round((data.units.available / totalUnits) * 100) : 0;
-        const totalDeals = data.totalDeals ?? 0;
-        const totalLeads = data.totalLeads ?? 0;
-        const conversionPct =
-          totalLeads > 0
-            ? Math.min(100, Math.round((totalDeals / totalLeads) * 100))
-            : 0;
-
-        const projectList = projects.data ?? [];
-        const activeProject =
-          projectList.find((p) => p.id === focusedProjectId) ?? projectList[0];
-
-        const photos = (gallery.data ?? [])
-          .filter((asset) => asset.contentType.startsWith('image/'))
-          .map((asset) => asset.signedUrl);
-        const stageSlides = [
-          {
-            id: 'project',
-            imageUrl: photos[0] ?? activeProject?.coverImageUrl,
-            alt: activeProject?.name ?? t.overview.projects,
-            caption: activeProject
-              ? `${activeProject.name} · ${activeProject.district} (${activeProject.availableCount} ${ar ? 'متاح' : 'available'})`
-              : t.overview.projects,
-            badge: activeProject?.fromPrice
-              ? `${ar ? 'يبدأ من' : 'From'} ${formatMoney(activeProject.fromPrice, locale, true)}`
-              : undefined,
-          },
-          {
-            id: 'units',
-            imageUrl: photos[1] ?? photos[0] ?? activeProject?.coverImageUrl,
-            alt: ar ? 'الوحدات' : 'Units',
-            caption: ar
-              ? `كل المشروعات · ${data.units.available} متاح · ${data.units.reserved} محجوز · ${data.units.sold} مباع`
-              : `All projects · ${data.units.available} available · ${data.units.reserved} reserved · ${data.units.sold} sold`,
-            badge: ar
-              ? `${data.earlyAccessItems} إطلاق مبكر VIP`
-              : `${data.earlyAccessItems} VIP Early Access`,
-          },
-          {
-            id: 'deals',
-            imageUrl: photos[2] ?? photos[0] ?? activeProject?.coverImageUrl,
-            alt: ar ? 'العملاء والصفقات' : 'Leads and deals',
-            caption: ar
-              ? `${totalLeads} عميل CIL · ${totalDeals} صفقة`
-              : `${totalLeads} CIL Leads · ${totalDeals} Deals`,
-            badge: ar
-              ? `${data.activeAiConversations ?? 0} محادثة مع المساعد الذكي`
-              : `${data.activeAiConversations ?? 0} AI chats active`,
-          },
-        ] as const;
-
-        const projectCards: SpatialProjectCardItem[] =
-          projectList.length > 0
-            ? projectList.slice(0, 3).map((proj, idx) => {
-                const isSelected = activeProject ? proj.id === activeProject.id : idx === 0;
-                return {
-                  id: proj.id,
-                  title: proj.name,
-                  subtitle: ar
-                    ? `${proj.availableCount} متاح · ${proj.district}`
-                    : `${proj.availableCount} avail · ${proj.district}`,
-                  imageUrl: proj.coverImageUrl,
-                  accent: idx === 0 ? 'sky' : 'stone',
-                  toggle: { active: isSelected, onChange: () => setFocusedProjectId(proj.id) },
-                  onOpen: () => void navigate(`/portal/projects/${proj.id}`),
-                };
-              })
-            : [
-                {
-                  id: 'catalog-projects',
-                  title: t.overview.projects,
-                  subtitle: t.overview.publishedNote(data.publishedProjects),
-                  accent: 'sky',
-                  onOpen: () => void navigate('/portal/projects'),
-                },
-                {
-                  id: 'vip-partners',
-                  title: ar ? 'شركاء VIP الخاصون' : 'Private VIP Partners',
-                  subtitle: t.overview.partners(data.vipPartners),
-                  accent: 'lavender',
-                  onOpen: () => void navigate('/portal/partners'),
-                },
-              ];
-
-        const frostedControls: SpatialFrostedControlItem[] = [
-          {
-            id: 'inventory-control',
-            title: ar ? 'مخزون الوحدات المتاح' : 'Available Inventory',
-            subtitle: `${data.units.available.toLocaleString('en-US')} / ${totalUnits.toLocaleString('en-US')} · ${formatMoney(data.availableValue, locale, true)}`,
-            metricLabel: ar ? `${data.units.reserved} محجوز` : `${data.units.reserved} reserved`,
-            gaugeValue: availabilityPct,
-            gaugeTone: 'mint',
-            primaryAction: {
-              label: ar ? 'فتح المشروعات والوحدات' : 'Open Projects & Units',
-              icon: <Unlock aria-hidden className="size-3.5" />,
-              onClick: () => void navigate('/portal/projects'),
-            },
-            secondaryAction: {
-              label: ar ? 'تحديث Excel الذكي بالـ AI' : 'Smart AI Excel Import',
-              icon: <FileSpreadsheet aria-hidden className="size-3.5" />,
-              onClick: () =>
-                void navigate(
-                  activeProject ? `/portal/projects/${activeProject.id}/import` : '/portal/projects',
-                ),
-            },
-          },
-          {
-            id: 'vip-crm-control',
-            title: ar ? 'الصفقات وحصرية VIP' : 'VIP & Deal Velocity',
-            subtitle: ar
-              ? `${totalLeads} عميل CIL · ${totalDeals} صفقة`
-              : `${totalLeads} CIL leads · ${totalDeals} deals`,
-            metricLabel: ar
-              ? `${data.earlyAccessItems} VIP مبكر`
-              : `${data.earlyAccessItems} VIP early`,
-            gaugeValue: conversionPct,
-            gaugeTone: 'lavender',
-            primaryAction: {
-              label: ar ? 'إدارة الصفقات' : 'Manage Deals',
-              icon: <Lock aria-hidden className="size-3.5" />,
-              onClick: () => void navigate(can('deals.view') ? '/portal/crm/deals' : '/portal/partners'),
-            },
-            secondaryAction: {
-              label: ar ? 'شركاء VIP' : 'VIP Partners',
-              icon: <Crown aria-hidden className="size-3.5" />,
-              onClick: () => void navigate('/portal/partners'),
-            },
-          },
-        ];
-
-        const timelineEvents: SpatialTimelineEvent[] = data.recentChanges
-          .slice(0, 5)
-          .map((chg, idx) => ({
-            id: `${chg.projectName}-${chg.unitCode}-${chg.changedAtUtc}-${idx}`,
-            timeLabel: formatClock(chg.changedAtUtc, locale),
-            title: `${chg.unitCode} · ${chg.projectName}`,
-            detail:
-              chg.newPrice !== null
-                ? ar
-                  ? `تحديث السعر إلى ${formatMoney(chg.newPrice, locale)}`
-                  : `Price updated to ${formatMoney(chg.newPrice, locale)}`
-                : ar
-                  ? `تغيير حالة الوحدة · ${formatAgo(chg.changedAtUtc, locale)}`
-                  : `Unit status changed · ${formatAgo(chg.changedAtUtc, locale)}`,
-            href: '/portal/projects',
-            highlighted: idx === 0,
-          }));
-
-        const activeMembers = (members.data ?? []).map((m) => ({
-          id: m.membershipId,
-          name: m.fullName,
-          role: m.jobTitle,
-        }));
-        const memberList =
-          activeMembers.length > 0
-            ? activeMembers
-            : [{ id: user.userId, name: user.fullName, role: ar ? 'مالك الشركة' : 'Owner' }];
-
-        return (
-          <SpatialCommandDashboard
-            stageTitle={activeProject?.name ?? user.companyName ?? t.overview.projects}
-            stageSubtitle={
-              activeProject
-                ? `${activeProject.city} · ${activeProject.district}`
-                : t.overview.availableNote(formatMoney(data.availableValue, locale, true))
-            }
-            floorTabs={[
-              { id: 'project', label: ar ? 'المشروع' : 'Project' },
-              { id: 'units', label: ar ? 'الوحدات' : 'Units' },
-              { id: 'deals', label: ar ? 'العملاء والصفقات' : 'Leads & Deals' },
-            ]}
-            stageSlides={stageSlides}
-            topSectionLabel={ar ? 'المشروعات النشطة' : 'Active Projects'}
-            topSectionCount={data.projects}
-            topSectionActionHref="/portal/projects"
-            projectCards={projectCards}
-            bottomSectionLabel={ar ? 'التحكم المباشر' : 'Live Controls'}
-            bottomSectionCount={2}
-            bottomSectionActionHref="/portal/partners"
-            frostedControls={frostedControls}
-            hotspots={[
-              {
-                id: 'ai-chats',
-                tone: 'lime',
-                label: ar ? 'المساعد الذكي والمحادثات' : 'AI Concierge & Chats',
-                metric: ar
-                  ? `${data.activeAiConversations ?? 0} محادثة نشطة`
-                  : `${data.activeAiConversations ?? 0} active chats`,
-                detail: ar
-                  ? `${data.waitingForHumanConversations ?? 0} بانتظار تدخل بشري · ${data.humanActiveConversations ?? 0} قيد الرد المباشر.`
-                  : `${data.waitingForHumanConversations ?? 0} waiting for human takeover · ${data.humanActiveConversations ?? 0} live agent sessions.`,
-                actionLabel: ar ? 'فتح لوحة المحادثات' : 'Open Live Chat',
-                onAction: () => void navigate('/portal/chat/dashboard'),
-                icon: <Bot aria-hidden className="size-4.5" />,
-              },
-              {
-                id: 'vip-deals',
-                tone: 'lavender',
-                label: ar ? 'العملاء والصفقات (CIL)' : 'CIL Leads & Deals',
-                metric: ar
-                  ? `${totalLeads} عميل · ${totalDeals} صفقة`
-                  : `${totalLeads} leads · ${totalDeals} deals`,
-                detail: ar
-                  ? `${data.pendingLeads ?? 0} عميل قيد المراجعة · ${data.completedDeals ?? 0} صفقة مباعة بنجاح.`
-                  : `${data.pendingLeads ?? 0} pending review · ${data.completedDeals ?? 0} closed-won deals.`,
-                actionLabel: ar ? 'عرض الصفقات والعملاء' : 'Inspect CRM Deals',
-                onAction: () => void navigate(can('deals.view') ? '/portal/crm/deals' : '/portal/crm/leads'),
-                icon: <Handshake aria-hidden className="size-4.5" />,
-              },
-              {
-                id: 'inventory-pool',
-                tone: 'mint',
-                label: ar ? 'المخزون المتاح والأسعار' : 'Available Inventory',
-                metric: `${data.units.available.toLocaleString('en-US')} ${ar ? 'وحدة' : 'units'}`,
-                detail: t.overview.availableNote(formatMoney(data.availableValue, locale, true)),
-                actionLabel: ar ? 'إدارة الوحدات والأسعار' : 'Manage Units',
-                onAction: () => void navigate('/portal/projects'),
-                icon: <Building2 aria-hidden className="size-4.5" />,
-              },
-            ]}
-            inspectorEyebrow={user.companyName ?? (ar ? 'شركة التطوير' : 'Developer')}
-            inspectorTitle={ar ? 'غرفة عمليات المطور' : 'Developer Command'}
-            inspectorBadge={
-              <>
-                <StatusPill tone="success">
-                  <ShieldCheck aria-hidden className="size-3.5" />
-                  {ar ? 'مطور معتمد' : 'Verified Developer'}
-                </StatusPill>
-                <StatusPill tone="gold">
-                  <Crown aria-hidden className="size-3.5" />
-                  {t.overview.partners(data.vipPartners)}
-                </StatusPill>
-              </>
-            }
-            membersLabel={ar ? 'فريق العمل' : 'Members'}
-            members={memberList}
-            extraMembersCount={Math.max(0, memberList.length - 4)}
-            membersHref={can('team.view') ? '/portal/team' : undefined}
-            activityLabel={ar ? 'سجل التحديثات الحية' : 'Activity'}
-            timelineEvents={timelineEvents}
-            emptyTimelineText={t.overview.noRecent}
-            quickLinks={
-              <>
-                <Link to="/portal/projects" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <FolderKanban aria-hidden className="size-3.5" />
-                  {t.overview.projects} ({data.projects})
-                </Link>
-                {can('leads.view') && (
-                  <Link to="/portal/crm/leads" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <UserPlus aria-hidden className="size-3.5" />
-                    {ar ? `العملاء (${totalLeads})` : `CIL Leads (${totalLeads})`}
-                  </Link>
-                )}
-                {can('commissions.view') && (
-                  <Link to="/portal/commissions" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <Coins aria-hidden className="size-3.5" />
-                    {ar ? 'العمولات' : 'Commissions'}
-                  </Link>
-                )}
-                {can('knowledge.view') && (
-                  <Link to="/portal/knowledge" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <BookOpen aria-hidden className="size-3.5" />
-                    {ar ? 'مركز المعرفة' : 'Knowledge Center'}
-                  </Link>
-                )}
-                {can('reports.view') && (
-                  <Link to="/portal/reports" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <BarChart3 aria-hidden className="size-3.5" />
-                    {ar ? 'التقارير الحية' : 'Live Reports'}
-                  </Link>
-                )}
-              </>
-            }
-            belowFold={
-              data.recentChanges.length > 0 ? (
-                <GlassCard>
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-extrabold text-ink">{t.overview.recent}</h2>
-                    <Link
-                      to="/portal/projects"
-                      className="text-xs font-bold text-ink-soft transition-colors hover:text-ink"
-                    >
-                      {ar ? 'عرض جميع الوحدات ←' : 'All units →'}
-                    </Link>
-                  </div>
-                  <DataTable
-                    label={t.overview.recent}
-                    rows={data.recentChanges}
-                    rowKey={(row) =>
-                      `${row.projectName}-${row.unitCode}-${row.changedAtUtc}-${row.newStatus}`
-                    }
-                    columns={[
-                      {
-                        key: 'unit',
-                        header: t.unit,
-                        cell: (row) => (
-                          <bdi dir="ltr" className="font-bold">
-                            {row.unitCode}
-                          </bdi>
-                        ),
-                      },
-                      { key: 'project', header: t.project, cell: (row) => row.projectName },
-                      { key: 'change', header: t.import.changes, cell: (row) => <Change row={row} /> },
-                      {
-                        key: 'when',
-                        header: t.when,
-                        cell: (row) => (
-                          <span className="text-ink-soft">{formatAgo(row.changedAtUtc, locale)}</span>
-                        ),
-                      },
-                    ]}
-                  />
-                </GlassCard>
-              ) : undefined
-            }
-          />
-        );
-      }}
+    <QueryView query={projects}>
+      {(items) => (
+        <>
+          {items.length > 0 ? (
+            <HomeHero projects={items} />
+          ) : (
+            <EmptyState title={t.noProjects} text={t.noProjectsText} icon={<FolderKanban className="size-7" />}>
+              {can('projects.create') && <Link to="/portal/projects?new=1" className={buttonClass()}>{t.addProject}</Link>}
+            </EmptyState>
+          )}
+          <section className="s-row s-g3" aria-label={t.needLabel}>
+            {can('leads.view') && <Need count={overview.data?.pendingLeads ?? 0} title={t.leads} text={t.leadsText} action={t.leadsAction} to="/portal/crm/leads" warm />}
+            {can('chat.view') && <Need count={overview.data?.waitingForHumanConversations ?? 0} title={t.chats} text={t.chatsText} action={t.chatsAction} to="/portal/chat" />}
+            {can('units.view') && <Need count={ending} title={t.offers} text={t.offersText} action={t.offersAction} to="/portal/offers" />}
+          </section>
+          {items.length > 0 && (
+            <section>
+              <div className="s-hd px-1.5">
+                <h2 className="s-h2">{t.projects}</h2>
+                <Link to="/portal/projects" className="s-link">{t.allProjects}</Link>
+              </div>
+              <div className="s-row s-g3">
+                {items.slice(0, SHOWN_PROJECTS).map((project) => <ProjectPhotoCard key={project.id} project={project} />)}
+              </div>
+            </section>
+          )}
+          <section className="s-row s-g3 t2">
+            {can('deals.view') && <SalesCard />}
+            {report && <JourneyCard report={report} />}
+            {report && <AssistantCard report={report} />}
+          </section>
+          <section className="s-row s-g53">
+            {report && <CompaniesCard report={report} />}
+            {can('commissions.view') && <CommissionsCard />}
+          </section>
+          <section className="s-row s-g53">
+            <ChangesCard changes={overview.data?.recentChanges ?? []} />
+            {report && <TeamCard report={report} />}
+          </section>
+        </>
+      )}
     </QueryView>
   );
 }
 
-function Change({ row }: { row: RecentChange }) {
-  const { locale } = useLocale();
-  if (row.newStatus !== null) return <UnitStatusPill status={row.newStatus} />;
+interface NeedProps {
+  count: number;
+  title: string;
+  text: string;
+  action: string;
+  to: string;
+  warm?: boolean;
+}
+
+export function Need({ count, title, text, action, to, warm = false }: NeedProps) {
   return (
-    <span className="tabular-nums">
-      <del className="text-ink-soft">{formatMoney(row.oldPrice ?? 0, locale)}</del>{' '}
-      <ins className="font-bold no-underline">{formatMoney(row.newPrice ?? 0, locale)}</ins>
-    </span>
+    <div className="s-card s-need">
+      <span className={cn('s-need-n', warm && 'w')}>{count}</span>
+      <div>
+        <h2 className="s-h3">{title}</h2>
+        <p className="s-sub">{text}</p>
+      </div>
+      <Link to={to} className={buttonClass({ variant: warm && count > 0 ? 'warm' : 'glass', size: 'sm' })}>{action}</Link>
+    </div>
+  );
+}
+
+function ProjectPhotoCard({ project }: { project: Project }) {
+  const { locale } = useLocale();
+  const t = homeCopy[locale];
+  const taken = project.unitCount - project.availableCount;
+  return (
+    <Link to={`/portal/projects/${project.id}`} className="s-photo">
+      <PropertyPhoto src={project.coverImageUrl} alt="" className="absolute inset-0 size-full" />
+      <span className="s-tag a">{t.available(project.availableCount)}</span>
+      <span className="s-plate">
+        <strong><bdi>{project.name}</bdi></strong>
+        <span>{project.district}{locale === 'ar' ? '، ' : ', '}{project.city}</span>
+        <Meter percent={project.unitCount > 0 ? (taken / project.unitCount) * 100 : 0} />
+        <span className="s-plate-row">
+          <span>{taken} / {project.unitCount}</span>
+          {project.fromPrice !== null && <b className="font-semibold">{t.startsAt} {formatMoney(project.fromPrice, locale, true)}</b>}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function ChangesCard({ changes }: { changes: RecentChange[] }) {
+  const { locale } = useLocale();
+  const t = homeCopy[locale];
+  return (
+    <div className="s-card">
+      <div className="s-hd"><h2 className="s-h2">{t.changes}</h2></div>
+      {changes.length === 0 ? (
+        <p className="s-sub">{t.noChanges}</p>
+      ) : (
+        <ul className="s-log">
+          {changes.map((change) => (
+            <li key={`${change.projectName}-${change.unitCode}-${change.changedAtUtc}-${change.newStatus}`}>
+              <span>
+                <bdi dir="ltr" className="font-medium">{change.unitCode}</bdi>{' '}
+                <span className="text-ink-soft"><bdi>{change.projectName}</bdi></span>{' '}
+                {change.newStatus !== null ? (
+                  <UnitStatusPill status={change.newStatus} />
+                ) : (
+                  <b className="font-semibold tabular-nums">{formatMoney(change.newPrice ?? 0, locale)}</b>
+                )}
+              </span>
+              <small>{formatAgo(change.changedAtUtc, locale)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

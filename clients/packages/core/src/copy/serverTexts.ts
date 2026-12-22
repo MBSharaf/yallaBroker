@@ -3,45 +3,45 @@ import type { Locale } from '../errors';
 /** Arabic for the texts the server keeps in English only. */
 const PLAN_FEATURES: Record<string, string> = {
   '0% Sales Commission': '0% عمولة على المبيعات',
-  'Live Developer Inventory': 'مخزون المطورين لحظة بلحظة',
-  'Developer AI Assistant Chat': 'محادثة مع المساعد الذكي للمطور',
-  'Certified CIL Registration': 'تسجيل عملاء موثّق (CIL)',
-  '15 Broker Seats': '15 مقعد وسيط',
-  '40 Broker Seats': '40 مقعد وسيط',
-  'Team Pipeline Supervision': 'متابعة أعمال الفريق',
-  'Live Reports & Exports': 'تقارير حية وتصدير',
-  'Custom Permission Builder': 'صلاحيات مخصصة',
-  'DataScope Team Controls': 'تحديد نطاق البيانات لكل فريق',
-  'Advanced Analytics & CSV': 'تحليلات متقدمة وملفات CSV',
-  '48h Platform VIP Early Access': 'وصول مبكر VIP قبل السوق بـ 48 ساعة',
-  'Verified VIP Company Badge': 'شارة شركة VIP موثقة',
-  'Priority Early Launch Push': 'أولوية في إشعارات الإطلاق المبكر',
-  'Unlimited Projects & Seats': 'مشروعات ومقاعد بلا حد',
-  'ERP / CRM API Integration': 'ربط مع أنظمة ERP و CRM',
-  'Dedicated Account Manager': 'مدير حساب مخصص',
-  'Up to 2 Projects': 'حتى مشروعين',
-  'Up to 6 Projects': 'حتى 6 مشروعات',
-  '10 Staff Seats': '10 مقاعد موظفين',
-  '30 Staff Seats': '30 مقعد موظف',
-  '5,000 AI Messages / mo': '5,000 رسالة مساعد ذكي شهريًا',
-  '15,000 AI Messages / mo': '15,000 رسالة مساعد ذكي شهريًا',
-  '40,000 AI Messages / mo': '40,000 رسالة مساعد ذكي شهريًا',
-  'Smart AI Excel Import': 'استيراد Excel بالذكاء الاصطناعي',
-  'Commissions Engine (0% Cut)': 'نظام العمولات (بدون استقطاع)',
+  'Live Developer Inventory': 'وحدات المطورين وأسعارها',
+  'Developer AI Assistant Chat': 'محادثة مع مساعد المطور',
+  'Certified CIL Registration': 'تسجيل العملاء بوقت ثابت',
+  '15 Broker Seats': '15 بروكر',
+  '40 Broker Seats': '40 بروكر',
+  'Team Pipeline Supervision': 'متابعة شغل الفريق',
+  'Live Reports & Exports': 'تقارير وملفات Excel',
+  'Custom Permission Builder': 'صلاحيات لكل موظف',
+  'DataScope Team Controls': 'كل فريق يشوف شغله بس',
+  'Advanced Analytics & CSV': 'تقارير أوسع وملفات Excel',
+  '48h Platform VIP Early Access': 'المشروعات قبل السوق بـ48 ساعة',
+  'Verified VIP Company Badge': 'علامة شركة VIP',
+  'Priority Early Launch Push': 'إشعارات الإطلاق توصلك الأول',
+  'Unlimited Projects & Seats': 'مشروعات وموظفين بلا حد',
+  'ERP / CRM API Integration': 'ربط مع أنظمة شركتك',
+  'Dedicated Account Manager': 'مسؤول حساب لشركتك',
+  'Up to 2 Projects': 'لحد مشروعين',
+  'Up to 6 Projects': 'لحد 6 مشروعات',
+  '10 Staff Seats': '10 موظفين',
+  '30 Staff Seats': '30 موظف',
+  '5,000 AI Messages / mo': '5,000 رسالة للمساعد في الشهر',
+  '15,000 AI Messages / mo': '15,000 رسالة للمساعد في الشهر',
+  '40,000 AI Messages / mo': '40,000 رسالة للمساعد في الشهر',
+  'Smart AI Excel Import': 'رفع الأسعار من Excel',
+  'Commissions Engine (0% Cut)': 'نظام العمولات',
   'My VIP Partners Controls': 'إدارة شركاء VIP',
-  '5,000 AI Messages': '5,000 رسالة مساعد ذكي',
-  'Zero Expiry': 'بدون تاريخ انتهاء',
-  'Monthly Seat Add-On': 'مقعد إضافي شهري',
-  'Instant Activation': 'تفعيل فوري',
-  '1 Launch Boost Push': 'إشعار Launch Boost واحد',
-  '2 Launch Boost Pushes': 'إشعارا Launch Boost',
-  'Deep Link to Project': 'رابط مباشر للمشروع',
-  'Impressions & Clicks Report': 'تقرير المشاهدات والنقرات',
-  '7-Day Featured Slot': 'مساحة مميزة 7 أيام',
-  '14-Day Featured Slot': 'مساحة مميزة 14 يومًا',
-  'Live CTR & CSV Report': 'تقرير نسبة النقر وملف CSV',
-  'Pinned Community Post': 'منشور مثبت في المجتمع',
-  'Full CSV Analytics': 'تحليلات كاملة بملف CSV',
+  '5,000 AI Messages': '5,000 رسالة للمساعد',
+  'Zero Expiry': 'مابتنتهيش',
+  'Monthly Seat Add-On': 'موظف زيادة كل شهر',
+  'Instant Activation': 'بتشتغل على طول',
+  '1 Launch Boost Push': 'إشعار واحد لكل البروكرز',
+  '2 Launch Boost Pushes': 'إشعارين لكل البروكرز',
+  'Deep Link to Project': 'بيفتح صفحة المشروع',
+  'Impressions & Clicks Report': 'تقرير المشاهدات والضغطات',
+  '7-Day Featured Slot': 'أول السوق 7 أيام',
+  '14-Day Featured Slot': 'أول السوق 14 يوم',
+  'Live CTR & CSV Report': 'تقرير يومي وملف Excel',
+  'Pinned Community Post': 'منشور مثبت في مجتمع',
+  'Full CSV Analytics': 'كل الأرقام في ملف Excel',
 };
 
 export const planFeatureText = (text: string, locale: Locale) =>
@@ -49,14 +49,42 @@ export const planFeatureText = (text: string, locale: Locale) =>
 
 /** The notices the server writes into a chat. */
 const CHAT_NOTICES: [RegExp, string][] = [
-  [/^(.+) joined the conversation \(Human Advisor\)\.$/, 'انضم $1 إلى المحادثة (موظف بشري).'],
-  [/^Broker requested a human sales advisor\.$/, 'طلب الوسيط التحدث مع موظف مبيعات.'],
-  [/^Broker requested a human sales advisor: /, 'طلب الوسيط التحدث مع موظف مبيعات: '],
-  [/^Conversation returned to the AI assistant\.$/, 'عادت المحادثة إلى المساعد الذكي.'],
+  [/^(.+) joined the conversation \(Human Advisor\)\.$/, '$1 دخل المحادثة.'],
+  [/^Broker requested a human sales advisor\.$/, 'البروكر عايز يكلم موظف.'],
+  [/^Broker requested a human sales advisor: /, 'البروكر عايز يكلم موظف: '],
+  [/^Conversation returned to the AI assistant\.$/, 'المساعد رجع يرد.'],
 ];
 
 export function systemNoticeText(text: string, locale: Locale) {
-  if (locale !== 'ar') return text;
+  if (locale !== 'ar') return text.replace(/ joined the conversation \(Human Advisor\)\.$/, ' joined the chat.');
   const notice = CHAT_NOTICES.find(([pattern]) => pattern.test(text));
   return notice ? text.replace(...notice) : text;
+}
+
+/** What the server writes in the history of a client, a deal, a commission or an employee. */
+const ACTIVITIES: [RegExp, string][] = [
+  [/^Registered CIL (\S+).*$/, 'سجل العميل برقم $1'],
+  [/^(?:Converted \S+ into|Converted to|Created) Deal (\S+).*$/, 'عمل الصفقة $1'],
+  [/^Updated Deal (\S+).*$/, 'عدّل الصفقة $1'],
+  [/^Assigned to (.+)\.$/, 'بقت مع $1'],
+  [/^Archived (\S+?)\.?$/, 'نقل $1 للأرشيف'],
+  [/^(?:Commission (\S+) created|Created commission (\S+)) .*$/, 'سجل العمولة $1$2'],
+  [/^Updated total commission from (\S+) to (\S+) \w+\.$/, 'غيّر العمولة من $1 لـ $2'],
+  [/^Cancelled commission \(.*?\): (.*)$/, 'لغى العمولة: $1'],
+  [/^Status changed: .*$/, 'غيّر حالة العمولة'],
+  [/^(?:Recorded payout of|Paid) (\S+) .*$/, 'سجل دفعة $1'],
+  [/^Followed developer (.+)\.$/, 'تابع $1'],
+  [/^Saved (\w+) to personal bookmarks\.$/, 'حفظ في المحفوظات'],
+  [/^Invited (.+) \((\S+)\) as .*$/, 'دعا $1'],
+  [/^Deactivated employee (.+?) and .*$/, 'وقف حساب $1'],
+  [/^Reactivated employee (.+)\.$/, 'رجّع حساب $1'],
+  [/^Deleted employee (.+?) \(.*$/, 'مسح $1 من الفريق'],
+  [/^Updated (?:individual permission overrides|profile\/roles) for (.+)\.$/, 'عدّل بيانات أو صلاحيات $1'],
+  [/^Updated brokerage company profile details\.$/, 'عدّل ملف الشركة'],
+];
+
+export function activityText(text: string, locale: Locale) {
+  if (locale !== 'ar') return text;
+  const found = ACTIVITIES.find(([pattern]) => pattern.test(text));
+  return found ? text.replace(...found) : text;
 }

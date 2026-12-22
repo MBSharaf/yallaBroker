@@ -1,6 +1,7 @@
 import { type CompanyFilter } from '@yallabroker/core';
 import { GlassButton, GlassCard, SelectField, TextField, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { onFields } from '../account/onFields';
 import { CompanyTable } from './CompanyTable';
 import { adminCopy } from '@yallabroker/core/copy';
@@ -10,7 +11,8 @@ const toNumber = (value: string) => (value ? Number(value) : undefined);
 export function CompaniesPage() {
   const { locale } = useLocale();
   const t = adminCopy[locale];
-  const [filter, setFilter] = useState<CompanyFilter>({ page: 1 });
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<CompanyFilter>({ page: 1, search: params.get('q') ?? undefined });
   // A new filter starts again from the first page.
   const narrow = (change: CompanyFilter) => setFilter((current) => ({ ...current, ...change, page: 1 }));
   const options = (all: string, labels: Record<number, string>) => [
@@ -22,10 +24,11 @@ export function CompaniesPage() {
     <GlassCard className="flex flex-col gap-6">
       <form
         role="search"
+        aria-label={t.search}
         className="flex flex-wrap items-end gap-3"
         onSubmit={onFields<'search'>(({ search }) => narrow({ search }))}
       >
-        <TextField name="search" type="search" label={t.search} className="min-w-64 flex-1" />
+        <TextField name="search" type="search" label={t.search} defaultValue={filter.search} className="min-w-64 flex-1" />
         <SelectField
           label={t.filterStatus}
           options={options(t.allStatuses, t.status)}

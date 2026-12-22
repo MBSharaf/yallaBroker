@@ -18,7 +18,7 @@ import {
   Share2,
   Trash2,
   Upload,
-} from 'lucide-react';
+} from '@yallabroker/ui/icons';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { DOC_STATUS_TONE, formatFileSize, VISIBILITY_TONE } from './knowledgeStyles';
 import { KNOWLEDGE_KEY } from './queries';
@@ -178,7 +178,7 @@ export function KnowledgeDetailPanel({
               {summary.isAiSourceEnabled ? t.aiSourceOn : t.aiSourceOff}
             </StatusPill>
           </div>
-          <h2 className="text-xl font-bold text-ink">{summary.title}</h2>
+          <h2 className="text-xl font-semibold text-ink">{summary.title}</h2>
           <p className="text-xs text-ink-soft">
             {summary.developerName} · {summary.projectName ?? t.projectScopeAll}
             {summary.unitCode ? ` · ${summary.unitCode}` : ''} ·{' '}
@@ -214,15 +214,15 @@ export function KnowledgeDetailPanel({
         <div className="space-y-2 rounded-panel border border-hairline bg-mint-tint/35 p-4">
           {summary.faqQuestion ? (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-mint-ink">
+              <p className="text-xs font-semibold uppercase tracking-wide text-mint-ink">
                 {t.faqQuestionLabel}
               </p>
-              <p className="mt-0.5 text-sm font-bold text-ink">{summary.faqQuestion}</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{summary.faqQuestion}</p>
             </div>
           ) : null}
           {detail.faqAnswer ? (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-mint-ink">
+              <p className="text-xs font-semibold uppercase tracking-wide text-mint-ink">
                 {t.faqAnswerLabel}
               </p>
               <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink">
@@ -307,7 +307,7 @@ export function KnowledgeDetailPanel({
       ) : null}
 
       <div className="space-y-2.5">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
           <History aria-hidden className="size-4 text-ink-soft" />
           {t.versionsTitle} ({detail.versions.length})
         </h3>
@@ -322,7 +322,7 @@ export function KnowledgeDetailPanel({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="spatial-pill-mint rounded-full px-2 py-0.5 font-mono text-xs font-bold">
+                    <span className="spatial-pill-mint rounded-full px-2 py-0.5 tabular-nums text-xs font-semibold">
                       {t.versionLabel(ver.versionNumber)}
                     </span>
                     <span className="truncate font-semibold text-ink">{ver.changeNote}</span>

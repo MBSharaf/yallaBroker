@@ -1,7 +1,6 @@
-name: GitHub Pages Interactive Demo (Temporary Partner Preview)
+name: Website on GitHub Pages
 
-# Delete this workflow + clients/apps/web/src/demo/ when deploying to your production server.
-# Regular `npm run build` never bundles demo data (strictly gated behind VITE_GITHUB_DEMO=true).
+# GitHub Pages has no server, so this build answers from sample data (VITE_SAMPLE_DATA). Other builds leave it out.
 
 on:
   push:
@@ -31,9 +30,9 @@ jobs:
           cache: npm
           cache-dependency-path: clients/package-lock.json
       - run: npm ci
-      - name: Build interactive GitHub Pages demo
+      - name: Build the site
         env:
-          VITE_GITHUB_DEMO: 'true'
+          VITE_SAMPLE_DATA: 'true'
           VITE_BASE_PATH: '/yallaBroker/'
         run: npm run build -w @yallabroker/web
       - uses: actions/upload-pages-artifact@v3

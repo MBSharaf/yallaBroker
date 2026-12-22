@@ -14,7 +14,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { useAction } from '../session/useAction';
 
-const isDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
+const isClosed = import.meta.env.VITE_SAMPLE_DATA === 'true';
 
 /** `/contact?topic=billing` opens the form with that subject chosen. */
 export function ContactForm() {
@@ -66,7 +66,7 @@ export function ContactForm() {
       onSubmit={(event) => void form.handleSubmit((values) => send.run(values))(event)}
       className="flex flex-col gap-5"
     >
-      {isDemo && <Notice tone="gold">{t.demo}</Notice>}
+      {isClosed && <Notice tone="gold">{t.notOpen}</Notice>}
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField {...field('fullName')} autoComplete="name" />
         <TextField {...field('email')} type="email" dir="ltr" autoComplete="email" />
@@ -92,7 +92,7 @@ export function ContactForm() {
         </Link>
         .
       </p>
-      <GlassButton type="submit" disabled={send.busy || isDemo} className="self-start max-sm:w-full">
+      <GlassButton type="submit" disabled={send.busy || isClosed} className="self-start max-sm:w-full">
         {send.busy ? t.sending : t.send}
       </GlassButton>
     </form>

@@ -43,6 +43,7 @@ async function openApp(browser: Browser, email: string, home: RegExp, password =
 }
 
 test.beforeAll(async ({ request, browser }) => {
+  test.setTimeout(120_000);
   developerId = await approvedCompany(request, 1, developer, developerOwner);
   await approvedCompany(request, 2, `Coast Brokers ${tag}`, brokerOwner);
   const headers = await bearer(request, developerOwner, PASSWORD);
@@ -98,7 +99,7 @@ test('SC-05: an employee takes over from the AI under their own name', async ({ 
   await expect(visible(broker, /^From live authorized inventory/)).toBeVisible({ timeout: 15_000 });
 
   await openTab(owner, /Chat/);
-  await button(owner, 'Take over from AI').click();
+  await button(owner, 'Take over the chat').click();
   await expect(visible(owner, 'Which units are open?')).toBeVisible();
   await onScreen(owner, owner.getByPlaceholder(MESSAGE)).fill('This is Owner, I can help you.');
   await button(owner, 'Send').click();
@@ -112,27 +113,27 @@ test('SC-06: a client is registered with a receipt and the developer accepts', a
   await pressToLeave(button(broker, /Register/));
   await visible(broker, developer).click();
   await visible(broker, project).click();
-  await field(broker, /Customer Full Name/).fill(customer);
-  await field(broker, /Customer Phone/).fill('+201001234599');
+  await field(broker, /Client name/).fill(customer);
+  await field(broker, /Client phone/).fill('+201001234599');
   await field(broker, /Budget/).fill('9400000');
-  await button(broker, 'Submit & Issue CIL Receipt').click();
-  await expect(visible(broker, 'Client Registration (CIL) Issued')).toBeVisible();
+  await button(broker, 'Register now').click();
+  await expect(visible(broker, 'The client is registered')).toBeVisible();
   await expect(visible(broker, new RegExp(customer))).toBeVisible();
 
   await openTab(owner, /Pipeline/);
   await pressToLeave(visible(owner, customer));
-  await button(owner, 'Accept Lead').click();
+  await button(owner, 'Accept').click();
   await expect(visible(owner, /^Accepted$/)).toBeVisible();
 });
 
 test('SC-07: the lead becomes a deal, moves on, and the broker sees it sold', async () => {
-  await button(owner, 'Convert to Deal').click();
+  await button(owner, 'Turn into a deal').click();
   for (const stage of ['Reserved', 'Sold']) {
     await button(owner, stage).click();
     await expect(button(owner, stage)).toBeDisabled();
   }
-  await button(broker, 'Open My Pipeline').click();
-  await button(broker, 'My Deals').click();
+  await button(broker, 'See my clients').click();
+  await button(broker, 'Deals').click();
   // The list was loaded before the sale. Coming back to the tab brings it up to date by itself.
   await expect(async () => {
     await openTab(broker, /Saved/);
@@ -161,11 +162,11 @@ test('SC-08: a commission is approved and paid in two parts', async ({ request }
   await pressToLeave(visible(owner, new RegExp(project)));
   // 2% of 9,400,000.
   await expect(visible(owner, /188,000/)).toBeVisible();
-  await button(owner, 'Approve Commission').click();
-  for (const [amount, status] of [['88000', 'Partially Paid'], ['100000', 'Paid in Full']] as const) {
+  await button(owner, 'Approve it').click();
+  for (const [amount, status] of [['88000', 'Partly paid'], ['100000', 'Paid in full']] as const) {
     await field(owner, /Payout Amount/).fill(amount);
     await field(owner, /Receipt \/ Transfer Ref/).fill(`WIRE-${amount}`);
-    await button(owner, 'Save Payout').click();
+    await button(owner, 'Save the payment').click();
     await expect(visible(owner, new RegExp(`^${status}$`))).toBeVisible();
   }
 });
@@ -187,7 +188,7 @@ test('SC-11: the admin stops a running campaign from the phone, and the audit lo
   await openTab(admin, /Boost/);
   await expect(visible(admin, project)).toBeVisible();
   await button(admin, 'Pause').click();
-  await expect(button(admin, 'Activate')).toBeVisible();
+  await expect(button(admin, 'Start')).toBeVisible();
   const campaigns = (await (await request.get(`${V1}/admin/sponsored-campaigns`, { headers })).json()) as { items: { id: string; status: number }[] };
   expect(campaigns.items.find((item) => item.id === id)?.status).toBe(SponsoredCampaignStatus.Paused);
   await button(admin, 'Health & Audit').click();

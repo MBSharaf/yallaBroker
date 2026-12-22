@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
-import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { Plus } from 'lucide-react';
+import { GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
+import { Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -25,10 +25,10 @@ export function RolesPage() {
           ? undefined
           : (items.find((role) => role.id === selectedId) ?? items[0]);
         return (
-          <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-            <GlassCard className="flex flex-col gap-2 p-4">
+          <div className="s-row s-rail">
+            <GlassCard className="s-list p-3!">
               {can('roles.create') && (
-                <GlassButton className="mb-2" onClick={() => setSelectedId(NEW_ROLE)}>
+                <GlassButton className="mb-2 justify-center!" onClick={() => setSelectedId(NEW_ROLE)}>
                   <Plus aria-hidden className="size-4" />
                   {t.roleEditor.newRole}
                 </GlassButton>
@@ -39,21 +39,12 @@ export function RolesPage() {
                   <button
                     key={role.id}
                     type="button"
-                    aria-pressed={current}
+                    aria-current={current ? 'true' : undefined}
                     onClick={() => setSelectedId(role.id)}
-                    className={cn(
-                      'flex cursor-pointer items-center justify-between gap-3 rounded-btn border px-4 py-3 text-start text-sm transition-colors',
-                      current
-                        ? 'border-emerald-deep/40 bg-mint-tint/50'
-                        : 'border-transparent hover:bg-mint-tint/30',
-                    )}
                   >
-                    <span>
-                      <span className="block font-semibold">{roleName(role.name, locale)}</span>
-                      <span className="block text-xs text-ink-soft">
-                        {t.people(role.activeMembersCount)} ·{' '}
-                        {t.roleEditor.permissions(role.permissions.length)}
-                      </span>
+                    <span className="min-w-0 flex-1 font-medium">
+                      {roleName(role.name, locale)}
+                      <small>{t.people(role.activeMembersCount)}</small>
                     </span>
                     {!role.isSystemDefault && (
                       <StatusPill tone="gold">{t.roleEditor.custom}</StatusPill>

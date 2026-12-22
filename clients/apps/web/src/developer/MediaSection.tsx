@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { catalog, CatalogAssetRole, resolveUrl, toUploadFile } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, Notice, SelectField, StatusPill, useLocale } from '@yallabroker/ui';
-import { FileText, Image as ImageIcon, Trash2, Upload } from 'lucide-react';
+import { FileText, Image as ImageIcon, Trash2, Upload } from '@yallabroker/ui/icons';
 import { useRef, useState } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -32,7 +32,7 @@ export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
     <GlassCard className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">{t.media.title}</h2>
+          <h2 className="text-lg font-semibold">{t.media.title}</h2>
           <p className="text-xs text-ink-soft">{t.media.hint}</p>
         </div>
         {can('projects.edit') && (
@@ -69,9 +69,9 @@ export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
           items.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">{t.media.none}</p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="s-row s-g3">
               {items.map((asset) => (
-                <div key={asset.id} className="flex flex-col gap-2 rounded-panel border border-hairline bg-surface/90 p-3">
+                <div key={asset.id} className="flex min-w-0 flex-col gap-2 rounded-panel border border-hairline bg-surface/90 p-3">
                   {asset.contentType.startsWith('image/') ? (
                     <div className="aspect-video w-full overflow-hidden rounded-input bg-ink/5">
                       <img
@@ -95,7 +95,7 @@ export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
                   )}
                   <div className="flex items-center gap-2">
                     <ImageIcon aria-hidden className="size-3.5 shrink-0 text-ink-soft" />
-                    <span className="truncate text-xs font-semibold">{asset.fileName}</span>
+                    <span className="min-w-0 truncate text-xs font-medium">{asset.fileName}</span>
                     <span className="ms-auto"><StatusPill>{t.media.roles[asset.role]}</StatusPill></span>
                     {can('projects.edit') && (
                       <GlassButton

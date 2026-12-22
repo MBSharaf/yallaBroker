@@ -17,7 +17,7 @@ export function ResubmitForm({ application }: { application: ApplicationStatus }
 
   return (
     <GlassCard className="sm:p-8">
-      <h2 className="text-lg font-bold">{t.details}</h2>
+      <h2 className="text-lg font-semibold">{t.details}</h2>
       <form
         className="mt-5 flex flex-col gap-6"
         onSubmit={onFields<keyof CompanyDetails>((values) =>

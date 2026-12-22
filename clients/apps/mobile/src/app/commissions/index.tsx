@@ -43,8 +43,7 @@ export default function MobileCommissionsScreen() {
 
   return (
     <Screen
-      title={locale === 'ar' ? 'العمولات والدفعات' : 'Commissions'}
-      subtitle={isDeveloper ? t.sovereigntyBanner : t.brokerageBanner}
+      title={locale === 'ar' ? 'العمولات' : 'Commissions'}
       action={
         <Button
           small
@@ -62,11 +61,11 @@ export default function MobileCommissionsScreen() {
           <Txt look="heading" bold color={colors.white}>
             {isDeveloper
               ? locale === 'ar'
-                ? 'ملخص العمولات (سيادة المطور 0%)'
-                : 'Commissions Ledger (0% Cut)'
+                ? 'عمولات شركات التسويق'
+                : 'Brokerage commissions'
               : locale === 'ar'
-                ? 'مستحقاتي المعلنة (للقراءة فقط)'
-                : 'Disclosed Commissions (Read-Only)'}
+                ? 'عمولاتي'
+                : 'My commissions'}
           </Txt>
           <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
             <View>

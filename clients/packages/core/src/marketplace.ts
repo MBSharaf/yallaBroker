@@ -331,3 +331,30 @@ export const developerCommunities = {
   assignPost: (postId: string, communityIds: string[]) =>
     api.put(`/developer/posts/${postId}/communities`, { communityIds }),
 };
+
+export interface DeveloperCampaign {
+  id: string;
+  projectId: string;
+  projectName: string | null;
+  status: number;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  totalImpressions: number;
+  totalClicks: number;
+  includedPushes: number;
+  includesPinnedPost: boolean;
+  paymentTransactionId: string | null;
+  dailySeries: { dateUtc: string; impressions: number; clicks: number; ctrPercent: number }[];
+}
+
+export interface DeveloperReach {
+  followingCompanies: number;
+  followingBrokers: number;
+  /** Brokers of approved companies: everyone an advert can reach. */
+  reachableBrokers: number;
+}
+
+export const developerAds = {
+  campaigns: () => api.get<DeveloperCampaign[]>('/developer/campaigns'),
+  reach: () => api.get<DeveloperReach>('/developer/reach'),
+};

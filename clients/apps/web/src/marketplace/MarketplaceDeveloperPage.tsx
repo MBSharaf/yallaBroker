@@ -1,141 +1,95 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDate } from '@yallabroker/core';
+import { formatAgo } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { BentoGrid, buttonClass, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { ArrowLeft, Building2, Globe, Mail, Phone } from 'lucide-react';
+import { Avatar, EmptyState, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { Link, useParams } from 'react-router';
 import { FollowDeveloperButton } from '../notifications/FollowDeveloperButton';
 import { followStatusQuery } from '../notifications/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { MarketplaceProjectCardView } from './MarketplaceProjectsTab';
-import { developerProfileQuery, savedQuery } from './queries';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { marketCopy } from './copy';
+import { AskButton, ProjectCard, useSavedIds } from './MarketCards';
+import { developerProfileQuery } from './queries';
 
 export function MarketplaceDeveloperPage() {
   const { developerId = '' } = useParams();
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
-  const cat = catalogCopy[locale];
+  const own = marketCopy[locale];
   const { can } = usePermissions();
   const profile = useQuery(developerProfileQuery(developerId));
-  const saved = useQuery({ ...savedQuery, enabled: can('marketplace.saved.manage') });
-  const followStatus = useQuery({ ...followStatusQuery, enabled: can('marketplace.follow.manage') });
-  const savedProjectIds = new Set((saved.data?.projects ?? []).map((p) => p.id));
-  const isFollowing = (followStatus.data?.followedDeveloperIds ?? []).includes(developerId);
+  const savedIds = useSavedIds();
+  const followed = useQuery({ ...followStatusQuery, enabled: can('marketplace.follow.manage') }).data?.followedDeveloperIds ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link to="/portal/marketplace" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
-          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
-          {t.actions.backToMarketplace}
-        </Link>
-      </div>
-
+    <div className="s-row">
+      <Link to="/portal/marketplace/developers" className="s-pill s-sm justify-self-start">{own.back}</Link>
       <QueryView query={profile}>
-        {(dev) => (
-          <>
-            <GlassCard className="flex flex-col gap-4 overflow-hidden">
-              {dev.coverUrl && (
-                <div className="relative h-48 overflow-hidden rounded-panel bg-surface-muted sm:h-56">
-                  <img
-                    src={dev.coverUrl}
-                    alt={dev.name}
-                    referrerPolicy="no-referrer"
-                    className="size-full object-cover"
-                  />
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent"
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-4">
-                {dev.logoUrl ? (
-                  <img
-                    src={dev.logoUrl}
-                    alt={dev.name}
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    className="size-16 rounded-panel object-cover shadow-xs"
-                  />
-                ) : (
-                  <div className="grid size-16 shrink-0 place-items-center rounded-panel bg-mint-tint text-emerald-deep">
-                    <Building2 aria-hidden className="size-8" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-extrabold">{dev.name}</h2>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    <StatusPill>{t.projectsCount(dev.projects.length)}</StatusPill>
-                    {dev.activeOffers.length > 0 && (
-                      <StatusPill tone="success">{t.offersCount(dev.activeOffers.length)}</StatusPill>
-                    )}
-                  </div>
-                </div>
-                <FollowDeveloperButton developerId={dev.id} isFollowing={isFollowing} />
-              </div>
-              {dev.about && <p className="text-sm leading-relaxed text-ink-soft">{dev.about}</p>}
-              <div className="flex flex-wrap gap-4 text-xs text-ink-soft" dir="ltr">
-                {dev.website && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Globe aria-hidden className="size-3.5" />
-                    {dev.website}
-                  </span>
-                )}
-                {dev.phone && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone aria-hidden className="size-3.5" />
-                    <bdi dir="ltr">{dev.phone}</bdi>
-                  </span>
-                )}
-                {dev.email && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Mail aria-hidden className="size-3.5" />
-                    {dev.email}
-                  </span>
-                )}
-              </div>
-            </GlassCard>
-
-            <section className="flex flex-col gap-4">
-              <h2 className="text-lg font-extrabold">{t.tabs.projects}</h2>
-              {dev.projects.length === 0 ? (
-                <GlassCard>
-                  <p className="py-8 text-center text-ink-soft">{t.empty.projects}</p>
-                </GlassCard>
-              ) : (
-                <BentoGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                  {dev.projects.map((project) => (
-                    <MarketplaceProjectCardView
-                      key={project.id}
-                      project={project}
-                      isSaved={savedProjectIds.has(project.id)}
-                    />
-                  ))}
-                </BentoGrid>
-              )}
-            </section>
-
-            {dev.recentPosts.length > 0 && (
-              <section className="flex flex-col gap-4">
-                <h2 className="text-lg font-extrabold">{t.sections.feed}</h2>
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {dev.recentPosts.map((post) => (
-                    <GlassCard key={post.id} className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <StatusPill>{cat.posts.types[post.postType]}</StatusPill>
-                        <span className="text-xs text-ink-soft">{formatDate(post.publishedAtUtc, locale)}</span>
+        {(developer) => {
+          const available = developer.projects.reduce((sum, project) => sum + (project.availableUnitsCount ?? 0), 0);
+          return (
+            <>
+              <div>
+                <div className="s-cover"><PropertyPhoto src={developer.coverUrl ?? developer.projects[0]?.coverImageUrl ?? null} alt="" loading="eager" className="size-full" /></div>
+                <section className="s-card s-over">
+                  <div className="s-hd">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      {developer.logoUrl ? (
+                        <span className="s-thumb lg"><PropertyPhoto src={developer.logoUrl} alt="" className="size-full" /></span>
+                      ) : (
+                        <Avatar name={developer.name} large />
+                      )}
+                      <div className="min-w-0">
+                        <h2 className="s-h2 text-xl wrap-anywhere"><bdi>{developer.name}</bdi></h2>
+                        {developer.about && <p className="s-sub">{developer.about}</p>}
                       </div>
-                      <h3 className="font-bold wrap-anywhere">{post.title}</h3>
-                      <p className="text-sm text-ink-soft whitespace-pre-line wrap-anywhere">{post.body}</p>
-                    </GlassCard>
-                  ))}
+                    </div>
+                    <div className="s-chips">
+                      <FollowDeveloperButton developerId={developer.id} isFollowing={followed.includes(developer.id)} />
+                      <AskButton about={{ developerTenantId: developer.id }} />
+                    </div>
+                  </div>
+                  <Pairs
+                    columns={3}
+                    items={[
+                      { label: own.projects, value: developer.projects.length },
+                      { label: own.available, value: own.found(available) },
+                      { label: own.liveOffers, value: developer.activeOffers.length },
+                    ]}
+                  />
+                  <p className="s-chips s-sub mt-3">
+                    {[developer.website, developer.phone, developer.email].filter(Boolean).map((line) => <bdi key={line} dir="ltr">{line}</bdi>)}
+                  </p>
+                </section>
+              </div>
+              {developer.projects.length === 0 ? (
+                <EmptyState title={t.empty.projects} />
+              ) : (
+                <div className="s-row s-g3">
+                  {developer.projects.map((project) => <ProjectCard key={project.id} project={project} isSaved={savedIds.has(project.id)} />)}
                 </div>
-              </section>
-            )}
-          </>
-        )}
+              )}
+              {developer.recentPosts.length > 0 && (
+                <section className="s-card">
+                  <h2 className="s-h2 mb-3">{t.sections.feed}</h2>
+                  <ul className="divide-y divide-hairline">
+                    {developer.recentPosts.map((post) => (
+                      <li key={post.id} className="py-3">
+                        <div className="s-hd mb-1">
+                          <h3 className="font-semibold wrap-anywhere">{post.title}</h3>
+                          <StatusPill>{catalogCopy[locale].posts.types[post.postType]}</StatusPill>
+                        </div>
+                        <p className="text-sm whitespace-pre-line wrap-anywhere">{post.body}</p>
+                        <small className="s-sub">{formatAgo(post.publishedAtUtc, locale)}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          );
+        }}
       </QueryView>
     </div>
   );

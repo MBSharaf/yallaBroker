@@ -7,7 +7,7 @@ export interface SegmentedTabsProps<Value extends string> {
   className?: string;
 }
 
-/** Spatial Luminous Mint pill tabs inspired by the "1 Flow / 2 Flow / Garage" reference switcher. */
+/** Pill tabs. The chosen one is dark. */
 export function SegmentedTabs<Value extends string>({
   label,
   options,
@@ -17,16 +17,16 @@ export function SegmentedTabs<Value extends string>({
     <Tabs.List
       aria-label={label}
       className={cn(
-        'relative flex w-fit max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-surface/80 p-1.5 shadow-[0_6px_22px_-10px_rgba(17,19,24,0.08)] backdrop-blur-md border border-hairline',
+        'no-scrollbar relative flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface p-1 shadow-[inset_0_0_0_1px_var(--s-rim)]',
         className,
       )}
     >
-      <Tabs.Indicator className="spatial-pill-mint absolute top-1.5 bottom-1.5 left-(--active-tab-left) w-(--active-tab-width) rounded-full transition-all duration-300 ease-out motion-reduce:transition-none" />
+      <Tabs.Indicator className="absolute top-1 bottom-1 left-(--active-tab-left) w-(--active-tab-width) rounded-full bg-(image:--s-btn) transition-all duration-300 ease-out motion-reduce:transition-none" />
       {options.map((option) => (
         <Tabs.Tab
           key={option.value}
           value={option.value}
-          className="relative h-9 shrink-0 cursor-pointer rounded-full px-4 text-sm font-semibold text-ink-soft transition-colors hover:text-ink data-active:text-[#002C14]"
+          className="relative h-9 shrink-0 cursor-pointer rounded-full px-4 text-sm font-medium text-ink-soft transition-colors hover:text-ink data-active:text-(--s-btn-ink)"
         >
           {option.label}
         </Tabs.Tab>

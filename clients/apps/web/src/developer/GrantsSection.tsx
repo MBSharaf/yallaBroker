@@ -38,7 +38,7 @@ export function GrantsSection({ targetKind, targetId }: { targetKind: number; ta
   return (
     <div className="flex flex-col gap-4 border-t border-hairline pt-5">
       <div>
-        <h3 className="text-sm font-bold">{t.grants.title}</h3>
+        <h3 className="text-sm font-semibold">{t.grants.title}</h3>
         <p className="text-xs text-ink-soft">{t.grants.text}</p>
       </div>
       {(add.error || remove.error) && <Notice tone="danger">{add.error ?? remove.error}</Notice>}

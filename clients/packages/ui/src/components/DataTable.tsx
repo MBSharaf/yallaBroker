@@ -16,24 +16,15 @@ export interface DataTableProps<Row> {
   rowKey: (row: Row) => string;
 }
 
-/** Plain table that scrolls sideways inside its own box on small screens. */
+/** A table on a computer. On a phone each row becomes a small card, so nothing scrolls sideways. */
 export function DataTable<Row>({ label, columns, rows, rowKey }: DataTableProps<Row>) {
   return (
-    <div
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-      className="overflow-x-auto rounded-panel border border-hairline bg-surface/90"
-    >
-      <table className="w-full min-w-max border-collapse text-start text-sm">
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-panel">
+      <table className="s-table stack">
         <thead>
-          <tr className="bg-surface-muted/80">
+          <tr>
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className="px-5 py-3.5 text-start text-xs font-semibold tracking-wide text-ink-soft"
-              >
+              <th key={column.key} scope="col">
                 {column.headerHidden ? <span className="sr-only">{column.header}</span> : column.header}
               </th>
             ))}
@@ -41,9 +32,9 @@ export function DataTable<Row>({ label, columns, rows, rowKey }: DataTableProps<
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-t border-hairline transition-colors hover:bg-surface-muted/45">
-              {columns.map((column) => (
-                <td key={column.key} className="px-5 py-4 align-middle">
+            <tr key={rowKey(row)}>
+              {columns.map((column, index) => (
+                <td key={column.key} data-label={index > 0 && !column.headerHidden ? column.header : undefined}>
                   {column.cell(row)}
                 </td>
               ))}

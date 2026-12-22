@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { admin, formatDate, type CompanyDetail } from '@yallabroker/core';
 import { adminCopy, STATUS_TONE } from '@yallabroker/core/copy';
-import { GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { Avatar, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
 import { useParams } from 'react-router';
 import { QueryView } from '../session/QueryView';
 import { CompanyDecisionCard } from './CompanyDecisionCard';
@@ -20,6 +20,10 @@ const COMPANY_FIELDS = [
 
 export function CompanyPage() {
   const { companyId = '' } = useParams();
+  return <CompanyReview key={companyId} companyId={companyId} />;
+}
+
+export function CompanyReview({ companyId }: { companyId: string }) {
   const company = useQuery({
     queryKey: ['company', companyId],
     queryFn: () => admin.company(companyId),
@@ -35,40 +39,39 @@ function CompanyFile({ company }: { company: CompanyDetail }) {
   const reason = company.rejectionReason ?? company.suspensionReason;
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex flex-col gap-6">
-        <GlassCard>
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl font-extrabold">{company.name}</h2>
+    <div className="s-row">
+      <GlassCard>
+        <div className="flex flex-wrap items-center gap-3">
+          <Avatar name={company.name} large />
+          <div className="min-w-0 flex-1">
+            <h2 className="s-h2 text-xl wrap-anywhere"><bdi>{company.name}</bdi></h2>
+            <p className="s-sub">{t.submitted}: {formatDate(company.createdAtUtc, locale)}</p>
+          </div>
+          <div className="s-chips">
             <StatusPill>{t.type[company.companyType]}</StatusPill>
             <StatusPill tone={STATUS_TONE[company.status]}>{t.status[company.status]}</StatusPill>
-            {company.isPlatformVip && <StatusPill tone="gold">VIP</StatusPill>}
+            {company.isPlatformVip && <StatusPill tone="vip">VIP</StatusPill>}
           </div>
-          <p className="mt-1 text-sm text-ink-soft">
-            {t.submitted}: {formatDate(company.createdAtUtc, locale)}
-          </p>
-          {reason && (
-            <div className="mt-4">
-              <Notice tone="danger">
-                {t.detail.reason}: {reason}
-              </Notice>
-            </div>
-          )}
-          <h3 className="mt-6 mb-4 font-bold">{t.detail.details}</h3>
-          <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-            {COMPANY_FIELDS.map((field) => (
-              <div key={field}>
-                <dt className="text-ink-soft">{t.detail.fields[field]}</dt>
-                <dd className="mt-0.5 font-semibold break-words">
-                  <bdi>{company[field] ?? '–'}</bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </GlassCard>
+        </div>
+        {reason && <div className="mt-4"><Notice tone="danger">{t.detail.reason}: {reason}</Notice></div>}
+      </GlassCard>
+      <div className="s-row s-g53">
         <CompanyDocumentsCard company={company} />
+        <div className="s-stack">
+          <CompanyDecisionCard company={company} />
+          <GlassCard>
+            <h3 className="s-h2 mb-3">{t.detail.details}</h3>
+            <dl className="grid gap-3 text-sm">
+              {COMPANY_FIELDS.map((field) => (
+                <div key={field}>
+                  <dt className="s-sub">{t.detail.fields[field]}</dt>
+                  <dd className="font-medium wrap-anywhere"><bdi>{company[field] ?? '–'}</bdi></dd>
+                </div>
+              ))}
+            </dl>
+          </GlassCard>
+        </div>
       </div>
-      <CompanyDecisionCard company={company} />
     </div>
   );
 }

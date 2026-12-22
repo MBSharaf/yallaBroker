@@ -11,7 +11,7 @@ import {
 } from '@yallabroker/core';
 import { notificationsCopy } from '@yallabroker/core/copy';
 import { buttonClass, cn, GlassButton, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
-import { ArrowUpRight, Bell, BellRing, CheckCheck, Crown, Megaphone, SlidersHorizontal, Sparkles, UserMinus } from 'lucide-react';
+import { ArrowUpRight, Bell, BellRing, CheckCheck, Crown, Megaphone, SlidersHorizontal, Sparkles, UserMinus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
@@ -209,7 +209,7 @@ function NotificationCard({ item }: { item: NotificationItem }) {
           <span className="text-xs text-ink-soft">{formatDate(item.createdAtUtc, locale)}</span>
         </div>
 
-        <h2 className="text-base font-extrabold wrap-anywhere">
+        <h2 className="text-base font-semibold wrap-anywhere">
           {locale === 'ar' ? item.titleAr : item.titleEn}
         </h2>
         <p className="text-sm text-ink-soft wrap-anywhere">
@@ -258,7 +258,7 @@ function FollowedDeveloperCard({
   return (
     <GlassCard className="flex flex-col gap-3">
       <div>
-        <h2 className="text-base font-extrabold wrap-anywhere">{developerName}</h2>
+        <h2 className="text-base font-semibold wrap-anywhere">{developerName}</h2>
         <p className="mt-0.5 text-xs text-ink-soft">{formatDate(followedAtUtc, locale)}</p>
       </div>
       <div className="mt-auto flex items-center gap-2">
@@ -341,7 +341,7 @@ function NotificationPreferencesEditor({ items }: { items: NotificationPreferenc
       {save.error && <Notice tone="danger">{save.error}</Notice>}
       {Array.from(grouped.entries()).map(([category, groupItems]) => (
         <GlassCard key={category} className="flex flex-col gap-3">
-          <h2 className="text-base font-extrabold">{t.categories[category] ?? category}</h2>
+          <h2 className="text-base font-semibold">{t.categories[category] ?? category}</h2>
           <div className="divide-y divide-hairline">
             {groupItems.map((item) => {
               const state = draft[item.notificationType] ?? item;

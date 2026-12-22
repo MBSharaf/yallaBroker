@@ -10,14 +10,13 @@ import {
   formatDate,
   type DealDocumentCategoryValue,
   type DealStatusValue,
-  type DealSummary,
 } from '@yallabroker/core';
-import { crmCopy } from '@yallabroker/core/copy';
+import { activityText, crmCopy } from '@yallabroker/core/copy';
 import {
   cn,
+  EmptyState,
   GlassButton,
   GlassCard,
-  Notice,
   StatusPill,
   useLocale,
   useToast,
@@ -27,14 +26,14 @@ import {
   Lock,
   MessageSquarePlus,
   Search,
-  ShieldAlert,
   Upload,
-} from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+} from '@yallabroker/ui/icons';
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { dealStatusTone } from './crmStyles';
+import { DealBoard } from './DealBoard';
 import { CRM_KEY, crmDealDetailQuery, crmDealsQuery } from './queries';
 
 export function CrmDealsPage() {
@@ -47,6 +46,7 @@ export function CrmDealsPage() {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const detailRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(routeDealId ?? null);
 
   const [nextStage, setNextStage] = useState<string>('');
@@ -118,6 +118,12 @@ export function CrmDealsPage() {
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
 
+  const openDeal = (id: string) => {
+    setSelectedId(id);
+    setNextStage('');
+    detailRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+
   const handleFileChange = (dealId: string) => (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -133,13 +139,6 @@ export function CrmDealsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Notice tone="gold">
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldAlert aria-hidden className="size-4 shrink-0" />
-          {t.developerCrm.unitLockNotice}
-        </span>
-      </Notice>
-
       <GlassCard className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-soft" />
@@ -166,32 +165,30 @@ export function CrmDealsPage() {
         </select>
       </GlassCard>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <GlassCard className="flex flex-col gap-2 lg:col-span-5">
-          <QueryView query={list}>
-            {(page) =>
-              page.items.length === 0 ? (
-                <p className="py-10 text-center text-sm text-ink-soft">{t.developerCrm.emptyDeals}</p>
-              ) : (
-                <ul className="divide-y divide-hairline">
-                  {page.items.map((deal) => (
-                    <DealRow
-                      key={deal.id}
-                      deal={deal}
-                      active={deal.id === activeDealId}
-                      onSelect={() => {
-                        setSelectedId(deal.id);
-                        setNextStage('');
-                      }}
-                    />
-                  ))}
-                </ul>
-              )
-            }
-          </QueryView>
-        </GlassCard>
+      <QueryView query={list}>
+        {(page) =>
+          page.items.length === 0 ? (
+            <EmptyState title={t.developerCrm.emptyDeals} />
+          ) : (
+            <DealBoard
+              deals={page.items}
+              selectedId={activeDealId}
+              partner={(deal) => deal.brokerageName}
+              busy={stageMutation.isPending}
+              onSelect={openDeal}
+              onMove={
+                can('deals.status.manage')
+                  ? (deal, target) => stageMutation.mutate({ id: deal.id, target, rowVersion: deal.rowVersion })
+                  : undefined
+              }
+            />
+          )
+        }
+      </QueryView>
+      <p className="s-note">{t.developerCrm.unitLockNotice}</p>
 
-        <GlassCard className="flex flex-col gap-5 lg:col-span-7">
+      <div ref={detailRef} className="scroll-mt-4">
+        <GlassCard className="flex flex-col gap-5">
           {!activeDealId ? (
             <p className="py-12 text-center text-sm text-ink-soft">{t.developerCrm.selectDealHint}</p>
           ) : (
@@ -205,13 +202,13 @@ export function CrmDealsPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
                       <div>
                         <div className="mb-1 flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-emerald-deep">{summary.dealReference}</span>
+                          <span className="tabular-nums text-xs font-semibold text-emerald-deep">{summary.dealReference}</span>
                           <StatusPill tone={dealStatusTone(summary.status)}>
                             {t.dealStatuses[summary.status]}
                           </StatusPill>
                         </div>
-                        <h2 className="text-xl font-extrabold">{summary.customerFullName}</h2>
-                        <p className="text-sm font-bold text-emerald-deep tabular-nums">
+                        <h2 className="text-xl font-semibold">{summary.customerFullName}</h2>
+                        <p className="text-sm font-semibold text-emerald-deep tabular-nums">
                           {formatCurrency(summary.dealValue, summary.currencyCode, locale)}
                         </p>
                       </div>
@@ -232,7 +229,7 @@ export function CrmDealsPage() {
 
                     {can('deals.status.manage') && (
                       <div className="flex flex-col gap-3 rounded-panel border border-emerald-deep/25 bg-mint-tint/25 p-4">
-                        <p className="text-xs font-extrabold text-emerald-deep">
+                        <p className="text-xs font-semibold text-emerald-deep">
                           {t.developerCrm.actions.changeStage}
                         </p>
                         <div className="flex flex-wrap items-center gap-2">
@@ -282,7 +279,7 @@ export function CrmDealsPage() {
                     )}
 
                     <section className="flex flex-col gap-3">
-                      <h3 className="text-sm font-extrabold">{t.documents.title}</h3>
+                      <h3 className="text-sm font-semibold">{t.documents.title}</h3>
                       {can('deals.documents.manage') && (
                         <div className="flex flex-wrap items-center gap-2 rounded-panel border border-hairline bg-canvas p-3">
                           <select
@@ -305,7 +302,7 @@ export function CrmDealsPage() {
                             />
                             {t.developerCrm.actions.internalDocToggle}
                           </label>
-                          <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-deep px-3 py-1.5 text-xs font-bold text-white">
+                          <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5 s-pill s-sm s-main-pill">
                             <Upload aria-hidden className="size-3.5" />
                             {t.developerCrm.actions.uploadDoc}
                             <input
@@ -335,7 +332,7 @@ export function CrmDealsPage() {
                                 href={doc.downloadUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs font-bold text-emerald-deep hover:underline"
+                                className="text-xs font-semibold text-emerald-deep hover:underline"
                               >
                                 {t.documents.download}
                               </a>
@@ -346,7 +343,7 @@ export function CrmDealsPage() {
                     </section>
 
                     <section className="flex flex-col gap-3">
-                      <h3 className="text-sm font-extrabold">{t.notes.title}</h3>
+                      <h3 className="text-sm font-semibold">{t.notes.title}</h3>
                       {can('deals.edit') && (
                         <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                           <textarea
@@ -391,7 +388,7 @@ export function CrmDealsPage() {
                               )}
                             >
                               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold">{n.authorDisplayName}</span>
+                                <span className="font-semibold">{n.authorDisplayName}</span>
                                 <div className="flex items-center gap-2">
                                   <StatusPill tone={n.isInternal ? 'gold' : 'neutral'}>
                                     {n.isInternal ? t.notes.internalBadge : t.notes.sharedBadge}
@@ -407,12 +404,12 @@ export function CrmDealsPage() {
                     </section>
 
                     <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                      <h3 className="text-sm font-extrabold">{t.timeline.title}</h3>
+                      <h3 className="text-sm font-semibold">{t.timeline.title}</h3>
                       <ol className="divide-y divide-hairline">
                         {data.history.map((item) => (
                           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                             <span>
-                              <strong className="text-emerald-deep">{item.actorDisplayName}</strong> — {item.summary}
+                              <strong className="text-emerald-deep">{item.actorDisplayName}</strong> — {activityText(item.summary, locale)}
                             </span>
                             <span className="text-ink-soft">{formatDate(item.occurredAtUtc, locale)}</span>
                           </li>
@@ -427,46 +424,6 @@ export function CrmDealsPage() {
         </GlassCard>
       </div>
     </div>
-  );
-}
-
-function DealRow({
-  deal,
-  active,
-  onSelect,
-}: {
-  deal: DealSummary;
-  active: boolean;
-  onSelect: () => void;
-}) {
-  const { locale } = useLocale();
-  const t = crmCopy[locale];
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        className={cn(
-          'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-          active && 'bg-mint-tint/50',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-emerald-deep">{deal.dealReference}</span>
-          <StatusPill tone={dealStatusTone(deal.status)}>{t.dealStatuses[deal.status]}</StatusPill>
-        </div>
-        <p className="font-bold text-ink">{deal.customerFullName}</p>
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
-          <span className="truncate">
-            {deal.projectName}
-            {deal.unitCode ? ` · ${deal.unitCode}` : ''}
-          </span>
-          <span className="font-bold text-emerald-deep tabular-nums">
-            {formatCurrency(deal.dealValue, deal.currencyCode, locale)}
-          </span>
-        </div>
-      </button>
-    </li>
   );
 }
 

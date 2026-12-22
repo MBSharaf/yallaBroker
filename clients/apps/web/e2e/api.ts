@@ -14,16 +14,24 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole('button', { name: 'Sign In' }).click();
 }
 
-/** Opens a page from the workspace menu, which every signed-in page has. */
-export async function openSection(page: Page, name: string) {
-  await page.getByRole('banner').getByRole('button', { name: 'Main navigation' }).last().click();
-  await page.getByRole('dialog').getByRole('button', { name }).first().click();
+/** Opens a page from the side menu. On a phone the same menu slides in and lists every page of a section. */
+export async function openSection(page: Page, section: string, name = section) {
+  await expect(page).not.toHaveURL(/sign-in/);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  const open = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await open.isVisible()) {
+    await open.click();
+    await page.getByRole('dialog', { name: 'Main navigation' }).getByRole('link', { name, exact: true }).click();
+    return;
+  }
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: section }).click();
+  if (name !== section) await page.getByRole('navigation', { name: 'Pages of this section' }).getByRole('link', { name, exact: true }).click();
 }
 
 /** An approved company lands on its dashboard. */
 export async function expectCompanyHome(page: Page) {
   await expect(page).toHaveURL(/\/portal\/(overview|brokerage)$/);
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 }
 
 export const signInAdmin = (page: Page) => signIn(page, ADMIN_EMAIL, adminPassword());

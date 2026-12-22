@@ -25,17 +25,17 @@ it('keeps the next stage closed until the page has the new version of the deal',
     return Promise.resolve(after);
   });
   const chooseStage = async (stage: number) =>
-    userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Advance Deal Stage' }), String(stage));
+    userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Deal stage' }), String(stage));
 
   renderApp(<CrmDealsPage />);
   await chooseStage(DealStatus.Reserved);
-  await userEvent.click(screen.getByRole('button', { name: 'Update Stage' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save the stage' }));
   await screen.findByText(/Deal moved to/);
   await chooseStage(DealStatus.Contracted);
-  expect(screen.getByRole('button', { name: 'Update Stage' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save the stage' })).toBeDisabled();
 
   finishReload();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Update Stage' })).toBeEnabled());
-  await userEvent.click(screen.getByRole('button', { name: 'Update Stage' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save the stage' })).toBeEnabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Save the stage' }));
   expect(change).toHaveBeenLastCalledWith('deal-1', expect.objectContaining({ rowVersion: 'v2' }));
 });

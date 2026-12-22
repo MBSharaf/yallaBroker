@@ -20,5 +20,6 @@ export * from './onboarding';
 export * from './platformAdmin';
 export * from './pricing';
 export * from './realtime';
+export * from './support';
 export * from './team';
 export * from './tokens';

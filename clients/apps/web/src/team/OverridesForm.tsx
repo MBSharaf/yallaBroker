@@ -47,7 +47,7 @@ export function OverridesForm({ member }: { member: MemberDetail }) {
           <div className="flex max-h-[50dvh] flex-col gap-6 overflow-y-auto pe-2">
             {groupByModule(items).map(([module, permissions]) => (
               <section key={module}>
-                <h3 className="mb-2 text-sm font-bold">{t.modules[module] ?? module}</h3>
+                <h3 className="mb-2 text-sm font-semibold">{t.modules[module] ?? module}</h3>
                 <ul className="flex flex-col gap-2">
                   {permissions.map((permission) => {
                     const name =

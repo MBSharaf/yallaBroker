@@ -53,7 +53,7 @@ function Application({ application }: { application: ApplicationStatus }) {
           </StatusPill>
           <span className="text-sm text-ink-soft">{application.companyName}</span>
         </div>
-        <h1 className="mt-4 text-3xl font-extrabold">{incomplete ? t.missingTitle : copy.title}</h1>
+        <h1 className="mt-4 text-3xl font-semibold">{incomplete ? t.missingTitle : copy.title}</h1>
         <p className="mt-2 max-w-prose text-ink-soft">{incomplete ? t.missingText : copy.text}</p>
         {rejected && (
           <div className="mt-5">

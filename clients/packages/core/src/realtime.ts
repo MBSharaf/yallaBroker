@@ -27,7 +27,7 @@ export function connectNotificationsHub(options: NotificationsHubOptions): () =>
     }
 
     void connection.start().catch(() => {
-      // Offline, demo mode, or server restarting — automatic reconnect / TanStack Query polling still works.
+      // Offline, or server restarting — automatic reconnect / TanStack Query polling still works.
     });
   } catch {
     // Transport not yet configured (e.g. unit test without configureApi).

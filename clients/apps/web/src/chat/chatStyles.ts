@@ -1,19 +1,17 @@
 import {
-  ChatSenderType,
   ConversationState,
   WebhookDeliveryStatus,
-  type ChatSenderTypeValue,
   type ConversationStateValue,
   type WebhookDeliveryStatusValue,
 } from '@yallabroker/core';
 import type { ChatCopy } from '@yallabroker/core/copy';
 
-export type PillTone = 'neutral' | 'success' | 'gold' | 'danger';
+export type PillTone = 'neutral' | 'success' | 'gold' | 'danger' | 'vip';
 
 export const CONVERSATION_STATE_TONE: Record<ConversationStateValue, PillTone> = {
-  [ConversationState.AiActive]: 'neutral',
-  [ConversationState.WaitingForHuman]: 'gold',
-  [ConversationState.HumanActive]: 'success',
+  [ConversationState.AiActive]: 'success',
+  [ConversationState.WaitingForHuman]: 'vip',
+  [ConversationState.HumanActive]: 'gold',
   [ConversationState.Closed]: 'neutral',
   [ConversationState.Archived]: 'neutral',
 };
@@ -24,13 +22,6 @@ export const WEBHOOK_DELIVERY_TONE: Record<WebhookDeliveryStatusValue, PillTone>
   [WebhookDeliveryStatus.Retrying]: 'gold',
   [WebhookDeliveryStatus.FailedPermanent]: 'danger',
   [WebhookDeliveryStatus.DeadLetter]: 'danger',
-};
-
-export const SENDER_BUBBLE_STYLE: Record<ChatSenderTypeValue, string> = {
-  [ChatSenderType.Broker]: 'bg-emerald-deep text-white',
-  [ChatSenderType.AiAssistant]: 'border border-hairline bg-surface text-ink',
-  [ChatSenderType.DeveloperHuman]: 'border border-emerald-deep/30 bg-emerald-deep/10 text-ink',
-  [ChatSenderType.System]: 'border border-hairline bg-ink/5 text-ink-soft',
 };
 
 export function conversationStateLabel(state: ConversationStateValue, t: ChatCopy): string {

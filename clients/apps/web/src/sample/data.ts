@@ -33,24 +33,19 @@ import {
   type VipPartner,
   type VisibilityGrant,
 } from '@yallabroker/core';
+import { ago, ahead, countUnits, markDealUnits, seedMarketDevelopers, seedOwnInventory, type MarketDeveloper } from './seed';
 import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
 
-/**
- * TEMPORARY DEMO DATA FOR GITHUB PAGES PARTNER PREVIEW ONLY.
- * Excluded automatically from production server builds (requires VITE_GITHUB_DEMO=true).
- * Delete the `src/demo/` folder before final production release if desired.
- */
+/** Sample companies and people for a build without a server (VITE_SAMPLE_DATA=true). Other builds leave this folder out. */
 
-export type DemoPersona = 'developer' | 'brokerage' | 'admin';
+export type SamplePersona = 'developer' | 'brokerage' | 'admin';
 
-const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-const ahead = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
-export const DEMO_USERS: Record<DemoPersona, CurrentUser> = {
+export const SAMPLE_USERS: Record<SamplePersona, CurrentUser> = {
   developer: {
     userId: 'u-dev-owner',
-    email: 'developer@demo.yallabroker.eg',
-    fullName: 'Karim El-Masry',
+    email: 'developer@yallabroker.example',
+    fullName: 'كريم المصري',
     actorType: ActorType.CompanyEmployee,
     companyId: 'c-palm-crest',
     companyName: 'Palm Crest Developments',
@@ -64,8 +59,8 @@ export const DEMO_USERS: Record<DemoPersona, CurrentUser> = {
   },
   brokerage: {
     userId: 'u-brk-owner',
-    email: 'broker.vip@demo.yallabroker.eg',
-    fullName: 'Salma Mansour',
+    email: 'broker.vip@yallabroker.example',
+    fullName: 'سلمى منصور',
     actorType: ActorType.CompanyEmployee,
     companyId: 'c-nile-horizon',
     companyName: 'Nile Horizon Properties',
@@ -79,8 +74,8 @@ export const DEMO_USERS: Record<DemoPersona, CurrentUser> = {
   },
   admin: {
     userId: 'u-super-admin',
-    email: 'admin@yallabroker.local',
-    fullName: 'Platform Super Admin',
+    email: 'admin@yallabroker.example',
+    fullName: 'سارة محمود',
     actorType: ActorType.PlatformAdmin,
     companyId: null,
     companyName: null,
@@ -88,13 +83,13 @@ export const DEMO_USERS: Record<DemoPersona, CurrentUser> = {
     companyStatus: null,
     isCompanyOwner: false,
     isPlatformVip: false,
-    platformRole: 'Super Admin',
+    platformRole: 'المدير العام',
     emailConfirmed: true,
     mfaEnabled: true,
   },
 };
 
-export const DEMO_PERMISSIONS: PermissionItem[] = [
+export const SAMPLE_PERMISSIONS: PermissionItem[] = [
   { key: 'company.profile.view', module: 'company', displayNameEn: 'View Company Profile', displayNameAr: 'عرض ملف الشركة' },
   { key: 'company.profile.edit', module: 'company', displayNameEn: 'Edit Company Profile', displayNameAr: 'تعديل ملف الشركة' },
   { key: 'billing.manage', module: 'billing', displayNameEn: 'Manage Subscription & Payments', displayNameAr: 'إدارة الاشتراك والمدفوعات' },
@@ -124,7 +119,7 @@ export const DEMO_PERMISSIONS: PermissionItem[] = [
   { key: 'units.import_ai', module: 'units', displayNameEn: 'Smart AI Price Sheet Import', displayNameAr: 'استيراد شيت الأسعار الذكي' },
   { key: 'visibility.manage_mode', module: 'visibility', displayNameEn: 'Manage Visibility Modes', displayNameAr: 'إدارة خصوصية المخزون' },
   { key: 'visibility.vip_partners.manage', module: 'visibility', displayNameEn: 'Manage VIP Partners', displayNameAr: 'إدارة شركاء VIP' },
-  { key: 'visibility.early_access.toggle', module: 'visibility', displayNameEn: 'Toggle VIP Early Access', displayNameAr: 'تفعيل الإطلاق المبكر VIP' },
+  { key: 'visibility.early_access.toggle', module: 'visibility', displayNameEn: 'Toggle إطلاق مبكر', displayNameAr: 'تفعيل الإطلاق المبكر VIP' },
   { key: 'posts.view', module: 'posts', displayNameEn: 'View Posts', displayNameAr: 'عرض المنشورات' },
   { key: 'posts.create', module: 'posts', displayNameEn: 'Create Posts', displayNameAr: 'إنشاء المنشورات' },
   { key: 'posts.edit', module: 'posts', displayNameEn: 'Edit Posts', displayNameAr: 'تعديل المنشورات' },
@@ -207,13 +202,17 @@ export const ADMIN_PERMISSIONS = [
   'platform.jobs.view',
   'platform.logs.view',
   'platform.audit.view',
+  'platform.support.manage',
+  'platform.billing.view',
 ];
 
-export interface DemoState {
-  persona: DemoPersona;
+export interface SampleState {
+  persona: SamplePersona;
   profile: DeveloperProfile;
   projects: Project[];
   units: Unit[];
+  /** Projects that only brokers see, from other developers. */
+  market: MarketDeveloper[];
   histories: Record<string, UnitHistory>;
   partners: VipPartner[];
   grants: VisibilityGrant[];
@@ -228,7 +227,29 @@ export interface DemoState {
   groups: TeamGroup[];
 }
 
-export function createInitialDemoState(): DemoState {
+const MORE: [id: string, name: string, type: number, status: number, person: string, hours: number][] = [
+  ['c-zayed-homes', 'Zayed Homes Realty', CompanyType.Brokerage, CompanyStatus.Approved, 'مها سامي', 900],
+  ['c-lotus', 'Lotus Heights', CompanyType.Developer, CompanyStatus.Approved, 'هاني عزيز', 1_400],
+  ['c-marina', 'Marina Homes', CompanyType.Developer, CompanyStatus.Approved, 'رامي نصر', 1_100],
+  ['c-blue-key', 'Blue Key', CompanyType.Brokerage, CompanyStatus.UnderReview, 'إسلام جابر', 27],
+  ['c-delta', 'Delta Homes', CompanyType.Brokerage, CompanyStatus.Suspended, 'ماجد سعد', 2_000],
+];
+
+const moreCompanies = (requirements: DocumentRequirement[]): CompanyDetail[] =>
+  MORE.map(([id, name, companyType, status, contactPersonName, hours], index) => ({
+    id, name, legalName: `${name} LLC`, companyType, status, commercialRegisterNo: `CR-EG-55${index}210`, taxCardNo: `TX-70${index}-114-220`,
+    goeicRegistryNo: companyType === CompanyType.Brokerage ? `GOEIC-2026-33${index}1` : null, officialEmail: `info@${id.slice(2)}.example`, phoneNumber: `+20100222334${index}`,
+    address: 'القاهرة', contactPersonName, isPlatformVip: false, uploadedDocumentsCount: 3, createdAtUtc: ago(hours), rejectionReason: null,
+    suspensionReason: status === CompanyStatus.Suspended ? 'السجل التجاري انتهى ومحتاج يتجدد.' : null,
+    requirements: requirements.filter((item) => item.companyType === companyType),
+    documents: requirements.filter((item) => item.companyType === companyType).map((item) => ({
+      id: `${id}-${item.id}`, documentCode: item.documentCode, originalFileName: `${item.documentCode.toLowerCase()}.pdf`, contentType: 'application/pdf',
+      fileSizeBytes: 240_000, verificationStatus: 1, uploadedAtUtc: ago(hours), signedDownloadUrl: null,
+    })),
+    missingRequiredDocumentCodes: [],
+  }));
+
+export function createInitialSampleState(): SampleState {
   const requirements: DocumentRequirement[] = [
     {
       id: 'req-1', countryCode: 'EG', companyType: CompanyType.Developer, documentCode: 'COMMERCIAL_REGISTER',
@@ -253,81 +274,33 @@ export function createInitialDemoState(): DemoState {
 
   const projects: Project[] = [
     {
-      id: 'p-palm-crest', name: 'Palm Crest East', type: ProjectType.Residential, city: 'Cairo', district: 'New Cairo',
-      description: 'كمبوند سكني متكامل على مساحة 140 فداناً بقلب التجمع الخامس مع لاجونز وحديقة مركزية.',
-      facilities: 'Clubhouse, Lagoons, International School, Commercial Strip, 24/7 Security',
+      id: 'p-palm-crest', name: 'Palm Crest East', type: ProjectType.Residential, city: 'القاهرة', district: 'القاهرة الجديدة',
+      description: 'كمبوند سكني على 140 فدان في التجمع الخامس، فيه بحيرات وحديقة كبيرة في النص.',
+      facilities: 'نادي، بحيرات، مدرسة دولية، منطقة محلات، أمن 24 ساعة',
       deliveryDate: '2028-12-01', downPaymentPercent: 10, installmentYears: 8, status: ProjectStatus.Published,
       visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, unitCount: 4, availableCount: 3, fromPrice: 7_900_000, rowVersion: 'v1', coverImageUrl: null,
     },
     {
-      id: 'p-sidi-cove', name: 'Sidi Cove Ras El Hekma', type: ProjectType.Coastal, city: 'Matrouh', district: 'North Coast',
+      id: 'p-sidi-cove', name: 'Sidi Cove Ras El Hekma', type: ProjectType.Coastal, city: 'مطروح', district: 'الساحل الشمالي',
       description: 'شاليهات وفيلات مطلة مباشرة على البحر واللاجون في رأس الحكمة.',
-      facilities: 'Private Beach, Marina, Boutique Hotel, Beach Club',
+      facilities: 'شاطئ خاص، مارينا، فندق، نادي شاطئ',
       deliveryDate: '2029-06-01', downPaymentPercent: 5, installmentYears: 9, status: ProjectStatus.Published,
       visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, unitCount: 2, availableCount: 2, fromPrice: 10_500_000, rowVersion: 'v1', coverImageUrl: null,
     },
     {
-      id: 'p-crest-hub', name: 'Crest Business Hub', type: ProjectType.Administrative, city: 'Giza', district: 'Sheikh Zayed',
-      description: 'مكاتب إدارية وعيادات ذكية على وصلة دهشور مباشرة — وضع ملخص فقط لحماية عدد المخزون.',
-      facilities: 'Underground Parking, Conference Halls, Smart Access',
+      id: 'p-crest-hub', name: 'Crest Business Hub', type: ProjectType.Administrative, city: 'الجيزة', district: 'الشيخ زايد',
+      description: 'مكاتب وعيادات على وصلة دهشور مباشرة.',
+      facilities: 'جراج تحت الأرض، قاعات اجتماعات، دخول بالكارت',
       deliveryDate: '2028-03-01', downPaymentPercent: 15, installmentYears: 7, status: ProjectStatus.Published,
       visibilityMode: VisibilityMode.SummaryOnly, earlyAccessEndsAtUtc: null, unitCount: 2, availableCount: 1, fromPrice: 9_200_000, rowVersion: 'v1', coverImageUrl: null,
     },
   ];
 
-  const units: Unit[] = [
-    {
-      id: 'u-1', projectId: 'p-palm-crest', projectName: 'Palm Crest East', code: 'PC-A101', type: 1, areaSqm: 165,
-      bedrooms: 3, bathrooms: 3, floor: '2nd', view: 'Central Park', finishing: 'Semi-Finished', price: 7_900_000,
-      downPayment: 790_000, description: 'شقة ناصية 3 غرف بإطلالة مباشرة على الحديقة المركزية.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: 'uv1', coverImageUrl: null,
-    },
-    {
-      id: 'u-2', projectId: 'p-palm-crest', projectName: 'Palm Crest East', code: 'PC-V12', type: 2, areaSqm: 320,
-      bedrooms: 5, bathrooms: 5, floor: 'Ground+1', view: 'Lagoon Front', finishing: 'Core & Shell', price: 24_500_000,
-      downPayment: 2_450_000, description: 'فيلا مستقلة صف أول على اللاجون — لشركاء VIP فقط.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.MyVipPartnersOnly, earlyAccessEndsAtUtc: null, rowVersion: 'uv2', coverImageUrl: null,
-    },
-    {
-      id: 'u-3', projectId: 'p-palm-crest', projectName: 'Palm Crest East', code: 'PC-PH04', type: 6, areaSqm: 240,
-      bedrooms: 4, bathrooms: 4, floor: '4th+Roof', view: 'Panoramic Park', finishing: 'Fully Finished', price: 14_200_000,
-      downPayment: 1_420_000, description: 'بنتهاوس إطلاق مبكر حصري لباقة VIP المنصة لمدة 48 ساعة.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.PlatformVipEarlyAccess, earlyAccessEndsAtUtc: ahead(36), rowVersion: 'uv3', coverImageUrl: null,
-    },
-    {
-      id: 'u-4', projectId: 'p-palm-crest', projectName: 'Palm Crest East', code: 'PC-A205', type: 1, areaSqm: 140,
-      bedrooms: 2, bathrooms: 2, floor: '3rd', view: 'Garden', finishing: 'Semi-Finished', price: 6_400_000,
-      downPayment: 640_000, description: 'تم حجزها بالفعل من خلال شركة تسويق معتمدة.', status: UnitStatus.Reserved,
-      visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: 'uv4', coverImageUrl: null,
-    },
-    {
-      id: 'u-5', projectId: 'p-sidi-cove', projectName: 'Sidi Cove Ras El Hekma', code: 'SC-CH09', type: 8, areaSqm: 115,
-      bedrooms: 2, bathrooms: 2, floor: '1st', view: 'Sea & Lagoon', finishing: 'Fully Finished + ACs', price: 10_500_000,
-      downPayment: 525_000, description: 'شاليه بحري متشطب بالتكييفات.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: 'uv5', coverImageUrl: null,
-    },
-    {
-      id: 'u-6', projectId: 'p-sidi-cove', projectName: 'Sidi Cove Ras El Hekma', code: 'SC-V03', type: 2, areaSqm: 290,
-      bedrooms: 4, bathrooms: 4, floor: 'Ground+1', view: 'Direct Sea', finishing: 'Fully Finished', price: 31_000_000,
-      downPayment: 1_550_000, description: 'فيلا صف أول بحر مباشر — إطلاق مبكر 24 ساعة.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.PlatformVipEarlyAccess, earlyAccessEndsAtUtc: ahead(18), rowVersion: 'uv6', coverImageUrl: null,
-    },
-    {
-      id: 'u-7', projectId: 'p-crest-hub', projectName: 'Crest Business Hub', code: 'CB-O301', type: 9, areaSqm: 95,
-      bedrooms: null, bathrooms: 1, floor: '3rd', view: 'Main Axis', finishing: 'Fully Finished', price: 9_200_000,
-      downPayment: 1_380_000, description: 'مكتب إداري ناصية جاهز للتسليم.', status: UnitStatus.Available,
-      visibilityMode: VisibilityMode.SummaryOnly, earlyAccessEndsAtUtc: null, rowVersion: 'uv7', coverImageUrl: null,
-    },
-    {
-      id: 'u-8', projectId: 'p-crest-hub', projectName: 'Crest Business Hub', code: 'CB-C104', type: 11, areaSqm: 72,
-      bedrooms: null, bathrooms: 1, floor: '1st', view: 'Plaza', finishing: 'Fully Finished', price: 6_900_000,
-      downPayment: 1_035_000, description: 'عيادة طبية مباعة.', status: UnitStatus.Sold,
-      visibilityMode: VisibilityMode.SummaryOnly, earlyAccessEndsAtUtc: null, rowVersion: 'uv8', coverImageUrl: null,
-    },
-  ];
+  const units = seedOwnInventory(projects);
+  markDealUnits(units);
 
   const histories: Record<string, UnitHistory> = {
-    'u-1': { prices: [{ oldPrice: 7_500_000, newPrice: 7_900_000, source: 2, changedAtUtc: ago(6) }], statuses: [] },
+    'u-1': { prices: [{ oldPrice: 5_800_000, newPrice: units[0]?.price ?? 0, source: 2, changedAtUtc: ago(6) }], statuses: [] },
     'u-4': { prices: [], statuses: [{ oldStatus: UnitStatus.Available, newStatus: UnitStatus.Reserved, source: 1, changedAtUtc: ago(3) }] },
     'u-8': { prices: [], statuses: [{ oldStatus: UnitStatus.Reserved, newStatus: UnitStatus.Sold, source: 1, changedAtUtc: ago(28) }] },
   };
@@ -336,32 +309,32 @@ export function createInitialDemoState(): DemoState {
     {
       id: 'c-palm-crest', name: 'Palm Crest Developments', legalName: 'Palm Crest Real Estate Development S.A.E.',
       companyType: CompanyType.Developer, status: CompanyStatus.Approved, commercialRegisterNo: 'CR-EG-104820',
-      taxCardNo: 'TX-401-220-889', goeicRegistryNo: null, officialEmail: 'sales@palmcrest.demo.eg',
-      phoneNumber: '+201001112233', address: 'Fifth Settlement, New Cairo', contactPersonName: 'Karim El-Masry',
+      taxCardNo: 'TX-401-220-889', goeicRegistryNo: null, officialEmail: 'sales@palmcrest.example',
+      phoneNumber: '+201001112233', address: 'التجمع الخامس، القاهرة الجديدة', contactPersonName: 'كريم المصري',
       isPlatformVip: false, uploadedDocumentsCount: 2, createdAtUtc: ago(120), rejectionReason: null, suspensionReason: null,
       requirements: requirements.filter((r) => r.companyType === CompanyType.Developer), documents: [], missingRequiredDocumentCodes: [],
     },
     {
       id: 'c-nile-horizon', name: 'Nile Horizon Properties', legalName: 'Nile Horizon Real Estate Brokerage LLC',
       companyType: CompanyType.Brokerage, status: CompanyStatus.Approved, commercialRegisterNo: 'CR-EG-229110',
-      taxCardNo: 'TX-502-881-310', goeicRegistryNo: 'GOEIC-2026-4410', officialEmail: 'brokers@nilehorizon.demo.eg',
-      phoneNumber: '+201112223344', address: 'Sheikh Zayed, Giza', contactPersonName: 'Salma Mansour',
+      taxCardNo: 'TX-502-881-310', goeicRegistryNo: 'GOEIC-2026-4410', officialEmail: 'brokers@nilehorizon.example',
+      phoneNumber: '+201112223344', address: 'الشيخ زايد، الجيزة', contactPersonName: 'سلمى منصور',
       isPlatformVip: true, uploadedDocumentsCount: 3, createdAtUtc: ago(96), rejectionReason: null, suspensionReason: null,
       requirements: requirements.filter((r) => r.companyType === CompanyType.Brokerage), documents: [], missingRequiredDocumentCodes: [],
     },
     {
       id: 'c-cairo-key', name: 'Cairo Key Realty', legalName: 'Cairo Key Marketing LLC',
       companyType: CompanyType.Brokerage, status: CompanyStatus.Approved, commercialRegisterNo: 'CR-EG-338142',
-      taxCardNo: 'TX-509-112-644', goeicRegistryNo: 'GOEIC-2026-7182', officialEmail: 'info@cairokey.demo.eg',
-      phoneNumber: '+201223334455', address: 'Maadi, Cairo', contactPersonName: 'Omar Fawzy',
+      taxCardNo: 'TX-509-112-644', goeicRegistryNo: 'GOEIC-2026-7182', officialEmail: 'info@cairokey.example',
+      phoneNumber: '+201223334455', address: 'المعادي، القاهرة', contactPersonName: 'عمر فوزي',
       isPlatformVip: false, uploadedDocumentsCount: 3, createdAtUtc: ago(72), rejectionReason: null, suspensionReason: null,
       requirements: requirements.filter((r) => r.companyType === CompanyType.Brokerage), documents: [], missingRequiredDocumentCodes: [],
     },
     {
       id: 'c-red-sea', name: 'Red Sea Prime Brokers', legalName: 'Red Sea Prime Marketing S.A.E.',
       companyType: CompanyType.Brokerage, status: CompanyStatus.Pending, commercialRegisterNo: 'CR-EG-449001',
-      taxCardNo: 'TX-615-300-198', goeicRegistryNo: 'GOEIC-2026-9901', officialEmail: 'onboarding@redseaprime.demo.eg',
-      phoneNumber: '+201554443322', address: 'New Administrative Capital', contactPersonName: 'Nadia Hassan',
+      taxCardNo: 'TX-615-300-198', goeicRegistryNo: 'GOEIC-2026-9901', officialEmail: 'onboarding@redseaprime.example',
+      phoneNumber: '+201554443322', address: 'العاصمة الإدارية الجديدة', contactPersonName: 'نادية حسن',
       isPlatformVip: false, uploadedDocumentsCount: 3, createdAtUtc: ago(4), rejectionReason: null, suspensionReason: null,
       requirements: requirements.filter((r) => r.companyType === CompanyType.Brokerage),
       documents: [
@@ -370,33 +343,40 @@ export function createInitialDemoState(): DemoState {
       ],
       missingRequiredDocumentCodes: [],
     },
+    ...moreCompanies(requirements),
   ];
 
-  const allKeys = DEMO_PERMISSIONS.map((p) => p.key);
+  const allKeys = SAMPLE_PERMISSIONS.map((p) => p.key);
   const roles: Role[] = [
-    { id: 'r-owner', name: 'Company Owner', isOwnerRole: true, description: 'Full company sovereignty.', isSystemDefault: true, activeMembersCount: 1, permissions: allKeys },
-    { id: 'r-sales-dir', name: 'Sales Director', isOwnerRole: false, description: 'Projects, units, pricing, offers & VIP visibility.', isSystemDefault: true, activeMembersCount: 1, permissions: ['projects.view', 'projects.edit', 'projects.publish', 'units.view', 'units.edit', 'units.price.edit', 'units.status.edit', 'units.offers.manage', 'units.import_ai', 'visibility.manage_mode', 'visibility.early_access.toggle', 'posts.view', 'posts.create', 'posts.publish', 'posts.whatsapp_broadcast', 'team.view'] },
-    { id: 'r-marketing', name: 'Marketing Manager', isOwnerRole: false, description: 'Company profile, posts, WhatsApp broadcasts & media.', isSystemDefault: true, activeMembersCount: 1, permissions: ['company.profile.view', 'company.profile.edit', 'posts.view', 'posts.create', 'posts.edit', 'posts.publish', 'posts.whatsapp_broadcast', 'projects.view'] },
+    { id: 'r-owner', name: 'Company Owner', isOwnerRole: true, description: 'بيشوف ويعمل كل حاجة في الشركة.', isSystemDefault: true, activeMembersCount: 1, permissions: allKeys },
+    { id: 'r-sales-dir', name: 'Sales Director', isOwnerRole: false, description: 'المشروعات والوحدات والأسعار والعروض.', isSystemDefault: true, activeMembersCount: 1, permissions: ['projects.view', 'projects.edit', 'projects.publish', 'units.view', 'units.edit', 'units.price.edit', 'units.status.edit', 'units.offers.manage', 'units.import_ai', 'visibility.manage_mode', 'visibility.early_access.toggle', 'posts.view', 'posts.create', 'posts.publish', 'posts.whatsapp_broadcast', 'team.view'] },
+    { id: 'r-marketing', name: 'Marketing Manager', isOwnerRole: false, description: 'صفحة الشركة والمنشورات والصور ورسايل واتساب.', isSystemDefault: true, activeMembersCount: 1, permissions: ['company.profile.view', 'company.profile.edit', 'posts.view', 'posts.create', 'posts.edit', 'posts.publish', 'posts.whatsapp_broadcast', 'projects.view'] },
   ];
 
   const members: MemberDetail[] = [
     {
-      membershipId: 'm-1', userId: 'u-dev-owner', email: 'developer@demo.yallabroker.eg', fullName: 'Karim El-Masry',
-      phoneNumber: '+201001112233', jobTitle: 'Founder & CEO', teamId: 'g-1', teamName: 'New Cairo Sales',
+      membershipId: 'm-1', userId: 'u-dev-owner', email: 'developer@yallabroker.example', fullName: 'كريم المصري',
+      phoneNumber: '+201001112233', jobTitle: 'صاحب الشركة', teamId: 'g-1', teamName: 'مبيعات القاهرة الجديدة',
       dataScope: DataScope.Company, isCompanyOwner: true, status: MembershipStatus.Active, joinedAtUtc: ago(120),
       roles: [{ id: 'r-owner', name: 'Company Owner', isOwnerRole: true }], permissionOverrides: [], effectivePermissions: allKeys,
     },
     {
-      membershipId: 'm-2', userId: 'u-sales-dir', email: 'tarek.nabil@palmcrest.demo.eg', fullName: 'Tarek Nabil',
-      phoneNumber: '+201094455661', jobTitle: 'Sales Director', teamId: 'g-1', teamName: 'New Cairo Sales',
+      membershipId: 'm-2', userId: 'u-sales-dir', email: 'tarek.nabil@palmcrest.example', fullName: 'طارق نبيل',
+      phoneNumber: '+201094455661', jobTitle: 'مدير المبيعات', teamId: 'g-1', teamName: 'مبيعات القاهرة الجديدة',
       dataScope: DataScope.Company, isCompanyOwner: false, status: MembershipStatus.Active, joinedAtUtc: ago(80),
       roles: [{ id: 'r-sales-dir', name: 'Sales Director', isOwnerRole: false }], permissionOverrides: [], effectivePermissions: roles[1]?.permissions ?? [],
     },
     {
-      membershipId: 'm-3', userId: 'u-mkt', email: 'hana.sherif@palmcrest.demo.eg', fullName: 'Hana Sherif',
-      phoneNumber: '+201028877112', jobTitle: 'Marketing Lead', teamId: null, teamName: null,
+      membershipId: 'm-3', userId: 'u-mkt', email: 'hana.sherif@palmcrest.example', fullName: 'هنا شريف',
+      phoneNumber: '+201028877112', jobTitle: 'مديرة التسويق', teamId: null, teamName: null,
       dataScope: DataScope.Own, isCompanyOwner: false, status: MembershipStatus.Active, joinedAtUtc: ago(48),
       roles: [{ id: 'r-marketing', name: 'Marketing Manager', isOwnerRole: false }], permissionOverrides: [], effectivePermissions: roles[2]?.permissions ?? [],
+    },
+    {
+      membershipId: 'm-4', userId: 'u-sales-2', email: 'menna.adel@palmcrest.example', fullName: 'منة عادل',
+      phoneNumber: '+201066612345', jobTitle: 'مسؤولة مبيعات', teamId: 'g-1', teamName: 'مبيعات القاهرة الجديدة',
+      dataScope: DataScope.Team, isCompanyOwner: false, status: MembershipStatus.Active, joinedAtUtc: ago(30),
+      roles: [{ id: 'r-sales-dir', name: 'Sales Director', isOwnerRole: false }], permissionOverrides: [], effectivePermissions: roles[1]?.permissions ?? [],
     },
   ];
 
@@ -404,37 +384,48 @@ export function createInitialDemoState(): DemoState {
     persona: 'developer',
     profile: {
       companyName: 'Palm Crest Developments',
-      about: 'شركة تطوير عقاري رائدة تبني مجتمعات سكنية وساحلية وإدارية متكاملة في التجمع الخامس والشيخ زايد ورأس الحكمة.',
-      website: 'https://palmcrest.demo.eg',
+      about: 'بنبني مشروعات سكنية وساحلية وإدارية في التجمع الخامس والشيخ زايد ورأس الحكمة.',
+      website: 'https://palmcrest.example',
       phone: '+201001112233',
-      email: 'sales@palmcrest.demo.eg',
+      email: 'sales@palmcrest.example',
     },
-    projects,
+    projects: countUnits(projects, units),
     units,
+    market: seedMarketDevelopers(),
     histories,
     partners: [{ brokerageId: 'c-nile-horizon', name: 'Nile Horizon Properties', isPlatformVip: true, addedAtUtc: ago(48) }],
     grants: [{ id: 'gr-1', targetKind: VisibilityTargetKind.Unit, targetId: 'u-2', brokerageId: 'c-cairo-key', brokerageName: 'Cairo Key Realty', isPlatformVip: false, grantedAtUtc: ago(12) }],
     posts: [
       {
-        id: 'post-1', title: 'إطلاق المرحلة الثانية — Palm Crest East',
-        body: 'تم فتح باب الحجز للوحدات الجديدة المطلة على اللاجون بمقدم 10% وتقسيط حتى 8 سنوات. الأسعار محدّثة لحظياً على المنصة.',
+        id: 'post-1', title: 'المرحلة التانية من Palm Crest East نزلت',
+        body: 'وحدات جديدة بتطل على البحيرة، مقدم 10% وتقسيط لحد 8 سنين. الأسعار كلها على صفحة المشروع.',
         type: PostType.NewProject, status: PostStatus.Published, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null,
         projectId: 'p-palm-crest', projectName: 'Palm Crest East', unitId: null, unitCode: null,
         scheduledForUtc: null, publishedAtUtc: ago(10), createdAtUtc: ago(12), rowVersion: 'pv1',
       },
       {
-        id: 'post-2', title: 'إطلاق مبكر VIP لمدة 48 ساعة — Penthouse PC-PH04',
-        body: 'فرصة حصرية لشركات VIP المعتمدة على المنصة قبل فتح الوحدة للسوق العام.',
+        id: 'post-2', title: 'بنتهاوس لشركات VIP قبل السوق بـ48 ساعة',
+        body: 'الوحدة هتظهر لباقي الشركات بعد 48 ساعة.',
         type: PostType.SpecialOffer, status: PostStatus.Published, visibilityMode: VisibilityMode.PlatformVipEarlyAccess, earlyAccessEndsAtUtc: ahead(36),
-        projectId: 'p-palm-crest', projectName: 'Palm Crest East', unitId: 'u-3', unitCode: 'PC-PH04',
+        projectId: 'p-palm-crest', projectName: 'Palm Crest East', unitId: 'u-3', unitCode: 'PC-P801',
         scheduledForUtc: null, publishedAtUtc: ago(2), createdAtUtc: ago(2), rowVersion: 'pv2',
+      },
+      {
+        id: 'post-3', title: 'شاليهات Sidi Cove بمقدم 5%', body: 'شاليهات متشطبة بالتكييف في رأس الحكمة، وتقسيط لحد 9 سنين.',
+        type: PostType.SpecialOffer, status: PostStatus.Published, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null,
+        projectId: 'p-sidi-cove', projectName: 'Sidi Cove Ras El Hekma', unitId: null, unitCode: null, scheduledForUtc: null, publishedAtUtc: ago(52), createdAtUtc: ago(53), rowVersion: 'pv3',
+      },
+      {
+        id: 'post-4', title: 'مكاتب Crest Business Hub جاهزة للمعاينة', body: 'المعاينة كل يوم من 10 الصبح لـ6 بالليل. احجز ميعادك من المحادثة.',
+        type: PostType.ProjectUpdate, status: PostStatus.Published, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null,
+        projectId: 'p-crest-hub', projectName: 'Crest Business Hub', unitId: null, unitCode: null, scheduledForUtc: null, publishedAtUtc: ago(98), createdAtUtc: ago(99), rowVersion: 'pv4',
       },
     ],
     offers: [
       {
         id: 'off-1', projectId: 'p-palm-crest', projectName: 'Palm Crest East', unitId: 'u-1', unitCode: 'PC-A101',
-        title: 'خصم الإطلاق 5% للحجز الفوري', description: 'يسري الخصم على التعاقدات الجديدة خلال هذا الشهر.',
-        discountPercent: 5, discountAmount: null, offerPrice: 7_505_000, startsAtUtc: ago(24), endsAtUtc: ahead(240), isActive: true, createdAtUtc: ago(24),
+        title: 'خصم 5% على الحجز السريع', description: 'لكل حجز جديد الشهر ده.',
+        discountPercent: 5, discountAmount: null, offerPrice: Math.round((units[0]?.price ?? 0) * 0.95), startsAtUtc: ago(24), endsAtUtc: ahead(240), isActive: true, createdAtUtc: ago(24),
       },
     ],
     assets: [
@@ -466,7 +457,7 @@ export function createInitialDemoState(): DemoState {
       {
         id: 'ast-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-palm-crest', role: CatalogAssetRole.BrochurePdf,
         fileName: 'Palm-Crest-East-Brochure-2026.pdf', contentType: 'application/pdf', sizeBytes: 2_840_000, sortOrder: 3,
-        signedUrl: '#demo-brochure', createdAtUtc: ago(20),
+        signedUrl: '#pdf', createdAtUtc: ago(20),
       },
       {
         id: 'ast-sc-1', ownerKind: CatalogAssetOwnerKind.Project, ownerId: 'p-sidi-cove', role: CatalogAssetRole.Cover,
@@ -494,42 +485,10 @@ export function createInitialDemoState(): DemoState {
     roles,
     members,
     invitations: [
-      { id: 'inv-1', email: 'youssef.ali@palmcrest.demo.eg', fullName: 'Youssef Ali', jobTitle: 'Senior Sales', roleName: 'Sales Director', status: InvitationStatus.Pending, expiresAtUtc: ahead(120) },
+      { id: 'inv-1', email: 'youssef.ali@palmcrest.example', fullName: 'يوسف علي', jobTitle: 'مسؤول مبيعات', roleName: 'Sales Director', status: InvitationStatus.Pending, expiresAtUtc: ahead(120) },
     ],
     groups: [
-      { id: 'g-1', name: 'New Cairo Sales', description: 'East Cairo launches & brokerage coordination', leaderMembershipId: 'm-2', membersCount: 2 },
+      { id: 'g-1', name: 'مبيعات القاهرة الجديدة', description: 'إطلاقات شرق القاهرة والتنسيق مع شركات التسويق', leaderMembershipId: 'm-2', membersCount: 2 },
     ],
   };
 }
-
-export interface PhaseProgressItem {
-  phase: number;
-  titleAr: string;
-  titleEn: string;
-  status: 'done' | 'next' | 'planned';
-  percent: number;
-  highlightsAr: string;
-  highlightsEn: string;
-}
-
-export const PROJECT_PROGRESS: PhaseProgressItem[] = [
-  { phase: 0, titleAr: 'تدقيق البيئة واكتشاف التقنيات', titleEn: 'Project Audit & Tech Stack', status: 'done', percent: 100, highlightsAr: '.NET 10 LTS + SQL Server 2022 + React/Expo Monorepo', highlightsEn: '.NET 10 LTS + SQL Server 2022 + React/Expo Monorepo' },
-  { phase: 1, titleAr: 'دراسة السوق والجدوى والتسعير', titleEn: 'Market Study & Pricing Model', status: 'done', percent: 100, highlightsAr: '0% عمولة + باقات بالجنيه المصري + عرض إطلاق 25%', highlightsEn: '0% commission cut + EGP plans + 25% launch offer' },
-  { phase: 2, titleAr: 'هندسة المتطلبات والصلاحيات', titleEn: 'PRD, 95+ Permissions & RTM', status: 'done', percent: 100, highlightsAr: 'وثائق المتطلبات ومصفوفة الصلاحيات الكاملة', highlightsEn: 'Full PRD, business rules, and permissions matrix' },
-  { phase: 3, titleAr: 'المعمارية وقاعدة البيانات وعقود AI', titleEn: 'Architecture, SQL ERD & AI Contracts', status: 'done', percent: 100, highlightsAr: 'Modular Monolith + SQL Server RLS + Webhooks DOC-10', highlightsEn: 'Modular Monolith + SQL Server RLS + AI Webhooks' },
-  { phase: 4, titleAr: 'نظام التصميم (Web + Mobile)', titleEn: 'Design System (Web + Mobile)', status: 'done', percent: 100, highlightsAr: 'هوية زمردية زجاجية + Base UI + GSAP + RTL/LTR', highlightsEn: 'Emerald glass UI + Base UI + GSAP + RTL/LTR' },
-  { phase: 5, titleAr: 'البنية التحتية + Docker Stack', titleEn: 'Foundation & Docker Stack', status: 'done', percent: 100, highlightsAr: 'SQL Server 2022 + Redis 7 + RustFS S3 + Hangfire + RLS', highlightsEn: 'SQL Server 2022 + Redis 7 + RustFS S3 + Hangfire + RLS' },
-  { phase: 6, titleAr: 'الهوية وتسجيل الشركات وGOEIC', titleEn: 'Auth, MFA, KYC & GOEIC', status: 'done', percent: 100, highlightsAr: 'Dual Auth + MFA + فحص Magic Bytes + طابور التوثيق', highlightsEn: 'Dual Auth + MFA + Magic Bytes + KYC verification' },
-  { phase: 7, titleAr: 'إدارة الفرق وباني الصلاحيات', titleEn: 'Teams & Permission Builder', status: 'done', percent: 100, highlightsAr: 'أدوار مخصصة + استثناءات + منع التصعيد + طرد فوري', highlightsEn: 'Custom roles + overrides + anti-escalation + instant revoke' },
-  { phase: 8, titleAr: 'مساحة عمل المطور بالكامل', titleEn: 'Full Developer Workspace', status: 'done', percent: 100, highlightsAr: 'المشاريع، الوحدات، استيراد Excel الذكي، Dual VIP RLS، واتساب، الصور، المنشورات، العروض، التعديل الجماعي', highlightsEn: 'Projects, Units, AI Excel Import, Dual VIP RLS, WhatsApp, Media, Posts, Offers, Bulk Update' },
-  { phase: 9, titleAr: 'السوق العقاري والمجتمعات والبحث', titleEn: 'Global Marketplace & Communities', status: 'done', percent: 100, highlightsAr: 'دليل المطورين، البحث المتقدم، المجتمعات، عزل Dual VIP RLS، وحملات Launch Boost', highlightsEn: 'Directories, advanced search, communities, Dual VIP RLS, Launch Boost slots' },
-  { phase: 10, titleAr: 'المتابعة والإشعارات الفورية (SignalR)', titleEn: 'Following & Real-Time Notifications', status: 'done', percent: 100, highlightsAr: 'SignalR + Redis Backplane + Push Notifications + أولوية Dual VIP + قفل Anti-Spam اليومي', highlightsEn: 'SignalR + Redis Backplane + Push Notifications + Dual VIP routing + atomic Anti-Spam limit' },
-  { phase: 11, titleAr: 'لوحة شركات التسويق والـBroker', titleEn: 'Brokerage & Broker Dashboard', status: 'done', percent: 100, highlightsAr: 'مكتب شركة التسويق، المساحة الشخصية للوسيط، ملف الشركة، وإشراف الفريق بـDataScope (Own/Team/Company) وRLS', highlightsEn: 'Brokerage home, personal broker workspace, company profile, DataScope (Own/Team/Company) supervision & RLS' },
-  { phase: 12, titleAr: 'شات الـAI المعزول وHuman Takeover', titleEn: 'Tenant AI Chat & Human Takeover', status: 'done', percent: 100, highlightsAr: 'شات 3 أعمدة، مرفقات وصوت، Webhooks موقعة بـHMAC + Idempotency + DLQ، بوابة مخزون حي بـDual VIP، واستلام بشري فوري (ويب وموبايل) وSQL RLS', highlightsEn: '3-pane live chat, voice/files, HMAC-SHA256 webhooks + DLQ, Dual-VIP Live Inventory Gateway, Human Takeover (Web + Mobile) & SQL RLS' },
-  { phase: 13, titleAr: 'إدارة العملاء (CIL) والصفقات وخط الأعمال', titleEn: 'Leads (CIL), Deals & Business Pipeline', status: 'done', percent: 100, highlightsAr: 'إيصال توقيت CIL الموثق، قفل البيانات بعد قرار المطور، 11 مرحلة للصفقة مع قفل ذري للوحدات، ملاحظات سرية محمية بـSQL Server RLS، وخط أعمال البروكر (ويب وموبايل)', highlightsEn: 'Certified CIL timestamp receipts, broker core-lock, 11-stage deal lifecycle with atomic unit lock, SQL RLS internal note secrecy, and My Business Pipeline (Web + Mobile)' },
-  { phase: 14, titleAr: 'نظام إدارة العمولات (بسيادة المطور 0%)', titleEn: 'Commission Management Engine (0% Cut)', status: 'done', percent: 100, highlightsAr: 'خطط وقواعد متعددة الأبعاد + عروض عمولة مؤقتة + دقة مالية DECIMAL(18,2) + دفعات جزئية وكاملة + عزل SQL Server RLS + كشف قراءة فقط لشركة التسويق (ويب وموبايل)', highlightsEn: 'Multi-scope plans & temporary bonus rules, exact DECIMAL(18,2) partial/full payouts, SQL Server RLS developer sovereignty (0% cut), and read-only brokerage statements (Web + Mobile)' },
-  { phase: 15, titleAr: 'مركز المعرفة ومصادر AI والتقارير', titleEn: 'Knowledge Center (AI Sources) & Reports', status: 'done', percent: 100, highlightsAr: 'مركز معرفة بإصدارات وفحص Magic Bytes + بوابة قراءة AI معزولة بـHMAC وDual VIP + تقارير حية 100% + فعالية روابط واتساب + تصدير CSV آمن ومسجل في AuditLogs (ويب وموبايل) وSQL RLS', highlightsEn: 'Versioned Knowledge Center with Magic-Byte verification, Zero-Trust HMAC Dual-VIP AI Knowledge Gateway, 100% live Enterprise Reports, WhatsApp link effectiveness, audited CSV export (Web + Mobile) & SQL RLS' },
-  { phase: 16, titleAr: 'لوحة إدارة المنصة وLaunch Boost', titleEn: 'Platform Admin & Launch Boost', status: 'done', percent: 100, highlightsAr: 'مركز قيادة الإدارة الكامل، تحليلات حية، حملات Launch Boost + CSV + Anti-Spam، مراقبة المحتوى والإعلانات، أدوار الإدارة المخصصة، إعادة الـWebhooks DLQ، سجل التدقيق المحمي (ويب وموبايل Lite) وحماية الحياد التجاري BR-06', highlightsEn: 'Full Platform Admin Control Center, live analytics, Launch Boost campaigns + CSV + Anti-Spam, moderation & announcements, custom admin roles, Webhooks DLQ replay, immutable audit logs (Web + Mobile Admin Lite) & BR-06 neutrality guard' },
-  { phase: 17, titleAr: 'الاختبارات الشاملة والتأمين والأداء', titleEn: 'Hardening, Load & Security QA', status: 'next', percent: 0, highlightsAr: 'k6 Load Testing + OWASP + E2E Regression', highlightsEn: 'k6 load tests + OWASP security audit + full regression' },
-  { phase: 18, titleAr: 'الإطلاق الإنتاجي والباقات التجارية', titleEn: 'Production Launch & Monetization', status: 'planned', percent: 0, highlightsAr: 'النشر السحابي + تفعيل الفوترة والاشتراكات', highlightsEn: 'Cloud launch + billing & subscription activation' },
-];

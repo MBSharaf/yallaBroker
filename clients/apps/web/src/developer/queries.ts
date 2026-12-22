@@ -1,6 +1,9 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { catalog } from '@yallabroker/core';
 
+const ALL_UNITS_PAGE = 100;
+const MAX_UNIT_PAGES = 10;
+
 /** Every developer query starts with this key, so one refresh covers units, projects and totals. */
 export const DEVELOPER_KEY = ['developer'] as const;
 
@@ -46,4 +49,18 @@ export const whatsAppQuery = (projectId: string, language: string) =>
     queryKey: [...DEVELOPER_KEY, 'whatsapp', projectId, language],
     queryFn: () => catalog.whatsApp(projectId, language),
     retry: false,
+  });
+
+/** Every unit of a project, for the building and the totals. The server gives at most 100 at a time. */
+export const allUnitsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: [...DEVELOPER_KEY, 'all-units', projectId],
+    queryFn: async () => {
+      const first = await catalog.units({ projectId, page: 1, pageSize: ALL_UNITS_PAGE });
+      const pages = Math.min(MAX_UNIT_PAGES, Math.ceil(first.totalCount / ALL_UNITS_PAGE));
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) => catalog.units({ projectId, page: i + 2, pageSize: ALL_UNITS_PAGE })),
+      );
+      return [first, ...rest].flatMap((page) => page.items);
+    },
   });

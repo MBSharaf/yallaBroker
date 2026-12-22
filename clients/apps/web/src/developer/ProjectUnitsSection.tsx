@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatMoney, type Project, type Unit } from '@yallabroker/core';
+import { formatMoney, VisibilityMode, type Project, type Unit } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { CheckboxField, DataTable, GlassButton, GlassCard, SelectField, TextField, useLocale } from '@yallabroker/ui';
-import { Layers, Plus } from 'lucide-react';
+import { Layers, Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
@@ -18,9 +18,11 @@ const PAGE_SIZE = 25;
 
 interface ProjectUnitsSectionProps {
   project: Project;
+  /** Opens the unit in the panel beside the building. */
+  onPick: (unitId: string) => void;
 }
 
-export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
+export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProps) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
   const { can } = usePermissions();
@@ -45,7 +47,7 @@ export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
   return (
     <GlassCard className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{t.units}</h2>
+        <h2 className="text-lg font-semibold">{t.units}</h2>
         <div className="flex flex-wrap gap-2">
           {selected.length > 0 && (
             <GlassButton size="sm" onClick={() => setBulking(true)}>
@@ -103,15 +105,18 @@ export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
                     key: 'code',
                     header: t.unit,
                     cell: (unit) => (
-                      <div className="flex items-center gap-2.5">
-                        <PropertyPhoto src={unit.coverImageUrl} alt={unit.code} className="size-10 shrink-0 rounded-xl shadow-xs" />
-                        <bdi dir="ltr" className="font-bold">{unit.code}</bdi>
-                      </div>
+                      <span className="s-who">
+                        <PropertyPhoto src={unit.coverImageUrl} alt="" className="s-thumb" />
+                        <button type="button" className="s-link" onClick={() => onPick(unit.id)}><bdi dir="ltr">{unit.code}</bdi></button>
+                      </span>
                     ),
                   },
-                  { key: 'type', header: t.details, cell: (unit) => `${t.unitTypes[unit.type]} · ${unit.areaSqm} ${t.sqm}` },
+                  { key: 'type', header: t.type, cell: (unit) => t.unitTypes[unit.type] },
+                  { key: 'area', header: t.area, cell: (unit) => `${unit.areaSqm} ${t.sqm}` },
+                  { key: 'floor', header: t.floor, cell: (unit) => unit.floor || '–' },
                   { key: 'price', header: t.fieldPrice, cell: (unit) => <span className="font-semibold tabular-nums">{formatMoney(unit.price, locale)}</span> },
-                  { key: 'status', header: t.status, cell: (unit) => <span className="flex gap-2"><UnitStatusPill status={unit.status} /><VisibilityPill item={unit} /></span> },
+                  { key: 'who', header: t.visibility, cell: (unit) => (unit.visibilityMode === VisibilityMode.Public ? t.visibilityModes[VisibilityMode.Public]?.title : <VisibilityPill item={unit} />) },
+                  { key: 'status', header: t.status, cell: (unit) => <UnitStatusPill status={unit.status} /> },
                   {
                     key: 'action',
                     header: t.action,

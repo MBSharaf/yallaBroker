@@ -1,31 +1,48 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, ConversationState, formatDate } from '@yallabroker/core';
+import { chatApi, ConversationState, formatAgo } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
-import {
-  BentoGrid,
-  buttonClass,
-  EmeraldHeroCard,
-  GlassButton,
-  GlassCard,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import { Activity, AlertTriangle, Bot, CheckCircle2, Hand, Headset, MessageSquare, Settings, UserCheck } from 'lucide-react';
+import { buttonClass, GlassButton, GlassCard, Kpis, Lines, useLocale, Who } from '@yallabroker/ui';
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { developerKnowledgeQuery, developerReportQuery } from '../knowledge/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { CONVERSATION_STATE_TONE, conversationStateLabel } from './chatStyles';
 import { developerChatDashboardQuery } from './queries';
+
+const DAYS = 30;
+const MAX_SOURCES = 5;
+
+const copy = {
+  en: {
+    replies: 'Assistant replies in 30 days', chats: 'Chats in 30 days', alone: 'Finished without an employee',
+    who: 'Who answered the brokers?', assistant: 'The assistant', employees: 'Your employees', brokers: 'Broker messages',
+    learns: 'What does it learn from?', noSources: 'The assistant has no files yet. It answers from your units and prices only.', files: 'Manage the files',
+    vip: 'The assistant mentions VIP units only to your VIP partners.', teach: 'Teach it the answer', rating: 'Rating from brokers', outOfFive: (stars: number) => `${stars.toFixed(1)} of 5`, now: 'Right now',
+  },
+  ar: {
+    replies: 'رسالة رد عليها في 30 يوم', chats: 'محادثة في 30 يوم', alone: 'خلصت من غير موظف',
+    who: 'مين رد على البروكرز؟', assistant: 'المساعد', employees: 'موظفينك', brokers: 'رسايل البروكرز',
+    learns: 'بيتعلم من إيه؟', noSources: 'المساعد لسه معندوش ملفات. بيرد من وحداتك وأسعارك بس.', files: 'الملفات',
+    vip: 'المساعد مابيقولش عن وحدات VIP إلا لشركاء VIP بتوعك.', teach: 'علّمه الإجابة', rating: 'تقييم البروكرز', outOfFive: (stars: number) => `${stars.toFixed(1)} من 5`, now: 'دلوقتي',
+  },
+};
 
 export function DeveloperChatDashboardPage() {
   const { locale } = useLocale();
   const t = chatCopy(locale);
+  const own = copy[locale];
   const { can } = usePermissions();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const dashboardQuery = useQuery(developerChatDashboardQuery);
+  const range = useMemo(() => {
+    const to = new Date();
+    return { fromUtc: new Date(to.getTime() - DAYS * 86_400_000).toISOString(), toUtc: to.toISOString() };
+  }, []);
+  const dashboard = useQuery(developerChatDashboardQuery);
+  const chat = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data?.chat;
+  const sources = useQuery({ ...developerKnowledgeQuery({ aiSourceOnly: true }), enabled: can('knowledge.view') }).data?.items;
 
-  const takeoverMutation = useMutation({
+  const takeover = useMutation({
     mutationFn: ({ id, rowVersion }: { id: string; rowVersion: string }) => chatApi.takeover(id, rowVersion),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'developer-dashboard'] });
@@ -34,165 +51,115 @@ export function DeveloperChatDashboardPage() {
     },
   });
 
+  const answered = chat ? chat.aiMessagesInPeriod + chat.humanDeveloperMessagesInPeriod : 0;
+  const share = (count: number) => (answered > 0 ? (count / answered) * 100 : 0);
+
   return (
-    <QueryView query={dashboardQuery}>
+    <QueryView query={dashboard}>
       {(data) => (
-        <div className="flex flex-col gap-6">
-          <EmeraldHeroCard className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusPill tone={data.isAiAgentEnabled ? 'success' : 'gold'}>
-                  <Bot aria-hidden className="size-3.5" />
-                  {locale === 'ar' ? data.assistantDisplayNameAr : data.assistantDisplayNameEn}
-                </StatusPill>
-                {data.useBuiltInSandbox && <StatusPill className="bg-white/10 text-white">{t.agentSettings.sandboxBadge}</StatusPill>}
-              </div>
-              <h2 className="text-2xl font-extrabold">{t.dashboard.title}</h2>
-              <p className="max-w-2xl text-sm text-mint-tint">{t.dashboard.subtitle}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link to="/portal/chat" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                <MessageSquare aria-hidden className="size-4" />
-                {t.dashboard.openInbox}
-              </Link>
-              {can('chat.agent_settings.manage') && (
-                <Link to="/portal/chat/agent-settings" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <Settings aria-hidden className="size-4" />
-                  {t.dashboard.openSettings}
-                </Link>
-              )}
-            </div>
-          </EmeraldHeroCard>
-
-          <BentoGrid className="grid-cols-2 lg:grid-cols-4">
-            <KpiBox icon={Bot} label={t.dashboard.aiActiveKpi} value={data.kpis.aiActiveCount} />
-            <KpiBox
-              icon={Headset}
-              label={t.dashboard.waitingHumanKpi}
-              value={data.kpis.waitingForHumanCount}
-              alert={data.kpis.waitingForHumanCount > 0}
-            />
-            <KpiBox icon={UserCheck} label={t.dashboard.humanActiveKpi} value={data.kpis.humanActiveCount} />
-            <KpiBox icon={Activity} label={t.dashboard.new24hKpi} value={data.kpis.newLast24Hours} />
-          </BentoGrid>
-
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Attention Queue */}
-            <GlassCard className="flex flex-col gap-3 lg:col-span-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold">{t.dashboard.attentionQueueTitle}</h3>
-                <Link to="/portal/chat" className="text-xs font-semibold text-emerald-deep hover:underline">
-                  {t.dashboard.openInbox}
-                </Link>
+        <div className="s-row">
+          <div className="s-hd mb-0">
+            <p className="s-sub">{t.dashboard.subtitle}</p>
+            {can('chat.agent_settings.manage') && (
+              <Link to="/portal/chat/agent-settings" className={buttonClass({ variant: 'glass' })}>{t.dashboard.openSettings}</Link>
+            )}
+          </div>
+          <Kpis
+            items={[
+              ...(chat
+                ? [
+                    { label: own.replies, value: chat.aiMessagesInPeriod.toLocaleString('en-US') },
+                    { label: own.chats, value: chat.conversationsInPeriod.toLocaleString('en-US') },
+                    { label: own.alone, value: chat.conversationsInPeriod > 0 ? `${100 - chat.humanTakeoverRatePercent}%` : '—' },
+                  ]
+                : [{ label: t.dashboard.new24hKpi, value: data.kpis.newLast24Hours }]),
+              data.averageRating === null
+                ? { label: t.dashboard.waitingHumanKpi, value: data.kpis.waitingForHumanCount }
+                : { label: own.rating, value: own.outOfFive(data.averageRating) },
+            ]}
+          />
+          <div className="s-row s-g53">
+            <GlassCard>
+              <div className="s-hd">
+                <h2 className="s-h2">{t.dashboard.attentionQueueTitle}</h2>
+                <Link to="/portal/chat" className="s-link">{t.dashboard.openInbox}</Link>
               </div>
               {data.attentionQueue.length === 0 ? (
-                <p className="py-8 text-center text-sm text-ink-soft">{t.dashboard.attentionQueueEmpty}</p>
+                <p className="s-sub py-8 text-center">{t.dashboard.attentionQueueEmpty}</p>
               ) : (
-                <div className="divide-y divide-hairline">
+                <ul className="divide-y divide-hairline">
                   {data.attentionQueue.map((item) => (
-                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            to={`/portal/chat/${item.id}`}
-                            className="font-bold text-ink hover:text-emerald-deep hover:underline"
-                          >
-                            {item.brokerageName} · {item.brokerDisplayName}
-                          </Link>
-                          <StatusPill tone={CONVERSATION_STATE_TONE[item.state]}>
-                            {conversationStateLabel(item.state, t)}
-                          </StatusPill>
-                        </div>
-                        <p className="mt-1 text-xs text-ink-soft">
-                          <bdi>
-                            {systemNoticeText(item.escalationReason ?? item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}
-                          </bdi>
-                        </p>
-                        <span className="text-[11px] text-ink-soft">{formatDate(item.lastMessageAtUtc, locale)}</span>
+                    <li key={item.id} className="grid gap-2.5 py-3">
+                      <div className="s-hd mb-0">
+                        <Who name={item.brokerDisplayName}><small className="s-sub block">{item.brokerageName}</small></Who>
+                        <small className="s-sub">{formatAgo(item.lastMessageAtUtc, locale)}</small>
                       </div>
-
-                      {item.state !== ConversationState.HumanActive && can('chat.takeover') ? (
-                        <GlassButton
-                          size="sm"
-                          variant="primary"
-                          disabled={takeoverMutation.isPending}
-                          onClick={() => takeoverMutation.mutate({ id: item.id, rowVersion: item.rowVersion })}
-                        >
-                          <Hand aria-hidden className="size-4" />
-                          {t.dashboard.takeoverNow}
-                        </GlassButton>
-                      ) : (
-                        <Link
-                          to={`/portal/chat/${item.id}`}
-                          className={buttonClass({ variant: 'glass', size: 'sm' })}
-                        >
-                          {t.dashboard.openInbox}
-                        </Link>
-                      )}
-                    </div>
+                      <p className="wrap-anywhere">
+                        <bdi>{systemNoticeText(item.escalationReason ?? item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}</bdi>
+                      </p>
+                      <div className="s-chips">
+                        {item.state !== ConversationState.HumanActive && can('chat.takeover') ? (
+                          <GlassButton size="sm" disabled={takeover.isPending} onClick={() => takeover.mutate({ id: item.id, rowVersion: item.rowVersion })}>
+                            {t.dashboard.takeoverNow}
+                          </GlassButton>
+                        ) : (
+                          <Link to={`/portal/chat/${item.id}`} className={buttonClass({ variant: 'glass', size: 'sm' })}>{t.dashboard.openInbox}</Link>
+                        )}
+                        {can('knowledge.create') && (
+                          <Link to="/portal/knowledge?new=1" className={buttonClass({ variant: 'glass', size: 'sm' })}>{own.teach}</Link>
+                        )}
+                      </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </GlassCard>
-
-            {/* Webhook Health */}
-            <GlassCard className="flex flex-col gap-4">
-              <h3 className="text-base font-extrabold">{t.dashboard.webhookHealthTitle}</h3>
-              <dl className="flex flex-col gap-3 text-sm">
-                <div className="flex items-center justify-between rounded-xl border border-hairline p-3">
-                  <dt className="flex items-center gap-2 text-ink-soft">
-                    <CheckCircle2 aria-hidden className="size-4 text-emerald-deep" />
-                    {t.dashboard.succeeded24h}
-                  </dt>
-                  <dd className="text-lg font-extrabold">{data.webhookSucceededLast24h}</dd>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-hairline p-3">
-                  <dt className="flex items-center gap-2 text-ink-soft">
-                    <Activity aria-hidden className="size-4 text-amber-500" />
-                    {t.dashboard.retrying}
-                  </dt>
-                  <dd className="text-lg font-extrabold">{data.webhookRetryingCount}</dd>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-hairline p-3">
-                  <dt className="flex items-center gap-2 text-ink-soft">
-                    <AlertTriangle aria-hidden className="size-4 text-rose-500" />
-                    {t.dashboard.deadLetter}
-                  </dt>
-                  <dd className="text-lg font-extrabold text-rose-600">{data.webhookDeadLetterCount}</dd>
-                </div>
-              </dl>
-              {can('chat.agent_settings.manage') && (
-                <Link
-                  to="/portal/chat/agent-settings"
-                  className={buttonClass({ variant: 'glass', size: 'sm' })}
-                >
-                  <Settings aria-hidden className="size-4" />
-                  {t.dashboard.openSettings}
-                </Link>
+            <div className="s-stack">
+              {chat && (
+                <GlassCard>
+                  <h2 className="s-h2 mb-3">{own.who}</h2>
+                  <Lines
+                    items={[
+                      { label: own.assistant, value: chat.aiMessagesInPeriod, percent: share(chat.aiMessagesInPeriod) },
+                      { label: own.employees, value: chat.humanDeveloperMessagesInPeriod, percent: share(chat.humanDeveloperMessagesInPeriod), color: 'var(--s-sold)' },
+                      { label: own.brokers, value: chat.brokerMessagesInPeriod },
+                    ]}
+                  />
+                </GlassCard>
               )}
-            </GlassCard>
+              <GlassCard>
+                <h2 className="s-h2 mb-3">{own.now}</h2>
+                <Lines
+                  ruled
+                  items={[
+                    { label: t.dashboard.aiActiveKpi, value: data.kpis.aiActiveCount },
+                    { label: t.dashboard.humanActiveKpi, value: data.kpis.humanActiveCount },
+                    { label: t.dashboard.new24hKpi, value: data.kpis.newLast24Hours },
+                    ...(data.useBuiltInSandbox
+                      ? []
+                      : [
+                          { label: t.dashboard.succeeded24h, value: data.webhookSucceededLast24h },
+                          { label: t.dashboard.deadLetter, value: data.webhookDeadLetterCount },
+                        ]),
+                  ]}
+                />
+              </GlassCard>
+              {sources && (
+                <GlassCard className="flex flex-col gap-3">
+                  <h2 className="s-h2">{own.learns}</h2>
+                  {sources.length === 0 ? (
+                    <p className="s-sub">{own.noSources}</p>
+                  ) : (
+                    <Lines ruled items={sources.slice(0, MAX_SOURCES).map((doc) => ({ label: doc.title, value: doc.updatedAtUtc ? formatAgo(doc.updatedAtUtc, locale) : "" }))} />
+                  )}
+                  <Link to="/portal/knowledge" className={buttonClass({ variant: 'glass' })}>{own.files}</Link>
+                  <p className="s-note">{own.vip}</p>
+                </GlassCard>
+              )}
+            </div>
           </div>
         </div>
       )}
     </QueryView>
-  );
-}
-
-interface KpiBoxProps {
-  icon: typeof Bot;
-  label: string;
-  value: number;
-  alert?: boolean;
-}
-
-function KpiBox({ icon: Icon, label, value, alert }: KpiBoxProps) {
-  return (
-    <GlassCard className="flex flex-col gap-2">
-      <div className="flex items-center justify-between text-ink-soft">
-        <span className="text-xs font-semibold">{label}</span>
-        <Icon aria-hidden className={alert ? 'size-4 text-amber-500' : 'size-4 text-emerald-deep'} />
-      </div>
-      <p className="text-2xl font-extrabold">{value}</p>
-    </GlassCard>
   );
 }

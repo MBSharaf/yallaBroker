@@ -1,12 +1,12 @@
 import { GlassCard, StatusPill } from '@yallabroker/ui';
-import { Check, Lock } from 'lucide-react';
+import { Check, Lock } from '@yallabroker/ui/icons';
 import type { OnboardingCopy } from '@yallabroker/core/copy';
 
 export function BenefitsCard({ copy }: { copy: OnboardingCopy['benefits'] }) {
   return (
     <aside>
       <GlassCard>
-        <h2 className="text-xl font-bold">{copy.title}</h2>
+        <h2 className="text-xl font-semibold">{copy.title}</h2>
         <div className="mt-3">
           <StatusPill tone="gold">{copy.offer}</StatusPill>
         </div>

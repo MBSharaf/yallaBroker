@@ -1,4 +1,4 @@
-import { Mic, Moon, Sun } from 'lucide-react';
+import { Mic, Moon, Sun } from '../icons';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import { useTheme } from '../locale/ThemeProvider';

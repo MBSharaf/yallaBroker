@@ -33,7 +33,7 @@ export function ImportPage() {
     <div className="flex flex-col gap-6">
       <GlassCard className="flex flex-col gap-5">
         <div>
-          <h2 className="text-lg font-bold">{t.import.title}{project && `: ${project.name}`}</h2>
+          <h2 className="text-lg font-semibold">{t.import.title}{project && `: ${project.name}`}</h2>
           <p className="mt-1 max-w-prose text-sm text-ink-soft">{t.import.intro}</p>
         </div>
         <FileDrop

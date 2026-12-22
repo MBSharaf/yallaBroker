@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { auth } from '@yallabroker/core';
+import { auth, CommissionStatus } from '@yallabroker/core';
+import { commissionsCopy, crmCopy, notificationsCopy, platformAdminCopy } from '@yallabroker/core/copy';
 import * as SecureStore from 'expo-secure-store';
 import type { ReactNode } from 'react';
 import { Linking, Text } from 'react-native';
@@ -125,7 +126,7 @@ it('checks the application before sending it, and asks brokerages for GOEIC', as
 it('switches to Arabic at once', async () => {
   await open(<SignInScreen />);
   await fireEvent.press(screen.getByRole('button', { name: 'العربية' }));
-  expect(screen.getByLabelText('البريد الإلكتروني')).toBeTruthy();
+  expect(screen.getByLabelText('الإيميل')).toBeTruthy();
   expect(await SecureStore.getItemAsync('yb-locale')).toBe('ar');
   await fireEvent.press(screen.getByRole('button', { name: 'English' }));
 });
@@ -275,7 +276,7 @@ it('renders VIP Early Access notification on mobile and navigates via Deep Link'
 
   await open(<NotificationsTabScreen />);
   await waitFor(() => expect(screen.getByText('⚡ VIP Early Access: Nile Pearl')).toBeTruthy());
-  expect(screen.getByText('⚡ VIP Early Access')).toBeTruthy();
+  expect(screen.getByText(notificationsCopy.en.badges.vipEarlyAccess)).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: 'View details' }));
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/marketplace/project/proj-pearl-1'));
@@ -399,9 +400,9 @@ it('renders Mobile Chat tab for Developer with live AI pulse and 1-tap Human Tak
 
   await open(<ChatTabScreen />);
   await waitFor(() => expect(screen.getByText('Nile Horizon Properties · Salma Adel')).toBeTruthy());
-  expect(screen.getByText('Waiting for Human')).toBeTruthy();
+  expect(screen.getAllByText('Needs a reply').length).toBeGreaterThan(0);
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Take over from AI' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Take over the chat' }));
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/chat/conv-mob-1'));
 });
 
@@ -513,11 +514,11 @@ it('renders Mobile My Business Pipeline and issues an immutable CIL Timestamp Re
   await fireEvent.press(screen.getByText('Palm Crest Developments'));
   await waitFor(() => expect(screen.getByText('Palm Lagoon')).toBeTruthy());
   await fireEvent.press(screen.getByText('Palm Lagoon'));
-  await fireEvent.changeText(screen.getByLabelText('Customer Full Name *'), 'Hossam Fathy');
-  await fireEvent.changeText(screen.getByLabelText('Customer Phone *'), '+201009998877');
-  await fireEvent.press(screen.getByRole('button', { name: 'Submit & Issue CIL Receipt' }));
+  await fireEvent.changeText(screen.getByLabelText('Client name *'), 'Hossam Fathy');
+  await fireEvent.changeText(screen.getByLabelText('Client phone *'), '+201009998877');
+  await fireEvent.press(screen.getByRole('button', { name: crmCopy.en.registerForm.submit }));
   await waitFor(() => expect(screen.getByText('CIL-20261221-CERT99')).toBeTruthy());
-  expect(screen.getByText('Certified Timestamp Receipt')).toBeTruthy();
+  expect(screen.getByText(crmCopy.en.receipt.badge)).toBeTruthy();
 });
 
 it('renders Mobile Commissions Ledger with 0% sovereignty summary and payout balances', async () => {
@@ -601,8 +602,8 @@ it('renders Mobile Commissions Ledger with 0% sovereignty summary and payout bal
 
   await open(<MobileCommissionsScreen />);
   await waitFor(() => expect(screen.getByText('COM-20261221-MOB01')).toBeTruthy());
-  expect(screen.getByText('Partially Paid')).toBeTruthy();
-  await waitFor(() => expect(screen.getByText('Commissions Ledger (0% Cut)')).toBeTruthy());
+  expect(screen.getByText(commissionsCopy.en.statuses[CommissionStatus.PartiallyPaid] ?? '')).toBeTruthy();
+  await waitFor(() => expect(screen.getByText('Commissions')).toBeTruthy());
 });
 
 it('renders Mobile Knowledge Center brochures with AI source badge and Mobile Enterprise Reports with live WhatsApp clicks', async () => {
@@ -677,7 +678,7 @@ it('renders Mobile Knowledge Center brochures with AI source badge and Mobile En
 
   await open(<MobileKnowledgeScreen />);
   await waitFor(() => expect(screen.getByText('Palm Crest Official Brochure 2026')).toBeTruthy());
-  expect(screen.getByText('AI Source Active')).toBeTruthy();
+  expect(screen.getByText('The assistant uses it')).toBeTruthy();
 
   await open(<MobileReportsScreen />);
   await waitFor(() => expect(screen.getByText('184')).toBeTruthy());
@@ -874,7 +875,7 @@ it('renders Mobile Admin Lite KPIs, Launch Boost emergency stop, and Audit Trail
 
   await open(<AdminBoostTabScreen />);
   await waitFor(() => expect(screen.getByText('Palm Crest East')).toBeTruthy());
-  expect(screen.getByText('CTR: 13.41%')).toBeTruthy();
+  expect(screen.getByText(`${platformAdminCopy.en.campaigns.ctr}: 13.41%`)).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
   await waitFor(() => expect(pausedCalled).toBe(true));

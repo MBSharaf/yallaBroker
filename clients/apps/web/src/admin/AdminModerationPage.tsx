@@ -7,20 +7,12 @@ import {
   type ModeratablePostItem,
 } from '@yallabroker/core';
 import { platformAdminCopy } from '@yallabroker/core/copy';
-import {
-  GlassButton,
-  GlassCard,
-  Notice,
-  SelectField,
-  StatusPill,
-  TextField,
-  useLocale,
-} from '@yallabroker/ui';
-import { BellRing, Megaphone, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import { Avatar, CheckboxField, GlassButton, GlassCard, Modal, Notice, SelectField, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { useState, type FormEvent } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { adminHomeCopy } from './copy';
 import {
   ADMIN_ANALYTICS_KEY,
   ADMIN_ANNOUNCEMENTS_KEY,
@@ -35,6 +27,7 @@ export function AdminModerationPage() {
   const { locale } = useLocale();
   const ar = locale === 'ar';
   const t = platformAdminCopy[locale].moderation;
+  const own = adminHomeCopy[locale];
   const { can } = usePermissions();
 
   const [tab, setTab] = useState<Tab>('posts');
@@ -111,6 +104,12 @@ export function AdminModerationPage() {
     refresh: [ADMIN_ANNOUNCEMENTS_KEY],
   });
 
+  const closeRemoval = () => {
+    setRemovingPost(null);
+    setReason('');
+    removeAction.reset();
+  };
+
   const handlePublishAnnouncement = (e: FormEvent) => {
     e.preventDefault();
     if (!titleEn.trim() || !titleAr.trim() || !bodyEn.trim() || !bodyAr.trim()) return;
@@ -118,8 +117,8 @@ export function AdminModerationPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="s-row">
+      <div className="s-chips">
         {(
           [
             ['posts', t.postsTab],
@@ -127,136 +126,64 @@ export function AdminModerationPage() {
             ['announcements', t.announcementsTab],
           ] as const
         ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`cursor-pointer rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-              tab === id
-                ? 'spatial-pill-mint shadow-xs'
-                : 'border border-hairline bg-surface text-ink-soft hover:text-ink'
-            }`}
-          >
+          <button key={id} type="button" className="s-pill" aria-pressed={tab === id} onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
       </div>
 
-      {(removeAction.error || createAnnouncement.error || deleteAnnouncement.error) && (
+      {(createAnnouncement.error || deleteAnnouncement.error) && (
         <Notice tone="danger">
-          {removeAction.error || createAnnouncement.error || deleteAnnouncement.error}
+          {createAnnouncement.error || deleteAnnouncement.error}
         </Notice>
       )}
 
       {tab === 'posts' && (
-        <div className="flex flex-col gap-4">
-          <div className="relative max-w-md">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              aria-label={t.searchPlaceholder}
-              className="w-full rounded-full border border-hairline bg-surface py-2.5 pe-4 ps-10 text-sm text-ink placeholder:text-ink-muted focus:border-emerald-deep focus:outline-none"
-            />
-          </div>
-
-          {removingPost && (
-            <GlassCard className="border-danger/30">
-              <h3 className="mb-2 flex items-center gap-2 text-base font-extrabold text-ink">
-                <ShieldAlert aria-hidden className="size-4 text-danger" />
-                {t.removeBtn}: {removingPost.title}
-              </h3>
-              <form
-                className="flex flex-col gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (reason.trim().length >= 5) {
-                    removeAction.run({ postId: removingPost.postId, why: reason.trim() });
-                  }
-                }}
-              >
-                <TextField
-                  label={t.reasonLabel}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder={t.reasonPlaceholder}
-                  required
-                />
-                <div className="flex gap-2">
-                  <GlassButton
-                    type="submit"
-                    size="sm"
-                    disabled={removeAction.busy || reason.trim().length < 5}
-                  >
-                    <Trash2 aria-hidden className="size-3.5" />
-                    {t.confirmRemove}
-                  </GlassButton>
-                  <GlassButton
-                    type="button"
-                    size="sm"
-                    variant="glass"
-                    onClick={() => {
-                      setRemovingPost(null);
-                      setReason('');
-                    }}
-                  >
-                    {ar ? 'إلغاء' : 'Cancel'}
-                  </GlassButton>
-                </div>
-              </form>
-            </GlassCard>
-          )}
-
+        <GlassCard>
+          <TextField label={t.searchPlaceholder} type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="mb-3 max-w-md" />
           <QueryView query={postsQuery}>
             {(page) =>
               page.items.length === 0 ? (
-                <GlassCard>
-                  <p className="text-sm text-ink-soft">{t.noPosts}</p>
-                </GlassCard>
+                <p className="s-sub py-8 text-center">{t.noPosts}</p>
               ) : (
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <ul className="divide-y divide-hairline">
                   {page.items.map((post) => (
-                    <GlassCard key={post.postId} className="flex flex-col justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-emerald-deep">{post.developerName}</span>
-                          <span className="text-[11px] text-ink-muted">
-                            {formatDate(post.publishedAtUtc, locale)}
-                          </span>
-                        </div>
-                        <h3 className="mt-1 text-base font-extrabold text-ink">{post.title}</h3>
-                        {post.projectName && (
-                          <p className="mt-0.5 text-xs font-semibold text-ink-soft">{post.projectName}</p>
-                        )}
-                        <p className="mt-2 line-clamp-3 text-sm text-ink-soft">{post.body}</p>
+                    <li key={post.postId} className="flex flex-wrap items-start gap-3 py-4">
+                      <Avatar name={post.developerName} />
+                      <div className="min-w-0 flex-1 basis-56">
+                        <h3 className="font-medium wrap-anywhere">{post.title}</h3>
+                        <p className="s-sub">
+                          <bdi>{post.developerName}</bdi>
+                          {post.projectName && <> · <bdi>{post.projectName}</bdi></>} · {formatDate(post.publishedAtUtc, locale)}
+                        </p>
+                        <p className="mt-1.5 line-clamp-3 text-sm wrap-anywhere">{post.body}</p>
                       </div>
                       {can('platform.posts.moderate_delete') && (
-                        <div className="border-t border-hairline pt-3">
-                          <GlassButton
-                            size="sm"
-                            variant="glass"
-                            onClick={() => {
-                              setRemovingPost(post);
-                              setReason('');
-                            }}
-                          >
-                            <Trash2 aria-hidden className="size-3.5 text-danger" />
-                            {t.removeBtn}
-                          </GlassButton>
-                        </div>
+                        <GlassButton size="sm" variant="glass" className="text-danger" aria-label={`${t.removeBtn}: ${post.title}`} onClick={() => setRemovingPost(post)}>{t.removeBtn}</GlassButton>
                       )}
-                    </GlassCard>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )
             }
           </QueryView>
-        </div>
+        </GlassCard>
+      )}
+
+      {removingPost && (
+        <Modal open onClose={closeRemoval} closeLabel={own.cancel} title={`${t.removeBtn}: ${removingPost.title}`}>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (reason.trim().length >= 5) removeAction.run({ postId: removingPost.postId, why: reason.trim() });
+            }}
+          >
+            {removeAction.error && <Notice tone="danger">{removeAction.error}</Notice>}
+            <TextField label={t.reasonLabel} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t.reasonPlaceholder} minLength={5} required />
+            <GlassButton type="submit" variant="danger" className="justify-self-start" disabled={removeAction.busy || reason.trim().length < 5}>{t.confirmRemove}</GlassButton>
+          </form>
+        </Modal>
       )}
 
       {tab === 'history' && (
@@ -264,17 +191,17 @@ export function AdminModerationPage() {
           <QueryView query={historyQuery}>
             {(page) =>
               page.items.length === 0 ? (
-                <p className="text-sm text-ink-soft">{t.noHistory}</p>
+                <p className="s-sub py-8 text-center">{t.noHistory}</p>
               ) : (
                 <div className="divide-y divide-hairline">
                   {page.items.map((rec) => (
                     <div key={rec.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                       <div>
-                        <p className="text-sm font-bold text-ink">{rec.postTitle}</p>
-                        <p className="text-xs font-semibold text-emerald-deep">{rec.developerName}</p>
-                        <p className="mt-1 text-xs text-ink-soft">{rec.reason}</p>
+                        <p className="font-medium">{rec.postTitle}</p>
+                        <p className="s-sub">{rec.developerName}</p>
+                        <p className="mt-1 text-sm">{rec.reason}</p>
                       </div>
-                      <span className="text-xs text-ink-muted">{formatDate(rec.moderatedAtUtc, locale)}</span>
+                      <span className="s-sub">{formatDate(rec.moderatedAtUtc, locale)}</span>
                     </div>
                   ))}
                 </div>
@@ -285,13 +212,10 @@ export function AdminModerationPage() {
       )}
 
       {tab === 'announcements' && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="s-row s-g53">
           {can('platform.announcements.manage') && (
-            <GlassCard className="xl:col-span-1">
-              <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold text-ink">
-                <Megaphone aria-hidden className="size-4 text-emerald-deep" />
-                {t.newAnnouncement}
-              </h2>
+            <GlassCard className="self-start">
+              <h2 className="s-h2 mb-4">{t.newAnnouncement}</h2>
               <form onSubmit={handlePublishAnnouncement} className="flex flex-col gap-3">
                 <TextField label={t.titleEn} value={titleEn} onChange={(e) => setTitleEn(e.target.value)} dir="ltr" required />
                 <TextField label={t.titleAr} value={titleAr} onChange={(e) => setTitleAr(e.target.value)} dir="rtl" required />
@@ -317,38 +241,27 @@ export function AdminModerationPage() {
                     { value: '3', label: t.severities[3] ?? 'Maintenance' },
                   ]}
                 />
-                <label className="flex items-center gap-2 text-xs font-semibold text-ink">
-                  <input
-                    type="checkbox"
-                    checked={notifyAudience}
-                    onChange={(e) => setNotifyAudience(e.target.checked)}
-                    className="size-4 accent-emerald-deep"
-                  />
-                  {t.notifyNow}
-                </label>
-                <GlassButton type="submit" size="sm" disabled={createAnnouncement.busy}>
-                  <BellRing aria-hidden className="size-4" />
+                <CheckboxField label={t.notifyNow} checked={notifyAudience} onChange={(e) => setNotifyAudience(e.target.checked)} />
+                <GlassButton type="submit" className="self-start" disabled={createAnnouncement.busy}>
                   {t.publishBtn}
                 </GlassButton>
               </form>
             </GlassCard>
           )}
 
-          <div className="flex flex-col gap-4 xl:col-span-2">
+          <div className="s-stack">
             <QueryView query={announcementsQuery}>
               {(items) =>
                 items.length === 0 ? (
                   <GlassCard>
-                    <p className="text-sm text-ink-soft">
-                      {ar ? 'لا توجد إعلانات إدارية منشورة حالياً.' : 'No platform announcements published yet.'}
-                    </p>
+                    <p className="s-sub py-6 text-center">{own.noAnnouncements}</p>
                   </GlassCard>
                 ) : (
                   items.map((a) => (
                     <GlassCard key={a.id} className="flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-extrabold text-ink">
+                          <h3 className="s-h2">
                             {ar ? a.titleAr : a.titleEn}
                           </h3>
                           <StatusPill tone={a.severity === 3 ? 'gold' : a.severity === 2 ? 'success' : 'neutral'}>
@@ -367,11 +280,11 @@ export function AdminModerationPage() {
                           </GlassButton>
                         )}
                       </div>
-                      <p className="text-sm text-ink-soft">{ar ? a.bodyAr : a.bodyEn}</p>
-                      <p className="text-[11px] font-medium text-ink-muted">
+                      <p className="text-sm">{ar ? a.bodyAr : a.bodyEn}</p>
+                      <p className="s-sub">
                         {formatDate(a.startsAtUtc, locale)}
                         {a.broadcastRecipientCount > 0 && (
-                          <> · {a.broadcastRecipientCount} {ar ? 'مستلم إشعار' : 'notified'}</>
+                          <> · {own.reachedCount(a.broadcastRecipientCount)}</>
                         )}
                       </p>
                     </GlassCard>

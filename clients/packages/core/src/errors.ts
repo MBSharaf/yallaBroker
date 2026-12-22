@@ -27,6 +27,14 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'Someone else just changed this. Reload and try again.',
     ar: 'عدّل شخص آخر هذه البيانات للتو. حدّث الصفحة وحاول مرة أخرى.',
   },
+  SERVICE_NOT_OPEN: {
+    en: 'This service is not open yet. Nothing was sent.',
+    ar: 'الخدمة دي لسه مش مفتوحة، ومفيش حاجة اتبعتت.',
+  },
+  SUPPORT_TICKET_NOT_FOUND: {
+    en: 'We could not find this ticket.',
+    ar: 'مش لاقيين التذكرة دي.',
+  },
   INVALID_CREDENTIALS: {
     en: 'The email or password is not correct.',
     ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',

@@ -1,135 +1,171 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, formatDate, formatMoney, type UnitOffer } from '@yallabroker/core';
+import { catalog, formatDay, formatMoney, type OfferInput, type Project, type UnitOffer } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { GlassButton, GlassCard, Modal, Notice, SelectField, StatusPill, TextField, useLocale } from '@yallabroker/ui';
-import { Plus, StopCircle, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { EmptyState, GlassButton, GlassCard, Modal, Notice, SelectField, StatusPill, TextField, useLocale } from '@yallabroker/ui';
+import { Percent, Plus, Trash2 } from '@yallabroker/ui/icons';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { developerCopy } from './copy';
 import { numberOrNull, textOrNull } from './formValues';
-import { DEVELOPER_KEY, offersQuery, projectsQuery } from './queries';
+import { allUnitsQuery, DEVELOPER_KEY, offersQuery, projectsQuery } from './queries';
+
+const WEEK = 7 * 86_400_000;
 
 export function OffersPage() {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
+  const own = developerCopy[locale];
   const { can } = usePermissions();
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  const [creating, setCreating] = useState(params.has('project'));
   const offers = useQuery(offersQuery);
   const projects = useQuery(projectsQuery).data ?? [];
-  const stop = useAction((id: string) => catalog.stopOffer(id), { done: t.saved, refresh: [DEVELOPER_KEY] });
-  const remove = useAction((id: string) => catalog.deleteOffer(id), { done: t.deleted, refresh: [DEVELOPER_KEY] });
+  const mayManage = can('units.offers.manage');
+  const refresh = [DEVELOPER_KEY];
+  const extend = useAction(
+    (offer: UnitOffer) =>
+      catalog.updateOffer(offer.id, {
+        ...offer,
+        endsAtUtc: new Date(Math.max(Date.now(), offer.endsAtUtc ? Date.parse(offer.endsAtUtc) : 0) + WEEK).toISOString(),
+      }),
+    { done: own.extended, refresh },
+  );
+  const stop = useAction((id: string) => catalog.stopOffer(id), { done: t.saved, refresh });
+  const remove = useAction((id: string) => catalog.deleteOffer(id), { done: t.deleted, refresh });
+  const error = extend.error ?? stop.error ?? remove.error;
+  const addButton = mayManage && projects.length > 0 && (
+    <GlassButton onClick={() => setCreating(true)}>
+      <Plus aria-hidden className="size-4" />
+      {t.offers.newOffer}
+    </GlassButton>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-extrabold">{t.offers.title}</h2>
-        {can('units.offers.manage') && projects.length > 0 && (
-          <GlassButton onClick={() => setCreating(true)}>
-            <Plus aria-hidden className="size-4" />
-            {t.offers.newOffer}
-          </GlassButton>
-        )}
-      </div>
-      {(stop.error || remove.error) && <Notice tone="danger">{stop.error ?? remove.error}</Notice>}
+    <div className="s-row">
+      {error && <Notice tone="danger">{error}</Notice>}
       <QueryView query={offers}>
         {(items) =>
           items.length === 0 ? (
-            <GlassCard><p className="py-10 text-center text-ink-soft">{t.offers.none}</p></GlassCard>
+            <EmptyState title={t.offers.none} icon={<Percent className="size-7" />}>{addButton}</EmptyState>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-2">
-              {items.map((offer) => (
-                <OfferCard
-                  key={offer.id}
-                  offer={offer}
-                  busy={stop.busy || remove.busy}
-                  onStop={() => stop.run(offer.id)}
-                  onDelete={() => remove.run(offer.id)}
-                />
-              ))}
-            </div>
+            <>
+              {addButton && <div>{addButton}</div>}
+              {[true, false].map((active) => {
+                const shown = items.filter((offer) => offer.isActive === active);
+                return shown.length === 0 ? null : (
+                  <section key={String(active)}>
+                    <h2 className="s-h2 mb-3 px-1.5">{active ? own.running : own.finished}</h2>
+                    <div className="s-row s-g3">
+                      {shown.map((offer) => (
+                        <OfferCard key={offer.id} offer={offer}>
+                          {mayManage && (
+                            <>
+                              {active && offer.endsAtUtc && <GlassButton size="sm" disabled={extend.busy} onClick={() => extend.run(offer)}>{own.extend}</GlassButton>}
+                              {active && <GlassButton size="sm" variant="glass" disabled={stop.busy} onClick={() => stop.run(offer.id)}>{t.offers.stop}</GlassButton>}
+                              <GlassButton size="sm" variant="glass" className="text-danger" disabled={remove.busy} aria-label={`${t.delete}: ${offer.title}`} onClick={() => remove.run(offer.id)}>
+                                <Trash2 aria-hidden className="size-4" />
+                              </GlassButton>
+                            </>
+                          )}
+                        </OfferCard>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </>
           )
         }
       </QueryView>
-      {creating && (
-        <NewOfferDialog
-          projects={projects.map((p) => ({ value: p.id, label: p.name }))}
-          onClose={() => setCreating(false)}
-        />
+      {creating && mayManage && projects.length > 0 && (
+        <NewOfferDialog projects={projects} projectId={params.get('project')} unitId={params.get('unit')} onClose={() => setCreating(false)} />
       )}
     </div>
   );
 }
 
-function OfferCard({ offer, busy, onStop, onDelete }: { offer: UnitOffer; busy: boolean; onStop: () => void; onDelete: () => void }) {
+function OfferCard({ offer, children }: { offer: UnitOffer; children: ReactNode }) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
-  const { can } = usePermissions();
+  const own = developerCopy[locale];
   return (
-    <GlassCard className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <GlassCard className="flex flex-col gap-3">
+      <div className="s-chips">
         <StatusPill tone={offer.isActive ? 'success' : 'neutral'}>{offer.isActive ? t.offers.active : t.offers.stopped}</StatusPill>
-        {offer.discountPercent !== null && <StatusPill tone="gold">{`-${offer.discountPercent}%`}</StatusPill>}
-        {offer.offerPrice !== null && <StatusPill tone="gold">{formatMoney(offer.offerPrice, locale)}</StatusPill>}
+        {offer.discountPercent !== null && <StatusPill tone="lime"><bdi dir="ltr">{`-${offer.discountPercent}%`}</bdi></StatusPill>}
+        {offer.offerPrice !== null && <StatusPill tone="vip">{formatMoney(offer.offerPrice, locale)}</StatusPill>}
       </div>
       <div>
-        <h3 className="text-lg font-bold wrap-anywhere">{offer.title}</h3>
-        <p className="mt-1 text-xs font-semibold text-emerald-deep">
-          {offer.projectName} · {offer.unitCode ?? t.offers.projectWide}
-        </p>
-        {offer.description && <p className="mt-2 text-sm text-ink-soft wrap-anywhere">{offer.description}</p>}
-        {offer.endsAtUtc && <p className="mt-2 text-xs text-ink-soft">{t.offers.endsAt}: {formatDate(offer.endsAtUtc, locale)}</p>}
+        <h3 className="s-h2 wrap-anywhere">{offer.title}</h3>
+        <p className="s-sub"><bdi>{offer.projectName}</bdi> · {offer.unitCode ? <bdi dir="ltr">{offer.unitCode}</bdi> : own.whole}</p>
       </div>
-      {can('units.offers.manage') && (
-        <div className="mt-auto flex flex-wrap gap-2 border-t border-hairline pt-4">
-          {offer.isActive && (
-            <GlassButton size="sm" variant="glass" disabled={busy} onClick={onStop}>
-              <StopCircle aria-hidden className="size-4" />
-              {t.offers.stop}
-            </GlassButton>
-          )}
-          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger" disabled={busy} onClick={onDelete}>
-            <Trash2 aria-hidden className="size-4" />
-            {t.delete}
-          </GlassButton>
-        </div>
-      )}
+      {offer.description && <p className="text-sm wrap-anywhere">{offer.description}</p>}
+      <p className="s-sub">{offer.endsAtUtc ? own.until(formatDay(offer.endsAtUtc, locale)) : own.openEnd}</p>
+      <div className="s-chips mt-auto">{children}</div>
     </GlassCard>
   );
 }
 
-function NewOfferDialog({ projects, onClose }: { projects: { value: string; label: string }[]; onClose: () => void }) {
+function NewOfferDialog({ projects, projectId, unitId, onClose }: { projects: Project[]; projectId: string | null; unitId: string | null; onClose: () => void }) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
-  const create = useAction(
-    (fields: { projectId: string; title: string; description: string; discountPercent: string; offerPrice: string; endsAt: string }) =>
-      catalog.createOffer({
-        projectId: fields.projectId,
-        title: fields.title,
-        description: textOrNull(fields.description),
-        discountPercent: numberOrNull(fields.discountPercent),
-        offerPrice: numberOrNull(fields.offerPrice),
-        startsAtUtc: new Date().toISOString(),
-        endsAtUtc: fields.endsAt ? new Date(`${fields.endsAt}T23:59:59Z`).toISOString() : null,
-      }),
-    { done: t.saved, refresh: [DEVELOPER_KEY], onDone: onClose },
-  );
+  const own = developerCopy[locale];
+  const [chosen, setChosen] = useState(projects.find((project) => project.id === projectId)?.id ?? projects[0]?.id ?? '');
+  const units = useQuery({ ...allUnitsQuery(chosen), enabled: chosen !== '' }).data ?? [];
+  const [unit, setUnit] = useState(unitId ?? '');
+  const [discount, setDiscount] = useState('');
+  const price = units.find((item) => item.id === unit)?.price;
+  const after = price && discount ? Math.round(price * (1 - Number(discount) / 100)) : undefined;
+  const create = useAction((input: OfferInput) => catalog.createOffer(input), { done: t.saved, refresh: [DEVELOPER_KEY], onDone: onClose });
 
   return (
     <Modal open size="wide" onClose={onClose} closeLabel={t.close} title={t.offers.newOffer}>
       <form
-        className="grid gap-5 sm:grid-cols-2"
-        onSubmit={onFields<'projectId' | 'title' | 'description' | 'discountPercent' | 'offerPrice' | 'endsAt'>((fields) => create.run(fields))}
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={onFields<'title' | 'description' | 'offerPrice' | 'endsAt'>((fields) =>
+          create.run({
+            projectId: chosen,
+            unitId: unit || null,
+            title: fields.title,
+            description: textOrNull(fields.description),
+            discountPercent: numberOrNull(discount),
+            offerPrice: numberOrNull(fields.offerPrice),
+            startsAtUtc: new Date().toISOString(),
+            endsAtUtc: fields.endsAt ? new Date(`${fields.endsAt}T23:59:59Z`).toISOString() : null,
+          }),
+        )}
       >
         {create.error && <div className="sm:col-span-2"><Notice tone="danger">{create.error}</Notice></div>}
-        <SelectField name="projectId" label={t.project} defaultValue={projects[0]?.value ?? ''} options={projects} />
-        <TextField name="title" label={t.offers.fieldTitle} maxLength={200} required />
-        <TextField name="discountPercent" label={t.offers.discountPercent} type="number" min={0.01} max={95} step="0.01" />
-        <TextField name="offerPrice" label={t.offers.offerPrice} type="number" min={1} step="0.01" />
-        <TextField name="endsAt" label={t.offers.endsAt} type="date" dir="ltr" />
-        <TextField name="description" label={t.offers.fieldDesc} maxLength={1000} className="sm:col-span-2" />
-        <GlassButton type="submit" disabled={create.busy} className="sm:col-span-2">{t.save}</GlassButton>
+        <SelectField
+          label={t.project}
+          value={chosen}
+          onChange={(event) => {
+            setChosen(event.target.value);
+            setUnit('');
+          }}
+          options={projects.map((project) => ({ value: project.id, label: project.name }))}
+        />
+        <SelectField
+          label={own.onWhat}
+          value={unit}
+          onChange={(event) => setUnit(event.target.value)}
+          options={[{ value: '', label: own.whole }, ...units.map((item) => ({ value: item.id, label: `${own.unit} ${item.code}` }))]}
+        />
+        <TextField name="title" label={t.offers.fieldTitle} maxLength={200} required className="sm:col-span-2" />
+        <TextField name="discountPercent" label={t.offers.discountPercent} type="number" min={0.01} max={95} step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} />
+        {/* Follows the discount until the user types another price. */}
+        <TextField key={after} name="offerPrice" label={t.offers.offerPrice} type="number" min={1} step="0.01" defaultValue={after ?? ''} />
+        <TextField name="endsAt" label={t.offers.endsAt} type="date" dir="ltr" min={new Date().toISOString().slice(0, 10)} />
+        <TextField name="description" label={t.offers.fieldDesc} maxLength={1000} />
+        <p className="s-note sm:col-span-2">
+          {own.offerNote}
+          {price && after ? ` ${own.before}: ${formatMoney(price, locale)}. ${own.after}: ${formatMoney(after, locale)}.` : ''}
+        </p>
+        <GlassButton type="submit" disabled={create.busy} className="justify-self-start">{own.publish}</GlassButton>
       </form>
     </Modal>
   );

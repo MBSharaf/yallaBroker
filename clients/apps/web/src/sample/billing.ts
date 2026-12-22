@@ -8,16 +8,8 @@ import {
   type RegionalPlanItem,
   type TenantSubscription,
 } from '@yallabroker/core';
-import type { DemoState } from './demoData';
-
-const json = (data: unknown, status = 200) =>
-  new Response(data === undefined ? null : JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-const problem = (status: number, errorCode: string, detail: string) =>
-  json({ status, title: errorCode, detail, errorCode, correlationId: 'demo-billing' }, status);
+import type { SampleState } from './data';
+import { json, problem } from './respond';
 
 interface SeedPlan {
   planCode: string;
@@ -168,14 +160,14 @@ const MASTER_CATALOG: SeedPlan[] = [
     audienceType: BillingAudienceType.Brokerage,
     nameEn: 'VIP',
     nameAr: 'VIP',
-    descriptionEn: '40 seats + 48-hour Platform VIP Early Access before market release + Verified VIP Badge.',
+    descriptionEn: '40 seats + 48-hour Platform إطلاق مبكر before market release + Verified VIP Badge.',
     descriptionAr: '40 مقعداً + الإطلاق المبكر قبل السوق بـ 48 ساعة + شارة شركة VIP معتمدة.',
     seats: 40,
     seatsEgypt: 40,
     startsAt: false,
     isHighlighted: true,
     grantsPlatformVip: true,
-    features: ['40 Broker Seats', '48h Platform VIP Early Access', 'Verified VIP Company Badge', 'Priority Early Launch Push'],
+    features: ['40 Broker Seats', '48h Platform إطلاق مبكر', 'Verified VIP Company Badge', 'Priority Early Launch Push'],
     prices: {
       EG: { orig: 15_200, actual: 11_400, badge: '-25%' },
       SA: { orig: 2_650, actual: 1_990, badge: '-25%' },
@@ -305,15 +297,27 @@ const MASTER_CATALOG: SeedPlan[] = [
   },
 ];
 
-let demoTransactions: PaymentTransaction[] = [];
-let demoSubscriptions: Record<'developer' | 'brokerage', TenantSubscription> = buildInitialSubscriptions();
+const paid = (id: string, planCode: string, amount: number, daysAgo: number): PaymentTransaction => {
+  const at = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+  return {
+    id, planCode, quantity: 1, regionCode: 'EG', currencyCode: 'EGP', expectedAmountCents: amount * 100, paidAmountCents: amount * 100, status: PaymentTransactionStatus.Succeeded,
+    paymobIntentionId: id, paymobTransactionId: `98810${id.slice(-2)}`, failureReason: null, createdAtUtc: at, completedAtUtc: at,
+  };
+};
+
+/** Every company sees its own payments only. */
+const sampleTransactions: Record<'developer' | 'brokerage', PaymentTransaction[]> = {
+  developer: [paid('tx-0014', 'DEV_GROWTH', 22_000, 1), paid('tx-0011', 'BOOST_WEEKLY', 20_000, 9), paid('tx-0008', 'DEV_GROWTH', 22_000, 31)],
+  brokerage: [paid('tx-0013', 'BRK_VIP', 11_400, 1), paid('tx-0007', 'BRK_VIP', 11_400, 31)],
+};
+const sampleSubscriptions: Record<'developer' | 'brokerage', TenantSubscription> = buildInitialSubscriptions();
 
 function buildInitialSubscriptions(): Record<'developer' | 'brokerage', TenantSubscription> {
   const now = new Date();
   const nextMonth = new Date(now.getTime() + 30 * 86_400_000).toISOString();
   return {
     developer: {
-      id: 'sub-dev-demo-01',
+      id: 'sub-dev-01',
       planCode: 'DEV_GROWTH',
       regionCode: 'EG',
       currencyCode: 'EGP',
@@ -327,7 +331,7 @@ function buildInitialSubscriptions(): Record<'developer' | 'brokerage', TenantSu
       grantsPlatformVip: false,
     },
     brokerage: {
-      id: 'sub-brk-demo-01',
+      id: 'sub-brk-01',
       planCode: 'BRK_VIP',
       regionCode: 'EG',
       currencyCode: 'EGP',
@@ -342,28 +346,6 @@ function buildInitialSubscriptions(): Record<'developer' | 'brokerage', TenantSu
     },
   };
 }
-
-export function resetDemoBilling() {
-  demoSubscriptions = buildInitialSubscriptions();
-  demoTransactions = [
-    {
-      id: 'tx-demo-001',
-      planCode: 'DEV_GROWTH',
-      quantity: 1,
-      regionCode: 'EG',
-      currencyCode: 'EGP',
-      expectedAmountCents: 2_200_000,
-      paidAmountCents: 2_200_000,
-      status: PaymentTransactionStatus.Succeeded,
-      paymobIntentionId: 'pi_sandbox_demo001',
-      paymobTransactionId: '9881001',
-      failureReason: null,
-      createdAtUtc: new Date(Date.now() - 4 * 86_400_000).toISOString(),
-      completedAtUtc: new Date(Date.now() - 4 * 86_400_000 + 35_000).toISOString(),
-    },
-  ];
-}
-resetDemoBilling();
 
 function normalizeRegion(raw?: string | null): BillingRegionCode {
   const up = (raw ?? '').trim().toUpperCase();
@@ -408,13 +390,17 @@ function buildCatalog(region: BillingRegionCode, isGeoLocked: boolean, source: s
   };
 }
 
-export function handleDemoBilling(
+export const planOf = (planCode: string) => MASTER_CATALOG.find((plan) => plan.planCode === planCode);
+export const subscriptionOf = (persona: 'developer' | 'brokerage') => sampleSubscriptions[persona];
+
+export function handleSampleBilling(
   method: string,
   path: string,
   urlObj: URL,
-  state: DemoState,
+  state: SampleState,
   body: Record<string, unknown>,
 ): Response | null {
+  const own = state.persona === 'admin' ? [] : sampleTransactions[state.persona];
   if (method === 'GET' && path === '/billing/pricing') {
     const preview = urlObj.searchParams.get('previewRegion');
     const region = preview ? normalizeRegion(preview) : 'EG';
@@ -424,35 +410,35 @@ export function handleDemoBilling(
 
   if (method === 'GET' && path === '/billing/subscription') {
     if (state.persona === 'admin') return json(null);
-    return json(demoSubscriptions[state.persona]);
+    return json(sampleSubscriptions[state.persona]);
   }
 
   if (method === 'GET' && path === '/billing/transactions') {
-    return json({ items: demoTransactions, totalCount: demoTransactions.length, page: 1, pageSize: 20, hasNextPage: false });
+    return json({ items: own, totalCount: own.length, page: 1, pageSize: 20, hasNextPage: false });
   }
 
   const txMatch = /^\/billing\/transactions\/([^/]+)$/.exec(path);
   if (method === 'GET' && txMatch) {
-    const found = demoTransactions.find((t) => t.id === txMatch[1]);
-    return found ? json(found) : problem(404, 'PAYMENT_TRANSACTION_NOT_FOUND', 'Payment transaction was not found.');
+    const found = own.find((t) => t.id === txMatch[1]);
+    return found ? json(found) : problem(404, 'PAYMENT_TRANSACTION_NOT_FOUND');
   }
 
   if (method === 'POST' && path === '/billing/paymob/checkout') {
     if (state.persona === 'admin') {
-      return problem(403, 'BILLING_COMPANY_REQUIRED', 'Switch to Developer or Brokerage persona to test Paymob checkout.');
+      return problem(403, 'BILLING_COMPANY_REQUIRED');
     }
     const planCode = String(body.planCode ?? '').trim().toUpperCase();
     const quantity = Math.max(1, Number(body.quantity ?? 1) || 1);
     const plan = MASTER_CATALOG.find((p) => p.planCode === planCode);
-    if (!plan) return problem(404, 'BILLING_PLAN_NOT_FOUND', 'Plan not found.');
+    if (!plan) return problem(404, 'BILLING_PLAN_NOT_FOUND');
     if (plan.audienceType === BillingAudienceType.LaunchBoost && !body.targetProjectId) {
-      return problem(400, 'BOOST_PROJECT_REQUIRED', 'Choose the project this Launch Boost promotes.');
+      return problem(400, 'BOOST_PROJECT_REQUIRED');
     }
     const region: BillingRegionCode = 'EG';
     const rp = plan.prices[region];
-    if (rp.actual <= 0) return problem(400, 'FREE_PLAN_NO_CHECKOUT', 'Free plans do not require Paymob checkout.');
+    if (rp.actual <= 0) return problem(400, 'FREE_PLAN_NO_CHECKOUT');
     const amountCents = Math.round(rp.actual * quantity * 100);
-    const id = `tx-demo-${Date.now().toString(36)}`;
+    const id = `tx-${Date.now().toString(36)}`;
     const now = new Date().toISOString();
     const tx: PaymentTransaction = {
       id,
@@ -463,13 +449,13 @@ export function handleDemoBilling(
       expectedAmountCents: amountCents,
       paidAmountCents: null,
       status: PaymentTransactionStatus.Pending,
-      paymobIntentionId: `pi_sandbox_${id}`,
+      paymobIntentionId: `pi_${id}`,
       paymobTransactionId: null,
       failureReason: null,
       createdAtUtc: now,
       completedAtUtc: null,
     };
-    demoTransactions.unshift(tx);
+    own.unshift(tx);
     const base = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
     const checkoutUrl = `${base}#/billing/success?tx=${encodeURIComponent(id)}&sandbox=1`;
     return json(
@@ -489,8 +475,8 @@ export function handleDemoBilling(
 
   const sandboxMatch = /^\/billing\/paymob\/sandbox-complete\/([^/]+)$/.exec(path);
   if (method === 'POST' && sandboxMatch) {
-    const tx = demoTransactions.find((t) => t.id === sandboxMatch[1]);
-    if (!tx) return problem(404, 'PAYMENT_TRANSACTION_NOT_FOUND', 'Payment transaction was not found.');
+    const tx = own.find((t) => t.id === sandboxMatch[1]);
+    if (!tx) return problem(404, 'PAYMENT_TRANSACTION_NOT_FOUND');
     if (tx.status === PaymentTransactionStatus.Succeeded) {
       return json({ processed: false, duplicateIgnored: true, transactionId: tx.id, status: 'Succeeded' });
     }
@@ -501,7 +487,7 @@ export function handleDemoBilling(
 
     if (state.persona !== 'admin') {
       const plan = MASTER_CATALOG.find((p) => p.planCode === tx.planCode);
-      const sub = demoSubscriptions[state.persona];
+      const sub = sampleSubscriptions[state.persona];
       if (plan && (plan.audienceType === BillingAudienceType.Developer || plan.audienceType === BillingAudienceType.Brokerage)) {
         sub.planCode = plan.planCode;
         sub.lockedActualAmount = tx.expectedAmountCents / 100;

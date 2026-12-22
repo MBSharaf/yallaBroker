@@ -1,7 +1,7 @@
 import { followsApi } from '@yallabroker/core';
 import { notificationsCopy } from '@yallabroker/core/copy';
 import { GlassButton, useLocale } from '@yallabroker/ui';
-import { BellOff, BellPlus } from 'lucide-react';
+import { BellOff, BellPlus } from '@yallabroker/ui/icons';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { FOLLOWS_KEY } from './queries';

@@ -78,7 +78,7 @@ export function ImportReviewSection({ preview, onChange }: ImportReviewSectionPr
       <ImportColumnMapping preview={preview} onChange={onChange} />
       <GlassCard className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-bold">{t.import.review}</h2>
+          <h2 className="text-lg font-semibold">{t.import.review}</h2>
           <div className="flex flex-wrap gap-2">
             <StatusPill tone="success">{`${preview.newCount} ${t.import.counts.new}`}</StatusPill>
             <StatusPill tone="gold">{`${preview.changedCount} ${t.import.counts.changed}`}</StatusPill>

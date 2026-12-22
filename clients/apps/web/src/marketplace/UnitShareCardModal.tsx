@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatCurrency } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { buttonClass, cn, GlassButton, Modal, useLocale, useToast } from '@yallabroker/ui';
-import { Copy, MessageCircle } from 'lucide-react';
+import { Copy, MessageCircle } from '@yallabroker/ui/icons';
 import { QueryView } from '../session/QueryView';
 import { shareCardQuery } from './queries';
 
@@ -51,14 +51,14 @@ export function UnitShareCardModal({ unitId, onClose }: UnitShareCardModalProps)
               )}
               <div className="rounded-panel border border-emerald-deep/15 bg-mint-tint/40 p-4">
                 <p className="text-xs font-semibold text-emerald-deep">{data.developerName}</p>
-                <h3 className="mt-0.5 text-lg font-extrabold text-ink">{data.projectName}</h3>
+                <h3 className="mt-0.5 text-lg font-semibold text-ink">{data.projectName}</h3>
                 <p className="text-sm text-ink-soft">
                   {data.district} · {data.city}
                 </p>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-xs text-ink-soft">{t.shareCard.price}</dt>
-                    <dd className="font-bold text-emerald-deep tabular-nums">
+                    <dd className="font-semibold text-emerald-deep tabular-nums">
                       <bdi>{formatCurrency(data.price, data.currencyCode, locale)}</bdi>
                     </dd>
                   </div>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { MembershipStatus, team, type TeamGroup, type TeamGroupInput } from '@yallabroker/core';
 import { GlassButton, Modal, Notice, SelectField, TextField, useLocale } from '@yallabroker/ui';
-import { Plus } from 'lucide-react';
+import { Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
@@ -42,7 +42,7 @@ export function GroupsPanel() {
               {items.map((group) => (
                 <li key={group.id} className="flex flex-col gap-3 rounded-panel border border-hairline bg-surface p-5">
                   <div>
-                    <h3 className="font-bold">{group.name}</h3>
+                    <h3 className="font-semibold">{group.name}</h3>
                     {group.description && <p className="mt-1 text-sm text-ink-soft">{group.description}</p>}
                   </div>
                   <p className="text-sm text-ink-soft">

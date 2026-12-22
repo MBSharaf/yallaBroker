@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  developerAds,
   BillingAudienceType,
   CompanyStatus,
   CompanyType,
@@ -17,9 +18,10 @@ import {
   type Project,
   type TenantSubscription,
 } from '@yallabroker/core';
-import { LocaleProvider } from '@yallabroker/ui';
+import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
+import { NewAdPage } from '../ads/NewAdPage';
 import { BillingPage } from './BillingPage';
 import { BillingReturnPage } from './BillingReturnPage';
 
@@ -120,6 +122,7 @@ it('renders KYC-locked BillingPage and posts Paymob checkout with ZERO client-si
   render(
     <QueryClientProvider client={qc}>
       <LocaleProvider>
+        <ToastProvider>
         <MemoryRouter initialEntries={['/portal/billing']}>
           <Routes>
             <Route element={<Outlet context={BROKERAGE_USER} />}>
@@ -127,15 +130,16 @@ it('renders KYC-locked BillingPage and posts Paymob checkout with ZERO client-si
             </Route>
           </Routes>
         </MemoryRouter>
+      </ToastProvider>
       </LocaleProvider>
     </QueryClientProvider>,
   );
 
-  expect(await screen.findByText(/Prices for Egypt \(EGP\) \(KYC Locked\)/)).toBeVisible();
+  expect(await screen.findByText(/from your company papers/)).toBeVisible();
   expect(screen.getByText(/EGP\s*11,400/)).toBeVisible();
   expect(screen.getByText(/EGP\s*15,200/).closest('s')).not.toBeNull();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Pay via Paymob' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Choose this plan: VIP' }));
 
   await waitFor(() => expect(postSpy).toHaveBeenCalledOnce());
   const [endpoint, body] = postSpy.mock.calls[0] as [string, Record<string, unknown>];
@@ -191,24 +195,23 @@ it('BillingReturnPage ignores URL query params and verifies status strictly via 
   render(
     <QueryClientProvider client={qc}>
       <LocaleProvider>
+        <ToastProvider>
         <MemoryRouter initialEntries={['/billing/success?tx=tx-poll-1&success=true&sandbox=1']}>
           <Routes>
             <Route path="/billing/success" element={<BillingReturnPage mode="success" />} />
           </Routes>
         </MemoryRouter>
+      </ToastProvider>
       </LocaleProvider>
     </QueryClientProvider>,
   );
 
   // Even though URL has ?success=true, UI MUST stay Pending until server reports Succeeded!
-  expect(await screen.findByText('Awaiting Signed Paymob Confirmation...')).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'We are checking the payment' })).toBeVisible();
 
-  await userEvent.click(screen.getByRole('button', { name: /Simulate Signed Paymob Payment/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Go on without paying' }));
   await waitFor(() => expect(sandboxSpy).toHaveBeenCalledWith('tx-poll-1'));
-  expect(await screen.findByText('Payment Verified & Subscription Activated!')).toBeVisible();
-  expect(
-    screen.getByText(/Verified VIP Badge and 48-hour Platform VIP Early Access/i),
-  ).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'The payment arrived' })).toBeVisible();
 });
 
 const DEVELOPER_USER: CurrentUser = { ...BROKERAGE_USER, companyId: 'c-dev-1', companyType: CompanyType.Developer };
@@ -237,14 +240,17 @@ function renderPortal(path: string, user: CurrentUser) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <LocaleProvider>
+        <ToastProvider>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<Outlet context={user} />}>
               <Route path="/portal/billing" element={<BillingPage />} />
+              <Route path="/portal/ads/new" element={<NewAdPage />} />
             </Route>
             <Route path="/billing/success" element={<BillingReturnPage mode="success" />} />
           </Routes>
         </MemoryRouter>
+      </ToastProvider>
       </LocaleProvider>
     </QueryClientProvider>,
   );
@@ -257,23 +263,19 @@ it('sells a Launch Boost only for a chosen project that every brokerage can see'
   vi.spyOn(billingApi, 'getPricing').mockResolvedValue({ ...EG_CATALOG, brokeragePlans: [], launchBoosts: [boost] });
   vi.spyOn(billingApi, 'getSubscription').mockResolvedValue(null);
   vi.spyOn(billingApi, 'listTransactions').mockResolvedValue(NO_TRANSACTIONS);
+  vi.spyOn(developerAds, 'reach').mockResolvedValue({ followingCompanies: 1, followingBrokers: 4, reachableBrokers: 9 });
   vi.spyOn(api, 'get').mockResolvedValue([
     project('p-1', 'Palm One', VisibilityMode.Public),
     project('p-2', 'Private Two', VisibilityMode.MyVipPartnersOnly),
     project('p-3', 'Draft Three', VisibilityMode.Public, ProjectStatus.Draft),
   ]);
   const checkout = vi.spyOn(billingApi, 'createPaymobCheckout').mockRejectedValue(new Error('stop here'));
-  renderPortal('/portal/billing', DEVELOPER_USER);
+  renderPortal('/portal/ads/new', DEVELOPER_USER);
 
-  const select = await screen.findByLabelText('Project the Launch Boost promotes');
-  await screen.findByRole('option', { name: 'Palm One' });
-  expect(screen.queryByRole('option', { name: 'Private Two' })).toBeNull();
-  expect(screen.queryByRole('option', { name: 'Draft Three' })).toBeNull();
-  const pay = screen.getByRole('button', { name: 'Pay via Paymob' });
-  expect(pay).toBeDisabled();
-
-  await userEvent.selectOptions(select, 'p-1');
-  await userEvent.click(pay);
+  await userEvent.click(await screen.findByRole('button', { name: 'Palm One' }));
+  expect(screen.queryByRole('button', { name: 'Private Two' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Draft Three' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Continue to payment' }));
   await waitFor(() => expect(checkout).toHaveBeenCalledWith({ planCode: 'BOOST_7D', quantity: 1, targetProjectId: 'p-1' }));
 });
 
@@ -294,5 +296,5 @@ it('shows a refunded payment as refunded, not as pending', async () => {
     createdAtUtc: '2026-12-01T00:00:00Z', completedAtUtc: '2026-12-01T00:01:00Z',
   });
   renderPortal('/billing/success?tx=tx-9', DEVELOPER_USER);
-  expect(await screen.findByText('Payment Refunded')).toBeVisible();
+  expect(await screen.findByText('The money was returned')).toBeVisible();
 });

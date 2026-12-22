@@ -4,15 +4,15 @@ import {
   CompanyType,
   ConversationState,
   errorMessage,
-  formatDate,
+  formatAgo,
   marketplace,
   type ConversationStateValue,
 } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
-import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { Bot, MessageSquare, Plus, Search, UserCheck } from 'lucide-react';
+import { Avatar, cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
+import { ArrowRight, Bot, MessageSquare, Plus, Search } from '@yallabroker/ui/icons';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
@@ -60,7 +60,7 @@ export function ChatInboxPage() {
     },
   });
 
-  const { typingUser } = useChatRealtime(activeId, import.meta.env.VITE_GITHUB_DEMO !== 'true');
+  const { typingUser } = useChatRealtime(activeId, import.meta.env.VITE_SAMPLE_DATA !== 'true');
 
   const filterChips: Array<{ value: ConversationStateValue | undefined; label: string }> = [
     { value: undefined, label: t.filters.all },
@@ -71,7 +71,7 @@ export function ChatInboxPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="s-row">
       {/* New Chat Picker (Brokerage only) */}
       {!isDeveloper && showNewPicker && (
         <GlassCard className="flex flex-wrap items-end gap-3">
@@ -110,12 +110,11 @@ export function ChatInboxPage() {
         </GlassCard>
       )}
 
-      {/* 3-Pane ChatFlow Workspace */}
-      <div className="grid gap-5 xl:grid-cols-[310px_minmax(0,1fr)_280px]">
-        {/* Pane 1: Conversations List */}
-        <GlassCard className="flex flex-col gap-3 p-4">
+      {/* On a phone the list and the open conversation are two steps, not one long page. */}
+      <div className="s-row s-chat">
+        <GlassCard className={cn('flex-col gap-3 self-start p-3!', routeId ? 'hidden md:flex' : 'flex')}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold">{t.title}</h2>
+            <h2 className="s-h2 ps-2">{t.title}</h2>
             {!isDeveloper && can('broker_chat.send') && (
               <GlassButton size="sm" variant="primary" onClick={() => setShowNewPicker((v) => !v)}>
                 <Plus aria-hidden className="size-4" />
@@ -141,12 +140,8 @@ export function ChatInboxPage() {
                 key={chip.label}
                 type="button"
                 onClick={() => setStateFilter(chip.value)}
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-deep',
-                  stateFilter === chip.value
-                    ? 'bg-emerald-deep text-white'
-                    : 'border border-hairline bg-surface-subtle text-ink-soft hover:text-ink',
-                )}
+                aria-pressed={stateFilter === chip.value}
+                className="s-pill s-sm"
               >
                 {chip.label}
               </button>
@@ -158,73 +153,53 @@ export function ChatInboxPage() {
               page.items.length === 0 ? (
                 <div className="py-10 text-center">
                   <MessageSquare aria-hidden className="mx-auto size-8 text-ink-soft/40" />
-                  <p className="mt-2 text-sm font-bold">{t.emptyListTitle}</p>
+                  <p className="mt-2 text-sm font-semibold">{t.emptyListTitle}</p>
                   <p className="mt-1 text-xs text-ink-soft">{t.emptyListBody}</p>
                 </div>
               ) : (
-                <ul className="flex flex-col gap-2 overflow-y-auto" style={{ maxHeight: 490 }}>
-                  {page.items.map((item) => {
-                    const isSelected = item.id === activeId;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => void navigate(`/portal/chat/${item.id}`)}
-                          className={cn(
-                            'flex w-full flex-col gap-1.5 rounded-xl border p-3 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-deep',
-                            isSelected
-                              ? 'border-emerald-deep bg-emerald-deep/10'
-                              : 'border-hairline bg-surface hover:border-emerald-deep/50',
+                <ul className="s-list max-h-[34rem] overflow-y-auto">
+                  {page.items.map((item) => (
+                    <li key={item.id} className="s-list">
+                      <button
+                        type="button"
+                        aria-current={item.id === activeId ? 'true' : undefined}
+                        onClick={() => void navigate(`/portal/chat/${item.id}`)}
+                      >
+                        <Avatar name={isDeveloper ? item.brokerDisplayName : item.developerName} />
+                        <span className="min-w-0 flex-1 font-medium">
+                          <bdi className="block truncate">{isDeveloper ? item.brokerDisplayName : item.developerName}</bdi>
+                          <small className="truncate">
+                            <bdi>{systemNoticeText(item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}</bdi>
+                          </small>
+                          <small>{formatAgo(item.lastMessageAtUtc, locale)}</small>
+                        </span>
+                        <span className="grid justify-items-end gap-1">
+                          <StatusPill tone={CONVERSATION_STATE_TONE[item.state]}>{conversationStateLabel(item.state, t)}</StatusPill>
+                          {item.unreadCount > 0 && (
+                            <StatusPill tone="vip" className="tabular-nums">{item.unreadCount}</StatusPill>
                           )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-extrabold">
-                              {isDeveloper ? item.brokerageName : item.developerName}
-                            </span>
-                            {item.unreadCount > 0 && (
-                              <span className="rounded-full bg-emerald-deep px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                {item.unreadCount}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-soft">
-                            <span className="truncate">
-                              {isDeveloper ? item.brokerDisplayName : (item.contextProjectName ?? item.assistantDisplayNameEn)}
-                            </span>
-                            <StatusPill tone={CONVERSATION_STATE_TONE[item.state]}>
-                              {item.state === ConversationState.HumanActive ? (
-                                <UserCheck aria-hidden className="size-3" />
-                              ) : (
-                                <Bot aria-hidden className="size-3" />
-                              )}
-                              {conversationStateLabel(item.state, t)}
-                            </StatusPill>
-                          </div>
-                          {item.lastMessagePreview && (
-                            <p className="line-clamp-1 text-[11px] text-ink-soft">
-                              <bdi>{systemNoticeText(item.lastMessagePreview, locale)}</bdi>
-                            </p>
-                          )}
-                          <span className="text-[10px] text-ink-soft">
-                            {formatDate(item.lastMessageAtUtc, locale)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               )
             }
           </QueryView>
         </GlassCard>
 
-        {/* Pane 2: Active Conversation Thread */}
         {activeId ? (
-          <QueryView query={detailQuery}>
-            {(detail) => (
-              <ChatThreadPane detail={detail} t={t} isDeveloper={isDeveloper} typingUser={typingUser} />
-            )}
-          </QueryView>
+          <div className={cn('min-w-0', !routeId && 'hidden md:block')}>
+            <Link to="/portal/chat" className="s-pill s-sm mb-3 md:hidden!">
+              <ArrowRight aria-hidden className="size-4 ltr:rotate-180" />
+              {t.title}
+            </Link>
+            <QueryView query={detailQuery}>
+              {(detail) => (
+                <ChatThreadPane key={detail.summary.id} detail={detail} t={t} isDeveloper={isDeveloper} typingUser={typingUser} />
+              )}
+            </QueryView>
+          </div>
         ) : (
           <GlassCard className="flex min-h-[480px] flex-col items-center justify-center gap-3 text-center">
             <Bot aria-hidden className="size-10 text-emerald-deep" />
@@ -232,13 +207,10 @@ export function ChatInboxPage() {
           </GlassCard>
         )}
 
-        {/* Pane 3: Contextual Details, Takeover History & Shared Files */}
-        {activeId && detailQuery.data ? (
-          <ChatContextSidebar detail={detailQuery.data} t={t} isDeveloper={isDeveloper} />
-        ) : (
-          <GlassCard className="hidden xl:flex xl:flex-col xl:items-center xl:justify-center xl:text-center">
-            <p className="text-xs text-ink-soft">{t.contextPanel.title}</p>
-          </GlassCard>
+        {activeId && detailQuery.data && (
+          <div className={cn('min-w-0', !routeId && 'hidden md:block')}>
+            <ChatContextSidebar detail={detailQuery.data} t={t} isDeveloper={isDeveloper} />
+          </div>
         )}
       </div>
     </div>

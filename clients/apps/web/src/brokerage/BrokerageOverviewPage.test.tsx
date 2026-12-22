@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { brokerageApi, DataScope, team, type BrokerageOverview } from '@yallabroker/core';
+import { render, screen, within } from '@testing-library/react';
+import { brokerageApi, DataScope, type BrokerageOverview } from '@yallabroker/core';
 import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -43,19 +43,23 @@ const SAMPLE_OVERVIEW: BrokerageOverview = {
       { userId: 'u-1', membershipId: 'm-1', fullName: 'Salma Mansour', email: 'salma@nile.eg', jobTitle: 'Team Leader', teamId: 't-1', teamName: 'East Cairo Team', dataScope: DataScope.Team, isCompanyOwner: false, followedDevelopersCount: 3, savedProjectsCount: 2, savedUnitsCount: 4, recentActivityCount: 6 },
       { userId: 'u-2', membershipId: 'm-2', fullName: 'Omar Tarek', email: 'omar@nile.eg', jobTitle: 'Broker', teamId: 't-1', teamName: 'East Cairo Team', dataScope: DataScope.Own, isCompanyOwner: false, followedDevelopersCount: 2, savedProjectsCount: 1, savedUnitsCount: 2, recentActivityCount: 3 },
     ],
-    recentActivity: [],
+    // Somebody who supervises a team sees the activity of the team.
+    recentActivity: [
+      { id: 1, userId: 'u-1', actorName: 'Salma', activityType: 'DEVELOPER_FOLLOWED', entityType: 'Developer', entityId: 'dev-1', summary: 'Followed developer Palm Crest Developments.', occurredAtUtc: '2026-12-21T10:00:00Z' },
+    ],
   },
 };
 
-it('renders Brokerage Overview with VIP badge, real KPIs, and Team-scoped supervision table', async () => {
-  vi.spyOn(team, 'myPermissions').mockResolvedValueOnce({
+it('shows the brokerage home with its saved items, latest activity and the team in scope', async () => {
+  vi.spyOn(brokerageApi, 'overview').mockResolvedValueOnce(SAMPLE_OVERVIEW);
+
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  // The page holds on to the permissions call from the moment it loads, so a spy comes too late.
+  queryClient.setQueryData(['my-permissions'], {
     dataScope: DataScope.Team,
     isCompanyOwner: false,
     effectivePermissions: ['marketplace.view', 'marketplace.saved.manage', 'company.profile.view', 'team.activity.view'],
   });
-  vi.spyOn(brokerageApi, 'overview').mockResolvedValueOnce(SAMPLE_OVERVIEW);
-
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
@@ -68,9 +72,8 @@ it('renders Brokerage Overview with VIP badge, real KPIs, and Team-scoped superv
     </QueryClientProvider>,
   );
 
-  await waitFor(() => expect(screen.getByText('Nile Horizon Properties')).toBeVisible());
-  expect(screen.getByText('Verified VIP Brokerage')).toBeVisible();
-  expect(screen.getByText('Team Activity Overview')).toBeVisible();
-  expect(screen.getAllByText('Omar Tarek').length).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText('Followed developer Palm Crest Developments.')).toBeVisible();
+  const table = await screen.findByRole('region', { name: 'Your team' });
+  expect(within(table).getByText('Omar Tarek')).toBeVisible();
+  expect(await screen.findByText('saved items')).toBeVisible();
+  expect(screen.getByText(/Followed developer Palm Crest Developments/)).toBeVisible();
 });

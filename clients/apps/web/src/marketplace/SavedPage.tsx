@@ -1,63 +1,49 @@
 import { useQuery } from '@tanstack/react-query';
+import type { MarketplaceUnitCard } from '@yallabroker/core';
 import { marketplaceCopy } from '@yallabroker/core/copy';
-import { BentoGrid, GlassCard, useLocale } from '@yallabroker/ui';
+import { buttonClass, EmptyState, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { portalCopy } from '../portal/copy';
 import { QueryView } from '../session/QueryView';
-import { MarketplaceProjectCardView } from './MarketplaceProjectsTab';
-import { MarketplaceUnitCardView } from './MarketplaceUnitsTab';
+import { CompareUnits, MAX_COMPARED } from './CompareUnits';
+import { ProjectCard, UnitCard } from './MarketCards';
 import { savedQuery } from './queries';
-import { UnitShareCardModal } from './UnitShareCardModal';
 
 export function SavedPage() {
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
   const saved = useQuery(savedQuery);
-  const [shareUnitId, setShareUnitId] = useState<string | null>(null);
+  const [compared, setCompared] = useState<MarketplaceUnitCard[]>([]);
+  const toggle = (unit: MarketplaceUnitCard) =>
+    setCompared((list) => (list.includes(unit) ? list.filter((item) => item !== unit) : [...list, unit].slice(-MAX_COMPARED)));
+  const toMarket = <Link to="/portal/marketplace" className={buttonClass()}>{portalCopy[locale].groups.market}</Link>;
 
   return (
-    <div className="flex flex-col gap-8">
-      <QueryView query={saved}>
-        {(data) => (
-          <>
-            <section className="flex flex-col gap-4">
-              <h2 className="text-lg font-extrabold">{t.sections.savedProjects}</h2>
-              {data.projects.length === 0 ? (
-                <GlassCard>
-                  <p className="py-8 text-center text-ink-soft">{t.empty.savedProjects}</p>
-                </GlassCard>
-              ) : (
-                <BentoGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                  {data.projects.map((project) => (
-                    <MarketplaceProjectCardView key={project.id} project={project} isSaved />
-                  ))}
-                </BentoGrid>
-              )}
-            </section>
-
-            <section className="flex flex-col gap-4">
-              <h2 className="text-lg font-extrabold">{t.sections.savedUnits}</h2>
-              {data.units.length === 0 ? (
-                <GlassCard>
-                  <p className="py-8 text-center text-ink-soft">{t.empty.savedUnits}</p>
-                </GlassCard>
-              ) : (
-                <BentoGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                  {data.units.map((unit) => (
-                    <MarketplaceUnitCardView
-                      key={unit.id}
-                      unit={unit}
-                      isSaved
-                      onShare={() => setShareUnitId(unit.id)}
-                    />
-                  ))}
-                </BentoGrid>
-              )}
-            </section>
-          </>
-        )}
-      </QueryView>
-
-      {shareUnitId && <UnitShareCardModal unitId={shareUnitId} onClose={() => setShareUnitId(null)} />}
-    </div>
+    <QueryView query={saved}>
+      {({ projects, units }) =>
+        projects.length + units.length === 0 ? (
+          <EmptyState title={t.empty.savedUnits}>{toMarket}</EmptyState>
+        ) : (
+          <div className="s-row">
+            {units.length > 0 && (
+              <>
+                <h2 className="s-h2">{t.sections.savedUnits}</h2>
+                <div className="s-row s-g3">
+                  {units.map((unit) => <UnitCard key={unit.id} unit={unit} isSaved compared={compared.includes(unit)} onCompare={() => toggle(unit)} />)}
+                </div>
+              </>
+            )}
+            {projects.length > 0 && (
+              <>
+                <h2 className="s-h2">{t.sections.savedProjects}</h2>
+                <div className="s-row s-g3">{projects.map((project) => <ProjectCard key={project.id} project={project} isSaved />)}</div>
+              </>
+            )}
+            <CompareUnits units={compared} onClear={() => setCompared([])} />
+          </div>
+        )
+      }
+    </QueryView>
   );
 }

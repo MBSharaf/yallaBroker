@@ -147,6 +147,47 @@ export function generateBillingIdempotencyKey(planCode: string): string {
   return `yb-${planCode.toLowerCase()}-${rand}`;
 }
 
+/** What the company may use and what it used. A null limit means unlimited. */
+export interface CompanyUsage {
+  planCode: string;
+  hasPaidPlan: boolean;
+  maxSeats: number | null;
+  maxProjects: number | null;
+  monthlyAiMessages: number | null;
+  aiMessagesUsedThisMonth: number;
+  purchasedAiMessages: number;
+}
+
+export interface AdminSubscription {
+  id: string;
+  companyId: string;
+  companyName: string | null;
+  planCode: string;
+  planNameEn: string | null;
+  planNameAr: string | null;
+  regionCode: BillingRegionCode;
+  currencyCode: string;
+  monthlyAmount: number;
+  status: SubscriptionStatusValue;
+  currentPeriodEndUtc: string;
+}
+
+export interface AdminBillingSummary {
+  activeSubscriptions: number;
+  endingThisWeek: number;
+  expiredSubscriptions: number;
+  failedPaymentsLast30Days: number;
+  regions: { regionCode: BillingRegionCode; activeSubscriptions: number }[];
+  /** `month` is the first day of the month. */
+  revenue: { month: string; currencyCode: string; amount: number }[];
+}
+
+export const adminBillingApi = {
+  summary: () => api.get<AdminBillingSummary>('/admin/billing/summary'),
+  subscriptions: (params: { status?: SubscriptionStatusValue; page?: number; pageSize?: number } = {}) =>
+    api.get<Page<AdminSubscription>>(`/admin/billing/subscriptions${query({ ...params })}`),
+};
+
 export const billingApi = {
   getPricing(options?: GetBillingCatalogOptions) {
     return api.get<BillingRegionalCatalog>(
@@ -156,6 +197,10 @@ export const billingApi = {
 
   getSubscription() {
     return api.get<TenantSubscription | null>('/billing/subscription');
+  },
+
+  getUsage() {
+    return api.get<CompanyUsage>('/billing/usage');
   },
 
   listTransactions(page = 1, pageSize = 20) {

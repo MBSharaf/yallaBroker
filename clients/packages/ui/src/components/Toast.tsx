@@ -1,5 +1,5 @@
 import { Toast } from '@base-ui/react/toast';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from '../icons';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 

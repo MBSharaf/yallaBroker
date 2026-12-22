@@ -1,7 +1,7 @@
 import { errorMessage } from '@yallabroker/core';
 import { onboardingCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, Notice, RoleCards, useLocale } from '@yallabroker/ui';
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2 } from '@yallabroker/ui/icons';
 import { useRef } from 'react';
 import { AccountStep } from './AccountStep';
 import { SiteFooter } from '../company/SiteFooter';
@@ -45,14 +45,14 @@ export function OnboardingPage() {
           <ActivationStep copy={t} headingRef={headingRef} {...registration} />
         ) : (
           <GlassCard className="sm:p-8">
-            <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-extrabold outline-none">
+            <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">
               {isAccountStep ? t.accountHeading : t.companyHeading}
             </h1>
             <p className="mt-2 text-ink-soft">{t.subtitle}</p>
 
             <form noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-8">
               <section className="flex flex-col gap-3">
-                <h2 className="text-base font-bold">{t.role}</h2>
+                <h2 className="text-base font-semibold">{t.role}</h2>
                 <RoleCards
                   label={t.role}
                   value={role}

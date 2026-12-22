@@ -121,7 +121,7 @@ describe('Phase 15 Web Knowledge Center & Enterprise Reports', () => {
     expect(await screen.findByText('Palm Crest East Official Brochure 2026')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('Updated Q4 payment schedule')).toBeInTheDocument();
-      expect(screen.getByText(/Disable for AI Agent/i)).toBeInTheDocument();
+      expect(screen.getByText('Stop the assistant using it')).toBeInTheDocument();
     });
   });
 
@@ -149,8 +149,8 @@ describe('Phase 15 Web Knowledge Center & Enterprise Reports', () => {
     await waitFor(() => {
       expect(screen.getByText(/Download File/i)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/Add Knowledge Item/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Disable for AI Agent/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a file or an answer')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stop the assistant using it')).not.toBeInTheDocument();
   });
 
   it('renders Developer Enterprise Reports live KPIs, WhatsApp effectiveness, and enforces reports.export permission', async () => {
@@ -283,6 +283,6 @@ describe('Phase 15 Web Knowledge Center & Enterprise Reports', () => {
 
     expect(await screen.findByText('Tarek Hassan')).toBeInTheDocument();
     expect(screen.getByText('245')).toBeInTheDocument();
-    expect(screen.queryByText(/Export Safe CSV/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Download for Excel')).not.toBeInTheDocument();
   });
 });

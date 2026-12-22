@@ -1,5 +1,5 @@
 import { buttonClass, GlassButton, GlassCard, useLocale } from '@yallabroker/ui';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from '@yallabroker/ui/icons';
 import { isRouteErrorResponse, Link, useNavigate, useRouteError } from 'react-router';
 
 const COPY = {
@@ -34,7 +34,7 @@ export function RouteErrorFallback() {
             <TriangleAlert aria-hidden className="size-6" />
           </span>
           <div>
-            <h1 className="text-xl font-extrabold text-ink">{t.title}</h1>
+            <h1 className="text-xl font-semibold text-ink">{t.title}</h1>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
               {isNotFound ? t.notFound : t.unexpected}
             </p>

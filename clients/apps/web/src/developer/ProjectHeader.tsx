@@ -1,12 +1,11 @@
 import { catalog, formatDay, ProjectStatus, VisibilityTargetKind, type Project } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { buttonClass, GlassButton, GlassCard, Modal, Notice, useLocale } from '@yallabroker/ui';
-import { Eye, FileSpreadsheet, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import { Eye, FileSpreadsheet, MessageCircle, Pencil, Trash2 } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
-import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { ConfirmDialog } from '../team/ConfirmDialog';
 import { GrantsSection } from './GrantsSection';
 import { ProjectStatusPill, VisibilityPill } from './pills';
@@ -47,22 +46,15 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
   ].filter(Boolean);
 
   return (
-    <GlassCard className="flex flex-col gap-5">
-      <div className="relative h-52 overflow-hidden rounded-panel bg-surface-muted sm:h-64">
-        <PropertyPhoto src={project.coverImageUrl} alt={project.name} loading="eager" className="size-full" />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-white/10"
-        />
-      </div>
+    <GlassCard className="flex flex-col gap-3.5">
       {setStatus.error && <Notice tone="danger">{setStatus.error}</Notice>}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap gap-2">
+          <div className="mb-2 flex flex-wrap gap-2">
             <ProjectStatusPill status={project.status} />
             <VisibilityPill item={project} />
           </div>
-          <h2 className="text-2xl font-extrabold wrap-anywhere">{project.name}</h2>
+          <h2 className="text-xl font-semibold wrap-anywhere"><bdi>{project.name}</bdi></h2>
           <p className="mt-1 text-ink-soft">{project.district} · {project.city}</p>
         </div>
         {can('projects.publish') && (
@@ -86,7 +78,7 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
           <strong>{t.facilities}:</strong> {project.facilities}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 border-t border-hairline pt-5">
+      <div className="flex flex-wrap gap-2 border-t border-hairline pt-4">
         {can('units.import_ai') && (
           <Link to="import" className={buttonClass({ size: 'sm' })}>
             <FileSpreadsheet aria-hidden className="size-4" />

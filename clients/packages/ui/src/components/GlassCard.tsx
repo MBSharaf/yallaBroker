@@ -19,7 +19,12 @@ export function GlassCard({ className, ...props }: CardProps) {
   return <CardSurface className={cn('yb-glass-card', className)} {...props} />;
 }
 
-/** Glossy Deep Emerald surface. At most one per card row, for the headline figure. */
+/** Light grey panel with tinted corners, for the main figure of a screen. */
+export function PanelCard({ className, ...props }: CardProps) {
+  return <CardSurface className={cn('s-deep rounded-card', className)} {...props} />;
+}
+
+/** Dark panel. The public pages use it; the portal uses `PanelCard`. */
 export function EmeraldHeroCard({ className, ...props }: CardProps) {
   return <CardSurface className={cn('yb-glass-emerald', className)} {...props} />;
 }

@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import {
   adminCommunities,
   marketplace,
@@ -18,6 +18,7 @@ export const projectsSearchQuery = (params: ProjectSearchParams) =>
   queryOptions({
     queryKey: [...MARKETPLACE_KEY, 'projects', params] as const,
     queryFn: () => marketplace.projects(params),
+    placeholderData: keepPreviousData,
   });
 
 export const projectDetailQuery = (projectId: string) =>
@@ -30,6 +31,13 @@ export const unitsSearchQuery = (params: UnitSearchParams) =>
   queryOptions({
     queryKey: [...MARKETPLACE_KEY, 'units', params] as const,
     queryFn: () => marketplace.units(params),
+    placeholderData: keepPreviousData,
+  });
+
+export const unitDetailQuery = (unitId: string) =>
+  queryOptions({
+    queryKey: [...MARKETPLACE_KEY, 'unit', unitId] as const,
+    queryFn: () => marketplace.unit(unitId),
   });
 
 export const shareCardQuery = (unitId: string) =>

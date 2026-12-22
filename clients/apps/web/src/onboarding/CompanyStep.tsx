@@ -74,7 +74,7 @@ export function CompanyStep({
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-bold">{copy.documents}</h2>
+        <h2 className="text-base font-semibold">{copy.documents}</h2>
         {requirements.isPending && (
           <div role="status" className="grid gap-5 sm:grid-cols-2">
             <span className="sr-only">{copy.documentsLoading}</span>

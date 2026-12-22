@@ -28,7 +28,7 @@ describe('TeamPage', () => {
     expect((await screen.findAllByText('Karim Adel'))[0]).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Invite/ })).not.toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText('Search by name, email or job title'), 'nobody');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search by name, email or job title' }), 'nobody');
     await userEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('Nobody matches this search.')).toBeInTheDocument();
   });

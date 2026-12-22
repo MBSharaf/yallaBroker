@@ -9,11 +9,9 @@ import {
   type BrokerageTeamSummary,
   type BrokerPersonalWorkspace,
 } from '@yallabroker/core';
-import type { DemoState } from './demoData';
-import { getDemoCrmMetrics } from './demoCrm';
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+import type { SampleState } from './data';
+import { getSampleCrmMetrics } from './crm';
+import { json } from './respond';
 
 let brokerageProfile: BrokerageProfile = {
   companyId: 'c-nile-horizon',
@@ -23,38 +21,38 @@ let brokerageProfile: BrokerageProfile = {
   goeicRegistryNo: 'GOEIC-2026-4418',
   isPlatformVip: true,
   verifiedAtUtc: new Date(Date.now() - 86_400_000 * 14).toISOString(),
-  about: 'Premier Cairo & North Coast brokerage specializing in flagship residential and commercial launches.',
-  website: 'https://nilehorizon.demo.eg',
+  about: 'شركة تسويق عقاري في القاهرة والساحل الشمالي، بتشتغل على مشروعات السكني والإداري.',
+  website: 'https://nilehorizon.example',
   phone: '+20 100 555 0199',
-  email: 'desk@nilehorizon.demo.eg',
-  city: 'New Cairo, Egypt',
-  specialization: 'New Cairo, New Capital, North Coast Luxury',
+  email: 'desk@nilehorizon.example',
+  city: 'القاهرة الجديدة',
+  specialization: 'القاهرة الجديدة، العاصمة الإدارية، الساحل الشمالي',
 };
 
-const demoActivities = [
+const sampleActivities = [
   {
     id: 101,
     userId: 'u-brk-owner',
-    actorName: 'Salma Mansour',
+    actorName: 'سلمى منصور',
     activityType: 'DEVELOPER_FOLLOWED',
     entityType: 'Developer',
-    entityId: 'dev-demo',
-    summary: 'Followed developer Palm Crest Developments.',
+    entityId: 'c-palm-crest',
+    summary: 'تابعت Palm Crest Developments',
     occurredAtUtc: new Date(Date.now() - 2 * 3_600_000).toISOString(),
   },
   {
     id: 102,
     userId: 'u-brk-owner',
-    actorName: 'Salma Mansour',
+    actorName: 'سلمى منصور',
     activityType: 'ITEM_SAVED',
     entityType: 'Project',
     entityId: 'p-palm-crest',
-    summary: 'Saved project to personal bookmarks.',
+    summary: 'حفظت مشروع Palm Crest East',
     occurredAtUtc: new Date(Date.now() - 5 * 3_600_000).toISOString(),
   },
 ];
 
-const demoTeamSummary: BrokerageTeamSummary = {
+const sampleTeamSummary: BrokerageTeamSummary = {
   appliedDataScope: DataScope.Company,
   scopedMembersCount: 2,
   totalFollowedDevelopers: 3,
@@ -65,11 +63,11 @@ const demoTeamSummary: BrokerageTeamSummary = {
     {
       userId: 'u-brk-owner',
       membershipId: 'mb-1',
-      fullName: 'Salma Mansour',
-      email: 'broker.vip@demo.yallabroker.eg',
-      jobTitle: 'Managing Broker',
+      fullName: 'سلمى منصور',
+      email: 'broker.vip@yallabroker.example',
+      jobTitle: 'مديرة الشركة',
       teamId: 'g-1',
-      teamName: 'New Cairo Sales',
+      teamName: 'مبيعات القاهرة الجديدة',
       dataScope: DataScope.Company,
       isCompanyOwner: true,
       followedDevelopersCount: 2,
@@ -80,11 +78,11 @@ const demoTeamSummary: BrokerageTeamSummary = {
     {
       userId: 'u-brk-senior',
       membershipId: 'mb-2',
-      fullName: 'Tarek Hassan',
-      email: 'tarek@nilehorizon.demo.eg',
-      jobTitle: 'Senior Broker',
+      fullName: 'طارق حسن',
+      email: 'tarek@nilehorizon.example',
+      jobTitle: 'بروكر أول',
       teamId: 'g-1',
-      teamName: 'New Cairo Sales',
+      teamName: 'مبيعات القاهرة الجديدة',
       dataScope: DataScope.Team,
       isCompanyOwner: false,
       followedDevelopersCount: 1,
@@ -93,14 +91,14 @@ const demoTeamSummary: BrokerageTeamSummary = {
       recentActivityCount: 2,
     },
   ],
-  recentActivity: demoActivities,
+  recentActivity: sampleActivities,
 };
 
-export function handleDemoBrokerage(
+export function handleSampleBrokerage(
   method: string,
   path: string,
   urlObj: URL,
-  state: DemoState,
+  state: SampleState,
   body: Record<string, unknown>,
 ): Response | null {
   if (path === '/brokerage/overview' && method === 'GET') {
@@ -119,12 +117,12 @@ export function handleDemoBrokerage(
       mySavedProjectsCount: 1,
       mySavedUnitsCount: 1,
       unreadNotificationsCount: 2,
-      myLeadsCount: getDemoCrmMetrics().totalLeads,
-      myDealsCount: getDemoCrmMetrics().totalDeals,
+      myLeadsCount: getSampleCrmMetrics(brokerageProfile.companyId).totalLeads,
+      myDealsCount: getSampleCrmMetrics(brokerageProfile.companyId).totalDeals,
       myConversationsCount: 2,
       followedDevelopers: [
         {
-          developerId: 'dev-demo',
+          developerId: 'c-palm-crest',
           developerName: state.profile.companyName,
           countryCode: 'EG',
           followedAtUtc: new Date(Date.now() - 86_400_000).toISOString(),
@@ -132,20 +130,20 @@ export function handleDemoBrokerage(
       ],
       latestNotifications: [
         {
-          id: 'ntf-demo-1',
+          id: 'ntf-1',
           type: NotificationType.VipEarlyAccess,
           priority: NotificationPriority.High,
-          titleEn: '⚡ VIP Early Access: Palm Crest East',
-          titleAr: '⚡ إطلاق مبكر VIP: بالم كريست إيست',
-          bodyEn: '24h exclusive window before public release.',
-          bodyAr: 'حصرية لمدة 24 ساعة قبل السوق العام.',
+          titleEn: 'Before the market: Palm Crest East',
+          titleAr: 'قبل السوق: Palm Crest East',
+          bodyEn: 'VIP companies see it first.',
+          bodyAr: 'شركات VIP بتشوفه الأول.',
           deepLink: '/portal/marketplace/projects/p-palm-crest',
           isRead: false,
           createdAtUtc: new Date(Date.now() - 15 * 60_000).toISOString(),
         },
       ],
-      myRecentActivity: demoActivities,
-      teamSummary: demoTeamSummary,
+      myRecentActivity: sampleActivities,
+      teamSummary: sampleTeamSummary,
     };
     return json(overview);
   }
@@ -159,7 +157,7 @@ export function handleDemoBrokerage(
       unreadNotificationsCount: 2,
       followedDevelopers: [
         {
-          developerId: 'dev-demo',
+          developerId: 'c-palm-crest',
           developerName: state.profile.companyName,
           countryCode: 'EG',
           followedAtUtc: new Date(Date.now() - 86_400_000).toISOString(),
@@ -167,7 +165,7 @@ export function handleDemoBrokerage(
       ],
       savedProjects: pubProjects.slice(0, 1).map((p) => ({
         id: p.id,
-        developerId: 'dev-demo',
+        developerId: 'c-palm-crest',
         developerName: state.profile.companyName,
         name: p.name,
         type: p.type,
@@ -191,19 +189,19 @@ export function handleDemoBrokerage(
       savedUnits: [],
       latestNotifications: [
         {
-          id: 'ntf-demo-1',
+          id: 'ntf-1',
           type: NotificationType.VipEarlyAccess,
           priority: NotificationPriority.High,
-          titleEn: '⚡ VIP Early Access: Palm Crest East',
-          titleAr: '⚡ إطلاق مبكر VIP: بالم كريست إيست',
-          bodyEn: '24h exclusive window before public release.',
-          bodyAr: 'حصرية لمدة 24 ساعة قبل السوق العام.',
+          titleEn: 'Before the market: Palm Crest East',
+          titleAr: 'قبل السوق: Palm Crest East',
+          bodyEn: 'VIP companies see it first.',
+          bodyAr: 'شركات VIP بتشوفه الأول.',
           deepLink: '/portal/marketplace/projects/p-palm-crest',
           isRead: false,
           createdAtUtc: new Date(Date.now() - 15 * 60_000).toISOString(),
         },
       ],
-      myActivity: demoActivities,
+      myActivity: sampleActivities,
     };
     return json(workspace);
   }
@@ -212,12 +210,12 @@ export function handleDemoBrokerage(
     const userId = urlObj.searchParams.get('userId');
     if (userId) {
       return json({
-        ...demoTeamSummary,
-        members: demoTeamSummary.members.filter((m) => m.userId === userId),
-        recentActivity: demoTeamSummary.recentActivity.filter((a) => a.userId === userId),
+        ...sampleTeamSummary,
+        members: sampleTeamSummary.members.filter((m) => m.userId === userId),
+        recentActivity: sampleTeamSummary.recentActivity.filter((a) => a.userId === userId),
       });
     }
-    return json(demoTeamSummary);
+    return json(sampleTeamSummary);
   }
 
   if (path === '/brokerage/profile' && method === 'GET') {

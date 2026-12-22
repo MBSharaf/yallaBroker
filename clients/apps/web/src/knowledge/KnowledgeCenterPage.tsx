@@ -6,15 +6,12 @@ import {
 } from '@yallabroker/core';
 import { knowledgeCopy } from '@yallabroker/core/copy';
 import {
-  cn,
-  EmeraldHeroCard,
   GlassButton,
   GlassCard,
-  Notice,
   StatusPill,
   useLocale,
 } from '@yallabroker/ui';
-import { BookOpen, Bot, FileText, Plus, Search } from 'lucide-react';
+import { BookOpen, FileText, Plus, Search } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { projectsQuery } from '../developer/queries';
@@ -29,6 +26,7 @@ import {
   knowledgeDetailQuery,
   libraryKnowledgeQuery,
 } from './queries';
+import { revealDetail } from '../session/revealDetail';
 
 export function KnowledgeCenterPage() {
   const { locale } = useLocale();
@@ -48,7 +46,7 @@ export function KnowledgeCenterPage() {
   const [visibilityFilter, setVisibilityFilter] = useState('');
   const [aiOnly, setAiOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('docId'));
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(searchParams.get('new') === '1' && isDeveloper);
 
   const filter = {
     search: search.trim() || undefined,
@@ -75,28 +73,16 @@ export function KnowledgeCenterPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <EmeraldHeroCard className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#BEF9E3]">
-            <BookOpen aria-hidden className="size-4" />
-            {t.title}
-          </div>
-          <p className="max-w-2xl text-sm text-white/80">
-            {isDeveloper ? t.subtitleDev : t.subtitleBrok}
-          </p>
-        </div>
-        {canCreate ? (
-          <GlassButton variant="mint" onClick={() => setCreateOpen(true)}>
-            <Plus aria-hidden className="me-1.5 size-4" />
+    <div className="s-row">
+      <div className="s-hd mb-0">
+        <p className="s-sub">{isDeveloper ? t.subtitleDev : t.subtitleBrok}</p>
+        {canCreate && (
+          <GlassButton onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden className="size-4" />
             {t.newDoc}
           </GlassButton>
-        ) : null}
-      </EmeraldHeroCard>
-
-      {isDeveloper ? (
-        <Notice tone="gold">{t.aiBanner}</Notice>
-      ) : null}
+        )}
+      </div>
 
       <GlassCard className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-56 flex-1">
@@ -110,7 +96,7 @@ export function KnowledgeCenterPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={t.searchPlaceholder}
-            className="w-full rounded-input border border-hairline bg-canvas py-2 pe-3 ps-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent"
+            className="w-full rounded-panel border border-hairline bg-canvas py-2 pe-3 ps-9 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent"
           />
         </div>
 
@@ -118,7 +104,7 @@ export function KnowledgeCenterPage() {
           aria-label={t.allCategories}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-control border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
+          className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
         >
           <option value="">{t.allCategories}</option>
           {Object.entries(t.categories).map(([val, label]) => (
@@ -134,7 +120,7 @@ export function KnowledgeCenterPage() {
               aria-label={t.allVisibilities}
               value={visibilityFilter}
               onChange={(e) => setVisibilityFilter(e.target.value)}
-              className="rounded-control border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
+              className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
             >
               <option value="">{t.allVisibilities}</option>
               {Object.entries(t.visibilities).map(([val, label]) => (
@@ -144,7 +130,7 @@ export function KnowledgeCenterPage() {
               ))}
             </select>
 
-            <label className="flex items-center gap-2 rounded-control border border-hairline bg-canvas px-3 py-2 text-sm">
+            <label className="flex items-center gap-2 rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm">
               <input
                 type="checkbox"
                 checked={aiOnly}
@@ -162,7 +148,7 @@ export function KnowledgeCenterPage() {
           page.items.length === 0 ? (
             <GlassCard className="py-12 text-center">
               <BookOpen aria-hidden className="mx-auto size-10 text-ink-soft/60" />
-              <h2 className="mt-3 text-base font-bold text-ink">{t.emptyTitle}</h2>
+              <h2 className="mt-3 text-base font-semibold text-ink">{t.emptyTitle}</h2>
               <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
                 {isDeveloper ? t.emptyDev : t.emptyBrok}
               </p>
@@ -174,56 +160,31 @@ export function KnowledgeCenterPage() {
               ) : null}
             </GlassCard>
           ) : (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <ul className="space-y-2.5 lg:col-span-5">
+            <div className="s-row s-g53">
+              <GlassCard className="self-start p-3!"><ul className="s-list">
                 {page.items.map((doc) => {
                   const isActive = doc.id === activeId;
                   return (
-                    <li key={doc.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(doc.id)}
-                        className={cn(
-                          'w-full rounded-panel border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-accent',
-                          isActive
-                            ? 'border-[#65FAC3] bg-mint-tint/45 shadow-sm'
-                            : 'border-hairline bg-surface hover:border-ink/20',
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-ink">{doc.title}</p>
-                          {doc.isAiSourceEnabled ? (
-                            <span
-                              title={t.aiSourceOn}
-                              className="spatial-pill-mint inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                            >
-                              <Bot aria-hidden className="size-3" />
-                              AI
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-xs text-ink-soft">
-                          {doc.developerName} · {doc.projectName ?? t.projectScopeAll}
-                        </p>
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                          <StatusPill tone="neutral">{t.categories[doc.category]}</StatusPill>
-                          <StatusPill tone={VISIBILITY_TONE[doc.visibilityMode]}>
-                            {t.visibilities[doc.visibilityMode]}
-                          </StatusPill>
-                          {doc.hasVerifiedFile ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-ink-soft">
-                              <FileText aria-hidden className="size-3.5" />
-                              {t.versionLabel(doc.currentVersionNumber)}
-                            </span>
-                          ) : null}
-                        </div>
+                    <li key={doc.id} className="s-list">
+                      <button type="button" aria-current={isActive ? 'true' : undefined} onClick={() => { setSelectedId(doc.id); revealDetail(); }}>
+                        <span className="s-ico"><FileText aria-hidden className="size-4.5" /></span>
+                        <span className="min-w-0 flex-1 font-medium">
+                          <bdi className="block">{doc.title}</bdi>
+                          <small>
+                            {t.categories[doc.category]} · <bdi>{isDeveloper ? (doc.projectName ?? t.projectScopeAll) : doc.developerName}</bdi>
+                          </small>
+                        </span>
+                        <span className="grid justify-items-end gap-1">
+                          <StatusPill tone={VISIBILITY_TONE[doc.visibilityMode]}>{t.visibilities[doc.visibilityMode]}</StatusPill>
+                          {isDeveloper && doc.isAiSourceEnabled && <StatusPill tone="success">{t.aiSourceOn}</StatusPill>}
+                        </span>
                       </button>
                     </li>
                   );
                 })}
-              </ul>
+              </ul></GlassCard>
 
-              <div className="lg:col-span-7">
+              <div id="detail" className="min-w-0 scroll-mt-20">
                 {activeId ? (
                   <QueryView query={detailQuery}>
                     {(detail) => (
@@ -247,6 +208,7 @@ export function KnowledgeCenterPage() {
           )
         }
       </QueryView>
+      {isDeveloper && <p className="s-note">{t.aiBanner}</p>}
 
       {canCreate ? (
         <CreateKnowledgeModal

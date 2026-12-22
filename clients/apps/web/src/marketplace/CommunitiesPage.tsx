@@ -1,110 +1,66 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDate } from '@yallabroker/core';
+import { formatAgo } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { Pin } from 'lucide-react';
+import { buttonClass, EmptyState, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { QueryView } from '../session/QueryView';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { marketCopy } from './copy';
+import { AskButton } from './MarketCards';
 import { communitiesQuery, feedQuery } from './queries';
 
 export function CommunitiesPage() {
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
-  const cat = catalogCopy[locale];
-  const [selectedCommunityId, setSelectedCommunityId] = useState<string>('');
-  const communities = useQuery(communitiesQuery);
-  const feed = useQuery(feedQuery(selectedCommunityId || undefined));
+  const own = marketCopy[locale];
+  const [communityId, setCommunityId] = useState('');
+  const communities = useQuery(communitiesQuery).data ?? [];
+  const feed = useQuery(feedQuery(communityId || undefined));
 
   return (
-    <div className="flex flex-col gap-6">
-      <QueryView query={communities}>
-        {(items) => (
-          <div className="flex flex-wrap gap-2">
-            <GlassButton
-              size="sm"
-              variant={selectedCommunityId === '' ? 'primary' : 'glass'}
-              aria-pressed={selectedCommunityId === ''}
-              onClick={() => setSelectedCommunityId('')}
-            >
-              {t.filters.allCommunities}
-            </GlassButton>
-            {items.map((community) => {
-              const active = selectedCommunityId === community.id;
-              return (
-                <GlassButton
-                  key={community.id}
-                  size="sm"
-                  variant={active ? 'primary' : 'glass'}
-                  aria-pressed={active}
-                  onClick={() => setSelectedCommunityId(community.id)}
-                >
-                  {locale === 'ar' ? community.nameAr : community.nameEn}
-                </GlassButton>
-              );
-            })}
-          </div>
-        )}
-      </QueryView>
-
+    <div className="s-row">
+      <div className="s-chips">
+        {[{ id: '', nameAr: t.filters.allCommunities, nameEn: t.filters.allCommunities }, ...communities].map((community) => (
+          <button key={community.id} type="button" className="s-pill s-sm" aria-pressed={communityId === community.id} onClick={() => setCommunityId(community.id)}>
+            {locale === 'ar' ? community.nameAr : community.nameEn}
+          </button>
+        ))}
+      </div>
       <QueryView query={feed}>
         {(page) =>
           page.items.length === 0 ? (
-            <GlassCard>
-              <p className="py-10 text-center text-ink-soft">{t.empty.feed}</p>
-            </GlassCard>
+            <EmptyState title={t.empty.feed} />
           ) : (
-            <div className="grid gap-5 lg:grid-cols-2">
-              {page.items.map(({ post, isPinned }) => (
-                <GlassCard
-                  key={post.id}
-                  className={cn('flex flex-col gap-3', isPinned && 'border-vip-gold/40 bg-vip-gold-bg/20')}
-                >
-                  {post.assets?.[0]?.contentType.startsWith('image/') && (
-                    <div className="aspect-[16/9] overflow-hidden rounded-panel bg-surface-muted">
-                      <img
-                        src={post.assets[0].url}
-                        alt={post.title}
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-2">
-                      {isPinned && (
-                        <StatusPill tone="gold">
-                          <Pin aria-hidden className="size-3.5 shrink-0" />
-                          {t.pinnedBadge}
-                        </StatusPill>
-                      )}
-                      <StatusPill>{cat.posts.types[post.postType]}</StatusPill>
-                    </div>
-                    <span className="text-xs text-ink-soft">{formatDate(post.publishedAtUtc, locale)}</span>
-                  </div>
-                  <div>
-                    <Link
-                      to={`/portal/marketplace/developers/${post.developerId}`}
-                      className="text-xs font-semibold text-emerald-deep hover:underline"
-                    >
-                      {post.developerName}
-                    </Link>
-                    <h2 className="mt-1 text-lg font-extrabold wrap-anywhere">{post.title}</h2>
-                    {post.projectId && post.projectName && (
-                      <Link
-                        to={`/portal/marketplace/projects/${post.projectId}`}
-                        className="mt-0.5 inline-block text-xs font-semibold text-ink-soft hover:text-emerald-deep"
-                      >
-                        {post.projectName}
-                      </Link>
+            <div className="s-row s-g3">
+              {page.items.map(({ post, isPinned }) => {
+                const photo = post.assets.find((asset) => asset.contentType.startsWith('image/'));
+                return (
+                  <article key={post.id} className="s-card flex flex-col">
+                    {photo && (
+                      <div className="s-photo sh"><PropertyPhoto src={photo.url} alt={post.title} className="size-full" /></div>
                     )}
-                    <p className="mt-2 text-sm leading-relaxed text-ink-soft whitespace-pre-line wrap-anywhere">
-                      {post.body}
+                    <div className="s-chips mb-2">
+                      {isPinned && <StatusPill tone="vip">{t.pinnedBadge}</StatusPill>}
+                      <StatusPill>{catalogCopy[locale].posts.types[post.postType]}</StatusPill>
+                    </div>
+                    <h2 className="s-h2 wrap-anywhere">{post.title}</h2>
+                    <p className="mt-1 text-sm whitespace-pre-line wrap-anywhere">{post.body}</p>
+                    <p className="s-sub mt-2">
+                      <Link to={`/portal/marketplace/developers/${post.developerId}`} className="s-link"><bdi>{post.developerName}</bdi></Link>
+                      {locale === 'ar' ? '، ' : ', '}{formatAgo(post.publishedAtUtc, locale)}
                     </p>
-                  </div>
-                </GlassCard>
-              ))}
+                    <div className="s-chips mt-auto pt-3.5">
+                      <AskButton about={{ developerTenantId: post.developerId, projectId: post.projectId, unitId: post.unitId }} />
+                      {post.projectId && (
+                        <Link to={`/portal/marketplace/projects/${post.projectId}`} aria-label={`${own.seeUnits}: ${post.projectName ?? post.title}`} className={buttonClass({ variant: 'glass' })}>
+                          {own.seeUnits}
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )
         }

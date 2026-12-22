@@ -10,7 +10,7 @@ import {
   TextField,
   useLocale,
 } from '@yallabroker/ui';
-import { UserPlus } from 'lucide-react';
+import { UserPlus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
@@ -74,6 +74,7 @@ function MembersPanel() {
     <div className="flex flex-col gap-5">
       <form
         role="search"
+        aria-label={t.search}
         className="flex items-end gap-3"
         onSubmit={onFields<'search'>((fields) => setSearch(fields.search))}
       >
@@ -108,7 +109,7 @@ function MembersPanel() {
                 {
                   key: 'role',
                   header: t.role,
-                  cell: (row) => row.roles.map((role) => roleName(role.name, locale)).join('، '),
+                  cell: (row) => row.roles.map((role) => roleName(role.name, locale)).join(locale === 'ar' ? '، ' : ', '),
                 },
                 { key: 'team', header: t.team, cell: (row) => row.teamName ?? '–' },
                 {

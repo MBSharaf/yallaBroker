@@ -79,6 +79,8 @@ export interface ConversationSummary {
   lastMessageAtUtc: string;
   unreadCount: number;
   rowVersion: string;
+  /** One to five stars, once the broker rated the chat. */
+  brokerRating: number | null;
 }
 
 export interface TakeoverLogItem {
@@ -194,6 +196,8 @@ export interface DeveloperChatDashboard {
   webhookRetryingCount: number;
   webhookDeadLetterCount: number;
   attentionQueue: ConversationSummary[];
+  averageRating: number | null;
+  ratingsCount: number;
 }
 
 export interface AiAgentConfig {
@@ -326,6 +330,9 @@ export const chatApi = {
   sendTyping: (conversationId: string, isTyping: boolean) =>
     api.post(`/chat/conversations/${conversationId}/typing`, { isTyping }),
 
+  rate: (conversationId: string, stars: number) =>
+    api.put<ConversationSummary>(`/chat/conversations/${conversationId}/rating`, { stars }),
+
   requestHumanEscalation: (conversationId: string, reason?: string) =>
     api.post<ConversationSummary>(`/chat/conversations/${conversationId}/escalate`, {
       reason: reason?.trim() || null,
@@ -415,7 +422,7 @@ export function connectChatHub(options: ChatHubOptions): () => void {
       .start()
       .then(joinActiveRoom)
       .catch(() => {
-        // Offline or GitHub Demo mode — TanStack Query polling keeps UI responsive cleanly.
+        // Offline, or no server: the page keeps asking on its own.
       });
   } catch {
     // Transport not configured (e.g. unit tests)

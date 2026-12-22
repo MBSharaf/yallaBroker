@@ -27,7 +27,7 @@ export function RequirementsPage() {
         <div className="grid items-start gap-6 xl:grid-cols-2">
           {[CompanyType.Developer, CompanyType.Brokerage].map((type) => (
             <GlassCard key={type}>
-              <h2 className="text-lg font-bold">{t.type[type]}</h2>
+              <h2 className="text-lg font-semibold">{t.type[type]}</h2>
               <ul className="mt-3 flex flex-col divide-y divide-ink/10">
                 {items
                   .filter((item) => item.companyType === type)

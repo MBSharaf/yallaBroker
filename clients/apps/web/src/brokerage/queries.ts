@@ -9,17 +9,6 @@ export const brokerageOverviewQuery = queryOptions({
   queryFn: () => brokerageApi.overview(),
 });
 
-export const brokerageWorkspaceQuery = queryOptions({
-  queryKey: ['brokerage', 'workspace'],
-  queryFn: () => brokerageApi.workspace(),
-});
-
-export const brokerageTeamActivityQuery = (userId?: string) =>
-  queryOptions({
-    queryKey: ['brokerage', 'team-activity', userId ?? 'all'],
-    queryFn: () => brokerageApi.teamActivity({ userId, limit: 30 }),
-  });
-
 export const brokerageProfileQuery = queryOptions({
   queryKey: BROKERAGE_PROFILE_KEY,
   queryFn: () => brokerageApi.profile(),

@@ -1,9 +1,9 @@
 /** Spatial Architectural Studio design tokens mirrored identically in packages/ui/src/styles/tokens.css. */
 export const tokens = {
-  canvas: '#F6F7FA',
+  canvas: '#F7F6F2',
   white: '#FFFFFF',
   glassBg: 'rgba(255, 255, 255, 0.92)',
-  glassBorder: 'rgba(17, 19, 24, 0.07)',
+  glassBorder: 'rgba(17, 19, 24, 0.1)',
   emeraldDeep: '#111318',
   emeraldHover: '#232732',
   emeraldAccent: '#65FAC3',
@@ -14,10 +14,10 @@ export const tokens = {
   danger: '#C81E3A',
   dangerBg: '#FEE4E8',
   slate900: '#111318',
-  slate600: '#5A5E68',
-  slate500: '#646974',
-  radiusCard: '28px',
-  radiusPanel: '20px',
+  slate600: '#53575F',
+  slate500: '#5F636C',
+  radiusCard: '24px',
+  radiusPanel: '18px',
   radiusBtn: '9999px',
-  radiusInput: '16px',
+  radiusInput: '14px',
 } as const;

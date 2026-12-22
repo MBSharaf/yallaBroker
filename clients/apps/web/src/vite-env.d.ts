@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_GITHUB_DEMO?: string;
+  readonly VITE_SAMPLE_DATA?: string;
   readonly VITE_BASE_PATH?: string;
 }
 

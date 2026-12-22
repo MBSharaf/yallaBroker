@@ -1,4 +1,4 @@
-import { CloudUpload, FileText } from 'lucide-react';
+import { CloudUpload, FileText } from '../icons';
 import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 

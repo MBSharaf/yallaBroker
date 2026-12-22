@@ -10,7 +10,6 @@ import {
   errorMessage,
   formatCurrency,
   formatDate,
-  formatMoney,
   type CommissionCalculationPreview,
   type CommissionCalculationTypeValue,
   type CommissionPaymentMethodValue,
@@ -18,12 +17,11 @@ import {
   type CommissionRuleScopeValue,
   type CommissionStatusValue,
 } from '@yallabroker/core';
-import { commissionsCopy } from '@yallabroker/core/copy';
+import { activityText, commissionsCopy } from '@yallabroker/core/copy';
 import {
-  BentoGrid,
+  Avatar,
   buttonClass,
   cn,
-  EmeraldHeroCard,
   GlassButton,
   GlassCard,
   Modal,
@@ -37,16 +35,14 @@ import {
   Banknote,
   Calculator,
   CheckCircle2,
-  Coins,
   Download,
   Lock,
   Plus,
   Search,
   Sparkles,
   Trash2,
-  Wallet,
   XCircle,
-} from 'lucide-react';
+} from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { crmDealsQuery } from '../crm/queries';
@@ -54,6 +50,7 @@ import { projectsQuery } from '../developer/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
+import { CommissionHero } from './CommissionHero';
 import { commissionStatusTone } from './commissionStyles';
 import {
   commissionPlanDetailQuery,
@@ -63,6 +60,8 @@ import {
   commissionsRecordsQuery,
   commissionsSummaryQuery,
 } from './queries';
+import { RuleTargetFields, type RuleTarget } from './RuleTargetFields';
+import { revealDetail } from '../session/revealDetail';
 
 export function CommissionsPage() {
   const { locale } = useLocale();
@@ -183,66 +182,34 @@ export function CommissionsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Notice tone="gold">{isDeveloper ? t.sovereigntyBanner : t.brokerageBanner}</Notice>
-
       <QueryView query={summary}>
         {(kpis) => (
-          <EmeraldHeroCard className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-extrabold sm:text-3xl">
-                  {isDeveloper
-                    ? locale === 'ar'
-                      ? 'إدارة العمولات والدفعات'
-                      : 'Commissions & Payouts'
-                    : locale === 'ar'
-                      ? 'مستحقاتي والعمولات المعلنة'
-                      : 'My Disclosed Commissions'}
-                </h2>
-                <p className="mt-1 text-sm text-mint-tint">
-                  {isDeveloper ? t.sovereigntyBanner : t.brokerageBanner}
-                </p>
-              </div>
-
-              {isDeveloper && (
-                <div className="flex flex-wrap gap-2">
-                  {can('commissions.records.create') && (
-                    <GlassButton type="button" variant="glass" size="sm" onClick={() => setCreateRecOpen(true)}>
-                      <Plus aria-hidden className="size-4" />
-                      {t.actions.newRecord}
-                    </GlassButton>
-                  )}
-                  {can('commissions.plans.manage') && (
-                    <GlassButton type="button" variant="glass" size="sm" onClick={() => setCreatePlanOpen(true)}>
-                      <Calculator aria-hidden className="size-4" />
-                      {t.actions.newPlan}
-                    </GlassButton>
-                  )}
-                  {can('commissions.export') && (
-                    <a
-                      href={commissionsApi.exportCsvUrl({
-                        search: search.trim() || undefined,
-                        status: statusFilter ? (Number(statusFilter) as CommissionStatusValue) : undefined,
-                      })}
-                      className={buttonClass({ variant: 'glass', size: 'sm' })}
-                    >
-                      <Download aria-hidden className="size-4" />
-                      {t.actions.exportCsv}
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <BentoGrid className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-              <HeroKpi icon={Coins} label={t.kpis.totalCommission} value={formatMoney(kpis.totalCommissionAmount, locale, true)} />
-              <HeroKpi icon={Banknote} label={t.kpis.totalPaid} value={formatMoney(kpis.totalPaidAmount, locale, true)} />
-              <HeroKpi icon={Wallet} label={t.kpis.totalRemaining} value={formatMoney(kpis.totalRemainingAmount, locale, true)} />
-              <HeroKpi icon={CheckCircle2} label={t.kpis.approvedOrActive} value={String(kpis.approvedCount + kpis.partiallyPaidCount)} />
-              <HeroKpi icon={CheckCircle2} label={t.kpis.paidCount} value={String(kpis.paidCount)} />
-              <HeroKpi icon={Calculator} label={t.kpis.pendingOrEligible} value={String(kpis.pendingCount + kpis.eligibleCount)} />
-            </BentoGrid>
-          </EmeraldHeroCard>
+          <CommissionHero summary={kpis} isDeveloper={isDeveloper}>
+            {isDeveloper && can('commissions.records.create') && (
+              <GlassButton type="button" onClick={() => setCreateRecOpen(true)}>
+                <Plus aria-hidden className="size-4" />
+                {t.actions.newRecord}
+              </GlassButton>
+            )}
+            {isDeveloper && can('commissions.plans.manage') && (
+              <GlassButton type="button" variant="glass" onClick={() => setCreatePlanOpen(true)}>
+                <Calculator aria-hidden className="size-4" />
+                {t.actions.newPlan}
+              </GlassButton>
+            )}
+            {isDeveloper && can('commissions.export') && (
+              <a
+                href={commissionsApi.exportCsvUrl({
+                  search: search.trim() || undefined,
+                  status: statusFilter ? (Number(statusFilter) as CommissionStatusValue) : undefined,
+                })}
+                className={buttonClass({ variant: 'glass' })}
+              >
+                <Download aria-hidden className="size-4" />
+                {t.actions.exportCsv}
+              </a>
+            )}
+          </CommissionHero>
         )}
       </QueryView>
 
@@ -258,7 +225,7 @@ export function CommissionsPage() {
             />
           </Tabs.Root>
         ) : (
-          <h3 className="text-base font-extrabold">{t.tabs.records}</h3>
+          <h3 className="text-base font-semibold">{t.tabs.records}</h3>
         )}
 
         {tab === 'records' && (
@@ -269,7 +236,7 @@ export function CommissionsPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={locale === 'ar' ? 'ابحث بالمرجع، الصفقة، المشروع…' : 'Search ref, deal, project…'}
+                placeholder={locale === 'ar' ? 'دور برقم العمولة أو الصفقة أو المشروع' : 'Find a commission, deal or project'}
                 className="w-full rounded-panel border border-hairline bg-canvas py-2 ps-9 pe-3 text-sm text-ink"
               />
             </div>
@@ -291,21 +258,24 @@ export function CommissionsPage() {
       </GlassCard>
 
       {tab === 'records' ? (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <GlassCard className="flex flex-col gap-2 lg:col-span-5">
+        <div className="s-row s-g53">
+          <GlassCard className="self-start p-3!">
             <QueryView query={records}>
               {(page) =>
                 page.items.length === 0 ? (
                   <p className="py-10 text-center text-sm text-ink-soft">{t.sections.emptyRecords}</p>
                 ) : (
-                  <ul className="divide-y divide-hairline">
+                  <ul className="s-list">
                     {page.items.map((rec) => (
                       <RecordRow
                         key={rec.id}
                         record={rec}
                         isDeveloper={isDeveloper}
                         active={rec.id === activeRecordId}
-                        onSelect={() => setSelectedRecordId(rec.id)}
+                        onSelect={() => {
+                          setSelectedRecordId(rec.id);
+                          revealDetail();
+                        }}
                       />
                     ))}
                   </ul>
@@ -314,7 +284,7 @@ export function CommissionsPage() {
             </QueryView>
           </GlassCard>
 
-          <GlassCard className="flex flex-col gap-5 lg:col-span-7">
+          <GlassCard id="detail" className="flex scroll-mt-20 flex-col gap-5">
             {!activeRecordId ? (
               <p className="py-12 text-center text-sm text-ink-soft">{t.sections.selectRecordHint}</p>
             ) : (
@@ -330,7 +300,7 @@ export function CommissionsPage() {
                       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
                         <div>
                           <div className="mb-1 flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-emerald-deep">{s.referenceCode}</span>
+                            <span className="tabular-nums text-xs font-semibold text-emerald-deep">{s.referenceCode}</span>
                             <StatusPill tone={commissionStatusTone(s.status)}>{t.statuses[s.status]}</StatusPill>
                             {isDeveloper && (
                               <StatusPill tone={s.isDisclosedToBrokerage ? 'neutral' : 'gold'}>
@@ -338,7 +308,7 @@ export function CommissionsPage() {
                               </StatusPill>
                             )}
                           </div>
-                          <h3 className="text-xl font-extrabold">
+                          <h3 className="text-xl font-semibold">
                             {s.dealReference} · {s.projectName}
                             {s.unitCode ? ` (${s.unitCode})` : ''}
                           </h3>
@@ -351,14 +321,14 @@ export function CommissionsPage() {
                         <span className="text-xs text-ink-soft">{formatDate(s.createdAtUtc, locale)}</span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3 rounded-panel border border-emerald-deep/20 bg-mint-tint/30 p-4 text-sm sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-3 rounded-panel border border-emerald-deep/20 bg-mint-tint/30 p-4 text-sm">
                         <MoneyCell label={t.fields.dealValue} value={formatCurrency(s.dealValue, s.currencyCode, locale)} />
                         <MoneyCell label={t.fields.totalAmount} value={formatCurrency(s.totalCommissionAmount, s.currencyCode, locale)} strong />
                         <MoneyCell label={t.fields.paidAmount} value={formatCurrency(s.paidAmount, s.currencyCode, locale)} />
                         <MoneyCell label={t.fields.remainingAmount} value={formatCurrency(s.remainingAmount, s.currencyCode, locale)} strong />
                       </div>
 
-                      <dl className="grid grid-cols-2 gap-3 rounded-panel border border-hairline bg-canvas p-4 text-sm sm:grid-cols-3">
+                      <dl className="grid grid-cols-2 gap-3 rounded-panel border border-hairline bg-canvas p-4 text-sm">
                         <MetaCell label={t.fields.baseAmount} value={formatCurrency(s.baseCommissionAmount, s.currencyCode, locale)} />
                         <MetaCell label={t.fields.bonusAmount} value={formatCurrency(s.bonusAmount, s.currencyCode, locale)} />
                         <MetaCell label={t.fields.rate} value={s.appliedRatePercent ? `${s.appliedRatePercent}%` : t.calcTypes[s.calculationType] ?? '—'} />
@@ -368,7 +338,7 @@ export function CommissionsPage() {
 
                       {isDeveloper && s.internalFinanceNotes && (
                         <div className="rounded-panel border border-vip-gold/50 bg-vip-gold-bg/50 p-3 text-sm">
-                          <div className="mb-1 flex items-center gap-1.5 text-xs font-extrabold text-vip-gold-ink">
+                          <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-vip-gold-ink">
                             <Lock aria-hidden className="size-3.5" />
                             {t.fields.internalFinanceNotes}
                           </div>
@@ -441,7 +411,7 @@ export function CommissionsPage() {
                       )}
 
                       <section className="flex flex-col gap-2">
-                        <h4 className="text-sm font-extrabold">{t.sections.payments}</h4>
+                        <h3 className="text-sm font-semibold">{t.sections.payments}</h3>
                         {detail.payments.length === 0 ? (
                           <p className="text-xs text-ink-soft">{t.sections.emptyPayments}</p>
                         ) : (
@@ -449,19 +419,19 @@ export function CommissionsPage() {
                             {detail.payments.map((p) => (
                               <li key={p.id} className="flex flex-col gap-1 py-2.5 text-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-extrabold text-emerald-deep tabular-nums">
+                                  <span className="font-semibold text-emerald-deep tabular-nums">
                                     {formatCurrency(p.amount, p.currencyCode, locale)}
                                   </span>
                                   <div className="flex items-center gap-2 text-xs text-ink-soft">
                                     <StatusPill>{t.paymentMethods[p.paymentMethod]}</StatusPill>
-                                    <span className="font-mono">{p.referenceNumber}</span>
+                                    <span className="tabular-nums">{p.referenceNumber}</span>
                                     <span>{formatDate(p.paidAtUtc, locale)}</span>
                                   </div>
                                 </div>
                                 {p.sharedNote && <p className="text-xs text-ink">{p.sharedNote}</p>}
                                 {isDeveloper && p.internalFinanceNote && (
                                   <p className="text-xs font-semibold text-vip-gold-ink">
-                                    🔒 {p.internalFinanceNote}
+                                    {p.internalFinanceNote}
                                   </p>
                                 )}
                               </li>
@@ -471,12 +441,12 @@ export function CommissionsPage() {
                       </section>
 
                       <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                        <h4 className="text-sm font-extrabold">{t.sections.history}</h4>
+                        <h3 className="text-sm font-semibold">{t.sections.history}</h3>
                         <ol className="divide-y divide-hairline">
                           {detail.history.map((h) => (
                             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                               <span>
-                                <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {h.summary}
+                                <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {activityText(h.summary, locale)}
                               </span>
                               <span className="text-ink-soft">{formatDate(h.occurredAtUtc, locale)}</span>
                             </li>
@@ -534,8 +504,7 @@ export function CommissionsPage() {
                               required
                               value={payRef}
                               onChange={(e) => setPayRef(e.target.value)}
-                              placeholder="WIRE-2026-001"
-                              className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
+                                                            className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
                             />
                           </label>
                           <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
@@ -613,33 +582,28 @@ export function CommissionsPage() {
           </GlassCard>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <GlassCard className="flex flex-col gap-3 lg:col-span-5">
+        <div className="s-row s-g53">
+          <GlassCard className="self-start p-3!">
             <QueryView query={plans}>
               {(items) =>
                 items.length === 0 ? (
                   <p className="py-10 text-center text-sm text-ink-soft">{t.sections.emptyPlans}</p>
                 ) : (
-                  <ul className="divide-y divide-hairline">
+                  <ul className="s-list">
                     {items.map((plan) => (
-                      <li key={plan.id}>
+                      <li key={plan.id} className="s-list">
                         <button
                           type="button"
                           onClick={() => setSelectedPlanId(plan.id)}
-                          className={cn(
-                            'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-                            plan.id === activePlanId && 'bg-mint-tint/50',
-                          )}
+                          aria-current={plan.id === activePlanId ? 'true' : undefined}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-ink">{plan.name}</span>
-                            <StatusPill tone={plan.isActive ? 'success' : 'neutral'}>
-                              {plan.rulesCount} {locale === 'ar' ? 'قاعدة' : 'rules'}
-                            </StatusPill>
-                          </div>
-                          <span className="text-xs text-ink-soft">
-                            {plan.projectName ?? (locale === 'ar' ? 'كل المشروعات' : 'All Projects')} · {plan.currencyCode}
+                          <span className="min-w-0 flex-1 font-medium">
+                            {plan.name}
+                            <small>{plan.projectName ?? (locale === 'ar' ? 'كل المشروعات' : 'All projects')}</small>
                           </span>
+                          <StatusPill tone={plan.isActive ? 'success' : 'neutral'}>
+                            {plan.rulesCount} {locale === 'ar' ? 'نسبة' : 'rates'}
+                          </StatusPill>
                         </button>
                       </li>
                     ))}
@@ -649,7 +613,7 @@ export function CommissionsPage() {
             </QueryView>
           </GlassCard>
 
-          <GlassCard className="flex flex-col gap-4 lg:col-span-7">
+          <GlassCard className="flex flex-col gap-4">
             {!activePlanId ? (
               <p className="py-10 text-center text-sm text-ink-soft">{t.sections.emptyPlans}</p>
             ) : (
@@ -658,7 +622,7 @@ export function CommissionsPage() {
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
                       <div>
-                        <h3 className="text-xl font-extrabold">{pd.plan.name}</h3>
+                        <h3 className="text-xl font-semibold">{pd.plan.name}</h3>
                         {pd.plan.description && <p className="text-sm text-ink-soft">{pd.plan.description}</p>}
                         {pd.plan.eligibilityTerms && (
                           <p className="mt-1 text-xs font-semibold text-emerald-deep">
@@ -684,7 +648,7 @@ export function CommissionsPage() {
                       )}
                     </div>
 
-                    <h4 className="text-sm font-extrabold">{t.sections.rules}</h4>
+                    <h3 className="text-sm font-semibold">{t.sections.rules}</h3>
                     {pd.rules.length === 0 ? (
                       <p className="text-xs text-ink-soft">{t.sections.emptyPlans}</p>
                     ) : (
@@ -693,7 +657,7 @@ export function CommissionsPage() {
                           <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-hairline bg-canvas p-3 text-sm">
                             <div className="flex flex-col gap-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-bold">{r.name}</span>
+                                <span className="font-semibold">{r.name}</span>
                                 <StatusPill>{t.ruleScopes[r.scopeType]}</StatusPill>
                                 {r.isTemporaryOffer && (
                                   <StatusPill tone="gold">
@@ -850,8 +814,8 @@ function CreateCommissionRecordModal({
 
         {preview && (
           <div className="rounded-panel border border-emerald-deep/30 bg-mint-tint/30 p-3 text-xs">
-            <p className="font-bold text-emerald-deep">{preview.ruleSummary}</p>
-            <p className="mt-1 font-extrabold text-ink">
+            <p className="font-semibold text-emerald-deep">{preview.ruleSummary}</p>
+            <p className="mt-1 font-semibold text-ink">
               {t.fields.totalAmount}: {formatCurrency(preview.totalCommissionAmount, preview.currencyCode, locale)}
               {preview.bonusAmount > 0
                 ? ` (${t.fields.bonusAmount}: +${formatCurrency(preview.bonusAmount, preview.currencyCode, locale)})`
@@ -1011,12 +975,14 @@ function CreateCommissionRuleModal({
   const [rate, setRate] = useState('2.5');
   const [fixed, setFixed] = useState('');
   const [isOffer, setIsOffer] = useState(false);
+  const [target, setTarget] = useState<RuleTarget>({});
 
   const create = useMutation({
     mutationFn: () =>
       commissionsApi.createRule(planId, {
         name: name.trim(),
         scopeType: scope,
+        ...target,
         calculationType: calcType,
         ratePercent: !isOffer && calcType === CommissionCalculationType.Percentage ? Number(rate) : null,
         fixedAmount: !isOffer && calcType === CommissionCalculationType.FixedAmount ? Number(fixed) : null,
@@ -1059,7 +1025,10 @@ function CreateCommissionRuleModal({
             <span>{t.fields.ruleScope}</span>
             <select
               value={scope}
-              onChange={(e) => setScope(Number(e.target.value) as CommissionRuleScopeValue)}
+              onChange={(e) => {
+                setScope(Number(e.target.value) as CommissionRuleScopeValue);
+                setTarget({});
+              }}
               className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
             >
               {Object.values(CommissionRuleScope).map((s) => (
@@ -1083,6 +1052,7 @@ function CreateCommissionRuleModal({
               ))}
             </select>
           </label>
+          <RuleTargetFields scope={scope} value={target} onChange={setTarget} />
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
@@ -1132,12 +1102,7 @@ function CreateCommissionRuleModal({
   );
 }
 
-function RecordRow({
-  record,
-  isDeveloper,
-  active,
-  onSelect,
-}: {
+function RecordRow({ record, isDeveloper, active, onSelect }: {
   record: CommissionRecordSummary;
   isDeveloper: boolean;
   active: boolean;
@@ -1145,43 +1110,22 @@ function RecordRow({
 }) {
   const { locale } = useLocale();
   const t = commissionsCopy[locale];
+  const partner = isDeveloper ? record.brokerageName : record.developerName;
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        className={cn(
-          'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-          active && 'bg-mint-tint/50',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-emerald-deep">{record.referenceCode}</span>
+    <li className="s-list">
+      <button type="button" aria-current={active ? 'true' : undefined} onClick={onSelect}>
+        <Avatar name={partner} />
+        <span className="min-w-0 flex-1 font-medium">
+          <bdi className="block truncate">{partner}</bdi>
+          <small className="truncate"><bdi>{record.unitCode ?? record.projectName}</bdi></small>
+          <small><bdi dir="ltr">{record.referenceCode}</bdi></small>
+        </span>
+        <span className="grid justify-items-end gap-1">
+          <b className="font-semibold tabular-nums">{formatCurrency(record.totalCommissionAmount, record.currencyCode, locale)}</b>
           <StatusPill tone={commissionStatusTone(record.status)}>{t.statuses[record.status]}</StatusPill>
-        </div>
-        <p className="font-bold text-ink">
-          {record.projectName} · {record.dealReference}
-        </p>
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
-          <span className="truncate">{isDeveloper ? record.brokerageName : record.developerName}</span>
-          <span className="font-extrabold text-emerald-deep tabular-nums">
-            {formatCurrency(record.totalCommissionAmount, record.currencyCode, locale)}
-          </span>
-        </div>
+        </span>
       </button>
     </li>
-  );
-}
-
-function HeroKpi({ icon: Icon, label, value }: { icon: typeof Coins; label: string; value: string }) {
-  return (
-    <div className="rounded-panel border border-white/15 bg-white/10 p-3 backdrop-blur-xs">
-      <div className="flex items-center justify-between text-xs text-mint-tint">
-        <span>{label}</span>
-        <Icon aria-hidden className="size-4" />
-      </div>
-      <p className="mt-1 text-xl font-extrabold text-white tabular-nums">{value}</p>
-    </div>
   );
 }
 
@@ -1189,7 +1133,7 @@ function MoneyCell({ label, value, strong = false }: { label: string; value: str
   return (
     <div>
       <p className="text-xs text-ink-soft">{label}</p>
-      <p className={cn('tabular-nums', strong ? 'font-extrabold text-emerald-deep' : 'font-semibold text-ink')}>
+      <p className={cn('tabular-nums', strong ? 'font-semibold text-emerald-deep' : 'font-semibold text-ink')}>
         {value}
       </p>
     </div>

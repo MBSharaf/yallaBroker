@@ -1,15 +1,15 @@
 :root {
   /* Spatial Architectural Studio — Luminous Light Mode */
-  --yb-canvas: #F6F7FA;
-  --yb-stage-floor: #F1F3F7;
+  --yb-canvas: #F7F6F2;
+  --yb-stage-floor: #F1F1EF;
   --yb-white: #FFFFFF;
   --yb-surface: #FFFFFF;
-  --yb-surface-muted: #F1F2F6;
-  --yb-pill-muted: #EAECF1;
+  --yb-surface-muted: #F1F1EF;
+  --yb-pill-muted: #E8E8E5;
   --yb-glass-bg: rgba(255, 255, 255, 0.92);
   --yb-frosted-bg: rgba(255, 255, 255, 0.78);
   --yb-frosted-border: rgba(255, 255, 255, 0.92);
-  --yb-glass-border: rgba(17, 19, 24, 0.07);
+  --yb-glass-border: rgba(17, 19, 24, 0.1);
   --yb-glass-specular: rgba(255, 255, 255, 0.96);
 
   /* Signature Luminous Pastel Accents & Obsidian Architectural Ink */
@@ -36,20 +36,20 @@
 
   /* Typography Ink */
   --yb-slate-900: #111318;
-  --yb-slate-600: #5A5E68;
-  --yb-slate-500: #646974;
+  --yb-slate-600: #53575F;
+  --yb-slate-500: #5F636C;
 
   /* Generous Spatial Radii */
-  --yb-radius-card: 28px;
-  --yb-radius-panel: 20px;
+  --yb-radius-card: 24px;
+  --yb-radius-panel: 18px;
   --yb-radius-btn: 9999px;
-  --yb-radius-input: 16px;
+  --yb-radius-input: 14px;
 
   /* Whisper-Soft Architectural Elevation */
   --yb-shadow-glass:
-    0 10px 30px -10px rgba(17, 19, 24, 0.055),
-    0 2px 8px -2px rgba(17, 19, 24, 0.03),
-    inset 0 1px 0 var(--yb-glass-specular);
+    0 0 0 1px rgba(17, 19, 24, 0.05),
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 22px 40px -30px rgba(17, 19, 24, 0.35);
   --yb-shadow-frosted:
     0 14px 32px -12px rgba(17, 19, 24, 0.10),
     inset 0 1px 0 rgba(255, 255, 255, 0.52);
@@ -64,9 +64,9 @@
 html.dark {
   --yb-canvas: #0E1015;
   --yb-stage-floor: #13161E;
-  --yb-white: #171B24;
-  --yb-surface: #171B24;
-  --yb-surface-muted: #202532;
+  --yb-white: #181B23;
+  --yb-surface: #181B23;
+  --yb-surface-muted: #232733;
   --yb-pill-muted: #232836;
   --yb-glass-bg: rgba(23, 27, 36, 0.88);
   --yb-frosted-bg: rgba(46, 52, 68, 0.56);
@@ -84,34 +84,42 @@ html.dark {
   --yb-danger: #FB7185;
   --yb-danger-bg: rgba(200, 30, 58, 0.18);
 
-  --yb-slate-900: #F3F5F8;
-  --yb-slate-600: #A5ACB9;
-  --yb-slate-500: #7E8594;
+  --yb-slate-900: #F1F3F6;
+  --yb-slate-600: #AEB4C0;
+  --yb-slate-500: #9BA2AF;
 
   --yb-shadow-glass:
-    0 14px 36px -12px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 26px 44px -30px #000;
   --yb-shadow-hover:
     0 20px 44px -14px rgba(0, 0, 0, 0.62),
     0 0 0 1px rgba(101, 250, 195, 0.35);
 }
 
-/* Typography Rules */
-html[lang='ar'] {
-  font-family: 'IBM Plex Sans Arabic', sans-serif;
+/* Typography: one family for both languages. Sizes follow the root size, which the portal sets for each screen. */
+html {
+  font-family: var(--yb-font);
+  -webkit-text-size-adjust: 100%;
 }
-html[lang='ar'] :is(h1, h2, h3) {
-  font-family: 'Cairo', sans-serif;
+html[lang='en'] body {
+  letter-spacing: -0.008em;
 }
-html[lang='en'] {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+html[lang='en'] :is(h1, h2, h3) {
+  letter-spacing: -0.018em;
 }
 html[lang='en'],
 .tabular-nums {
   font-variant-numeric: tabular-nums lining-nums;
 }
-.tabular-nums {
-  font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
+
+/* The portal is dense: a little smaller than the public pages on a computer, and smaller again on a phone. */
+:root:has(.s-app) {
+  font-size: 93.75%;
+}
+@media (max-width: 900px) {
+  :root:has(.s-app) {
+    font-size: 87.5%;
+  }
 }
 
 @layer base {
@@ -119,8 +127,10 @@ html[lang='en'],
     min-height: 100dvh;
     background: var(--yb-canvas);
     color: var(--yb-slate-900);
-    font-weight: 500;
+    font-weight: 400;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     transition: background-color 220ms ease, color 220ms ease;
   }
 
@@ -132,9 +142,8 @@ html[lang='en'],
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(circle at 42% 14%, rgba(255, 249, 235, 0.78), transparent 54%),
-      radial-gradient(circle at 18% 82%, rgba(190, 249, 227, 0.24), transparent 48%),
-      radial-gradient(circle at 74% 76%, rgba(219, 213, 251, 0.18), transparent 46%);
+      radial-gradient(circle at 18% 82%, rgba(190, 249, 227, 0.16), transparent 48%),
+      radial-gradient(circle at 74% 76%, rgba(219, 213, 251, 0.12), transparent 46%);
   }
 
   html.dark body::before {
@@ -171,10 +180,7 @@ html[lang='en'],
 
 @layer components {
   .yb-glass-card {
-    background: var(--yb-glass-bg);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
-    border: 1px solid var(--yb-glass-border);
+    background: var(--yb-surface);
     border-radius: var(--yb-radius-card);
     box-shadow: var(--yb-shadow-glass);
   }
@@ -264,7 +270,7 @@ html[lang='en'],
   }
 
   .yb-card-pad {
-    padding: 1.5rem;
+    padding: 1.3rem 1.4rem;
   }
 
   .no-scrollbar {

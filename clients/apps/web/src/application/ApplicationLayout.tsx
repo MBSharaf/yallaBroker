@@ -1,5 +1,5 @@
 import { BrandLockup, GlassButton, LocaleToggle, useLocale } from '@yallabroker/ui';
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck } from '@yallabroker/ui/icons';
 import { Link, Outlet, useOutletContext } from 'react-router';
 import { brand } from '../brand';
 import { useSignOut } from '../session/session';

@@ -20,6 +20,11 @@ export const adminAnalyticsQuery = {
   queryFn: () => platformAdminApi.analyticsOverview(),
 };
 
+export const adminStaffQuery = {
+  queryKey: ADMIN_STAFF_KEY,
+  queryFn: () => platformAdminApi.staff({ pageSize: 50 }),
+};
+
 export const adminEligibleTargetsQuery = {
   queryKey: ADMIN_ELIGIBLE_TARGETS_KEY,
   queryFn: () => platformAdminApi.eligibleTargets(),

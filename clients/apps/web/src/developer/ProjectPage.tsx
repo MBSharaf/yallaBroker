@@ -1,33 +1,66 @@
 import { useQuery } from '@tanstack/react-query';
-import { CatalogAssetOwnerKind, CatalogAssetRole } from '@yallabroker/core';
-import { useParams } from 'react-router';
+import { CatalogAssetOwnerKind, CatalogAssetRole, type Project } from '@yallabroker/core';
+import { useLocale } from '@yallabroker/ui';
+import { useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryView } from '../session/QueryView';
 import { MediaSection } from './MediaSection';
 import { ProjectHeader } from './ProjectHeader';
+import { ProjectStage } from './ProjectStage';
+import { projectStageCopy } from './projectStageCopy';
 import { ProjectUnitsSection } from './ProjectUnitsSection';
-import { projectQuery } from './queries';
+import { allUnitsQuery, projectQuery, projectsQuery } from './queries';
+import { UnitDialog } from './UnitDialog';
+import { NoUnitPanel, UnitPanel } from './UnitPanel';
+
+const PROJECT_ASSETS = [CatalogAssetRole.Cover, CatalogAssetRole.GalleryImage, CatalogAssetRole.BrochurePdf, CatalogAssetRole.Document];
 
 export function ProjectPage() {
   const { projectId = '' } = useParams();
   const project = useQuery(projectQuery(projectId));
+  const others = useQuery(projectsQuery).data ?? [];
   return (
-    <QueryView query={project}>
-      {(data) => (
-        <div className="flex flex-col gap-6">
-          <ProjectHeader project={data} />
-          <ProjectUnitsSection project={data} />
-          <MediaSection
-            ownerKind={CatalogAssetOwnerKind.Project}
-            ownerId={data.id}
-            roles={[
-              CatalogAssetRole.Cover,
-              CatalogAssetRole.GalleryImage,
-              CatalogAssetRole.BrochurePdf,
-              CatalogAssetRole.Document,
-            ]}
-          />
+    <>
+      {others.length > 1 && (
+        <div className="s-chips">
+          {others.map((item) => (
+            <Link key={item.id} to={`/portal/projects/${item.id}`} className={item.id === projectId ? 's-pill s-sm s-main-pill' : 's-pill s-sm'} aria-current={item.id === projectId ? 'true' : undefined}>
+              <bdi>{item.name}</bdi>
+            </Link>
+          ))}
         </div>
       )}
-    </QueryView>
+      <QueryView query={project}>{(data) => <ProjectView key={data.id} project={data} />}</QueryView>
+    </>
+  );
+}
+
+function ProjectView({ project }: { project: Project }) {
+  const { locale } = useLocale();
+  const units = useQuery(allUnitsQuery(project.id));
+  const [params, setParams] = useSearchParams();
+  const [managing, setManaging] = useState(false);
+  const selected = units.data?.find((unit) => unit.id === params.get('unit'));
+  const pick = (unitId: string) => setParams({ unit: unitId }, { replace: true, preventScrollReset: true });
+
+  return (
+    <>
+      <ProjectHeader project={project} />
+      <QueryView query={units}>
+        {(items) => (
+          <div className="s-row s-proj" aria-label={projectStageCopy[locale].stageLabel}>
+            <ProjectStage project={project} units={items} selectedId={selected?.id} onPick={pick} />
+            {selected ? (
+              <UnitPanel key={`${selected.id}-${selected.rowVersion}-${selected.visibilityMode}`} unit={selected} onOpenAll={() => setManaging(true)} />
+            ) : (
+              <NoUnitPanel />
+            )}
+          </div>
+        )}
+      </QueryView>
+      <ProjectUnitsSection project={project} onPick={pick} />
+      <MediaSection ownerKind={CatalogAssetOwnerKind.Project} ownerId={project.id} roles={PROJECT_ASSETS} />
+      {managing && selected && <UnitDialog unit={selected} onClose={() => setManaging(false)} />}
+    </>
   );
 }

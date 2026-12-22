@@ -102,7 +102,7 @@ const en = {
     sentTitle: 'We Have Your Message',
     sentText: 'We will answer by email. Your reference number is:',
     another: 'Send another message',
-    demo: 'This is a demo copy of the site, so it cannot send messages.',
+    notOpen: 'Messages from the site are not open yet.',
     details: 'Contact Details',
     detail: { legalName: 'Company', commercialRegisterNo: 'Commercial Register', taxCardNo: 'Tax Card', address: 'Address', email: 'Email', phone: 'Phone', whatsapp: 'WhatsApp' },
     errors: {
@@ -194,7 +194,7 @@ const ar: typeof en = {
     sentTitle: 'استلمنا رسالتك',
     sentText: 'سنرد عليك بالبريد الإلكتروني. رقمك المرجعي:',
     another: 'إرسال رسالة أخرى',
-    demo: 'هذه نسخة تجريبية من الموقع، فلا يمكنها إرسال الرسائل.',
+    notOpen: 'الرسايل من الموقع لسه مش مفتوحة.',
     details: 'بيانات التواصل',
     detail: { legalName: 'الشركة', commercialRegisterNo: 'السجل التجاري', taxCardNo: 'البطاقة الضريبية', address: 'العنوان', email: 'البريد الإلكتروني', phone: 'الهاتف', whatsapp: 'واتساب' },
     errors: {

@@ -177,6 +177,30 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/AdminSystemPage')).AdminSystemPage,
       }),
       pageRoute({
+        path: 'support',
+        page: 'adminSupport',
+        permission: 'platform.support.manage',
+        load: async () => (await import('./admin/AdminSupportPage')).AdminSupportPage,
+      }),
+      pageRoute({
+        path: 'support/:ticketId',
+        page: 'adminSupport',
+        permission: 'platform.support.manage',
+        load: async () => (await import('./admin/AdminSupportPage')).AdminSupportPage,
+      }),
+      pageRoute({
+        path: 'subscriptions',
+        page: 'adminSubscriptions',
+        permission: 'platform.billing.view',
+        load: async () => (await import('./admin/AdminSubscriptionsPage')).AdminSubscriptionsPage,
+      }),
+      pageRoute({
+        path: 'prices',
+        page: 'adminPrices',
+        permission: 'platform.billing.view',
+        load: async () => (await import('./admin/AdminPricesPage')).AdminPricesPage,
+      }),
+      pageRoute({
         path: 'settings',
         page: 'settings',
         permission: 'platform.verification_docs.manage',
@@ -204,12 +228,8 @@ const signedInRoutes: RouteObject[] = [
         permission: 'marketplace.view',
         load: async () => (await import('./brokerage/BrokerageOverviewPage')).BrokerageOverviewPage,
       }),
-      pageRoute({
-        path: 'workspace',
-        page: 'brokerWorkspace',
-        permission: 'marketplace.view',
-        load: async () => (await import('./brokerage/BrokerageWorkspacePage')).BrokerageWorkspacePage,
-      }),
+      // The home page took over what this page showed; old links and notifications still open it.
+      { path: 'workspace', element: <Navigate to="/portal/brokerage" replace /> },
       pageRoute({
         path: 'brokerage/profile',
         page: 'brokerageProfile',
@@ -220,7 +240,31 @@ const signedInRoutes: RouteObject[] = [
         path: 'marketplace',
         page: 'marketplace',
         permission: 'marketplace.view',
-        load: async () => (await import('./marketplace/MarketplacePage')).MarketplacePage,
+        load: async () => (await import('./marketplace/MarketplaceUnitsPage')).MarketplaceUnitsPage,
+      }),
+      pageRoute({
+        path: 'marketplace/units/:unitId',
+        page: 'marketplaceUnit',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceUnitPage')).MarketplaceUnitPage,
+      }),
+      pageRoute({
+        path: 'marketplace/projects',
+        page: 'marketplaceProjects',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceProjectsPage')).MarketplaceProjectsPage,
+      }),
+      pageRoute({
+        path: 'marketplace/developers',
+        page: 'marketplaceDevelopers',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceDevelopersPage')).MarketplaceDevelopersPage,
+      }),
+      pageRoute({
+        path: 'marketplace/offers',
+        page: 'marketplaceOffers',
+        permission: 'marketplace.view',
+        load: async () => (await import('./marketplace/MarketplaceOffersPage')).MarketplaceOffersPage,
       }),
       pageRoute({
         path: 'marketplace/projects/:projectId',
@@ -281,6 +325,12 @@ const signedInRoutes: RouteObject[] = [
         page: 'partners',
         permission: 'visibility.vip_partners.manage',
         load: async () => (await import('./developer/PartnersPage')).PartnersPage,
+      }),
+      pageRoute({
+        path: 'developer-communities',
+        page: 'developerCommunities',
+        permission: 'posts.view',
+        load: async () => (await import('./developer/DeveloperCommunitiesPage')).DeveloperCommunitiesPage,
       }),
       pageRoute({
         path: 'profile',
@@ -374,33 +424,31 @@ const signedInRoutes: RouteObject[] = [
         permission: 'billing.manage',
         load: async () => (await import('./billing/BillingPage')).BillingPage,
       }),
+      pageRoute({
+        path: 'ads',
+        page: 'ads',
+        permission: 'projects.view',
+        load: async () => (await import('./ads/AdsPage')).AdsPage,
+      }),
+      pageRoute({
+        path: 'ads/new',
+        page: 'adsNew',
+        permission: 'billing.manage',
+        load: async () => (await import('./ads/NewAdPage')).NewAdPage,
+      }),
+      pageRoute({
+        path: 'support',
+        page: 'support',
+        load: async () => (await import('./support/SupportPage')).SupportPage,
+      }),
+      pageRoute({
+        path: 'support/:ticketId',
+        page: 'support',
+        load: async () => (await import('./support/SupportPage')).SupportPage,
+      }),
     ],
   },
 ];
-
-// Sample data must not ship to real servers, so preview/demo routes are only included in dev or explicit GitHub Pages demo builds.
-const isGithubDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
-const previewRoutes: RouteObject[] =
-  import.meta.env.MODE === 'production' && !isGithubDemo
-    ? []
-    : [
-        ...(isGithubDemo
-          ? [
-              {
-                path: '/progress',
-                lazy: async () => ({ Component: (await import('./demo/ProgressPage')).ProgressPage }),
-              },
-            ]
-          : []),
-        {
-          path: '/kit',
-          lazy: async () => ({ Component: (await import('./preview/KitPreview')).KitPreview }),
-        },
-        {
-          path: '/design/*',
-          lazy: async () => ({ Component: (await import('./design/DesignRoot')).DesignRoot }),
-        },
-      ];
 
 function RouteLoadingFallback() {
   return (
@@ -468,7 +516,6 @@ export const routes: RouteObject[] = [
           },
         ],
       },
-      ...previewRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],
   },

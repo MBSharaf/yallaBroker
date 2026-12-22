@@ -5,7 +5,7 @@ import { StatusPill, useLocale, type StatusPillProps } from '@yallabroker/ui';
 const UNIT_TONE: Record<number, StatusPillProps['tone']> = {
   [UnitStatus.Available]: 'success',
   [UnitStatus.Reserved]: 'gold',
-  [UnitStatus.Sold]: 'danger',
+  [UnitStatus.Sold]: 'lime',
 };
 
 export function UnitStatusPill({ status }: { status: number }) {

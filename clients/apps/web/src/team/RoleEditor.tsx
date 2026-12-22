@@ -93,7 +93,7 @@ export function RoleEditor({ role, catalog, onSaved, onDeleted }: RoleEditorProp
               >
                 <legend className="sr-only">{t.modules[module] ?? module}</legend>
                 <div className="mb-1 flex items-center justify-between">
-                  <span aria-hidden className="px-2 text-sm font-bold">
+                  <span aria-hidden className="px-2 text-sm font-semibold">
                     {t.modules[module] ?? module}
                   </span>
                   <CheckboxField

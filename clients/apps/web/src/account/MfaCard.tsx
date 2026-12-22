@@ -28,7 +28,7 @@ export function MfaCard() {
   return (
     <GlassCard className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{t.security.mfa}</h2>
+        <h2 className="text-lg font-semibold">{t.security.mfa}</h2>
         <StatusPill tone={mfaEnabled ? 'success' : 'neutral'}>
           {mfaEnabled ? t.security.mfaOn : t.security.mfaOff}
         </StatusPill>
@@ -53,7 +53,7 @@ export function MfaCard() {
             </span>
             <div className="min-w-0 text-sm">
               <p className="text-ink-soft">{t.security.mfaManual}</p>
-              <bdi dir="ltr" className="font-mono font-semibold break-all">
+              <bdi dir="ltr" className="tabular-nums font-semibold break-all">
                 {setup.manualEntryKey}
               </bdi>
             </div>

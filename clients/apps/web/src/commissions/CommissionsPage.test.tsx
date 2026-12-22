@@ -138,8 +138,8 @@ describe('Phase 14 Web Commission Management Engine', () => {
 
     await waitFor(() => expect(screen.getAllByText('COM-20261221-A1B2C3').length).toBeGreaterThan(0));
     await waitFor(() => expect(screen.getByText('INTERNAL TREASURY COST CENTER 77')).toBeTruthy());
-    expect(screen.getByRole('button', { name: /Record Payout/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Create Commission Record/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Record a payment' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Record a commission' })).toBeTruthy();
   });
 
   it('keeps the next step closed until the page has the new version of the record', async () => {
@@ -162,14 +162,14 @@ describe('Phase 14 Web Commission Management Engine', () => {
     });
 
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark Eligible' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as due' }));
     await waitFor(() => expect(change).toHaveBeenCalledOnce());
     await screen.findByText(/Commission updated to/);
-    expect(screen.getByRole('button', { name: 'Approve Commission' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Approve it' })).toBeDisabled();
 
     finishReload();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve Commission' })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: 'Approve Commission' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve it' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Approve it' }));
     expect(change).toHaveBeenLastCalledWith('com-1', expect.objectContaining({ rowVersion: 'v2' }));
   });
 
@@ -217,10 +217,9 @@ describe('Phase 14 Web Commission Management Engine', () => {
 
     renderPage();
 
-    await waitFor(() => expect(screen.getByText('My Disclosed Commissions')).toBeTruthy());
     await waitFor(() => expect(screen.getByText('First tranche transferred.')).toBeTruthy());
-    expect(screen.queryByRole('button', { name: /Record Payout/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Create Commission Record/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record a payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record a commission' })).toBeNull();
     expect(screen.queryByText('INTERNAL TREASURY COST CENTER 77')).toBeNull();
   });
 });

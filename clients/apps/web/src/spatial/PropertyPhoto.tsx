@@ -1,6 +1,6 @@
 import { resolveUrl } from '@yallabroker/core';
 import { cn } from '@yallabroker/ui';
-import { Building2 } from 'lucide-react';
+import { Building2 } from '@yallabroker/ui/icons';
 
 interface PropertyPhotoProps {
   /** The picture the company uploaded. Without one, a neutral placeholder shows instead of somebody else's building. */
@@ -26,8 +26,7 @@ export function PropertyPhoto({ src, alt, loading = 'lazy', className }: Propert
 
   return (
     <span
-      role="img"
-      aria-label={alt}
+      {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}
       className={cn('grid place-items-center bg-linear-to-br from-mint-tint via-surface-muted to-surface text-ink-muted', className)}
     >
       <Building2 aria-hidden className="size-2/5 max-h-12 max-w-12" />

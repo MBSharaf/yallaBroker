@@ -57,6 +57,7 @@ export interface PlatformAnalyticsOverview {
   failedOutboxCount: number;
   last7DaysActivity: DailyActivityPoint[];
   generatedAtUtc: string;
+  openSupportTickets: number;
 }
 
 export interface SponsorablePostOption {

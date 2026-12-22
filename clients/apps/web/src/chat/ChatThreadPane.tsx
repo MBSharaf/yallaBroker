@@ -26,12 +26,12 @@ import {
   Square,
   UserCheck,
   XCircle,
-} from 'lucide-react';
+} from '@yallabroker/ui/icons';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { CONVERSATION_STATE_TONE, conversationStateLabel, formatFileSize, SENDER_BUBBLE_STYLE } from './chatStyles';
+import { CONVERSATION_STATE_TONE, conversationStateLabel, formatFileSize } from './chatStyles';
 import { chatMessagesQuery } from './queries';
 
 interface ChatThreadPaneProps {
@@ -199,19 +199,20 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
   const activeError = sendMutation.error ?? takeoverMutation.error ?? handbackMutation.error ?? escalateMutation.error;
 
   return (
-    <GlassCard className="flex min-h-[600px] flex-col gap-0 overflow-hidden p-0">
+    <GlassCard className="flex min-h-[34rem] flex-col gap-0 overflow-hidden p-0!">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-base font-extrabold">
-              {isDeveloper ? `${summary.brokerDisplayName} · ${summary.brokerageName}` : summary.developerName}
+            <h2 className="s-h2 truncate">
+              <bdi>{isDeveloper ? summary.brokerDisplayName : summary.developerName}</bdi>
             </h2>
             <StatusPill tone={CONVERSATION_STATE_TONE[summary.state]}>
               {conversationStateLabel(summary.state, t)}
             </StatusPill>
           </div>
-          <p className="mt-0.5 text-xs text-ink-soft">
+          <p className="s-sub mt-0.5">
+            {isDeveloper && <><bdi>{summary.brokerageName}</bdi> · </>}
             {summary.state === ConversationState.HumanActive && summary.activeHumanDisplayName
               ? `${t.identity.humanBadge}: ${summary.activeHumanDisplayName}`
               : `${t.identity.aiBadge}: ${assistantLabel}`}
@@ -276,8 +277,8 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
           summary.state === ConversationState.HumanActive
             ? 'bg-emerald-deep/10 text-emerald-deep'
             : summary.state === ConversationState.WaitingForHuman
-              ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
-              : 'bg-surface-subtle text-ink-soft',
+              ? 'bg-[#f3fbcf] text-[#4f5c0b] dark:bg-[#e2f378]/12 dark:text-[#e8f2b4]'
+              : 'bg-surface-muted text-ink-soft',
         )}
       >
         {summary.state === ConversationState.HumanActive ? (
@@ -301,7 +302,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
       </div>
 
       {/* Messages Feed */}
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4" style={{ maxHeight: 460 }}>
+      <div className="s-msgs max-h-[30rem] flex-1 overflow-y-auto px-4">
         <QueryView query={messagesQuery}>
           {(page) =>
             page.items.length === 0 ? (
@@ -323,7 +324,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
 
       {/* Pending Attachments & Error Strip */}
       {(pendingAttachments.length > 0 || uploadError || activeError) && (
-        <div className="flex flex-col gap-2 border-t border-hairline bg-surface-subtle px-5 py-2.5">
+        <div className="flex flex-col gap-2 border-t border-hairline bg-surface-muted px-5 py-2.5">
           {pendingAttachments.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {pendingAttachments.map((att) => (
@@ -357,7 +358,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
       {!isClosed && (
         <form onSubmit={handleSubmit} className="border-t border-hairline p-4">
           {developerMustTakeoverFirst ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-surface-muted px-4 py-3 text-sm">
               <span className="font-medium text-ink">{t.developerTakeoverNotice}</span>
               {can('chat.takeover') && (
                 <GlassButton
@@ -429,6 +430,12 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
   );
 }
 
+const BUBBLE: Record<number, string> = {
+  [ChatSenderType.Broker]: 'b',
+  [ChatSenderType.AiAssistant]: 'ai',
+  [ChatSenderType.DeveloperHuman]: 'hu',
+};
+
 interface MessageBubbleProps {
   message: ChatMessage;
   isDeveloper: boolean;
@@ -439,11 +446,7 @@ interface MessageBubbleProps {
 function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) {
   if (message.senderType === ChatSenderType.System) {
     return (
-      <div className="my-1 flex justify-center">
-        <span className="rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[11px] font-medium text-ink-soft">
-          {message.textContent && systemNoticeText(message.textContent, locale)}
-        </span>
-      </div>
+      <p className="s-msg sys">{message.textContent && systemNoticeText(message.textContent, locale)}</p>
     );
   }
 
@@ -459,21 +462,12 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
         : t.identity.brokerBadge;
 
   return (
-    <div className={cn('flex flex-col gap-1', isMine ? 'items-end' : 'items-start')}>
-      <div className="flex items-center gap-1.5 px-1 text-[11px] text-ink-soft">
-        {message.senderType === ChatSenderType.AiAssistant && <Bot aria-hidden className="size-3.5 text-emerald-deep" />}
-        {message.senderType === ChatSenderType.DeveloperHuman && <UserCheck aria-hidden className="size-3.5 text-emerald-deep" />}
-        <span className="font-semibold text-ink">{message.senderDisplayName}</span>
-        <span>· {badgeLabel}</span>
-      </div>
-
-      <div
-        className={cn(
-          'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-xs sm:max-w-[75%]',
-          SENDER_BUBBLE_STYLE[message.senderType],
-        )}
-      >
-        {message.textContent && <p dir="auto" className="whitespace-pre-wrap leading-relaxed">{message.textContent}</p>}
+    <div className={cn('s-msg', isMine && message.senderType === ChatSenderType.Broker ? 'hu' : BUBBLE[message.senderType], isMine ? 'self-end!' : 'self-start!')}>
+      <small>
+        {message.senderType === ChatSenderType.AiAssistant && <Bot aria-hidden className="size-3.5" />}
+        <span><bdi>{message.senderDisplayName}</bdi>{locale === 'ar' ? '، ' : ', '}{badgeLabel}</span>
+      </small>
+      {message.textContent && <p dir="auto" className="leading-relaxed whitespace-pre-wrap">{message.textContent}</p>}
 
         {message.attachments.length > 0 && (
           <div className="mt-2 flex flex-col gap-2">
@@ -491,7 +485,7 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
                 ) : att.attachmentKind === ChatMessageType.Audio || att.attachmentKind === ChatMessageType.VoiceNote ? (
                   <div className="flex flex-col gap-1">
                     <audio controls src={att.downloadUrl} className="h-9 max-w-full" />
-                    <span className="text-[11px] opacity-80">
+                    <span className="text-xs opacity-80">
                       {att.fileName} {att.durationSeconds ? `(${att.durationSeconds}s)` : ''}
                     </span>
                   </div>
@@ -519,31 +513,29 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
               <Link
                 key={unit.unitId}
                 to={isDeveloper ? `/portal/projects/${unit.projectId}` : `/portal/marketplace/projects/${unit.projectId}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-xs text-ink transition hover:border-emerald-deep"
+                className="flex items-center justify-between gap-3 rounded-panel bg-surface px-3 py-2 text-sm text-ink transition hover:shadow-md"
               >
                 <div>
-                  <p className="font-bold">
+                  <p className="font-semibold">
                     {unit.projectName} {unit.unitCode ? `· ${unit.unitCode}` : ''}
                   </p>
-                  <p className="text-[11px] text-ink-soft">
-                    {unit.areaSqm} m² {unit.bedrooms ? `· ${unit.bedrooms} BR` : ''}
+                  <p className="text-xs text-ink-soft">
+                    {locale === 'ar' ? `${unit.areaSqm} م²` : `${unit.areaSqm} m²`}
+                    {unit.bedrooms ? (locale === 'ar' ? ` · ${unit.bedrooms} غرف` : ` · ${unit.bedrooms} bedrooms`) : ''}
                   </p>
                 </div>
-                <span className="font-extrabold text-emerald-deep">
+                <span className="font-semibold text-emerald-deep">
                   {formatMoney(unit.price, locale)}
                 </span>
               </Link>
             ))}
           </div>
         )}
-      </div>
 
-      <div className="flex items-center gap-1 px-1 text-[10px] text-ink-soft">
-        <span>{formatDate(message.createdAtUtc, locale)}</span>
-        {isMine && (message.readByBrokerAtUtc || message.readByDeveloperAtUtc) && (
-          <CheckCircle2 aria-hidden className="size-3 text-emerald-deep" />
-        )}
-      </div>
+      <small className="mt-1 mb-0! opacity-75">
+        {formatDate(message.createdAtUtc, locale)}
+        {isMine && (message.readByBrokerAtUtc || message.readByDeveloperAtUtc) && <CheckCircle2 aria-hidden className="size-3" />}
+      </small>
     </div>
   );
 }

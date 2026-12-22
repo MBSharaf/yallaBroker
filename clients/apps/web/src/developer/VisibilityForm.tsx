@@ -1,7 +1,7 @@
 import { formatDate, VisibilityMode } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { GlassButton, Notice, RoleCards, SelectField, useLocale } from '@yallabroker/ui';
-import { Crown, Eye, ListFilter, Users } from 'lucide-react';
+import { Crown, Eye, ListFilter, Users } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';

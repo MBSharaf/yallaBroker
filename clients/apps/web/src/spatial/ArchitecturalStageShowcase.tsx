@@ -1,6 +1,6 @@
 import { catalogCopy } from '@yallabroker/core/copy';
 import { cn, useLocale } from '@yallabroker/ui';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles } from '@yallabroker/ui/icons';
 import type { ReactNode } from 'react';
 import { PropertyPhoto } from './PropertyPhoto';
 

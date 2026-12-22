@@ -22,16 +22,9 @@ import {
   type SponsoredCampaignAnalytics,
   type SponsorableProjectOption,
 } from '@yallabroker/core';
-import type { DemoState } from './demoData';
-
-const json = (data: unknown, status = 200) =>
-  new Response(data === undefined ? null : JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-const problem = (status: number, errorCode: string, detail: string) =>
-  json({ status, title: errorCode, detail, errorCode, correlationId: 'demo-p16' }, status);
+import { SAMPLE_USERS, type SampleState } from './data';
+import { done, json, problem } from './respond';
+import { openTickets } from './support';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const daysAhead = (d: number) => new Date(Date.now() + d * 24 * 3_600_000).toISOString();
@@ -67,10 +60,12 @@ const PLATFORM_PERMISSIONS_CATALOG: PlatformPermissionCatalogItem[] = [
   { key: 'platform.webhooks_dlq.manage', module: 'platform.system', action: 'manage', scope: 0, supportsDataScope: false, displayNameEn: 'Manage Failed Webhooks & DLQ', displayNameAr: 'إدارة الـ Webhooks الفاشلة' },
   { key: 'platform.jobs.view', module: 'platform.system', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'View Background Jobs', displayNameAr: 'متابعة المهام الخلفية' },
   { key: 'platform.logs.view', module: 'platform.system', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'View System Logs', displayNameAr: 'عرض سجلات النظام' },
+  { key: 'platform.support.manage', module: 'platform.support', action: 'manage', scope: 0, supportsDataScope: false, displayNameEn: 'Answer support tickets', displayNameAr: 'الرد على تذاكر الدعم' },
+  { key: 'platform.billing.view', module: 'platform.billing', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'See subscriptions and prices', displayNameAr: 'متابعة الاشتراكات والأسعار' },
   { key: 'platform.audit.view', module: 'platform.system', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'View Admin Audit Logs', displayNameAr: 'عرض سجل التدقيق الإداري' },
 ];
 
-interface PlatformAdminDemoStore {
+interface PlatformAdminSampleStore {
   campaigns: SponsoredCampaignAdminItem[];
   moderationHistory: PostModerationRecord[];
   announcements: PlatformAnnouncement[];
@@ -82,7 +77,7 @@ interface PlatformAdminDemoStore {
   nextAuditId: number;
 }
 
-function createInitialStore(): PlatformAdminDemoStore {
+function createInitialStore(): PlatformAdminSampleStore {
   const allKeys = PLATFORM_PERMISSIONS_CATALOG.map((p) => p.key);
   return {
     campaigns: [
@@ -111,7 +106,7 @@ function createInitialStore(): PlatformAdminDemoStore {
         developerName: 'Palm Crest Developments',
         targetType: SponsoredTargetType.Project,
         targetId: 'p-sidi-cove',
-        projectName: 'Sidi Cove Lagoon',
+        projectName: 'Sidi Cove Ras El Hekma',
         pinnedPostId: null,
         targetCommunityId: 'comm-north-coast',
         badgeLabelEn: 'Coastal Premiere',
@@ -131,8 +126,8 @@ function createInitialStore(): PlatformAdminDemoStore {
         postId: 'post-archived-99',
         developerTenantId: 'c-palm-crest',
         developerName: 'Palm Crest Developments',
-        postTitle: 'Direct WhatsApp Blast (Test)',
-        reason: 'Off-policy external group link violating community guidelines.',
+        postTitle: 'انضم لجروب العروض',
+        reason: 'لينك جروب بره المنصة.',
         moderatedByAdminId: 'u-super-admin',
         moderatedAtUtc: hoursAgo(30),
       },
@@ -140,9 +135,9 @@ function createInitialStore(): PlatformAdminDemoStore {
     announcements: [
       {
         id: 'ann-1',
-        titleEn: 'Spatial Studio v2 & Launch Boost Controls Live',
-        titleAr: 'إطلاق واجهة Spatial Studio v2 ومركز حملات Launch Boost',
-        bodyEn: 'Verified brokerages and developers can now track real-time inventory, AI chats, and sponsored launches across Web and Mobile.',
+        titleEn: 'Support tickets are open',
+        titleAr: 'الدعم بقى من جوه الموقع',
+        bodyEn: 'Open a ticket from the Support page and the platform team answers you there.',
         bodyAr: 'يمكن الآن لجميع المطورين وشركات التسويق المعتمدة متابعة المخزون الحي والمحادثات الذكية والإطلاقات المميزة عبر الويب والموبايل.',
         audience: AnnouncementAudience.All,
         severity: AnnouncementSeverity.Important,
@@ -158,9 +153,9 @@ function createInitialStore(): PlatformAdminDemoStore {
     staff: [
       {
         id: 'u-super-admin',
-        email: 'admin@yallabroker.local',
-        fullName: 'Platform Super Admin',
-        platformRole: 'Super Admin',
+        email: SAMPLE_USERS.admin.email,
+        fullName: SAMPLE_USERS.admin.fullName,
+        platformRole: 'المدير العام',
         isActive: true,
         mfaEnabled: true,
         lastLoginAtUtc: hoursAgo(1),
@@ -168,9 +163,9 @@ function createInitialStore(): PlatformAdminDemoStore {
       },
       {
         id: 'u-kyc-officer',
-        email: 'kyc@yallabroker.local',
-        fullName: 'Nadia Hassan',
-        platformRole: 'Company Verification Admin',
+        email: 'kyc@yallabroker.example',
+        fullName: 'نادية حسن',
+        platformRole: 'مراجعة الشركات',
         isActive: true,
         mfaEnabled: true,
         lastLoginAtUtc: hoursAgo(4),
@@ -178,9 +173,9 @@ function createInitialStore(): PlatformAdminDemoStore {
       },
       {
         id: 'u-campaign-mgr',
-        email: 'campaigns@yallabroker.local',
-        fullName: 'Tarek Adel',
-        platformRole: 'Campaign Manager',
+        email: 'campaigns@yallabroker.example',
+        fullName: 'عمر فتحي',
+        platformRole: 'مسؤول الإعلانات',
         isActive: true,
         mfaEnabled: false,
         lastLoginAtUtc: hoursAgo(9),
@@ -190,8 +185,8 @@ function createInitialStore(): PlatformAdminDemoStore {
     roles: [
       {
         id: 'pr-super',
-        name: 'Super Admin',
-        description: 'Full platform governance access (strictly excludes company commercial decisions per BR-06).',
+        name: 'المدير العام',
+        description: 'كل حاجة في المنصة، ما عدا أسعار الشركات وعملائها وعمولاتها.',
         isSystemRole: true,
         isSuperAdmin: true,
         assignedAdminsCount: 1,
@@ -200,8 +195,8 @@ function createInitialStore(): PlatformAdminDemoStore {
       },
       {
         id: 'pr-kyc',
-        name: 'Company Verification Admin',
-        description: 'Reviews company documents (Commercial Register, Tax Card, GOEIC) and approves/rejects applications.',
+        name: 'مراجعة الشركات',
+        description: 'بيراجع مستندات الشركات ويقبلها أو يرفضها.',
         isSystemRole: true,
         isSuperAdmin: false,
         assignedAdminsCount: 1,
@@ -218,8 +213,8 @@ function createInitialStore(): PlatformAdminDemoStore {
       },
       {
         id: 'pr-campaign',
-        name: 'Campaign Manager',
-        description: 'Creates, schedules, activates, and monitors Sponsored Launch Boost campaigns & Anti-Spam limits.',
+        name: 'مسؤول الإعلانات',
+        description: 'بيشغّل الإعلانات ويوقفها ويتابع أرقامها.',
         isSystemRole: true,
         isSuperAdmin: false,
         assignedAdminsCount: 1,
@@ -239,8 +234,8 @@ function createInitialStore(): PlatformAdminDemoStore {
       },
       {
         id: 'pr-mod',
-        name: 'Content Moderator',
-        description: 'Moderates violating posts and publishes official platform announcements.',
+        name: 'مسؤول المنشورات',
+        description: 'بيراجع المنشورات وينشر أخبار المنصة.',
         isSystemRole: true,
         isSuperAdmin: false,
         assignedAdminsCount: 0,
@@ -261,15 +256,15 @@ function createInitialStore(): PlatformAdminDemoStore {
         developerName: 'Palm Crest Developments',
         eventId: 'evt-9081a2',
         eventType: 'chat.message.created',
-        conversationId: 'conv-demo-1',
+        conversationId: 'conv-1',
         correlationId: 'corr-dlq-7781',
-        targetUrl: 'https://ai.palmcrest.demo.eg/webhooks/yallabroker',
+        targetUrl: 'https://ai.palmcrest.example/webhooks/yallabroker',
         status: WebhookDeliveryStatus.DeadLetter,
         attemptCount: 5,
         maxAttempts: 5,
         lastHttpStatusCode: 503,
         lastLatencyMs: 2410,
-        lastError: 'Remote AI workflow endpoint returned HTTP 503 (Service Unavailable).',
+        lastError: 'HTTP 503',
         nextRetryAtUtc: null,
         lastAttemptAtUtc: hoursAgo(2),
         replayedCount: 0,
@@ -288,8 +283,8 @@ function createInitialStore(): PlatformAdminDemoStore {
         previousValuesJson: null,
         newValuesJson: '{"status":"Active","project":"Palm Crest East"}',
         timestampUtc: hoursAgo(2),
-        ipAddress: '127.0.0.1',
-        correlationId: 'corr-demo-104',
+        ipAddress: null,
+        correlationId: 'corr-104',
         operationResult: 1,
       },
       {
@@ -303,8 +298,8 @@ function createInitialStore(): PlatformAdminDemoStore {
         previousValuesJson: '{"status":"UnderReview"}',
         newValuesJson: '{"status":"Approved","isPlatformVip":true}',
         timestampUtc: hoursAgo(8),
-        ipAddress: '127.0.0.1',
-        correlationId: 'corr-demo-103',
+        ipAddress: null,
+        correlationId: 'corr-103',
         operationResult: 1,
       },
       {
@@ -318,8 +313,8 @@ function createInitialStore(): PlatformAdminDemoStore {
         previousValuesJson: null,
         newValuesJson: '{"audience":"All","broadcastRecipientCount":128}',
         timestampUtc: hoursAgo(12),
-        ipAddress: '127.0.0.1',
-        correlationId: 'corr-demo-102',
+        ipAddress: null,
+        correlationId: 'corr-102',
         operationResult: 1,
       },
     ],
@@ -334,7 +329,7 @@ function createInitialStore(): PlatformAdminDemoStore {
       {
         key: 'Inventory.DefaultEarlyAccessHours',
         value: '48',
-        description: 'Default duration in hours for Platform VIP Early Access exclusivity before automatic Public transition.',
+        description: 'Default duration in hours for Platform إطلاق مبكر exclusivity before automatic Public transition.',
         updatedAtUtc: hoursAgo(48),
         updatedByUserId: 'u-super-admin',
       },
@@ -343,11 +338,9 @@ function createInitialStore(): PlatformAdminDemoStore {
   };
 }
 
-let store = createInitialStore();
+const store = createInitialStore();
 
-export function resetDemoPlatformAdmin() {
-  store = createInitialStore();
-}
+export const sampleCampaigns = () => store.campaigns;
 
 function addAudit(action: string, entityType: string, entityId: string, newValues?: unknown) {
   store.auditLogs.unshift({
@@ -361,17 +354,17 @@ function addAudit(action: string, entityType: string, entityId: string, newValue
     previousValuesJson: null,
     newValuesJson: newValues ? JSON.stringify(newValues) : null,
     timestampUtc: new Date().toISOString(),
-    ipAddress: '127.0.0.1',
+    ipAddress: null,
     correlationId: uid('corr'),
     operationResult: 1,
   });
 }
 
-export function handleDemoPlatformAdmin(
+export function handleSamplePlatformAdmin(
   method: string,
   path: string,
   urlObj: URL,
-  state: DemoState,
+  state: SampleState,
   body: Record<string, unknown>,
 ): Response | null {
   const now = new Date().toISOString();
@@ -387,6 +380,7 @@ export function handleDemoPlatformAdmin(
     const totalImpressions = store.campaigns.reduce((s, c) => s + c.totalImpressions, 0);
     const totalClicks = store.campaigns.reduce((s, c) => s + c.totalClicks, 0);
 
+    const allUnits = [...state.units, ...state.market.flatMap((item) => item.units)];
     const last7: PlatformAnalyticsOverview['last7DaysActivity'] = [];
     const baseCounts = [14, 22, 19, 31, 27, 38, store.auditLogs.length + 24];
     for (let i = 0; i < 7; i++) {
@@ -395,6 +389,7 @@ export function handleDemoPlatformAdmin(
     }
 
     const overview: PlatformAnalyticsOverview = {
+      openSupportTickets: openTickets(),
       totalCompanies: state.companies.length,
       activeDevelopers: activeDevs,
       activeBrokerages: activeBroks,
@@ -402,15 +397,15 @@ export function handleDemoPlatformAdmin(
       underReviewCompanies: review,
       suspendedCompanies: suspended,
       platformVipBrokerages: vipBroks,
-      totalCompanyEmployees: state.members.length + 12,
-      activeBrokers: 14,
+      totalCompanyEmployees: 118,
+      activeBrokers: 64,
       activePlatformAdmins: store.staff.filter((s) => s.isActive).length,
-      publishedProjects: state.projects.length,
+      publishedProjects: state.projects.length + state.market.flatMap((item) => item.projects).length,
       draftProjects: 1,
-      publishedUnits: state.units.length,
-      availableUnits: state.units.filter((u) => u.status === 1).length,
-      reservedUnits: state.units.filter((u) => u.status === 2).length,
-      soldUnits: state.units.filter((u) => u.status === 3).length,
+      publishedUnits: allUnits.length,
+      availableUnits: allUnits.filter((u) => u.status === 1).length,
+      reservedUnits: allUnits.filter((u) => u.status === 2).length,
+      soldUnits: allUnits.filter((u) => u.status === 3).length,
       publishedPosts: state.posts.filter((p) => p.status === PostStatus.Published).length,
       activeCommunities: 6,
       activeCampaigns: store.campaigns.filter((c) => c.status === SponsoredCampaignStatus.Active).length,
@@ -474,7 +469,7 @@ export function handleDemoPlatformAdmin(
       developerName: 'Palm Crest Developments',
       targetType: Number(body.targetType ?? 1),
       targetId,
-      projectName: proj?.name ?? 'Published Project',
+      projectName: proj?.name ?? null,
       pinnedPostId: body.pinnedPostId ? String(body.pinnedPostId) : null,
       targetCommunityId: body.targetCommunityId ? String(body.targetCommunityId) : null,
       badgeLabelEn: String(body.badgeLabelEn || 'Featured · New Launch'),
@@ -495,7 +490,7 @@ export function handleDemoPlatformAdmin(
   const cmpEditMatch = /^\/admin\/sponsored-campaigns\/([^/]+)$/.exec(path);
   if (cmpEditMatch && method === 'PUT') {
     const item = store.campaigns.find((c) => c.id === cmpEditMatch[1]);
-    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found.');
+    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND');
     item.pinnedPostId = body.pinnedPostId ? String(body.pinnedPostId) : null;
     item.targetCommunityId = body.targetCommunityId ? String(body.targetCommunityId) : null;
     item.badgeLabelEn = String(body.badgeLabelEn || item.badgeLabelEn);
@@ -509,7 +504,7 @@ export function handleDemoPlatformAdmin(
   const cmpStatusMatch = /^\/admin\/sponsored-campaigns\/([^/]+)\/status$/.exec(path);
   if (cmpStatusMatch && method === 'PATCH') {
     const item = store.campaigns.find((c) => c.id === cmpStatusMatch[1]);
-    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found.');
+    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND');
     item.status = Number(body.status ?? item.status);
     addAudit('SponsoredCampaign.StatusUpdated', 'SponsoredCampaign', item.id, { status: item.status });
     return json(item);
@@ -518,7 +513,7 @@ export function handleDemoPlatformAdmin(
   const cmpAnalyticsMatch = /^\/admin\/sponsored-campaigns\/([^/]+)\/analytics$/.exec(path);
   if (cmpAnalyticsMatch && method === 'GET') {
     const item = store.campaigns.find((c) => c.id === cmpAnalyticsMatch[1]);
-    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND', 'Campaign not found.');
+    if (!item) return problem(404, 'CAMPAIGN_NOT_FOUND');
     const analytics: SponsoredCampaignAnalytics = {
       campaign: item,
       dailySeries: [
@@ -555,7 +550,7 @@ export function handleDemoPlatformAdmin(
   const modRemoveMatch = /^\/admin\/moderation\/posts\/([^/]+)\/remove$/.exec(path);
   if (modRemoveMatch && method === 'POST') {
     const post = state.posts.find((p) => p.id === modRemoveMatch[1]);
-    if (!post) return problem(404, 'POST_NOT_FOUND', 'Post not found.');
+    if (!post) return problem(404, 'POST_NOT_FOUND');
     post.status = PostStatus.Archived;
     const rec: PostModerationRecord = {
       id: uid('mod'),
@@ -606,7 +601,7 @@ export function handleDemoPlatformAdmin(
     const annId = annDelMatch[1] ?? '';
     store.announcements = store.announcements.filter((a) => a.id !== annId);
     addAudit('PlatformAnnouncement.Deleted', 'PlatformAnnouncement', annId);
-    return new Response(null, { status: 204 });
+    return done();
   }
 
   // 4. Platform Staff & Custom Admin Roles
@@ -631,7 +626,7 @@ export function handleDemoPlatformAdmin(
   const staffRoleMatch = /^\/admin\/staff\/([^/]+)\/role$/.exec(path);
   if (staffRoleMatch && method === 'PATCH') {
     const user = store.staff.find((s) => s.id === staffRoleMatch[1]);
-    if (!user) return problem(404, 'PLATFORM_ADMIN_NOT_FOUND', 'Not found');
+    if (!user) return problem(404, 'PLATFORM_ADMIN_NOT_FOUND');
     user.platformRole = String(body.platformRole ?? user.platformRole);
     addAudit('PlatformAdminUser.RoleUpdated', 'PlatformAdminUser', user.id, { role: user.platformRole });
     return json(user);
@@ -639,9 +634,9 @@ export function handleDemoPlatformAdmin(
   const staffStatusMatch = /^\/admin\/staff\/([^/]+)\/status$/.exec(path);
   if (staffStatusMatch && method === 'PATCH') {
     const user = store.staff.find((s) => s.id === staffStatusMatch[1]);
-    if (!user) return problem(404, 'PLATFORM_ADMIN_NOT_FOUND', 'Not found');
+    if (!user) return problem(404, 'PLATFORM_ADMIN_NOT_FOUND');
     if (user.id === 'u-super-admin' && body.isActive === false) {
-      return problem(409, 'SELF_DEACTIVATION_BLOCKED', 'Cannot deactivate your own active administrator account.');
+      return problem(409, 'SELF_DEACTIVATION_BLOCKED');
     }
     user.isActive = Boolean(body.isActive);
     addAudit(user.isActive ? 'PlatformAdminUser.Reactivated' : 'PlatformAdminUser.Deactivated', 'PlatformAdminUser', user.id);
@@ -665,12 +660,21 @@ export function handleDemoPlatformAdmin(
     addAudit('PlatformAdminRole.Created', 'PlatformAdminRole', created.id, { name: created.name });
     return json(created, 201);
   }
+  const editMatch = /^\/admin\/(roles|announcements)\/([^/]+)$/.exec(path);
+  if (editMatch && method === 'PUT') {
+    const list: { id: string }[] = editMatch[1] === 'roles' ? store.roles : store.announcements;
+    const found = list.find((item) => item.id === editMatch[2]);
+    if (!found) return problem(404, 'NOT_FOUND');
+    Object.assign(found, body, { id: found.id });
+    return json(found);
+  }
+
   const roleDelMatch = /^\/admin\/roles\/([^/]+)$/.exec(path);
   if (roleDelMatch && method === 'DELETE') {
     const roleId = roleDelMatch[1] ?? '';
     store.roles = store.roles.filter((r) => r.id !== roleId);
     addAudit('PlatformAdminRole.Deleted', 'PlatformAdminRole', roleId);
-    return new Response(null, { status: 204 });
+    return done();
   }
 
   // 5. System Health, Webhooks DLQ, Audit Logs & Settings
@@ -706,7 +710,7 @@ export function handleDemoPlatformAdmin(
   const replayMatch = /^\/admin\/system\/webhooks-dlq\/([^/]+)\/replay$/.exec(path);
   if (replayMatch && method === 'POST') {
     const item = store.webhooksDlq.find((w) => w.id === replayMatch[1]);
-    if (!item) return problem(404, 'WEBHOOK_DELIVERY_NOT_FOUND', 'Not found');
+    if (!item) return problem(404, 'WEBHOOK_DELIVERY_NOT_FOUND');
     item.replayedCount += 1;
     item.status = WebhookDeliveryStatus.Succeeded;
     item.lastHttpStatusCode = 200;

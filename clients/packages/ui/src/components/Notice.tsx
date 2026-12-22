@@ -1,4 +1,4 @@
-import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Info, TriangleAlert } from '../icons';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
@@ -20,10 +20,10 @@ export function Notice({ tone, children, action }: NoticeProps) {
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cn('flex flex-wrap items-center gap-3 rounded-panel p-4 text-sm', look)}
+      className={cn('flex flex-wrap items-center gap-3 rounded-panel px-4 py-3 text-sm', look)}
     >
       <Icon aria-hidden className="size-5 shrink-0" />
-      <div className="min-w-0 flex-1 font-semibold">{children}</div>
+      <div className="min-w-0 flex-1 font-medium">{children}</div>
       {action}
     </div>
   );

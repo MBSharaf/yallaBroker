@@ -75,7 +75,7 @@ const sampleLeadSummary = {
 };
 
 describe('Phase 13 Web CRM & My Business Pipeline', () => {
-  it('renders Brokerage My Business Pipeline with KPIs, locked-core banner, and CIL receipt modal', async () => {
+  it('shows a brokerage its clients with its numbers, the locked client and the registration form', async () => {
     vi.spyOn(crmApi, 'pipeline').mockResolvedValue({
       totalLeads: 4,
       pendingLeads: 1,
@@ -170,20 +170,20 @@ describe('Phase 13 Web CRM & My Business Pipeline', () => {
 
     renderInPortal(<PipelinePage />, '/portal/pipeline');
 
-    await waitFor(() => expect(screen.getByText('My Business Pipeline')).toBeTruthy());
-    expect(screen.getAllByText('CIL-20261221-A1B2C3').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText('Clients registered')).toBeTruthy());
+    expect((await screen.findAllByText('CIL-20261221-A1B2C3')).length).toBeGreaterThan(0);
     await waitFor(() =>
       expect(
-        screen.getByText('Core client fields are locked after developer decision. You can still post follow-up notes.'),
+        screen.getByText('After the developer decides, the client’s name and phone cannot change. You can still add notes.'),
       ).toBeTruthy(),
     );
     expect(screen.getByText('Client ready for viewing this Friday.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Register Lead \(CIL\)/i }));
-    await waitFor(() => expect(screen.getByText('Register Client (CIL)')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Register a client' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
   });
 
-  it('renders Developer CRM Leads with sovereignty notice and Internal Only note badge', async () => {
+  it('shows a developer the clients and marks the notes that only the team sees', async () => {
     vi.spyOn(crmApi, 'listLeads').mockResolvedValue({
       items: [sampleLeadSummary],
       page: 1,
@@ -209,13 +209,8 @@ describe('Phase 13 Web CRM & My Business Pipeline', () => {
 
     renderInPortal(<CrmLeadsPage />, '/portal/crm/leads');
 
-    await waitFor(() =>
-      expect(
-        screen.getByText('Developer Sovereignty: your company decides every lead acceptance, deal stage, and commission term.'),
-      ).toBeTruthy(),
-    );
     await waitFor(() => expect(screen.getByText('INTERNAL FLOOR PRICE MARGIN: 5% max discount.')).toBeTruthy());
-    expect(screen.getByText('Internal Only')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Convert to Deal/i })).toBeTruthy();
+    expect(screen.getByText('Your team only')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Turn into a deal' })).toBeTruthy();
   });
 });

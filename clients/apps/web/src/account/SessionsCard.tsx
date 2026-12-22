@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { auth, formatAgo } from '@yallabroker/core';
 import { accountCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone } from '@yallabroker/ui/icons';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
 
@@ -19,7 +19,7 @@ export function SessionsCard() {
 
   return (
     <GlassCard className="flex flex-col gap-5">
-      <h2 className="text-lg font-bold">{t.sessions}</h2>
+      <h2 className="text-lg font-semibold">{t.sessions}</h2>
       {revoke.error && <Notice tone="danger">{revoke.error}</Notice>}
       <QueryView query={sessions}>
         {(items) =>

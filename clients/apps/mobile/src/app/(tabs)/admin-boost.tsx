@@ -120,7 +120,6 @@ export default function AdminBoostTabScreen() {
                 label={boostCopy.quotaSummary(
                   quota.data.usedToday,
                   quota.data.dailyLimit,
-                  quota.data.remainingToday,
                 )}
               />
             </Card>

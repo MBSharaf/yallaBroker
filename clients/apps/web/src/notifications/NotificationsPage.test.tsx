@@ -109,8 +109,8 @@ it('renders VIP Early Access and Launch Boost alerts and marks all read', async 
 
   await waitFor(() => expect(screen.getByText('⚡ VIP Early Access: Palm Residence')).toBeVisible());
   expect(screen.getByText('Featured Launch: Capital Business Hub')).toBeVisible();
-  expect(screen.getByText('⚡ VIP Early Access')).toBeVisible();
-  expect(screen.getByText('Featured Launch Boost')).toBeVisible();
+  expect(screen.getByText('Early access')).toBeVisible();
+  expect(screen.getByText('Featured')).toBeVisible();
 
   fireEvent.click(screen.getByRole('button', { name: /Mark all read/i }));
   await waitFor(() => expect(markAllSpy).toHaveBeenCalledTimes(1));

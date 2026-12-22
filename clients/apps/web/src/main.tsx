@@ -13,9 +13,12 @@ const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('Missing #root element');
 const rootContainer = rootEl;
 
-const isGithubDemo = import.meta.env.VITE_GITHUB_DEMO === 'true';
-const queryClient = new FreshQueryClient({ defaultOptions: { queries: { retry: isGithubDemo ? 0 : 1 } } });
-const router = isGithubDemo ? createHashRouter(routes) : createBrowserRouter(routes);
+// Apple devices already have the font that ours imitate, so they use it and download nothing.
+if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) document.documentElement.dataset.os = 'apple';
+
+const hasSampleData = import.meta.env.VITE_SAMPLE_DATA === 'true';
+const queryClient = new FreshQueryClient({ defaultOptions: { queries: { retry: hasSampleData ? 0 : 1 } } });
+const router = hasSampleData ? createHashRouter(routes) : createBrowserRouter(routes);
 
 // A session that cannot be renewed ends on the sign-in form, with no company data left in memory.
 configureWebApi(() => {
@@ -31,14 +34,10 @@ configureWebApi(() => {
 });
 
 async function mount() {
-  let DemoBarComponent: (typeof import('./demo/DemoBar'))['DemoBar'] | undefined;
-  if (isGithubDemo) {
-    const [{ installDemoBackend }, { DemoBar }] = await Promise.all([
-      import('./demo/installDemoBackend'),
-      import('./demo/DemoBar'),
-    ]);
-    installDemoBackend();
-    DemoBarComponent = DemoBar;
+  // Without a server beside it (GitHub Pages), the app answers its own requests in the browser.
+  if (hasSampleData) {
+    const { installSampleServer } = await import('./sample/installSampleServer');
+    installSampleServer();
   }
 
   createRoot(rootContainer).render(
@@ -48,7 +47,6 @@ async function mount() {
           <ThemeProvider>
             <LocaleProvider>
               <ToastProvider>
-                {DemoBarComponent && <DemoBarComponent onNavigate={(path) => void router.navigate(path)} />}
                 <RouterProvider router={router} />
               </ToastProvider>
             </LocaleProvider>

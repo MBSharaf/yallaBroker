@@ -3,6 +3,7 @@ import {
   ChatMessageType,
   ChatSenderType,
   ConversationState,
+  UnitStatus,
   WebhookDeliveryStatus,
   type AiAgentConfig,
   type ChatMessage,
@@ -12,11 +13,13 @@ import {
   type TakeoverLogItem,
   type WebhookDeliveryItem,
 } from '@yallabroker/core';
-import { DEMO_USERS, type DemoState } from './demoData';
+import { SAMPLE_USERS, type SampleState } from './data';
+import { done, json, problem } from './respond';
+import { BROKERAGES, OWN_DEVELOPER } from './seed';
 
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
-interface DemoChatStore {
+interface SampleChatStore {
   conversations: ConversationSummary[];
   messages: Record<string, ChatMessage[]>;
   takeovers: Record<string, TakeoverLogItem[]>;
@@ -24,159 +27,74 @@ interface DemoChatStore {
   deliveries: WebhookDeliveryItem[];
 }
 
-function createInitialChatStore(): DemoChatStore {
-  const conv1: ConversationSummary = {
-    id: 'conv-demo-1',
-    developerTenantId: 'c-palm-crest',
-    developerName: 'Palm Crest Developments',
-    brokerageTenantId: 'c-nile-horizon',
-    brokerageName: 'Nile Horizon Properties',
-    brokerUserId: 'u-brk-owner',
-    brokerDisplayName: 'Salma Mansour',
-    contextProjectId: 'p-palm-crest',
-    contextProjectName: 'Palm Crest East',
-    contextUnitId: 'u-1',
-    contextUnitCode: 'PC-A101',
-    state: ConversationState.AiActive,
-    assistantDisplayNameEn: 'Palm Crest AI Assistant',
-    assistantDisplayNameAr: 'مساعد بالم كريست الذكي',
-    activeHumanEmployeeId: null,
-    activeHumanDisplayName: null,
-    takeoverStartedAtUtc: null,
-    takeoverEndedAtUtc: null,
-    escalationReason: null,
-    lastMessagePreview: 'Unit PC-A101 (165 sqm, 3 BR) is available at EGP 7,900,000 with 5% launch discount.',
-    lastMessageAtUtc: minsAgo(6),
-    unreadCount: 1,
-    rowVersion: 'AQ==',
-  };
+type Line = [from: 'broker' | 'ai' | 'human', text: string, minutesAgo: number];
 
-  const conv2: ConversationSummary = {
-    id: 'conv-demo-2',
-    developerTenantId: 'c-palm-crest',
-    developerName: 'Palm Crest Developments',
-    brokerageTenantId: 'c-nile-horizon',
-    brokerageName: 'Nile Horizon Properties',
-    brokerUserId: 'u-brk-owner',
-    brokerDisplayName: 'Salma Mansour',
-    contextProjectId: 'p-palm-crest',
-    contextProjectName: 'Palm Crest East',
-    contextUnitId: null,
-    contextUnitCode: null,
-    state: ConversationState.WaitingForHuman,
-    assistantDisplayNameEn: 'Palm Crest AI Assistant',
-    assistantDisplayNameAr: 'مساعد بالم كريست الذكي',
-    activeHumanEmployeeId: null,
-    activeHumanDisplayName: null,
-    takeoverStartedAtUtc: null,
-    takeoverEndedAtUtc: null,
-    escalationReason: 'Client requested 9-year custom installment schedule on penthouse.',
-    lastMessagePreview: 'I need to speak with a sales manager about a custom 9-year plan.',
-    lastMessageAtUtc: minsAgo(2),
-    unreadCount: 2,
-    rowVersion: 'Ag==',
+function chat(
+  number: number,
+  broker: readonly [userId: string, name: string, company: { id: string; name: string }],
+  unit: readonly [id: string, code: string] | null,
+  state: ConversationSummary['state'],
+  rating: number | null,
+  lines: Line[],
+) {
+  const id = `conv-${number}`;
+  const last = lines.at(-1);
+  const human = state === ConversationState.HumanActive || state === ConversationState.Closed ? 'طارق نبيل' : null;
+  const summary: ConversationSummary = {
+    id, developerTenantId: OWN_DEVELOPER.id, developerName: OWN_DEVELOPER.name, brokerageTenantId: broker[2].id, brokerageName: broker[2].name, brokerUserId: broker[0], brokerDisplayName: broker[1],
+    contextProjectId: 'p-palm-crest', contextProjectName: 'Palm Crest East', contextUnitId: unit?.[0] ?? null, contextUnitCode: unit?.[1] ?? null, state,
+    assistantDisplayNameEn: 'Palm Crest assistant', assistantDisplayNameAr: 'مساعد بالم كريست', activeHumanEmployeeId: human ? 'u-sales-dir' : null, activeHumanDisplayName: human,
+    takeoverStartedAtUtc: null, takeoverEndedAtUtc: null, escalationReason: state === ConversationState.WaitingForHuman ? 'البروكر طلب يكلم موظف' : null,
+    lastMessagePreview: last?.[1] ?? null, lastMessageAtUtc: minsAgo(last?.[2] ?? 1), unreadCount: state === ConversationState.WaitingForHuman ? 1 : 0, brokerRating: rating, rowVersion: `c-${number}`,
   };
+  const messages = lines.map(([from, textContent, minutes], index): ChatMessage => ({
+    id: `m-${number}-${index}`, conversationId: id,
+    senderType: from === 'broker' ? ChatSenderType.Broker : from === 'ai' ? ChatSenderType.AiAssistant : ChatSenderType.DeveloperHuman,
+    senderUserId: from === 'broker' ? broker[0] : from === 'human' ? 'u-sales-dir' : null, senderDisplayName: from === 'broker' ? broker[1] : from === 'ai' ? 'مساعد بالم كريست' : 'طارق نبيل',
+    messageType: ChatMessageType.Text, textContent, deliveryStatus: ChatMessageDeliveryStatus.Read, clientMessageId: null, inReplyToMessageId: null, attachments: [], referencedUnits: [],
+    createdAtUtc: minsAgo(minutes), readByBrokerAtUtc: minsAgo(minutes), readByDeveloperAtUtc: minsAgo(minutes),
+  }));
+  return { summary, messages };
+}
 
+function createInitialChatStore(): SampleChatStore {
+  const salma = ['u-brk-owner', 'سلمى منصور', BROKERAGES.nile] as const;
+  const omar = ['u-brk-key', 'عمر فوزي', BROKERAGES.key] as const;
+  const maha = ['u-brk-zayed', 'مها سامي', BROKERAGES.gate] as const;
+  const all = [
+    chat(1, salma, ['u-1', 'PC-A101'], ConversationState.WaitingForHuman, null, [
+      ['broker', 'أهلًا، الوحدة PC-A101 لسه متاحة؟', 14],
+      ['ai', 'أيوه متاحة. دي شقة غرفتين بتطل على الحديقة، والمقدم 10% والتقسيط على 8 سنين.', 14],
+      ['broker', 'العميل عايز تقسيط على 9 سنين. محتاج أكلم حد من المبيعات.', 3],
+      ['ai', 'تمام، بلّغت فريق المبيعات وحد منهم هيرد عليك هنا.', 3],
+    ]),
+    chat(2, omar, null, ConversationState.AiActive, null, [
+      ['broker', 'إيه المتاح في الدور الرابع؟', 48],
+      ['ai', 'فيه أكتر من وحدة متاحة في الدور الرابع. تحب 2 ولا 3 غرف؟', 47],
+    ]),
+    chat(3, maha, null, ConversationState.HumanActive, 4, [
+      ['broker', 'ممكن نرتب معاينة يوم السبت؟', 190],
+      ['human', 'أكيد، الساعة 12 مناسبة؟', 182],
+      ['broker', 'مناسبة جدًا، شكرًا.', 180],
+    ]),
+    chat(4, salma, ['u-pc-b203', 'PC-B203'], ConversationState.Closed, 5, [
+      ['broker', 'العميل موافق على السعر، إيه الخطوة الجاية؟', 4_400],
+      ['human', 'سجّل العميل من هنا وهنجهز استمارة الحجز.', 4_390],
+      ['broker', 'تم التسجيل.', 4_380],
+    ]),
+  ];
   return {
-    conversations: [conv2, conv1],
-    messages: {
-      'conv-demo-1': [
-        {
-          id: 'm-demo-1',
-          conversationId: 'conv-demo-1',
-          senderType: ChatSenderType.Broker,
-          senderUserId: 'u-brk-owner',
-          senderDisplayName: 'Salma Mansour',
-          messageType: ChatMessageType.Text,
-          textContent: 'Hello! What 3-bedroom units are available right now in Palm Crest East?',
-          deliveryStatus: ChatMessageDeliveryStatus.Read,
-          clientMessageId: null,
-          inReplyToMessageId: null,
-          attachments: [],
-          referencedUnits: [],
-          createdAtUtc: minsAgo(7),
-          readByBrokerAtUtc: minsAgo(7),
-          readByDeveloperAtUtc: minsAgo(6),
-        },
-        {
-          id: 'm-demo-2',
-          conversationId: 'conv-demo-1',
-          senderType: ChatSenderType.AiAssistant,
-          senderUserId: null,
-          senderDisplayName: 'Palm Crest AI Assistant',
-          messageType: ChatMessageType.Text,
-          textContent:
-            'From live authorized inventory: Unit PC-A101 (165 sqm, 3 BR) in Palm Crest East is available at EGP 7,900,000 with an active 5% launch discount (EGP 7,505,000).',
-          deliveryStatus: ChatMessageDeliveryStatus.Delivered,
-          clientMessageId: null,
-          inReplyToMessageId: 'm-demo-1',
-          attachments: [],
-          referencedUnits: [
-            {
-              unitId: 'u-1',
-              projectId: 'p-palm-crest',
-              projectName: 'Palm Crest East',
-              unitCode: 'PC-A101',
-              price: 7_900_000,
-              currencyCode: 'EGP',
-              areaSqm: 165,
-              bedrooms: 3,
-              status: 1,
-              isSummaryOnly: false,
-            },
-          ],
-          createdAtUtc: minsAgo(6),
-          readByBrokerAtUtc: null,
-          readByDeveloperAtUtc: minsAgo(6),
-        },
-      ],
-      'conv-demo-2': [
-        {
-          id: 'm-demo-3',
-          conversationId: 'conv-demo-2',
-          senderType: ChatSenderType.Broker,
-          senderUserId: 'u-brk-owner',
-          senderDisplayName: 'Salma Mansour',
-          messageType: ChatMessageType.Text,
-          textContent: 'I need to speak with a sales manager about a custom 9-year plan.',
-          deliveryStatus: ChatMessageDeliveryStatus.Delivered,
-          clientMessageId: null,
-          inReplyToMessageId: null,
-          attachments: [],
-          referencedUnits: [],
-          createdAtUtc: minsAgo(3),
-          readByBrokerAtUtc: minsAgo(3),
-          readByDeveloperAtUtc: null,
-        },
-        {
-          id: 'm-demo-4',
-          conversationId: 'conv-demo-2',
-          senderType: ChatSenderType.AiAssistant,
-          senderUserId: null,
-          senderDisplayName: 'Palm Crest AI Assistant',
-          messageType: ChatMessageType.Text,
-          textContent:
-            'Understood! I escalated this conversation to a Palm Crest sales advisor. A team member will take over shortly.',
-          deliveryStatus: ChatMessageDeliveryStatus.Delivered,
-          clientMessageId: null,
-          inReplyToMessageId: 'm-demo-3',
-          attachments: [],
-          referencedUnits: [],
-          createdAtUtc: minsAgo(2),
-          readByBrokerAtUtc: null,
-          readByDeveloperAtUtc: null,
-        },
-      ],
-    },
+    conversations: all.map((item) => item.summary),
+    messages: Object.fromEntries(all.map((item) => [item.summary.id, item.messages])),
     takeovers: {},
     agentConfig: {
-      id: 'cfg-demo-1',
+      id: 'cfg-1',
       developerTenantId: 'c-palm-crest',
-      assistantDisplayNameEn: 'Palm Crest AI Assistant',
-      assistantDisplayNameAr: 'مساعد بالم كريست الذكي',
+      assistantDisplayNameEn: 'Palm Crest assistant',
+      assistantDisplayNameAr: 'مساعد بالم كريست',
       isEnabled: true,
       useBuiltInSandbox: true,
-      agentKeyId: 'agt_dev_demo_palmcrest_01948d',
+      agentKeyId: 'agt_palmcrest_01948d',
       hasHmacSecret: true,
       outboundWebhookUrl: null,
       timeoutSeconds: 10,
@@ -185,74 +103,25 @@ function createInitialChatStore(): DemoChatStore {
       credentialsRotatedAtUtc: minsAgo(1440),
       rowVersion: 'AQ==',
     },
-    deliveries: [
-      {
-        id: 'wh-demo-1',
-        developerTenantId: 'c-palm-crest',
-        eventId: 'evt-demo-1',
-        eventType: 'chat.message.received',
-        conversationId: 'conv-demo-1',
-        correlationId: 'corr-demo-1',
-        idempotencyKey: 'msg_m-demo-1',
-        targetUrl: 'sandbox://developer/palmcrest/agent',
-        status: WebhookDeliveryStatus.Succeeded,
-        attemptCount: 1,
-        maxAttempts: 5,
-        lastHttpStatusCode: 200,
-        lastLatencyMs: 42,
-        lastError: null,
-        nextRetryAtUtc: null,
-        lastAttemptAtUtc: minsAgo(6),
-        completedAtUtc: minsAgo(6),
-        replayedCount: 0,
-        createdAtUtc: minsAgo(6),
-      },
-      {
-        id: 'wh-demo-2',
-        developerTenantId: 'c-palm-crest',
-        eventId: 'evt-demo-2',
-        eventType: 'chat.message.received',
-        conversationId: 'conv-demo-2',
-        correlationId: 'corr-demo-2',
-        idempotencyKey: 'msg_m-demo-3',
-        targetUrl: 'sandbox://developer/palmcrest/agent',
-        status: WebhookDeliveryStatus.Succeeded,
-        attemptCount: 1,
-        maxAttempts: 5,
-        lastHttpStatusCode: 200,
-        lastLatencyMs: 38,
-        lastError: null,
-        nextRetryAtUtc: null,
-        lastAttemptAtUtc: minsAgo(2),
-        completedAtUtc: minsAgo(2),
-        replayedCount: 0,
-        createdAtUtc: minsAgo(2),
-      },
-    ],
+    deliveries: [],
   };
 }
 
-let chatStore: DemoChatStore = createInitialChatStore();
+const chatStore: SampleChatStore = createInitialChatStore();
 
-export function resetDemoChat() {
-  chatStore = createInitialChatStore();
-}
-
-const json = (data: unknown, status = 200) =>
-  new Response(data === undefined ? null : JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-export function handleDemoChat(
+export function handleSampleChat(
   method: string,
   path: string,
   urlObj: URL,
-  state: DemoState,
+  state: SampleState,
   body: Record<string, unknown>,
 ): Response | null {
   const isDev = state.persona === 'developer';
-  const currentUser = DEMO_USERS[state.persona];
+  const currentUser = SAMPLE_USERS[state.persona];
+  if (state.persona === 'admin') return problem(403, 'ACCESS_FORBIDDEN');
+  // A brokerage only sees its own chats.
+  const mine = chatStore.conversations.filter((c) => isDev || c.brokerageTenantId === currentUser.companyId);
+  const rated = chatStore.conversations.flatMap((c) => (c.brokerRating === null ? [] : [c.brokerRating]));
 
   if (method === 'GET' && path === '/chat/developer/dashboard') {
     const kpis = {
@@ -273,6 +142,8 @@ export function handleDemoChat(
       webhookSucceededLast24h: chatStore.deliveries.filter((d) => d.status === WebhookDeliveryStatus.Succeeded).length,
       webhookRetryingCount: chatStore.deliveries.filter((d) => d.status === WebhookDeliveryStatus.Retrying).length,
       webhookDeadLetterCount: chatStore.deliveries.filter((d) => d.status === WebhookDeliveryStatus.DeadLetter).length,
+      averageRating: rated.length === 0 ? null : rated.reduce((sum, stars) => sum + stars, 0) / rated.length,
+      ratingsCount: rated.length,
       attentionQueue: chatStore.conversations.filter(
         (c) => c.state === ConversationState.WaitingForHuman || c.state === ConversationState.HumanActive,
       ),
@@ -302,11 +173,11 @@ export function handleDemoChat(
 
   if (method === 'POST' && path === '/chat/agent-config/rotate-credentials') {
     const rotatedAtUtc = new Date().toISOString();
-    const agentKeyId = `agt_dev_demo_${Math.random().toString(36).slice(2, 10)}`;
+    const agentKeyId = `agt_${Math.random().toString(36).slice(2, 10)}`;
     chatStore.agentConfig = { ...chatStore.agentConfig, agentKeyId, credentialsRotatedAtUtc: rotatedAtUtc };
     return json({
       agentKeyId,
-      webhookHmacSecretOnce: `demo_256bit_${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`,
+      webhookHmacSecretOnce: `${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`,
       rotatedAtUtc,
     });
   }
@@ -318,7 +189,7 @@ export function handleDemoChat(
   const replayMatch = /^\/chat\/webhooks\/deliveries\/([^/]+)\/replay$/.exec(path);
   if (method === 'POST' && replayMatch) {
     const item = chatStore.deliveries.find((d) => d.id === replayMatch[1]);
-    if (!item) return json({ errorCode: 'WEBHOOK_DELIVERY_NOT_FOUND' }, 404);
+    if (!item) return problem(404, 'WEBHOOK_DELIVERY_NOT_FOUND');
     item.status = WebhookDeliveryStatus.Succeeded;
     item.replayedCount += 1;
     item.lastHttpStatusCode = 200;
@@ -329,7 +200,7 @@ export function handleDemoChat(
   if (method === 'GET' && path === '/chat/conversations') {
     const stateParam = urlObj.searchParams.get('state');
     const search = (urlObj.searchParams.get('search') ?? '').toLowerCase();
-    let list = [...chatStore.conversations];
+    let list = mine.toSorted((a, b) => (b.lastMessageAtUtc ?? '').localeCompare(a.lastMessageAtUtc ?? ''));
     if (stateParam) {
       list = list.filter((c) => c.state === Number(stateParam));
     }
@@ -345,17 +216,36 @@ export function handleDemoChat(
     return json({ items: list, totalCount: list.length, page: 1, pageSize: 50 });
   }
 
+  const rateMatch = /^\/chat\/conversations\/([^/]+)\/rating$/.exec(path);
+  if (method === 'PUT' && rateMatch) {
+    const conv = mine.find((c) => c.id === rateMatch[1]);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
+    conv.brokerRating = Number(body.stars);
+    return json(conv);
+  }
+  if (path.endsWith('/typing')) return done();
+
+  // A broker opens a chat about a project or a unit, or goes back to the one that is already open.
   if (method === 'POST' && path === '/chat/conversations') {
-    const existing = chatStore.conversations[0];
-    if (existing) {
-      return json(detailFor(existing));
-    }
+    const projectId = (body.projectId as string) ?? null;
+    const unitId = (body.unitId as string) ?? null;
+    const developer = [{ id: OWN_DEVELOPER.id, name: state.profile.companyName, projects: state.projects, units: state.units }, ...state.market].find((item) => item.id === body.developerTenantId);
+    if (!developer) return problem(404, 'DEVELOPER_NOT_FOUND');
+    const open = mine.find((c) => c.developerTenantId === developer.id && c.contextProjectId === projectId && c.contextUnitId === unitId && c.state !== ConversationState.Closed && c.state !== ConversationState.Archived);
+    if (open) return json(detailFor(open));
+    const project = developer.projects.find((item) => item.id === projectId);
+    const unit = developer.units.find((item) => item.id === unitId);
+    const created = chat(Date.now(), [currentUser.userId, currentUser.fullName, BROKERAGES.nile], unit ? [unit.id, unit.code] : null, ConversationState.AiActive, null, []);
+    Object.assign(created.summary, { developerTenantId: developer.id, developerName: developer.name, contextProjectId: project?.id ?? null, contextProjectName: project?.name ?? null, lastMessageAtUtc: new Date().toISOString() });
+    chatStore.conversations.unshift(created.summary);
+    chatStore.messages[created.summary.id] = [];
+    return json(detailFor(created.summary), 201);
   }
 
   const detailMatch = /^\/chat\/conversations\/([^/]+)$/.exec(path);
   if (method === 'GET' && detailMatch) {
     const conv = chatStore.conversations.find((c) => c.id === detailMatch[1]);
-    return conv ? json(detailFor(conv)) : json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    return conv ? json(detailFor(conv)) : problem(404, 'CONVERSATION_NOT_FOUND');
   }
 
   const msgMatch = /^\/chat\/conversations\/([^/]+)\/messages$/.exec(path);
@@ -368,7 +258,7 @@ export function handleDemoChat(
   if (method === 'POST' && msgMatch) {
     const convId = msgMatch[1] ?? '';
     const conv = chatStore.conversations.find((c) => c.id === convId);
-    if (!conv) return json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     const text = typeof body.textContent === 'string' ? body.textContent.trim() : '';
     const now = new Date().toISOString();
     const msg: ChatMessage = {
@@ -393,22 +283,28 @@ export function handleDemoChat(
     conv.lastMessagePreview = text;
     conv.lastMessageAtUtc = now;
 
-    // Live Demo AI Sandbox reply when broker chats while AI_Active
+    // The assistant answers from the open units of the project that the chat is about.
     if (!isDev && conv.state === ConversationState.AiActive) {
-      const wantsHuman = /human|manager|agent|موظف|بشري|تفاوض/i.test(text);
+      const wantsHuman = /human|manager|agent|موظف|حد من|مدير|مبيعات|تفاوض|خصم/i.test(text);
+      const units = [...state.units, ...state.market.flatMap((item) => item.units)].filter((unit) => unit.projectId === conv.contextProjectId && unit.status === UnitStatus.Available);
+      const rooms = /([1-6])\s*(غرف|غرفة|أوض|اوض|bed)/i.exec(text)?.[1];
+      const matching = units.filter((unit) => (conv.contextUnitId && !rooms ? unit.id === conv.contextUnitId : !rooms || unit.bedrooms === Number(rooms)));
+      const cheapest = matching.toSorted((a, b) => a.price - b.price)[0];
       const replyText = wantsHuman
-        ? 'Escalated to a Palm Crest human sales advisor! A team member will take over shortly.'
-        : 'From live authorized inventory: Palm Crest East currently has Unit PC-A101 (165 sqm, 3 BR) at EGP 7,900,000 with 10% down over 8 years.';
+        ? 'تمام، بلّغت فريق المبيعات وحد منهم هيرد عليك هنا.'
+        : cheapest
+          ? `الوحدة ${cheapest.code} متاحة في ${cheapest.projectName}: ${cheapest.areaSqm} متر${cheapest.bedrooms ? `، ${cheapest.bedrooms} غرف` : ''}، وسعرها ${cheapest.price.toLocaleString('en-US')} جنيه، والمقدم ${(cheapest.downPayment ?? 0).toLocaleString('en-US')} جنيه.`
+          : 'مش لاقي وحدة متاحة بالمواصفات دي. تحب أبلّغ فريق المبيعات؟';
       if (wantsHuman) {
         conv.state = ConversationState.WaitingForHuman;
-        conv.escalationReason = 'Broker requested human advisor';
+        conv.escalationReason = 'البروكر طلب يكلم موظف';
       }
       const aiMsg: ChatMessage = {
         id: `m-ai-${Date.now() + 1}`,
         conversationId: convId,
         senderType: ChatSenderType.AiAssistant,
         senderUserId: null,
-        senderDisplayName: chatStore.agentConfig.assistantDisplayNameEn,
+        senderDisplayName: chatStore.agentConfig.assistantDisplayNameAr,
         messageType: ChatMessageType.Text,
         textContent: replyText,
         deliveryStatus: ChatMessageDeliveryStatus.Delivered,
@@ -437,16 +333,16 @@ export function handleDemoChat(
   const escalateMatch = /^\/chat\/conversations\/([^/]+)\/escalate$/.exec(path);
   if (method === 'POST' && escalateMatch) {
     const conv = chatStore.conversations.find((c) => c.id === escalateMatch[1]);
-    if (!conv) return json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     conv.state = ConversationState.WaitingForHuman;
-    conv.escalationReason = typeof body.reason === 'string' && body.reason ? body.reason : 'Broker requested human advisor';
+    conv.escalationReason = typeof body.reason === 'string' && body.reason ? body.reason : 'البروكر طلب يكلم موظف';
     return json(conv);
   }
 
   const takeoverMatch = /^\/chat\/conversations\/([^/]+)\/takeover$/.exec(path);
   if (method === 'POST' && takeoverMatch) {
     const conv = chatStore.conversations.find((c) => c.id === takeoverMatch[1]);
-    if (!conv) return json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     const now = new Date().toISOString();
     conv.state = ConversationState.HumanActive;
     conv.activeHumanEmployeeId = currentUser.userId;
@@ -473,7 +369,7 @@ export function handleDemoChat(
         senderUserId: currentUser.userId,
         senderDisplayName: currentUser.fullName,
         messageType: ChatMessageType.SystemNotice,
-        textContent: `${currentUser.fullName} joined the conversation (Human Advisor).`,
+        textContent: `${currentUser.fullName} دخل المحادثة`,
         deliveryStatus: ChatMessageDeliveryStatus.Delivered,
         clientMessageId: null,
         inReplyToMessageId: null,
@@ -490,7 +386,7 @@ export function handleDemoChat(
   const handbackMatch = /^\/chat\/conversations\/([^/]+)\/handback$/.exec(path);
   if (method === 'POST' && handbackMatch) {
     const conv = chatStore.conversations.find((c) => c.id === handbackMatch[1]);
-    if (!conv) return json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     const now = new Date().toISOString();
     conv.state = ConversationState.AiActive;
     conv.activeHumanEmployeeId = null;
@@ -504,7 +400,7 @@ export function handleDemoChat(
   const closeMatch = /^\/chat\/conversations\/([^/]+)\/(close|archive)$/.exec(path);
   if (method === 'POST' && closeMatch) {
     const conv = chatStore.conversations.find((c) => c.id === closeMatch[1]);
-    if (!conv) return json({ errorCode: 'CONVERSATION_NOT_FOUND' }, 404);
+    if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     conv.state = closeMatch[2] === 'archive' ? ConversationState.Archived : ConversationState.Closed;
     return json(conv);
   }

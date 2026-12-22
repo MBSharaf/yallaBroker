@@ -1,13 +1,13 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, type LucideIcon } from 'lucide-react';
+import { Check, type Icon } from '../icons';
 import { cn } from '../lib/cn';
 
 export interface RoleOption<Value extends string> {
   value: Value;
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: Icon;
 }
 
 export interface RoleCardsProps<Value extends string> {

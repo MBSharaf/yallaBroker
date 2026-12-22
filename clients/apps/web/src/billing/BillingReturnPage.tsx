@@ -1,227 +1,90 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  PaymentTransactionStatus,
-  billingApi,
-  errorMessage,
-  formatCurrency,
-  formatDate,
-} from '@yallabroker/core';
-import { buttonClass, GlassButton, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
-import { CheckCircle2, Clock, Crown, FlaskConical, XCircle } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { billingApi, formatCurrency, formatDate, PaymentTransactionStatus, type Locale } from '@yallabroker/core';
+import { buttonClass, GlassButton, GlassCard, Lines, Notice, useLocale } from '@yallabroker/ui';
+import { CheckCircle2, Clock, XCircle } from '@yallabroker/ui/icons';
+import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { QueryView } from '../session/QueryView';
+import { useAction } from '../session/useAction';
 
-interface BillingReturnPageProps {
-  mode: 'success' | 'failed';
+const COPY = {
+  en: {
+    noNumber: 'We could not find this payment.', notDone: 'The payment was not completed.', back: 'Back to your plan', amount: 'Amount', date: 'Date', number: 'Payment number',
+    [PaymentTransactionStatus.Pending]: ['We are checking the payment', 'This page updates by itself when the payment company confirms.'],
+    [PaymentTransactionStatus.Succeeded]: ['The payment arrived', 'What you bought is on your account now.'],
+    [PaymentTransactionStatus.Failed]: ['The payment did not go through', 'Nothing changed on your account. You can try again.'],
+    [PaymentTransactionStatus.Refunded]: ['The money was returned', 'What you bought is off your account.'],
+    trial: 'Card payment is not open yet, so no money is taken from you here. You can go on and see the result on your account.', finish: 'Go on without paying',
+  },
+  ar: {
+    noNumber: 'مش لاقيين عملية الدفع دي.', notDone: 'الدفع ماكملش.', back: 'ارجع للاشتراك', amount: 'المبلغ', date: 'التاريخ', number: 'رقم العملية',
+    [PaymentTransactionStatus.Pending]: ['بنتأكد من الدفع', 'الصفحة هتتحدث لوحدها أول ما شركة الدفع تأكد.'],
+    [PaymentTransactionStatus.Succeeded]: ['الدفع وصل', 'اللي اشتريته بقى على حسابك.'],
+    [PaymentTransactionStatus.Failed]: ['الدفع مانجحش', 'مفيش حاجة اتغيرت في حسابك. تقدر تجرب تاني.'],
+    [PaymentTransactionStatus.Refunded]: ['الفلوس رجعت', 'اللي اشتريته اتشال من حسابك.'],
+    trial: 'الدفع بالكارت لسه مش مفتوح، ومفيش فلوس هتتسحب منك هنا. تقدر تكمل وتشوف النتيجة على حسابك.', finish: 'كمّل من غير دفع',
+  },
+} satisfies Record<Locale, Record<string | number, string | string[]>>;
+
+/** The payment company sends the customer back here. Only the server's answer counts, never what the address says. */
+export function BillingReturnPage({ mode }: { mode: 'success' | 'failed' }) {
+  const { locale } = useLocale();
+  const t = COPY[locale];
+  const [params] = useSearchParams();
+  const id = params.get('tx')?.trim() ?? '';
+  const payment = useQuery({
+    queryKey: ['billing', 'transaction', id],
+    queryFn: () => billingApi.getTransactionById(id),
+    enabled: id !== '',
+    refetchInterval: (query) => (query.state.data?.status === PaymentTransactionStatus.Pending ? 2_500 : false),
+  });
+  const finish = useAction(() => billingApi.sandboxComplete(id), { refresh: [['billing']] });
+  const canFinish = params.get('sandbox') === '1' || import.meta.env.DEV;
+  const back = <Link to="/portal/billing" className={buttonClass()}>{t.back}</Link>;
+
+  if (!id) return <Result icon={<XCircle className="size-7" />} title={mode === 'failed' ? t.notDone : t.noNumber}>{back}</Result>;
+  return (
+    <QueryView query={payment}>
+      {(tx) => {
+        const pending = tx.status === PaymentTransactionStatus.Pending;
+        const [title, text] = t[tx.status] as [string, string];
+        const Icon = pending ? Clock : tx.status === PaymentTransactionStatus.Succeeded ? CheckCircle2 : XCircle;
+        return (
+          <Result icon={<Icon className="size-7" />} title={title} text={text}>
+            <Lines
+              ruled
+              className="w-full text-start"
+              items={[
+                { label: t.amount, value: formatCurrency(tx.expectedAmountCents / 100, tx.currencyCode, locale) },
+                { label: t.date, value: formatDate(tx.completedAtUtc ?? tx.createdAtUtc, locale) },
+                { label: t.number, value: <bdi dir="ltr" className="wrap-anywhere">{tx.paymobTransactionId ?? tx.id}</bdi> },
+              ]}
+            />
+            {tx.status === PaymentTransactionStatus.Failed && tx.failureReason && <Notice tone="danger">{tx.failureReason}</Notice>}
+            {pending && canFinish && (
+              <>
+                <p className="s-note">{t.trial}</p>
+                {finish.error && <Notice tone="danger">{finish.error}</Notice>}
+                <GlassButton disabled={finish.busy} onClick={() => finish.run()}>{t.finish}</GlassButton>
+              </>
+            )}
+            {!pending && back}
+          </Result>
+        );
+      }}
+    </QueryView>
+  );
 }
 
-/**
- * Paymob redirect return page.
- * SECURITY: NEVER trusts URL query parameters (?success=true) — strictly polls
- * GET /api/v1/billing/transactions/{tx} until the signed Paymob HMAC-SHA512 webhook settles!
- */
-export function BillingReturnPage({ mode }: BillingReturnPageProps) {
-  const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const [params] = useSearchParams();
-  const queryClient = useQueryClient();
-  const txId = params.get('tx')?.trim() ?? '';
-  const isSandboxHint = params.get('sandbox') === '1';
-
-  const txQuery = useQuery({
-    queryKey: ['billing', 'transaction', txId] as const,
-    queryFn: () => billingApi.getTransactionById(txId),
-    enabled: Boolean(txId),
-    refetchInterval: (query) =>
-      query.state.data?.status === PaymentTransactionStatus.Pending ? 2_500 : false,
-  });
-
-  const sandboxMutation = useMutation({
-    mutationFn: () => billingApi.sandboxComplete(txId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['billing', 'transaction', txId] }),
-        queryClient.invalidateQueries({ queryKey: ['billing', 'subscription'] }),
-        queryClient.invalidateQueries({ queryKey: ['billing', 'transactions'] }),
-      ]);
-    },
-  });
-
-  if (!txId) {
-    return (
-      <GlassCard className="mx-auto flex max-w-xl flex-col items-center gap-4 py-10 text-center">
-        <XCircle aria-hidden className="size-10 text-danger" />
-        <h2 className="text-xl font-extrabold text-ink">
-          {mode === 'failed'
-            ? ar
-              ? 'لم تكتمل عملية الدفع'
-              : 'Payment Was Not Completed'
-            : ar
-              ? 'معرّف المعاملة غير موجود'
-              : 'Missing Transaction Reference'}
-        </h2>
-        <Link to="/portal/billing" className={buttonClass()}>
-          {ar ? 'العودة للاشتراكات والدفع' : 'Back to Billing'}
-        </Link>
-      </GlassCard>
-    );
-  }
-
-  const tx = txQuery.data;
-
+function Result({ icon, title, text, children }: { icon: ReactNode; title: string; text?: string; children: ReactNode }) {
   return (
-    <GlassCard className="mx-auto flex max-w-2xl flex-col gap-5 p-6 sm:p-8">
-      {txQuery.isPending ? (
-        <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
-          <Clock aria-hidden className="size-10 animate-pulse text-ink-soft" />
-          <h2 className="text-xl font-extrabold text-ink">
-            {ar ? 'جارٍ التحقق من حالة الدفع من الخادم...' : 'Verifying payment status with server...'}
-          </h2>
-          <p className="text-sm text-ink-soft">
-            {ar
-              ? 'نحن ننتظر تأكيد Paymob الرسمي الموقّع (لا نعتمد على رابط العودة وحده).'
-              : 'Waiting for signed Paymob HMAC webhook confirmation.'}
-          </p>
-        </div>
-      ) : txQuery.isError ? (
-        <Notice tone="danger">{errorMessage(txQuery.error, locale)}</Notice>
-      ) : tx ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {tx.status === PaymentTransactionStatus.Succeeded ? (
-                <CheckCircle2 aria-hidden className="size-9 text-emerald-600" />
-              ) : tx.status === PaymentTransactionStatus.Failed || tx.status === PaymentTransactionStatus.Refunded ? (
-                <XCircle aria-hidden className="size-9 text-danger" />
-              ) : (
-                <Clock aria-hidden className="size-9 text-amber-500" />
-              )}
-              <div>
-                <h2 className="text-xl font-extrabold text-ink">
-                  {tx.status === PaymentTransactionStatus.Succeeded
-                    ? ar
-                      ? 'تم تأكيد الدفع وتفعيل الاشتراك بنجاح!'
-                      : 'Payment Verified & Subscription Activated!'
-                    : tx.status === PaymentTransactionStatus.Failed
-                      ? ar
-                        ? 'فشلت عملية الدفع'
-                        : 'Payment Failed'
-                      : tx.status === PaymentTransactionStatus.Refunded
-                        ? ar
-                          ? 'المبلغ اترد والخدمة اتوقفت'
-                          : 'Payment Refunded'
-                      : ar
-                        ? 'بانتظار تأكيد بوابة Paymob...'
-                        : 'Awaiting Signed Paymob Confirmation...'}
-                </h2>
-                <p className="text-xs text-ink-soft">
-                  {tx.planCode} · {tx.regionCode} ({tx.currencyCode})
-                </p>
-              </div>
-            </div>
-            <StatusPill
-              tone={
-                tx.status === PaymentTransactionStatus.Succeeded
-                  ? 'success'
-                  : tx.status === PaymentTransactionStatus.Failed
-                    ? 'danger'
-                    : tx.status === PaymentTransactionStatus.Refunded
-                      ? 'neutral'
-                      : 'gold'
-              }
-            >
-              {tx.status === PaymentTransactionStatus.Succeeded
-                ? ar
-                  ? 'مكتمل'
-                  : 'Succeeded'
-                : tx.status === PaymentTransactionStatus.Failed
-                  ? ar
-                    ? 'فشل'
-                    : 'Failed'
-                  : tx.status === PaymentTransactionStatus.Refunded
-                    ? ar
-                      ? 'مسترد'
-                      : 'Refunded'
-                  : ar
-                    ? 'قيد التأكيد'
-                    : 'Pending'}
-            </StatusPill>
-          </div>
-
-          <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-hairline bg-surface/60 p-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-ink-soft">{ar ? 'المبلغ المقفل' : 'Locked Amount'}</dt>
-              <dd className="font-bold tabular-nums text-ink">
-                {formatCurrency(tx.expectedAmountCents / 100, tx.currencyCode, locale)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-soft">{ar ? 'التاريخ' : 'Timestamp'}</dt>
-              <dd className="font-semibold tabular-nums text-ink">
-                {formatDate(tx.completedAtUtc ?? tx.createdAtUtc, locale)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-ink-soft">{ar ? 'رقم المعاملة' : 'Transaction ID'}</dt>
-              <dd className="truncate font-mono text-xs text-ink">{tx.id}</dd>
-            </div>
-            {tx.paymobTransactionId && (
-              <div>
-                <dt className="text-xs text-ink-soft">{ar ? 'مرجع Paymob' : 'Paymob Reference'}</dt>
-                <dd className="font-mono text-xs text-ink">{tx.paymobTransactionId}</dd>
-              </div>
-            )}
-          </dl>
-
-          {tx.status === PaymentTransactionStatus.Succeeded && tx.planCode === 'BRK_VIP' && (
-            <Notice tone="success">
-              <span className="inline-flex items-center gap-2 font-semibold">
-                <Crown aria-hidden className="size-4" />
-                {ar
-                  ? 'تم تفعيل شارة شركة VIP المعتمدة وصلاحية الإطلاق المبكر (48 ساعة) لحساب شركتك تلقائياً!'
-                  : 'Verified VIP Badge and 48-hour Platform VIP Early Access have been activated automatically!'}
-              </span>
-            </Notice>
-          )}
-
-          {tx.status === PaymentTransactionStatus.Failed && tx.failureReason && (
-            <Notice tone="danger">{tx.failureReason}</Notice>
-          )}
-
-          {tx.status === PaymentTransactionStatus.Pending &&
-            (isSandboxHint || import.meta.env.DEV || import.meta.env.VITE_GITHUB_DEMO === 'true') && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-hairline bg-surface-muted/40 p-4">
-                <p className="text-xs text-ink-soft">
-                  {ar
-                    ? 'وضع Sandbox التجريبي: يمكنك محاكاة وصول Paymob Webhook الموقّع بـ HMAC-SHA512 لتأكيد المعاملة فوراً.'
-                    : 'Sandbox QA Mode: simulate a signed Paymob HMAC-SHA512 webhook callback to complete this transaction.'}
-                </p>
-                {sandboxMutation.isError && (
-                  <Notice tone="danger">{errorMessage(sandboxMutation.error, locale)}</Notice>
-                )}
-                <GlassButton
-                  variant="mint"
-                  disabled={sandboxMutation.isPending}
-                  onClick={() => sandboxMutation.mutate()}
-                >
-                  <FlaskConical aria-hidden className="size-4" />
-                  {sandboxMutation.isPending
-                    ? ar
-                      ? 'جارٍ إرسال Webhook موقّع...'
-                      : 'Signing & Processing Webhook...'
-                    : ar
-                      ? 'محاكاة نجاح دفع Paymob (Sandbox)'
-                      : 'Simulate Signed Paymob Payment (Sandbox)'}
-                </GlassButton>
-              </div>
-            )}
-
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-            <Link to="/portal/billing" className={buttonClass({ variant: 'primary' })}>
-              {ar ? 'العودة إلى لوحة الاشتراكات' : 'Back to Subscription & Billing'}
-            </Link>
-          </div>
-        </>
-      ) : null}
+    <GlassCard className="mx-auto flex max-w-lg flex-col items-center gap-4 py-8 text-center">
+      <span aria-hidden className="s-on grid size-14 place-items-center rounded-full">{icon}</span>
+      <div role="status">
+        <h2 className="s-h2 text-xl">{title}</h2>
+        {text && <p className="s-sub mt-1">{text}</p>}
+      </div>
+      {children}
     </GlassCard>
   );
 }

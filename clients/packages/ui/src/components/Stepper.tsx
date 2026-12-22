@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from '../icons';
 import { cn } from '../lib/cn';
 
 export interface StepperProps {
@@ -10,7 +10,7 @@ export interface StepperProps {
 
 export function Stepper({ label, steps, current }: StepperProps) {
   return (
-    <ol aria-label={label} className="flex items-center gap-2">
+    <ol aria-label={label} className="s-steps">
       {steps.map((step, index) => {
         const done = index < current;
         const active = index === current;
@@ -18,28 +18,10 @@ export function Stepper({ label, steps, current }: StepperProps) {
           <li
             key={step}
             aria-current={active ? 'step' : undefined}
-            className="flex items-center gap-2"
+            className={cn(done && 'done')}
           >
-            {index > 0 && (
-              <span
-                className={cn('h-0.5 w-4 sm:w-8', done || active ? 'bg-emerald-deep' : 'bg-ink/15')}
-              />
-            )}
-            <span
-              className={cn(
-                'flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap sm:px-4',
-                active && 'yb-glass-emerald',
-                done && 'spatial-pill-mint',
-                !active && !done && 'border border-hairline bg-surface text-ink-soft',
-              )}
-            >
-              {done ? (
-                <Check aria-hidden className="size-4" />
-              ) : (
-                <span className="tabular-nums">{index + 1}</span>
-              )}
-              <span className={cn(!active && 'max-md:sr-only')}>{step}</span>
-            </span>
+            <b className="tabular-nums">{done ? <Check aria-hidden className="size-3.5" /> : index + 1}</b>
+            <span className={cn(!active && 'max-md:sr-only')}>{step}</span>
           </li>
         );
       })}

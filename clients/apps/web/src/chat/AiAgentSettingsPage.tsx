@@ -9,7 +9,7 @@ import {
 } from '@yallabroker/core';
 import { chatCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
-import { Check, Copy, KeyRound, RefreshCw, RotateCcw, Save, ShieldAlert } from 'lucide-react';
+import { Check, Copy, KeyRound, RefreshCw, RotateCcw, Save, ShieldAlert } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { QueryView } from '../session/QueryView';
 import { WEBHOOK_DELIVERY_TONE } from './chatStyles';
@@ -24,15 +24,18 @@ export function AiAgentSettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <QueryView query={configQuery}>
-        {(config) => <AgentSettingsForm key={config.rowVersion} config={config} />}
+        {(config) => (
+          <>
+            <AgentSettingsForm key={config.rowVersion} config={config} />
+            {!config.useBuiltInSandbox && (
+              <GlassCard className="flex flex-col gap-4">
+                <h3 className="s-h2">{t.agentSettings.deliveriesTitle}</h3>
+                <QueryView query={deliveriesQuery}>{(page) => <WebhookDeliveryList items={page.items} />}</QueryView>
+              </GlassCard>
+            )}
+          </>
+        )}
       </QueryView>
-
-      <GlassCard className="flex flex-col gap-4">
-        <h3 className="text-base font-extrabold">{t.agentSettings.deliveriesTitle}</h3>
-        <QueryView query={deliveriesQuery}>
-          {(page) => <WebhookDeliveryList items={page.items} />}
-        </QueryView>
-      </GlassCard>
     </div>
   );
 }
@@ -95,10 +98,10 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <GlassCard className="flex flex-col gap-4 lg:col-span-2">
+    <div className="s-row s-g53">
+      <GlassCard className="flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-extrabold">{t.agentSettings.title}</h2>
+          <h2 className="text-lg font-semibold">{t.agentSettings.title}</h2>
           <p className="mt-1 text-xs text-ink-soft">{t.agentSettings.subtitle}</p>
         </div>
 
@@ -114,7 +117,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
                 required
                 value={displayNameEn}
                 onChange={(e) => setDisplayNameEn(e.target.value)}
-                className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+                className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
               />
             </div>
             <div>
@@ -127,7 +130,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
                 required
                 value={displayNameAr}
                 onChange={(e) => setDisplayNameAr(e.target.value)}
-                className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+                className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
               />
             </div>
           </div>
@@ -142,7 +145,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
             {t.agentSettings.enabledLabel}
           </label>
 
-          <div className="rounded-xl border border-hairline bg-surface-subtle p-3.5">
+          <div className="rounded-panel border border-hairline bg-surface-muted p-3.5">
             <label className="flex items-center gap-2.5 text-sm font-semibold">
               <input
                 type="checkbox"
@@ -165,8 +168,8 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
                 type="url"
                 value={outboundWebhookUrl}
                 onChange={(e) => setOutboundWebhookUrl(e.target.value)}
-                placeholder="https://ai-automation.yourcompany.com/webhooks/yallabroker"
-                className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+                placeholder="https://"
+                className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
               />
             </div>
           )}
@@ -183,7 +186,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
                 max={45}
                 value={timeoutSeconds}
                 onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
-                className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+                className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
               />
             </div>
             <div>
@@ -197,7 +200,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
                 max={8}
                 value={maxRetryAttempts}
                 onChange={(e) => setMaxRetryAttempts(Number(e.target.value))}
-                className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+                className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
               />
             </div>
           </div>
@@ -211,7 +214,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
               type="text"
               value={escalationKeywordsCsv}
               onChange={(e) => setEscalationKeywordsCsv(e.target.value)}
-              className="h-10 w-full rounded-xl border border-hairline bg-surface px-3 text-sm"
+              className="h-10 w-full rounded-panel border border-hairline bg-surface px-3 text-sm"
             />
           </div>
 
@@ -233,16 +236,15 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
         </form>
       </GlassCard>
 
-      {/* HMAC-SHA256 Credentials Card */}
       <GlassCard className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <KeyRound aria-hidden className="size-4 text-emerald-deep" />
-          <h3 className="text-sm font-extrabold">{t.agentSettings.credentialsTitle}</h3>
+          <h3 className="text-sm font-semibold">{t.agentSettings.credentialsTitle}</h3>
         </div>
 
-        <div className="rounded-xl border border-hairline bg-surface-subtle p-3 text-xs">
+        <div className="rounded-panel border border-hairline bg-surface-muted p-3 text-xs">
           <span className="text-ink-soft">{t.agentSettings.agentKeyLabel}</span>
-          <p className="mt-1 break-all font-mono font-bold text-ink">{rotated?.agentKeyId ?? config.agentKeyId}</p>
+          <p className="mt-1 break-all tabular-nums font-semibold text-ink">{rotated?.agentKeyId ?? config.agentKeyId}</p>
         </div>
 
         <GlassButton
@@ -257,12 +259,12 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
         </GlassButton>
 
         {rotated && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-            <div className="flex items-start gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
+          <div className="rounded-panel bg-[#f3fbcf] p-3 text-xs dark:bg-[#e2f378]/12">
+            <div className="flex items-start gap-1.5 font-semibold">
               <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
               <span>{t.agentSettings.secretOnceWarning}</span>
             </div>
-            <p className="mt-2 break-all rounded-lg bg-surface p-2 font-mono text-[11px] font-bold">
+            <p className="mt-2 break-all rounded-panel bg-surface p-2 tabular-nums text-xs font-semibold">
               {rotated.webhookHmacSecretOnce}
             </p>
             <GlassButton
@@ -273,7 +275,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
               onClick={() => void handleCopySecret(rotated.webhookHmacSecretOnce)}
             >
               {copiedSecret ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
-              {copiedSecret ? 'Copied' : 'Copy secret'}
+              {locale === 'ar' ? (copiedSecret ? 'اتنسخ' : 'انسخ المفتاح') : copiedSecret ? 'Copied' : 'Copy the key'}
             </GlassButton>
           </div>
         )}
@@ -319,7 +321,7 @@ function WebhookDeliveryList({
         <tbody className="divide-y divide-hairline">
           {items.map((d) => (
             <tr key={d.id}>
-              <td className="py-2.5 font-mono font-semibold">{d.eventType}</td>
+              <td className="py-2.5 tabular-nums font-semibold">{d.eventType}</td>
               <td className="py-2.5">
                 <StatusPill tone={WEBHOOK_DELIVERY_TONE[d.status]}>
                   {d.status === WebhookDeliveryStatus.Succeeded

@@ -34,26 +34,24 @@ for (const { country, price, elsewhere, width } of REGIONS) {
     await page.waitForURL(/\/portal\/brokerage$/);
 
     await page.goto('/portal/billing');
-    const pay = page.getByRole('button', { name: 'Pay via Paymob' });
-    const card = page.locator('div').filter({ has: page.getByRole('heading', { name: 'Pro', exact: true }) }).filter({ has: pay }).last();
-    await expect(card.getByText(price).first()).toBeVisible();
-    await card.getByRole('button', { name: 'Pay via Paymob' }).click();
+    await expect(page.getByText(price).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Choose this plan: Pro' }).click();
 
     await page.waitForURL(/\/billing\/success\?tx=/);
-    await expect(page.getByRole('heading', { name: 'Awaiting Signed Paymob Confirmation...' })).toBeVisible();
-    await page.getByRole('button', { name: /Simulate Signed Paymob Payment/ }).click();
-    await expect(page.getByRole('heading', { name: 'Payment Verified & Subscription Activated!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'We are checking the payment' })).toBeVisible();
+    await page.getByRole('button', { name: 'Go on without paying' }).click();
+    await expect(page.getByRole('heading', { name: 'The payment arrived' })).toBeVisible();
     await expect(page.getByText(price).first()).toBeVisible();
     await expectSoundLayout(page);
 
-    await page.getByRole('link', { name: 'Back to Subscription & Billing' }).click();
-    await expect(page.getByRole('heading', { name: 'Active Plan: BRK_PRO' })).toBeVisible();
-    await expect(page.getByText('Current', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to your plan' }).click();
+    await expect(page.getByRole('main').getByText('Pro plan').first()).toBeVisible();
+    await expect(page.getByText('Your plan', { exact: true })).toBeVisible();
     await expectSoundLayout(page);
 
     await setLocale(page, 'ar');
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'باقتك النشطة: BRK_PRO' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('باقة برو').first()).toBeVisible();
     await expectSoundLayout(page);
   });
 }

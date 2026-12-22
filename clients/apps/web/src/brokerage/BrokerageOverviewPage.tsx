@@ -1,430 +1,213 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatClock, formatCurrency, formatDate, type BrokerageTeamSummary } from '@yallabroker/core';
-import { brokerageCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import {
-  buttonClass,
-  GlassCard,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import {
-  ArrowUpRight,
-  BarChart3,
-  Bell,
-  Bookmark,
-  BookOpen,
-  Briefcase,
-  Building2,
-  Coins,
-  Compass,
-  Crown,
-  MessageSquare,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-} from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { DealStatus, formatAgo, formatMoney, LeadStatus, type BrokerageOverview, type MarketplaceProjectCard } from '@yallabroker/core';
+import { activityText, formatTimeRemaining } from '@yallabroker/core/copy';
+import { Bars, buttonClass, DataTable, EmptyState, Funnel, Pairs, StatusPill, useLocale, Who } from '@yallabroker/ui';
+import { Building2 } from '@yallabroker/ui/icons';
+import { Link } from 'react-router';
+import { commissionsRecordsQuery } from '../commissions/queries';
+import { crmPipelineQuery } from '../crm/queries';
+import { Need } from '../developer/OverviewPage';
+import { lastMonths, monthKey } from '../developer/home/months';
+import { AskButton } from '../marketplace/MarketCards';
+import { projectsSearchQuery } from '../marketplace/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { projectsSearchQuery } from '../marketplace/queries';
-import type { StageSlides } from '../spatial/ArchitecturalStageShowcase';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
-import {
-  SpatialCommandDashboard,
-  type SpatialFrostedControlItem,
-  type SpatialProjectCardItem,
-  type SpatialTimelineEvent,
-} from '../spatial/SpatialCommandDashboard';
-import { brokerageOverviewQuery, brokerageTeamActivityQuery } from './queries';
+import { brokerHomeCopy } from './home/copy';
+import { brokerageOverviewQuery } from './queries';
 
-/** Newest marketplace projects shown on the stage. */
-const STAGE_PROJECTS = 3;
+const SHOWN = 4;
 
 export function BrokerageOverviewPage() {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const t = brokerageCopy[locale];
-  const mkt = marketplaceCopy[locale];
+  const t = brokerHomeCopy[locale];
   const { can } = usePermissions();
-  const navigate = useNavigate();
   const overview = useQuery(brokerageOverviewQuery);
-  const launches = useQuery(projectsSearchQuery({ page: 1, pageSize: STAGE_PROJECTS }));
+  const mayRegister = can('pipeline.leads.view');
+  const updates = useQuery({ ...crmPipelineQuery({ leadStatus: LeadStatus.UpdateRequested }), enabled: mayRegister }).data?.leads.totalCount ?? 0;
+  const viewings = useQuery({ ...crmPipelineQuery({ dealStatus: DealStatus.Viewing }), enabled: mayRegister }).data?.deals.totalCount ?? 0;
 
   return (
     <QueryView query={overview}>
-      {(data) => {
-        const totalSaved = data.mySavedProjectsCount + data.mySavedUnitsCount;
-        const discoveryPct =
-          data.totalApprovedDevelopers > 0
-            ? Math.min(100, Math.round((data.myFollowedDevelopersCount / data.totalApprovedDevelopers) * 100))
-            : 0;
-        const dealMomentumPct =
-          data.myLeadsCount > 0
-            ? Math.min(100, Math.round((data.myDealsCount / data.myLeadsCount) * 100))
-            : 0;
-
-        const projectSlides = (launches.data?.items ?? []).map((project) => ({
-          id: project.id,
-          imageUrl: project.coverImageUrl,
-          alt: project.name,
-          caption: `${project.name} · ${project.district} · ${project.developerName}`,
-          badge:
-            project.fromPrice === null
-              ? undefined
-              : `${ar ? 'يبدأ من' : 'From'} ${formatCurrency(project.fromPrice, project.currencyCode, locale)}`,
-        }));
-        const [firstSlide, ...otherSlides] = projectSlides;
-        const stageSlides: StageSlides = firstSlide
-          ? [firstSlide, ...otherSlides]
-          : [
-              {
-                id: 'market',
-                alt: t.overview.kpis.projectsDiscovered,
-                caption: ar
-                  ? `${data.totalProjectsDiscovered} مشروع · ${data.activeOffersCount} عرض`
-                  : `${data.totalProjectsDiscovered} projects · ${data.activeOffersCount} offers`,
-              },
-            ];
-
-        const developerCards: SpatialProjectCardItem[] =
-          data.followedDevelopers.length > 0
-            ? data.followedDevelopers.slice(0, 2).map((dev, idx) => ({
-                id: dev.developerId,
-                title: dev.developerName,
-                subtitle: `${dev.countryCode} · ${ar ? 'مطور متابَع' : 'Followed'}`,
-                accent: idx === 0 ? 'mint' : 'sky',
-                onOpen: () => void navigate(`/portal/marketplace/developers/${dev.developerId}`),
-              }))
-            : [
-                {
-                  id: 'discover-devs',
-                  title: t.overview.quickActions.exploreMarketplace,
-                  subtitle: ar
-                    ? `${data.totalProjectsDiscovered} مشروع منشور`
-                    : `${data.totalProjectsDiscovered} published projects`,
-                  accent: 'mint',
-                  onOpen: () => void navigate('/portal/marketplace'),
-                },
-              ];
-
-        const frostedControls: SpatialFrostedControlItem[] = [
-          {
-            id: 'broker-pipeline',
-            title: ar ? 'خط الأعمال والصفقات' : 'Business Pipeline',
-            subtitle: ar
-              ? `${data.myLeadsCount} عميل · ${data.myDealsCount} صفقة`
-              : `${data.myLeadsCount} leads · ${data.myDealsCount} deals`,
-            metricLabel: ar ? `${totalSaved} محفوظ` : `${totalSaved} saved`,
-            gaugeValue: dealMomentumPct,
-            gaugeTone: 'mint',
-            primaryAction: {
-              label: ar ? 'فتح خط الأعمال (CIL)' : 'Open Business Pipeline',
-              icon: <TrendingUp aria-hidden className="size-3.5" />,
-              onClick: () =>
-                void navigate(can('pipeline.leads.view') ? '/portal/pipeline' : '/portal/workspace'),
-            },
-            secondaryAction: {
-              label: t.overview.quickActions.savedItems,
-              icon: <Bookmark aria-hidden className="size-3.5" />,
-              onClick: () => void navigate('/portal/saved'),
-            },
-          },
-          {
-            id: 'broker-discovery',
-            title: ar ? 'السوق والعروض النشطة' : 'Market & VIP Offers',
-            subtitle: ar
-              ? `${data.totalProjectsDiscovered} مشروع · ${data.activeOffersCount} عرض`
-              : `${data.totalProjectsDiscovered} projects · ${data.activeOffersCount} offers`,
-            metricLabel: ar
-              ? `${data.unreadNotificationsCount} تنبيه`
-              : `${data.unreadNotificationsCount} alerts`,
-            gaugeValue: discoveryPct,
-            gaugeTone: 'lavender',
-            primaryAction: {
-              label: t.overview.quickActions.exploreMarketplace,
-              icon: <Compass aria-hidden className="size-3.5" />,
-              onClick: () => void navigate('/portal/marketplace'),
-            },
-            secondaryAction: {
-              label: ar ? 'محادثات الذكاء الاصطناعي' : 'AI Developer Chats',
-              icon: <MessageSquare aria-hidden className="size-3.5" />,
-              onClick: () => void navigate('/portal/chat'),
-            },
-          },
-        ];
-
-        const timelineEvents: SpatialTimelineEvent[] = [
-          ...data.myRecentActivity.slice(0, 4).map((act, idx) => ({
-            id: `act-${act.id}`,
-            timeLabel: formatClock(act.occurredAtUtc, locale),
-            title: act.actorName,
-            detail: act.summary,
-            href: '/portal/workspace',
-            highlighted: idx === 0,
-          })),
-          ...data.latestNotifications.slice(0, 2).map((n) => ({
-            id: `notif-${n.id}`,
-            timeLabel: formatClock(n.createdAtUtc, locale),
-            title: ar ? n.titleAr : n.titleEn,
-            detail: formatDate(n.createdAtUtc, locale),
-            href: n.deepLink || '/notifications',
-            highlighted: false,
-          })),
-        ].slice(0, 5);
-
-        const members =
-          data.teamSummary?.members.map((m) => ({
-            id: m.userId,
-            name: m.fullName,
-            role: m.jobTitle,
-          })) ?? [{ id: data.companyId, name: data.companyName }];
-
-        return (
-          <SpatialCommandDashboard
-            stageTitle={data.companyName}
-            stageSubtitle={t.overview.heroSubtitle}
-            floorTabs={projectSlides.map((slide) => ({ id: slide.id, label: slide.alt }))}
-            stageSlides={stageSlides}
-            topSectionLabel={t.overview.sections.followedDevelopers}
-            topSectionCount={data.myFollowedDevelopersCount}
-            topSectionActionHref="/portal/marketplace"
-            projectCards={developerCards}
-            bottomSectionLabel={ar ? 'أداء البروكر' : 'Broker Telemetry'}
-            bottomSectionCount={2}
-            bottomSectionActionHref="/portal/workspace"
-            frostedControls={frostedControls}
-            hotspots={[
-              {
-                id: 'broker-ai',
-                tone: 'lime',
-                label: ar ? 'المحادثات الفورية والـ AI' : 'AI Agent Chats',
-                metric: ar
-                  ? `${data.myConversationsCount} محادثة`
-                  : `${data.myConversationsCount} chats`,
-                detail: ar
-                  ? 'تواصل فوراً مع المساعد الذكي لكل مطور للتحقق من الأسعار والتوفر وحجز عميلك.'
-                  : 'Chat directly with each developer’s isolated AI Agent for live inventory & prices.',
-                actionLabel: ar ? 'فتح المحادثات' : 'Open Chat',
-                onAction: () => void navigate('/portal/chat'),
-                icon: <MessageSquare aria-hidden className="size-4.5" />,
-              },
-              {
-                id: 'broker-leads',
-                tone: 'lavender',
-                label: t.overview.kpis.myLeads,
-                metric: ar
-                  ? `${data.myLeadsCount} عميل · ${data.myDealsCount} صفقة`
-                  : `${data.myLeadsCount} leads · ${data.myDealsCount} deals`,
-                detail: ar
-                  ? 'تتبع تسجيل العملاء (CIL) بتوقيت موثق ومراحل الصفقات والعمولات في مكان واحد.'
-                  : 'Track timestamped CIL leads, deal stages, and payouts from a unified pipeline.',
-                actionLabel: ar ? 'خط أعمالي (CIL)' : 'My Pipeline',
-                onAction: () =>
-                  void navigate(can('pipeline.leads.view') ? '/portal/pipeline' : '/portal/workspace'),
-                icon: <Briefcase aria-hidden className="size-4.5" />,
-              },
-              {
-                id: 'broker-market',
-                tone: 'mint',
-                label: t.overview.kpis.projectsDiscovered,
-                metric: ar
-                  ? `${data.totalProjectsDiscovered} مشروع`
-                  : `${data.totalProjectsDiscovered} projects`,
-                detail: ar
-                  ? `${data.activeOffersCount} عرض خاص نشط · ${totalSaved} عناصر محفوظة.`
-                  : `${data.activeOffersCount} active special offers · ${totalSaved} saved items.`,
-                actionLabel: t.overview.quickActions.exploreMarketplace,
-                onAction: () => void navigate('/portal/marketplace'),
-                icon: <Compass aria-hidden className="size-4.5" />,
-              },
-            ]}
-            inspectorEyebrow={t.team.scopeLabels[data.effectiveDataScope] ?? (ar ? 'شركة التسويق' : 'Brokerage')}
-            inspectorTitle={ar ? 'غرفة عمليات البروكر' : 'Brokerage Command'}
-            inspectorBadge={
-              data.isPlatformVip ? (
-                <StatusPill tone="gold">
-                  <Crown aria-hidden className="size-3.5" />
-                  {mkt.verifiedVipBadge}
-                </StatusPill>
-              ) : (
-                <StatusPill tone="success">
-                  <ShieldCheck aria-hidden className="size-3.5" />
-                  {t.overview.verifiedBadge}
-                </StatusPill>
-              )
-            }
-            membersLabel={ar ? 'فريق التسويق' : 'Members'}
-            members={members}
-            extraMembersCount={Math.max(0, (data.teamSummary?.scopedMembersCount ?? members.length) - 4)}
-            membersHref={can('team.view') ? '/portal/team' : undefined}
-            activityLabel={t.overview.sections.myRecentActivity}
-            timelineEvents={timelineEvents}
-            emptyTimelineText={t.overview.empty.activity}
-            quickLinks={
-              <>
-                <Link to="/portal/marketplace" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <Compass aria-hidden className="size-3.5" />
-                  {t.overview.quickActions.exploreMarketplace}
-                </Link>
-                <Link to="/portal/workspace" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <Briefcase aria-hidden className="size-3.5" />
-                  {t.overview.quickActions.myWorkspace}
-                </Link>
-                {can('pipeline.leads.view') && (
-                  <Link to="/portal/pipeline" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <TrendingUp aria-hidden className="size-3.5" />
-                    {ar ? 'خط أعمالي (CIL)' : 'My Business Pipeline'}
-                  </Link>
-                )}
-                {can('pipeline.commissions.view') && (
-                  <Link to="/portal/commissions" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <Coins aria-hidden className="size-3.5" />
-                    {ar ? 'عمولاتي' : 'Commissions'}
-                  </Link>
-                )}
-                <Link to="/portal/knowledge" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <BookOpen aria-hidden className="size-3.5" />
-                  {ar ? 'مركز المعرفة' : 'Knowledge'}
-                </Link>
-                {can('reports.view') && (
-                  <Link to="/portal/reports" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                    <BarChart3 aria-hidden className="size-3.5" />
-                    {ar ? 'التقارير' : 'Reports'}
-                  </Link>
-                )}
-                <Link to="/notifications" className={buttonClass({ variant: 'glass', size: 'sm' })}>
-                  <Bell aria-hidden className="size-3.5" />
-                  {t.overview.quickActions.alerts}
-                </Link>
-              </>
-            }
-            belowFold={
-              <>
-                {data.followedDevelopers.length > 0 && (
-                  <GlassCard className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="flex items-center gap-2 text-base font-extrabold text-ink">
-                        <Building2 aria-hidden className="size-4 text-ink-soft" />
-                        {t.overview.sections.followedDevelopers}
-                      </h2>
-                      <Link
-                        to="/portal/marketplace"
-                        className="text-xs font-bold text-ink-soft hover:text-ink"
-                      >
-                        {t.overview.quickActions.exploreMarketplace}
-                      </Link>
-                    </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                      {data.followedDevelopers.map((dev) => (
-                        <Link
-                          key={dev.developerId}
-                          to={`/portal/marketplace/developers/${dev.developerId}`}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface-muted/60 p-3 text-sm font-semibold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
-                        >
-                          <PropertyPhoto src={null} alt={dev.developerName} className="size-10 shrink-0 rounded-xl" />
-                          <span className="min-w-0 flex-1 truncate">{dev.developerName}</span>
-                          <ArrowUpRight aria-hidden className="size-4 shrink-0 text-ink-soft rtl:-scale-x-100" />
-                        </Link>
-                      ))}
-                    </div>
-                  </GlassCard>
-                )}
-
-                {data.teamSummary && <TeamSupervisionSection initialSummary={data.teamSummary} />}
-              </>
-            }
-          />
-        );
-      }}
+      {(data) => (
+        <>
+          <MarketHero overview={data} />
+          <section className="s-row s-g3" aria-label={t.needLabel}>
+            {mayRegister && <Need count={updates} title={t.updates} text={t.updatesText} action={t.updatesAction} to="/portal/pipeline" warm />}
+            {mayRegister && <Need count={viewings} title={t.viewings} text={t.viewingsText} action={t.viewingsAction} to="/portal/pipeline?tab=deals" />}
+            {can('marketplace.saved.manage') && (
+              <Need count={data.mySavedUnitsCount + data.mySavedProjectsCount} title={t.saved} text={t.savedText} action={t.savedAction} to="/portal/saved" />
+            )}
+          </section>
+          <section className="s-row s-g3">
+            {can('pipeline.commissions.view') && <CommissionBars />}
+            {mayRegister && <ClientsJourney />}
+            {data.teamSummary ? <TeamTable team={data.teamSummary} /> : <Activity items={data.myRecentActivity} />}
+          </section>
+          {data.teamSummary && <Activity items={data.teamSummary.recentActivity} />}
+        </>
+      )}
     </QueryView>
   );
 }
 
-function TeamSupervisionSection({ initialSummary }: { initialSummary: BrokerageTeamSummary }) {
+/** The project a VIP company sees before others, or else the newest one on the market. */
+function MarketHero({ overview }: { overview: BrokerageOverview }) {
   const { locale } = useLocale();
-  const t = brokerageCopy[locale];
-  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const t = brokerHomeCopy[locale];
+  const early = useQuery(projectsSearchQuery({ earlyAccessOnly: true, pageSize: 1 }));
+  const newest = useQuery(projectsSearchQuery({ sortBy: 'newest', pageSize: 1 }));
+  const project: MarketplaceProjectCard | undefined = early.data?.items[0] ?? newest.data?.items[0];
 
-  const filtered = useQuery({
-    ...brokerageTeamActivityQuery(selectedUserId || undefined),
-    enabled: selectedUserId !== '',
-  });
-  const activeSummary = selectedUserId && filtered.data ? filtered.data : initialSummary;
-
+  if (!early.isPending && !newest.isPending && !project) {
+    return <EmptyState title={t.noProjects} text={t.noProjectsText} icon={<Building2 className="size-7" />} />;
+  }
   return (
-    <GlassCard className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Users aria-hidden className="size-5 text-ink" />
-          <h2 className="text-lg font-extrabold text-ink">{t.overview.sections.teamSupervision}</h2>
-          <StatusPill tone="success">{t.team.scopeLabels[activeSummary.appliedDataScope] ?? ''}</StatusPill>
-          <StatusPill>{t.team.scopedMembers(initialSummary.scopedMembersCount)}</StatusPill>
-          <StatusPill>{t.team.last7DaysActions(activeSummary.recentActivitiesLast7Days)}</StatusPill>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
-          <span>{t.team.columns.member}</span>
-          <select
-            className="rounded-full border border-hairline bg-surface-muted px-3.5 py-1.5 text-sm text-ink"
-            value={selectedUserId}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-          >
-            <option value="">{t.team.allMembers}</option>
-            {initialSummary.members.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.fullName}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="s-hero slim" aria-busy={!project}>
+      <div className="s-hero-text">
+        {project && (
+          <>
+            <StatusPill tone={project.isEarlyAccessActive ? 'vip' : 'success'}>{project.isEarlyAccessActive ? 'VIP' : t.newest}</StatusPill>
+            <div>
+              <h2 className="s-title">{project.isEarlyAccessActive ? t.early(project.name) : <bdi>{project.name}</bdi>}</h2>
+              <p className="s-sub mt-1">
+                {project.isEarlyAccessActive && project.earlyAccessEndsAtUtc
+                  ? t.earlyText(formatTimeRemaining(project.earlyAccessEndsAtUtc, locale) ?? '')
+                  : `${project.district}${locale === 'ar' ? '، ' : ', '}${project.city}`}
+              </p>
+            </div>
+            <Pairs
+              columns={3}
+              className="w-full"
+              items={[
+                { label: t.units, value: project.availableUnitsCount ?? t.noNumber },
+                { label: t.from, value: project.fromPrice === null ? t.noNumber : formatMoney(project.fromPrice, locale, true) },
+                { label: t.offers, value: project.activeOfferCount },
+              ]}
+            />
+            <div className="s-chips mt-auto pt-1">
+              <Link to={`/portal/marketplace/projects/${project.id}`} className={buttonClass()}>{t.seeUnits}</Link>
+              <AskButton about={{ developerTenantId: project.developerId, projectId: project.id }} />
+            </div>
+          </>
+        )}
       </div>
-
-      <div role="region" aria-label={t.overview.sections.teamSupervision} tabIndex={0} className="overflow-x-auto">
-        <table className="w-full text-start text-sm">
-          <thead>
-            <tr className="border-b border-hairline text-xs text-ink-soft">
-              <th className="py-2.5 pe-4 text-start font-semibold">{t.team.columns.member}</th>
-              <th className="py-2.5 pe-4 text-start font-semibold">{t.team.columns.team}</th>
-              <th className="py-2.5 pe-4 text-start font-semibold">{t.team.columns.follows}</th>
-              <th className="py-2.5 pe-4 text-start font-semibold">{t.team.columns.saved}</th>
-              <th className="py-2.5 text-start font-semibold">{t.team.columns.actions7d}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-hairline">
-            {activeSummary.members.map((member) => (
-              <tr key={member.userId} className="transition-colors hover:bg-surface-muted/40">
-                <td className="py-2.5 pe-4">
-                  <div className="font-semibold text-ink">{member.fullName}</div>
-                  <div className="text-xs text-ink-soft">{member.jobTitle}</div>
-                </td>
-                <td className="py-2.5 pe-4 text-ink-soft">{member.teamName ?? t.team.unassignedTeam}</td>
-                <td className="py-2.5 pe-4 tabular-nums">{member.followedDevelopersCount}</td>
-                <td className="py-2.5 pe-4 tabular-nums">
-                  {member.savedProjectsCount + member.savedUnitsCount}
-                </td>
-                <td className="py-2.5 font-extrabold text-ink tabular-nums">{member.recentActivityCount}</td>
-              </tr>
+      <div className="s-card">
+        <h2 className="s-h2 mb-3">{t.news}</h2>
+        {overview.latestNotifications.length === 0 ? (
+          <>
+            <p className="s-sub mb-3">{t.noNews}</p>
+            <Link to="/portal/marketplace/developers" className={buttonClass({ variant: 'glass' })}>{t.findDevelopers}</Link>
+          </>
+        ) : (
+          <ul className="s-log">
+            {overview.latestNotifications.slice(0, SHOWN).map((item) => (
+              <li key={item.id}>
+                <Link to={item.deepLink || '/notifications'} className="min-w-0 hover:underline">{locale === 'ar' ? item.titleAr : item.titleEn}</Link>
+                <small>{formatAgo(item.createdAtUtc, locale)}</small>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        )}
       </div>
+      <figure className="s-shot m-0">
+        <PropertyPhoto src={project?.coverImageUrl} alt={project?.name ?? ''} loading="eager" className="absolute inset-0 size-full" />
+      </figure>
+    </section>
+  );
+}
 
-      {activeSummary.recentActivity.length === 0 ? (
-        <p className="text-sm text-ink-soft">{t.overview.empty.teamActivity}</p>
+function CommissionBars() {
+  const { locale } = useLocale();
+  const t = brokerHomeCopy[locale];
+  const records = useQuery(commissionsRecordsQuery({ pageSize: 100 })).data?.items ?? [];
+  const months = lastMonths(6, locale).map(({ key, label }) => ({
+    key,
+    label,
+    value: records.filter((record) => monthKey(record.createdAtUtc) === key).reduce((sum, record) => sum + record.totalCommissionAmount, 0),
+  }));
+  return (
+    <div className="s-card s-deep">
+      <h2 className="s-h2">{t.commissions}</h2>
+      <p className="s-big mt-1">{formatMoney(months.reduce((sum, month) => sum + month.value, 0), locale, true)}</p>
+      <p className="s-sub mb-4">{t.commissionsText}</p>
+      <Bars label={t.commissions} items={months.map((month) => ({ ...month, text: month.value === 0 ? '0' : `${Math.round(month.value / 1000)}K` }))} />
+      <Link to="/portal/commissions" className="s-link mt-3 inline-block">{t.allCommissions}</Link>
+    </div>
+  );
+}
+
+function ClientsJourney() {
+  const { locale } = useLocale();
+  const t = brokerHomeCopy[locale];
+  const data = useQuery(crmPipelineQuery({})).data;
+  if (!data) return <div className="s-card" aria-busy />;
+  return (
+    <div className="s-card flex flex-col">
+      <h2 className="s-h2 mb-4">{t.journey}</h2>
+      {data.totalLeads === 0 ? (
+        <>
+          <p className="s-sub mb-3">{t.noClients}</p>
+          <Link to="/portal/marketplace" className={`${buttonClass()} self-start`}>{t.register}</Link>
+        </>
       ) : (
-        <ol className="divide-y divide-hairline border-t border-hairline pt-2">
-          {activeSummary.recentActivity.slice(0, 8).map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-              <div className="min-w-0">
-                <span className="font-bold text-ink">{item.actorName}</span>{' '}
-                <span className="text-ink-soft wrap-anywhere">— {item.summary}</span>
-              </div>
-              <span className="text-xs text-ink-soft">{formatDate(item.occurredAtUtc, locale)}</span>
+        <>
+          <Funnel
+            items={[
+              { label: t.steps.registered, value: data.totalLeads },
+              { label: t.steps.accepted, value: data.acceptedLeads },
+              { label: t.steps.deals, value: data.totalDeals },
+              { label: t.steps.sold, value: data.soldDeals },
+            ]}
+          />
+          <p className="s-note mt-auto">{t.rate(Math.round((data.soldDeals / data.totalLeads) * 10))}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TeamTable({ team }: { team: NonNullable<BrokerageOverview['teamSummary']> }) {
+  const { locale } = useLocale();
+  const t = brokerHomeCopy[locale];
+  return (
+    <div className="s-card">
+      <div className="s-hd">
+        <h2 className="s-h2">{t.team}</h2>
+        <Link to="/portal/team" className="s-link">{t.wholeTeam}</Link>
+      </div>
+      <DataTable
+        label={t.team}
+        rows={team.members.slice(0, SHOWN)}
+        rowKey={(member) => member.userId}
+        columns={[
+          { key: 'name', header: t.broker, cell: (member) => <Who name={member.fullName} /> },
+          { key: 'follows', header: t.follows, cell: (member) => member.followedDevelopersCount },
+          { key: 'actions', header: t.actions, cell: (member) => member.recentActivityCount },
+        ]}
+      />
+    </div>
+  );
+}
+
+function Activity({ items }: { items: BrokerageOverview['myRecentActivity'] }) {
+  const { locale } = useLocale();
+  const t = brokerHomeCopy[locale];
+  return (
+    <div className="s-card">
+      <h2 className="s-h2 mb-3">{t.recent}</h2>
+      {items.length === 0 ? (
+        <p className="s-sub">{t.noRecent}</p>
+      ) : (
+        <ul className="s-log">
+          {items.slice(0, 6).map((item) => (
+            <li key={item.id}>
+              <span className="min-w-0 wrap-anywhere"><bdi className="font-medium">{item.actorName}</bdi>: {activityText(item.summary, locale)}</span>
+              <small>{formatAgo(item.occurredAtUtc, locale)}</small>
             </li>
           ))}
-        </ol>
+        </ul>
       )}
-    </GlassCard>
+    </div>
   );
 }

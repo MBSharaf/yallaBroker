@@ -27,7 +27,7 @@ export function CompanyDecisionCard({ company }: CompanyDecisionCardProps) {
 
   return (
     <GlassCard className="flex flex-col gap-4">
-      <h3 className="font-bold">{t.decision}</h3>
+      <h3 className="font-semibold">{t.decision}</h3>
       {act.error && !dialog && <Notice tone="danger">{act.error}</Notice>}
 
       {status === CompanyStatus.Pending && can('platform.companies.verify') && (

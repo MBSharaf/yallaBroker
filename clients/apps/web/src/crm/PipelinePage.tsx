@@ -12,13 +12,12 @@ import {
   type DealStatusValue,
   type LeadStatusValue,
 } from '@yallabroker/core';
-import { crmCopy } from '@yallabroker/core/copy';
+import { activityText, crmCopy } from '@yallabroker/core/copy';
 import {
-  BentoGrid,
-  cn,
-  EmeraldHeroCard,
+  Avatar,
   GlassButton,
   GlassCard,
+  Kpis,
   Notice,
   SegmentedTabs,
   StatusPill,
@@ -26,23 +25,21 @@ import {
   useToast,
 } from '@yallabroker/ui';
 import {
-  Briefcase,
-  CheckCircle2,
   FileText,
   Lock,
   MessageSquarePlus,
   Plus,
   Search,
-  TrendingUp,
-  UserPlus,
-} from 'lucide-react';
+} from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { dealStatusTone, leadStatusTone } from './crmStyles';
+import { DealBoard } from './DealBoard';
 import { CRM_KEY, crmDealDetailQuery, crmLeadDetailQuery, crmPipelineQuery } from './queries';
 import { RegisterCilModal } from './RegisterCilModal';
+import { revealDetail } from '../session/revealDetail';
 
 export function PipelinePage() {
   const { locale } = useLocale();
@@ -54,7 +51,7 @@ export function PipelinePage() {
 
   const initialLeadId = searchParams.get('leadId');
   const initialDealId = searchParams.get('dealId');
-  const [tab, setTab] = useState<'leads' | 'deals'>(initialDealId ? 'deals' : 'leads');
+  const [tab, setTab] = useState<'leads' | 'deals'>(initialDealId || searchParams.get('tab') === 'deals' ? 'deals' : 'leads');
   const [search, setSearch] = useState('');
   const [leadStatus, setLeadStatus] = useState('');
   const [dealStatus, setDealStatus] = useState('');
@@ -139,33 +136,14 @@ export function PipelinePage() {
       <QueryView query={pipeline}>
         {(data) => (
           <>
-            <EmeraldHeroCard className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-extrabold sm:text-3xl">{t.pipeline.title}</h2>
-                  <p className="mt-1 max-w-2xl text-sm text-mint-tint">{t.pipeline.subtitle}</p>
-                </div>
-                {can('pipeline.leads.create') && (
-                  <GlassButton type="button" variant="glass" onClick={() => setRegisterOpen(true)}>
-                    <Plus aria-hidden className="size-4" />
-                    {t.pipeline.registerCta}
-                  </GlassButton>
-                )}
-              </div>
-
-              <BentoGrid className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-                <HeroKpi icon={UserPlus} label={t.pipeline.kpis.totalLeads} value={String(data.totalLeads)} />
-                <HeroKpi icon={Briefcase} label={t.pipeline.kpis.pendingLeads} value={String(data.pendingLeads)} />
-                <HeroKpi icon={CheckCircle2} label={t.pipeline.kpis.acceptedLeads} value={String(data.acceptedLeads)} />
-                <HeroKpi icon={TrendingUp} label={t.pipeline.kpis.activeDeals} value={String(data.activeDeals)} />
-                <HeroKpi icon={Lock} label={t.pipeline.kpis.reservedDeals} value={String(data.reservedOrContractedDeals)} />
-                <HeroKpi
-                  icon={TrendingUp}
-                  label={t.pipeline.kpis.soldValue}
-                  value={formatMoney(data.totalSoldValue, locale, true)}
-                />
-              </BentoGrid>
-            </EmeraldHeroCard>
+            <Kpis
+              items={[
+                { label: t.pipeline.kpis.totalLeads, value: data.totalLeads },
+                { label: t.pipeline.kpis.pendingLeads, value: data.pendingLeads },
+                { label: t.pipeline.kpis.activeDeals, value: data.activeDeals },
+                { label: t.pipeline.kpis.soldValue, value: formatMoney(data.totalSoldValue, locale, true) },
+              ]}
+            />
 
             <GlassCard className="flex flex-wrap items-center justify-between gap-3">
               <Tabs.Root
@@ -185,6 +163,12 @@ export function PipelinePage() {
               </Tabs.Root>
 
               <div className="flex flex-wrap items-center gap-2">
+                {can('pipeline.leads.create') && (
+                  <GlassButton type="button" variant="warm" onClick={() => setRegisterOpen(true)}>
+                    <Plus aria-hidden className="size-4" />
+                    {t.pipeline.registerCta}
+                  </GlassButton>
+                )}
                 <div className="relative min-w-52">
                   <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-soft" />
                   <input
@@ -227,82 +211,50 @@ export function PipelinePage() {
               </div>
             </GlassCard>
 
-            <div className="grid gap-6 lg:grid-cols-12">
-              <GlassCard className="flex flex-col gap-2 lg:col-span-5">
-                {tab === 'leads' ? (
-                  data.leads.items.length === 0 ? (
+            {tab === 'deals' && data.deals.items.length > 0 && (
+              <DealBoard
+                deals={data.deals.items}
+                selectedId={activeDealId}
+                onSelect={setSelectedDealId}
+                partner={(deal) => deal.developerName}
+              />
+            )}
+            <div className={tab === 'leads' ? 's-row s-g53' : 's-row'}>
+              {tab === 'leads' && (
+                <GlassCard className="self-start p-3!">
+                  {data.leads.items.length === 0 ? (
                     <p className="py-10 text-center text-sm text-ink-soft">{t.pipeline.emptyLeads}</p>
                   ) : (
-                    <ul className="divide-y divide-hairline">
+                    <ul className="s-list">
                       {data.leads.items.map((lead) => (
-                        <li key={lead.id}>
+                        <li key={lead.id} className="s-list">
                           <button
                             type="button"
+                            aria-current={lead.id === activeLeadId ? 'true' : undefined}
                             onClick={() => {
                               setSelectedLeadId(lead.id);
                               setEditingLeadId(null);
+                              revealDetail();
                             }}
-                            className={cn(
-                              'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-                              lead.id === activeLeadId && 'bg-mint-tint/50',
-                            )}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-bold text-emerald-deep">
-                                {lead.referenceCode}
-                              </span>
-                              <StatusPill tone={leadStatusTone(lead.status)}>
-                                {t.leadStatuses[lead.status]}
-                              </StatusPill>
-                            </div>
-                            <p className="font-bold text-ink">{lead.customerFullName}</p>
-                            <p className="text-xs text-ink-soft">
-                              {lead.developerName} · {lead.projectName}
-                            </p>
+                            <Avatar name={lead.customerFullName} />
+                            <span className="min-w-0 flex-1 font-medium">
+                              <bdi className="block truncate">{lead.customerFullName}</bdi>
+                              <small className="truncate">
+                                <bdi>{lead.unitCode ?? lead.projectName}</bdi> · <bdi>{lead.developerName}</bdi>
+                              </small>
+                              <small>{formatAgo(lead.submittedAtUtc, locale)}</small>
+                            </span>
+                            <StatusPill tone={leadStatusTone(lead.status)}>{t.leadStatuses[lead.status]}</StatusPill>
                           </button>
                         </li>
                       ))}
                     </ul>
-                  )
-                ) : data.deals.items.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-ink-soft">{t.pipeline.emptyDeals}</p>
-                ) : (
-                  <ul className="divide-y divide-hairline">
-                    {data.deals.items.map((deal) => (
-                      <li key={deal.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedDealId(deal.id)}
-                          className={cn(
-                            'flex w-full cursor-pointer flex-col gap-1 rounded-panel px-3 py-3 text-start transition-colors hover:bg-mint-tint/30',
-                            deal.id === activeDealId && 'bg-mint-tint/50',
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-bold text-emerald-deep">
-                              {deal.dealReference}
-                            </span>
-                            <StatusPill tone={dealStatusTone(deal.status)}>
-                              {t.dealStatuses[deal.status]}
-                            </StatusPill>
-                          </div>
-                          <p className="font-bold text-ink">{deal.customerFullName}</p>
-                          <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
-                            <span>
-                              {deal.developerName} · {deal.projectName}
-                            </span>
-                            <span className="font-bold text-emerald-deep tabular-nums">
-                              {formatCurrency(deal.dealValue, deal.currencyCode, locale)}
-                            </span>
-                          </div>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </GlassCard>
+                  )}
+                </GlassCard>
+              )}
 
-              <GlassCard className="flex flex-col gap-5 lg:col-span-7">
+              <GlassCard id="detail" className="flex scroll-mt-20 flex-col gap-4">
                 {tab === 'leads' ? (
                   !activeLeadId ? (
                     <p className="py-10 text-center text-sm text-ink-soft">{t.pipeline.emptyLeads}</p>
@@ -313,21 +265,20 @@ export function PipelinePage() {
                         const isEditing = editingLeadId === s.id;
                         return (
                           <>
-                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+                            <div className="s-hd mb-0">
                               <div>
-                                <div className="mb-1 flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-xs font-bold text-emerald-deep">{s.referenceCode}</span>
-                                  <StatusPill tone={leadStatusTone(s.status)}>{t.leadStatuses[s.status]}</StatusPill>
-                                </div>
-                                <h3 className="text-xl font-extrabold">{s.customerFullName}</h3>
-                                <p className="text-sm text-ink-soft">
-                                  {s.developerName} · {s.projectName}
-                                  {s.unitCode ? ` · ${s.unitCode}` : ''}
+                                <h2 className="s-h2 text-xl"><bdi>{s.customerFullName}</bdi></h2>
+                                <p className="s-sub">
+                                  <bdi>{s.projectName}</bdi>
+                                  {s.unitCode && <> · <bdi>{s.unitCode}</bdi></>} · <bdi>{s.developerName}</bdi>
                                 </p>
                               </div>
-                              <span className="text-xs text-ink-soft">
-                                {formatDate(s.submittedAtUtc, locale)}
-                              </span>
+                              <StatusPill tone={leadStatusTone(s.status)}>{t.leadStatuses[s.status]}</StatusPill>
+                            </div>
+                            <div className="s-receipt">
+                              <span className="block">{t.receipt.fixedTime}</span>
+                              <b>{formatDate(s.submittedAtUtc, locale)}</b>
+                              <bdi dir="ltr">{s.referenceCode}</bdi>
                             </div>
 
                             {s.rejectionReason && (
@@ -416,7 +367,7 @@ export function PipelinePage() {
                             )}
 
                             <section className="flex flex-col gap-3">
-                              <h4 className="text-sm font-extrabold">{t.notes.title}</h4>
+                              <h3 className="text-sm font-semibold">{t.notes.title}</h3>
                               {can('pipeline.leads.notes.add') && (
                                 <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                                   <textarea
@@ -446,7 +397,7 @@ export function PipelinePage() {
                                   {ld.notes.map((n) => (
                                     <li key={n.id} className="rounded-panel border border-hairline bg-canvas p-3 text-sm">
                                       <div className="mb-1 flex items-center justify-between gap-2">
-                                        <span className="font-bold">{n.authorDisplayName}</span>
+                                        <span className="font-semibold">{n.authorDisplayName}</span>
                                         <span className="text-xs text-ink-soft">{formatAgo(n.createdAtUtc, locale)}</span>
                                       </div>
                                       <p className="wrap-anywhere text-ink">{n.content}</p>
@@ -457,12 +408,12 @@ export function PipelinePage() {
                             </section>
 
                             <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                              <h4 className="text-sm font-extrabold">{t.timeline.title}</h4>
+                              <h3 className="text-sm font-semibold">{t.timeline.title}</h3>
                               <ol className="divide-y divide-hairline">
                                 {ld.history.map((h) => (
                                   <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                                     <span>
-                                      <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {h.summary}
+                                      <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {activityText(h.summary, locale)}
                                     </span>
                                     <span className="text-ink-soft">{formatDate(h.occurredAtUtc, locale)}</span>
                                   </li>
@@ -485,11 +436,11 @@ export function PipelinePage() {
                           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
                             <div>
                               <div className="mb-1 flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-xs font-bold text-emerald-deep">{s.dealReference}</span>
+                                <span className="tabular-nums text-xs font-semibold text-emerald-deep">{s.dealReference}</span>
                                 <StatusPill tone={dealStatusTone(s.status)}>{t.dealStatuses[s.status]}</StatusPill>
                               </div>
-                              <h3 className="text-xl font-extrabold">{s.customerFullName}</h3>
-                              <p className="text-sm font-bold text-emerald-deep tabular-nums">
+                              <h2 className="text-xl font-semibold">{s.customerFullName}</h2>
+                              <p className="text-sm font-semibold text-emerald-deep tabular-nums">
                                 {formatCurrency(s.dealValue, s.currencyCode, locale)}
                               </p>
                               <p className="text-xs text-ink-soft">
@@ -502,7 +453,7 @@ export function PipelinePage() {
 
                           {dd.documents.length > 0 && (
                             <section className="flex flex-col gap-2">
-                              <h4 className="text-sm font-extrabold">{t.documents.title}</h4>
+                              <h3 className="text-sm font-semibold">{t.documents.title}</h3>
                               <ul className="divide-y divide-hairline rounded-panel border border-hairline bg-canvas px-3">
                                 {dd.documents.map((doc) => (
                                   <li key={doc.id} className="flex items-center justify-between gap-2 py-2 text-sm">
@@ -514,7 +465,7 @@ export function PipelinePage() {
                                       href={doc.downloadUrl}
                                       target="_blank"
                                       rel="noreferrer"
-                                      className="text-xs font-bold text-emerald-deep hover:underline"
+                                      className="text-xs font-semibold text-emerald-deep hover:underline"
                                     >
                                       {t.documents.download}
                                     </a>
@@ -525,7 +476,7 @@ export function PipelinePage() {
                           )}
 
                           <section className="flex flex-col gap-3">
-                            <h4 className="text-sm font-extrabold">{t.notes.title}</h4>
+                            <h3 className="text-sm font-semibold">{t.notes.title}</h3>
                             {can('pipeline.leads.notes.add') && (
                               <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                                 <textarea
@@ -555,7 +506,7 @@ export function PipelinePage() {
                                 {dd.notes.map((n) => (
                                   <li key={n.id} className="rounded-panel border border-hairline bg-canvas p-3 text-sm">
                                     <div className="mb-1 flex items-center justify-between gap-2">
-                                      <span className="font-bold">{n.authorDisplayName}</span>
+                                      <span className="font-semibold">{n.authorDisplayName}</span>
                                       <span className="text-xs text-ink-soft">{formatAgo(n.createdAtUtc, locale)}</span>
                                     </div>
                                     <p className="wrap-anywhere text-ink">{n.content}</p>
@@ -566,12 +517,12 @@ export function PipelinePage() {
                           </section>
 
                           <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                            <h4 className="text-sm font-extrabold">{t.timeline.title}</h4>
+                            <h3 className="text-sm font-semibold">{t.timeline.title}</h3>
                             <ol className="divide-y divide-hairline">
                               {dd.history.map((h) => (
                                 <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                                   <span>
-                                    <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {h.summary}
+                                    <strong className="text-emerald-deep">{h.actorDisplayName}</strong> — {activityText(h.summary, locale)}
                                   </span>
                                   <span className="text-ink-soft">{formatDate(h.occurredAtUtc, locale)}</span>
                                 </li>
@@ -597,26 +548,6 @@ export function PipelinePage() {
           setSelectedLeadId(r.leadId);
         }}
       />
-    </div>
-  );
-}
-
-function HeroKpi({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Briefcase;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-panel border border-white/15 bg-white/10 p-3 backdrop-blur-xs">
-      <div className="flex items-center justify-between text-xs text-mint-tint">
-        <span>{label}</span>
-        <Icon aria-hidden className="size-4" />
-      </div>
-      <p className="mt-1 text-xl font-extrabold text-white tabular-nums">{value}</p>
     </div>
   );
 }

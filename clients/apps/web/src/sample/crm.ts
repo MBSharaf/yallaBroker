@@ -1,5 +1,4 @@
 import {
-  CompanyType,
   DealStatus,
   LeadReviewDecision,
   LeadStatus,
@@ -11,267 +10,32 @@ import {
   type LeadDetail,
   type LeadSummary,
   type MyBusinessPipeline,
+  type Unit,
 } from '@yallabroker/core';
-import { DEMO_USERS, type DemoState } from './demoData';
+import { SAMPLE_USERS, type SampleState } from './data';
+import { done, json, pageOf, pdfUrl, problem } from './respond';
+import { seedCrm } from './seed';
 
-const json = (data: unknown, status = 200) =>
-  new Response(data === undefined ? null : JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
 
-const problem = (status: number, errorCode: string, detail: string) =>
-  json({ status, title: errorCode, detail, errorCode, correlationId: 'demo-crm' }, status);
-
-const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-
-interface DemoCrmStore {
+interface SampleCrmStore {
   leads: LeadDetail[];
   deals: DealDetail[];
 }
 
-function createInitialCrmStore(): DemoCrmStore {
-  const lead1: LeadDetail = {
-    summary: {
-      id: 'lead-demo-1',
-      referenceCode: 'CIL-20261221-8F4C12',
-      developerTenantId: 'c-palm-crest',
-      developerName: 'Palm Crest Developments',
-      brokerageTenantId: 'c-nile-horizon',
-      brokerageName: 'Nile Horizon Properties',
-      brokerUserId: 'u-brk-owner',
-      brokerDisplayName: 'Salma Mansour',
-      projectId: 'p-palm-crest',
-      projectName: 'Palm Crest East',
-      unitId: 'u-1',
-      unitCode: 'PC-A101',
-      customerFullName: 'Sherif El-Masry',
-      customerPhone: '+201001239876',
-      customerEmail: 'sherif.m@example.eg',
-      customerBudget: 8_200_000,
-      currencyCode: 'EGP',
-      leadSource: 'Broker Network',
-      submittedAtUtc: ago(18),
-      status: LeadStatus.Pending,
-      canBrokerEditCoreFields: true,
-      rejectionReason: null,
-      updateRequestMessage: null,
-      assignedEmployeeUserId: 'u-sales-dir',
-      assignedEmployeeDisplayName: 'Tarek Nabil',
-      convertedDealId: null,
-      lastNotePreview: 'Client prefers Lagoon view and 8-year installments.',
-      lastActivityAtUtc: ago(5),
-      rowVersion: 'lv1',
-    },
-    notes: [
-      {
-        id: 'ln-1',
-        authorUserId: 'u-brk-owner',
-        authorDisplayName: 'Salma Mansour',
-        authorCompanyType: CompanyType.Brokerage,
-        content: 'Client prefers Lagoon view and 8-year installments. Ready for Friday site visit.',
-        isInternal: false,
-        createdAtUtc: ago(18),
-      },
-      {
-        id: 'ln-2',
-        authorUserId: 'u-dev-owner',
-        authorDisplayName: 'Karim El-Masry',
-        authorCompanyType: CompanyType.Developer,
-        content: 'INTERNAL ONLY: Can approve up to 4% cash-down discount if signed before month-end.',
-        isInternal: true,
-        createdAtUtc: ago(5),
-      },
-    ],
-    history: [
-      {
-        id: 'lh-1',
-        actorUserId: 'u-brk-owner',
-        actorDisplayName: 'Salma Mansour',
-        actorCompanyType: CompanyType.Brokerage,
-        eventType: 'LEAD_REGISTERED',
-        fromStatus: null,
-        toStatus: LeadStatus.Pending,
-        summary: 'Registered client (CIL-20261221-8F4C12) with immutable timestamp receipt.',
-        occurredAtUtc: ago(18),
-      },
-    ],
-  };
+const store: SampleCrmStore = { leads: [], deals: [] };
 
-  const lead2: LeadDetail = {
-    summary: {
-      id: 'lead-demo-2',
-      referenceCode: 'CIL-20261219-4A9E01',
-      developerTenantId: 'c-palm-crest',
-      developerName: 'Palm Crest Developments',
-      brokerageTenantId: 'c-nile-horizon',
-      brokerageName: 'Nile Horizon Properties',
-      brokerUserId: 'u-brk-owner',
-      brokerDisplayName: 'Salma Mansour',
-      projectId: 'p-palm-crest',
-      projectName: 'Palm Crest East',
-      unitId: 'u-2',
-      unitCode: 'PC-B204',
-      customerFullName: 'Nadia Abdelrahman',
-      customerPhone: '+201095544332',
-      customerEmail: 'nadia.a@example.eg',
-      customerBudget: 11_500_000,
-      currencyCode: 'EGP',
-      leadSource: 'VIP Early Access',
-      submittedAtUtc: ago(44),
-      status: LeadStatus.Converted,
-      canBrokerEditCoreFields: false,
-      rejectionReason: null,
-      updateRequestMessage: null,
-      assignedEmployeeUserId: 'u-sales-dir',
-      assignedEmployeeDisplayName: 'Tarek Nabil',
-      convertedDealId: 'deal-demo-1',
-      lastNotePreview: 'Accepted and converted to negotiation deal.',
-      lastActivityAtUtc: ago(12),
-      rowVersion: 'lv2',
-    },
-    notes: [
-      {
-        id: 'ln-3',
-        authorUserId: 'u-dev-owner',
-        authorDisplayName: 'Karim El-Masry',
-        authorCompanyType: CompanyType.Developer,
-        content: 'Verified registration — welcome to move forward to unit reservation.',
-        isInternal: false,
-        createdAtUtc: ago(30),
-      },
-    ],
-    history: [
-      {
-        id: 'lh-2',
-        actorUserId: 'u-brk-owner',
-        actorDisplayName: 'Salma Mansour',
-        actorCompanyType: CompanyType.Brokerage,
-        eventType: 'LEAD_REGISTERED',
-        fromStatus: null,
-        toStatus: LeadStatus.Pending,
-        summary: 'Registered client (CIL-20261219-4A9E01).',
-        occurredAtUtc: ago(44),
-      },
-      {
-        id: 'lh-3',
-        actorUserId: 'u-dev-owner',
-        actorDisplayName: 'Karim El-Masry',
-        actorCompanyType: CompanyType.Developer,
-        eventType: 'LEAD_CONVERTED',
-        fromStatus: LeadStatus.Accepted,
-        toStatus: LeadStatus.Converted,
-        summary: 'Converted to Deal DL-20261220-77C019.',
-        occurredAtUtc: ago(12),
-      },
-    ],
-  };
-
-  const deal1: DealDetail = {
-    summary: {
-      id: 'deal-demo-1',
-      dealReference: 'DL-20261220-77C019',
-      leadId: 'lead-demo-2',
-      leadReferenceCode: 'CIL-20261219-4A9E01',
-      developerTenantId: 'c-palm-crest',
-      developerName: 'Palm Crest Developments',
-      brokerageTenantId: 'c-nile-horizon',
-      brokerageName: 'Nile Horizon Properties',
-      brokerUserId: 'u-brk-owner',
-      brokerDisplayName: 'Salma Mansour',
-      projectId: 'p-palm-crest',
-      projectName: 'Palm Crest East',
-      unitId: 'u-2',
-      unitCode: 'PC-B204',
-      customerFullName: 'Nadia Abdelrahman',
-      customerPhone: '+201095544332',
-      dealValue: 11_400_000,
-      currencyCode: 'EGP',
-      disclosedCommissionNote: 'Standard Brokerage Agreement',
-      status: DealStatus.Negotiation,
-      statusReason: null,
-      responsibleEmployeeUserId: 'u-sales-dir',
-      responsibleEmployeeDisplayName: 'Tarek Nabil',
-      reservedAtUtc: null,
-      contractedAtUtc: null,
-      closedAtUtc: null,
-      lastNotePreview: 'Preparing final reservation cheque for unit PC-B204.',
-      lastActivityAtUtc: ago(6),
-      createdAtUtc: ago(12),
-      rowVersion: 'dv1',
-    },
-    notes: [
-      {
-        id: 'dn-1',
-        authorUserId: 'u-brk-owner',
-        authorDisplayName: 'Salma Mansour',
-        authorCompanyType: CompanyType.Brokerage,
-        content: 'Preparing final reservation cheque for unit PC-B204.',
-        isInternal: false,
-        createdAtUtc: ago(6),
-      },
-      {
-        id: 'dn-2',
-        authorUserId: 'u-dev-owner',
-        authorDisplayName: 'Karim El-Masry',
-        authorCompanyType: CompanyType.Developer,
-        content: 'INTERNAL FINANCE NOTE: Check cheque clearance before contract handover.',
-        isInternal: true,
-        createdAtUtc: ago(4),
-      },
-    ],
-    history: [
-      {
-        id: 'dh-1',
-        actorUserId: 'u-dev-owner',
-        actorDisplayName: 'Karim El-Masry',
-        actorCompanyType: CompanyType.Developer,
-        eventType: 'DEAL_CREATED',
-        fromStatus: null,
-        toStatus: DealStatus.Accepted,
-        summary: 'Deal DL-20261220-77C019 created from CIL-20261219-4A9E01.',
-        occurredAtUtc: ago(12),
-      },
-      {
-        id: 'dh-2',
-        actorUserId: 'u-dev-owner',
-        actorDisplayName: 'Karim El-Masry',
-        actorCompanyType: CompanyType.Developer,
-        eventType: 'STAGE_CHANGED',
-        fromStatus: DealStatus.Accepted,
-        toStatus: DealStatus.Negotiation,
-        summary: 'Stage updated: Accepted -> Negotiation.',
-        occurredAtUtc: ago(6),
-      },
-    ],
-    documents: [
-      {
-        id: 'ddoc-1',
-        fileName: 'Reservation-Form-PC-B204.pdf',
-        contentType: 'application/pdf',
-        sizeBytes: 342_000,
-        category: 1,
-        isInternal: false,
-        uploaderDisplayName: 'Karim El-Masry',
-        downloadUrl: '#demo-reservation-form',
-        urlExpiresAtUtc: new Date(Date.now() + 900_000).toISOString(),
-        createdAtUtc: ago(6),
-      },
-    ],
-  };
-
-  return { leads: [lead1, lead2], deals: [deal1] };
+export function startSampleCrm(units: Unit[]) {
+  Object.assign(store, seedCrm(units));
 }
 
-let store: DemoCrmStore = createInitialCrmStore();
+export const crmLeads = () => store.leads.map((lead) => lead.summary);
+export const crmDeals = () => store.deals.map((deal) => deal.summary);
 
-export function resetDemoCrm() {
-  store = createInitialCrmStore();
-}
+const newCode = () => Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0');
 
-export function getDemoCrmMetrics() {
-  const leads = store.leads.map((l) => l.summary).filter((l) => l.status !== LeadStatus.Archived);
-  const deals = store.deals.map((d) => d.summary);
+export function getSampleCrmMetrics(brokerageId?: string) {
+  const leads = crmLeads().filter((l) => l.status !== LeadStatus.Archived && (!brokerageId || l.brokerageTenantId === brokerageId));
+  const deals = crmDeals().filter((d) => !brokerageId || d.brokerageTenantId === brokerageId);
   return {
     totalLeads: leads.length,
     pendingLeads: leads.filter((l) => l.status === LeadStatus.Pending || l.status === LeadStatus.UnderReview).length,
@@ -287,16 +51,12 @@ export function getDemoCrmMetrics() {
   };
 }
 
-function pageOf<T>(items: T[]) {
-  return { items, page: 1, pageSize: 50, totalCount: items.length, hasNextPage: false };
-}
-
-function redactLeadForPersona(detail: LeadDetail, persona: DemoState['persona']): LeadDetail {
+function redactLeadForPersona(detail: LeadDetail, persona: SampleState['persona']): LeadDetail {
   if (persona !== 'brokerage') return detail;
   return { ...detail, notes: detail.notes.filter((n) => !n.isInternal) };
 }
 
-function redactDealForPersona(detail: DealDetail, persona: DemoState['persona']): DealDetail {
+function redactDealForPersona(detail: DealDetail, persona: SampleState['persona']): DealDetail {
   if (persona !== 'brokerage') return detail;
   return {
     ...detail,
@@ -305,23 +65,28 @@ function redactDealForPersona(detail: DealDetail, persona: DemoState['persona'])
   };
 }
 
-export function handleDemoCrm(
+export function handleSampleCrm(
   method: string,
   path: string,
   urlObj: URL,
-  state: DemoState,
+  state: SampleState,
   body: Record<string, unknown>,
 ): Response | null {
   const now = new Date().toISOString();
-  const user = DEMO_USERS[state.persona];
+  const user = SAMPLE_USERS[state.persona];
   const isBroker = state.persona === 'brokerage';
+  // A brokerage only ever sees its own clients and deals.
+  const isMine = (item: { brokerageTenantId: string }) => !isBroker || item.brokerageTenantId === user.companyId;
+  const allLeads = crmLeads().filter(isMine);
+  const allDeals = crmDeals().filter(isMine);
+  if (state.persona === 'admin') return problem(403, 'ACCESS_FORBIDDEN');
 
   // POST /crm/leads -> Certified CIL Receipt
   if (path === '/crm/leads' && method === 'POST') {
     const project = state.projects.find((p) => p.id === body.projectId) ?? state.projects[0];
     const unit = body.unitId ? state.units.find((u) => u.id === body.unitId) : undefined;
-    const id = `lead-demo-${Date.now().toString(36)}`;
-    const ref = `CIL-${now.slice(0, 10).replace(/-/g, '')}-${Math.random().toString(16).slice(2, 8).toUpperCase()}`;
+    const id = `lead-${Date.now().toString(36)}`;
+    const ref = `CIL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
     const summary: LeadSummary = {
       id,
       referenceCode: ref,
@@ -340,7 +105,7 @@ export function handleDemoCrm(
       customerEmail: (body.customerEmail as string) ?? null,
       customerBudget: typeof body.customerBudget === 'number' ? body.customerBudget : null,
       currencyCode: String(body.currencyCode ?? 'EGP'),
-      leadSource: String(body.leadSource ?? 'Broker Network'),
+      leadSource: String(body.leadSource ?? 'علاقات البروكر'),
       submittedAtUtc: now,
       status: LeadStatus.Pending,
       canBrokerEditCoreFields: true,
@@ -378,7 +143,7 @@ export function handleDemoCrm(
           eventType: 'LEAD_REGISTERED',
           fromStatus: null,
           toStatus: LeadStatus.Pending,
-          summary: `Registered client (${ref}) with immutable timestamp receipt.`,
+          summary: `سجل العميل برقم ${ref}`,
           occurredAtUtc: now,
         },
       ],
@@ -403,8 +168,7 @@ export function handleDemoCrm(
   if (path === '/crm/leads' && method === 'GET') {
     const search = (urlObj.searchParams.get('search') ?? '').toLowerCase();
     const status = urlObj.searchParams.get('status');
-    const items = store.leads
-      .map((l) => l.summary)
+    const items = allLeads
       .filter((l) => (!status ? l.status !== LeadStatus.Archived : l.status === Number(status)))
       .filter(
         (l) =>
@@ -414,32 +178,38 @@ export function handleDemoCrm(
           l.projectName.toLowerCase().includes(search) ||
           l.brokerageName.toLowerCase().includes(search),
       );
-    return json(pageOf(items));
+    return json(pageOf(items, urlObj, 50));
   }
 
   // GET /crm/leads/:id
   const leadMatch = /^\/crm\/leads\/([^/]+)$/.exec(path);
-  if (leadMatch) {
+  if (leadMatch && method !== 'PUT') {
     const found = store.leads.find((l) => l.summary.id === leadMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
+    if (!found || !isMine(found.summary)) return problem(404, 'LEAD_NOT_FOUND');
     if (method === 'GET') return json(redactLeadForPersona(found, state.persona));
     if (method === 'DELETE') {
       found.summary.status = LeadStatus.Archived;
-      return new Response(null, { status: 204 });
+      return done();
     }
   }
 
-  // PUT /crm/leads/:id/broker-update
-  const brokerUpdateMatch = /^\/crm\/leads\/([^/]+)\/broker-update$/.exec(path);
-  if (brokerUpdateMatch && method === 'PUT') {
-    const found = store.leads.find((l) => l.summary.id === brokerUpdateMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
-    if (!found.summary.canBrokerEditCoreFields) {
-      return problem(409, 'LEAD_CORE_LOCKED', 'Core client fields are locked after developer decision.');
-    }
-    found.summary.customerFullName = String(body.customerFullName ?? found.summary.customerFullName);
-    found.summary.customerPhone = String(body.customerPhone ?? found.summary.customerPhone);
-    found.summary.lastActivityAtUtc = now;
+  // The developer corrects a client at any time. The broker only before the developer decides.
+  const editMatch = /^\/crm\/leads\/([^/]+)(\/broker-update)?$/.exec(path);
+  if (editMatch && method === 'PUT') {
+    const found = store.leads.find((l) => l.summary.id === editMatch[1]);
+    if (!found || !isMine(found.summary)) return problem(404, 'LEAD_NOT_FOUND');
+    if (isBroker && !found.summary.canBrokerEditCoreFields) return problem(409, 'LEAD_CORE_LOCKED');
+    const unit = state.units.find((u) => u.id === body.unitId);
+    Object.assign(found.summary, {
+      customerFullName: String(body.customerFullName ?? found.summary.customerFullName),
+      customerPhone: String(body.customerPhone ?? found.summary.customerPhone),
+      customerEmail: (body.customerEmail as string) ?? null,
+      customerBudget: (body.customerBudget as number) ?? null,
+      leadSource: (body.leadSource as string) ?? found.summary.leadSource,
+      ...(unit && { unitId: unit.id, unitCode: unit.code }),
+      status: isBroker && found.summary.status === LeadStatus.UpdateRequested ? LeadStatus.Pending : found.summary.status,
+      lastActivityAtUtc: now,
+    });
     return json(found.summary);
   }
 
@@ -447,7 +217,7 @@ export function handleDemoCrm(
   const reviewMatch = /^\/crm\/leads\/([^/]+)\/review$/.exec(path);
   if (reviewMatch && method === 'POST') {
     const found = store.leads.find((l) => l.summary.id === reviewMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
+    if (!found) return problem(404, 'LEAD_NOT_FOUND');
     const decision = Number(body.decision);
     const reason = (body.reasonOrMessage as string) ?? null;
     const prev = found.summary.status;
@@ -474,7 +244,7 @@ export function handleDemoCrm(
       eventType: 'LEAD_REVIEWED',
       fromStatus: prev,
       toStatus: found.summary.status,
-      summary: reason ? `Decision updated: ${reason}` : 'Developer updated lead status.',
+      summary: reason ? `قرار المطور: ${reason}` : 'المطور غيّر حالة العميل',
       occurredAtUtc: now,
     });
     return json(found.summary);
@@ -484,10 +254,10 @@ export function handleDemoCrm(
   const assignMatch = /^\/crm\/leads\/([^/]+)\/assign$/.exec(path);
   if (assignMatch && method === 'POST') {
     const found = store.leads.find((l) => l.summary.id === assignMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
+    if (!found) return problem(404, 'LEAD_NOT_FOUND');
     const member = state.members.find((m) => m.userId === body.employeeUserId);
     found.summary.assignedEmployeeUserId = String(body.employeeUserId ?? '');
-    found.summary.assignedEmployeeDisplayName = member?.fullName ?? 'Sales Officer';
+    found.summary.assignedEmployeeDisplayName = member?.fullName ?? 'مسؤول مبيعات';
     found.summary.lastActivityAtUtc = now;
     return json(found.summary);
   }
@@ -496,10 +266,10 @@ export function handleDemoCrm(
   const leadNoteMatch = /^\/crm\/leads\/([^/]+)\/notes$/.exec(path);
   if (leadNoteMatch && method === 'POST') {
     const found = store.leads.find((l) => l.summary.id === leadNoteMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
+    if (!found) return problem(404, 'LEAD_NOT_FOUND');
     const isInternal = Boolean(body.isInternal);
     if (isBroker && isInternal) {
-      return problem(403, 'INTERNAL_NOTES_DEVELOPER_ONLY', 'Internal notes are developer-only.');
+      return problem(403, 'INTERNAL_NOTES_DEVELOPER_ONLY');
     }
     const note: CrmNote = {
       id: `ln-${Date.now()}`,
@@ -520,10 +290,10 @@ export function handleDemoCrm(
   const convertMatch = /^\/crm\/leads\/([^/]+)\/convert$/.exec(path);
   if (convertMatch && method === 'POST') {
     const found = store.leads.find((l) => l.summary.id === convertMatch[1]);
-    if (!found) return problem(404, 'LEAD_NOT_FOUND', 'Lead not found.');
-    if (found.summary.convertedDealId) return problem(409, 'LEAD_ALREADY_CONVERTED', 'Already converted.');
-    const dealId = `deal-demo-${Date.now().toString(36)}`;
-    const dealRef = `DL-${now.slice(0, 10).replace(/-/g, '')}-${Math.random().toString(16).slice(2, 8).toUpperCase()}`;
+    if (!found) return problem(404, 'LEAD_NOT_FOUND');
+    if (found.summary.convertedDealId) return problem(409, 'LEAD_ALREADY_CONVERTED');
+    const dealId = `deal-${Date.now().toString(36)}`;
+    const dealRef = `DL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
     const dealSummary: DealSummary = {
       id: dealId,
       dealReference: dealRef,
@@ -571,7 +341,7 @@ export function handleDemoCrm(
           eventType: 'DEAL_CREATED',
           fromStatus: null,
           toStatus: DealStatus.Accepted,
-          summary: `Deal ${dealRef} created from ${found.summary.referenceCode}.`,
+          summary: `الصفقة ${dealRef} اتعملت`,
           occurredAtUtc: now,
         },
       ],
@@ -585,8 +355,7 @@ export function handleDemoCrm(
   if (path === '/crm/deals' && method === 'GET') {
     const search = (urlObj.searchParams.get('search') ?? '').toLowerCase();
     const status = urlObj.searchParams.get('status');
-    const items = store.deals
-      .map((d) => d.summary)
+    const items = allDeals
       .filter((d) => !status || d.status === Number(status))
       .filter(
         (d) =>
@@ -595,29 +364,76 @@ export function handleDemoCrm(
           d.customerFullName.toLowerCase().includes(search) ||
           d.projectName.toLowerCase().includes(search),
       );
-    return json(pageOf(items));
+    return json(pageOf(items, urlObj, 50));
   }
 
   // GET /crm/deals/:id
   const dealMatch = /^\/crm\/deals\/([^/]+)$/.exec(path);
-  if (dealMatch && method === 'GET') {
+  if (dealMatch) {
     const found = store.deals.find((d) => d.summary.id === dealMatch[1]);
-    if (!found) return problem(404, 'DEAL_NOT_FOUND', 'Deal not found.');
+    if (!found || !isMine(found.summary)) return problem(404, 'DEAL_NOT_FOUND');
+    if (method === 'PUT') {
+      const unit = state.units.find((u) => u.id === body.unitId);
+      const member = state.members.find((m) => m.userId === body.responsibleEmployeeUserId);
+      Object.assign(found.summary, {
+        dealValue: Number(body.dealValue ?? found.summary.dealValue),
+        disclosedCommissionNote: (body.disclosedCommissionNote as string) ?? null,
+        ...(unit && { unitId: unit.id, unitCode: unit.code }),
+        ...(member && { responsibleEmployeeUserId: member.userId, responsibleEmployeeDisplayName: member.fullName }),
+        lastActivityAtUtc: now,
+      });
+      return json(found.summary);
+    }
     return json(redactDealForPersona(found, state.persona));
+  }
+
+  // A deal without a registered client.
+  if (path === '/crm/deals' && method === 'POST') {
+    const project = state.projects.find((p) => p.id === body.projectId);
+    const unit = state.units.find((u) => u.id === body.unitId);
+    const brokerage = state.companies.find((c) => c.id === body.brokerageTenantId);
+    if (!project || !brokerage) return problem(400, 'VALIDATION_FAILED');
+    const id = `deal-${Date.now().toString(36)}`;
+    const reference = `DL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
+    const created: DealDetail = {
+      summary: {
+        id, dealReference: reference, leadId: null, leadReferenceCode: null, developerTenantId: user.companyId ?? '', developerName: state.profile.companyName, brokerageTenantId: brokerage.id, brokerageName: brokerage.name,
+        brokerUserId: String(body.brokerUserId ?? ''), brokerDisplayName: brokerage.contactPersonName, projectId: project.id, projectName: project.name, unitId: unit?.id ?? null, unitCode: unit?.code ?? null,
+        customerFullName: String(body.customerFullName), customerPhone: String(body.customerPhone), dealValue: Number(body.dealValue), currencyCode: 'EGP', disclosedCommissionNote: (body.disclosedCommissionNote as string) ?? null,
+        status: (Number(body.initialStatus) || DealStatus.Accepted) as DealSummary['status'], statusReason: null, responsibleEmployeeUserId: user.userId, responsibleEmployeeDisplayName: user.fullName, reservedAtUtc: null, contractedAtUtc: null, closedAtUtc: null,
+        lastNotePreview: null, lastActivityAtUtc: now, createdAtUtc: now, rowVersion: `dv-${Date.now()}`,
+      },
+      notes: [], history: [], documents: [],
+    };
+    store.deals.unshift(created);
+    return json(created, 201);
+  }
+
+  const documentMatch = /^\/crm\/deals\/([^/]+)\/documents\/(?:prepare|([^/]+)\/confirm)$/.exec(path);
+  if (documentMatch && method === 'POST') {
+    const found = store.deals.find((d) => d.summary.id === documentMatch[1]);
+    if (!found) return problem(404, 'DEAL_NOT_FOUND');
+    if (documentMatch[2]) return json(found.documents.find((item) => item.id === documentMatch[2]));
+    const documentId = `doc-${Date.now()}`;
+    found.documents.unshift({
+      id: documentId, fileName: String(body.fileName), contentType: String(body.contentType), sizeBytes: Number(body.sizeBytes), category: (Number(body.category) || 5) as DealDetail['documents'][number]['category'], isInternal: Boolean(body.isInternal),
+      uploaderDisplayName: user.fullName, downloadUrl: pdfUrl(found.summary.dealReference), urlExpiresAtUtc: new Date(Date.now() + 900_000).toISOString(), createdAtUtc: now,
+    });
+    return json({ documentId, storageKey: documentId, uploadUrl: `/api/v1/upload/${documentId}`, method: 'PUT', expiresAtUtc: new Date(Date.now() + 900_000).toISOString(), requiredHeaders: {} });
   }
 
   // POST /crm/deals/:id/status (with atomic unit lock simulation!)
   const dealStatusMatch = /^\/crm\/deals\/([^/]+)\/status$/.exec(path);
   if (dealStatusMatch && method === 'POST') {
     const found = store.deals.find((d) => d.summary.id === dealStatusMatch[1]);
-    if (!found) return problem(404, 'DEAL_NOT_FOUND', 'Deal not found.');
+    if (!found) return problem(404, 'DEAL_NOT_FOUND');
     const target = Number(body.targetStatus) as DealSummary['status'];
     const linkedUnit = found.summary.unitId
       ? state.units.find((u) => u.id === found.summary.unitId)
       : undefined;
     if (linkedUnit) {
       if (target === DealStatus.Reserved && linkedUnit.status !== UnitStatus.Available) {
-        return problem(409, 'UNIT_ALREADY_LOCKED', 'This unit is already reserved or sold.');
+        return problem(409, 'UNIT_ALREADY_LOCKED');
       }
       if (target === DealStatus.Reserved) {
         linkedUnit.status = UnitStatus.Reserved;
@@ -642,7 +458,7 @@ export function handleDemoCrm(
       eventType: 'STAGE_CHANGED',
       fromStatus: prev,
       toStatus: target,
-      summary: `Stage changed to status #${target}.`,
+      summary: 'مرحلة الصفقة اتغيرت',
       occurredAtUtc: now,
     });
     return json(found.summary);
@@ -652,10 +468,10 @@ export function handleDemoCrm(
   const dealNoteMatch = /^\/crm\/deals\/([^/]+)\/notes$/.exec(path);
   if (dealNoteMatch && method === 'POST') {
     const found = store.deals.find((d) => d.summary.id === dealNoteMatch[1]);
-    if (!found) return problem(404, 'DEAL_NOT_FOUND', 'Deal not found.');
+    if (!found) return problem(404, 'DEAL_NOT_FOUND');
     const isInternal = Boolean(body.isInternal);
     if (isBroker && isInternal) {
-      return problem(403, 'INTERNAL_NOTES_DEVELOPER_ONLY', 'Internal notes are developer-only.');
+      return problem(403, 'INTERNAL_NOTES_DEVELOPER_ONLY');
     }
     const note: CrmNote = {
       id: `dn-${Date.now()}`,
@@ -677,8 +493,7 @@ export function handleDemoCrm(
     const search = (urlObj.searchParams.get('search') ?? '').toLowerCase();
     const ls = urlObj.searchParams.get('leadStatus');
     const ds = urlObj.searchParams.get('dealStatus');
-    const leads = store.leads
-      .map((l) => l.summary)
+    const leads = allLeads
       .filter((l) => (!ls ? l.status !== LeadStatus.Archived : l.status === Number(ls)))
       .filter(
         (l) =>
@@ -687,8 +502,7 @@ export function handleDemoCrm(
           l.customerFullName.toLowerCase().includes(search) ||
           l.projectName.toLowerCase().includes(search),
       );
-    const deals = store.deals
-      .map((d) => d.summary)
+    const deals = allDeals
       .filter((d) => !ds || d.status === Number(ds))
       .filter(
         (d) =>
@@ -697,19 +511,18 @@ export function handleDemoCrm(
           d.customerFullName.toLowerCase().includes(search) ||
           d.projectName.toLowerCase().includes(search),
       );
-    const allLeads = store.leads.map((l) => l.summary).filter((l) => l.status !== LeadStatus.Archived);
-    const allDeals = store.deals.map((d) => d.summary);
+    const live = allLeads.filter((l) => l.status !== LeadStatus.Archived);
     const payload: MyBusinessPipeline = {
-      totalLeads: allLeads.length,
-      pendingLeads: allLeads.filter((l) => l.status === LeadStatus.Pending || l.status === LeadStatus.UnderReview).length,
-      acceptedLeads: allLeads.filter((l) => l.status === LeadStatus.Accepted || l.status === LeadStatus.Converted).length,
+      totalLeads: live.length,
+      pendingLeads: live.filter((l) => l.status === LeadStatus.Pending || l.status === LeadStatus.UnderReview).length,
+      acceptedLeads: live.filter((l) => l.status === LeadStatus.Accepted || l.status === LeadStatus.Converted).length,
       totalDeals: allDeals.length,
       activeDeals: allDeals.filter((d) => d.status !== DealStatus.Sold && d.status !== DealStatus.Lost && d.status !== DealStatus.Rejected).length,
       reservedOrContractedDeals: allDeals.filter((d) => d.status === DealStatus.Reserved || d.status === DealStatus.Contracted).length,
       soldDeals: allDeals.filter((d) => d.status === DealStatus.Sold).length,
       totalSoldValue: allDeals.filter((d) => d.status === DealStatus.Sold).reduce((sum, d) => sum + d.dealValue, 0),
-      leads: pageOf(leads),
-      deals: pageOf(deals),
+      leads: pageOf(leads, urlObj, 50),
+      deals: pageOf(deals, urlObj, 50),
     };
     return json(payload);
   }

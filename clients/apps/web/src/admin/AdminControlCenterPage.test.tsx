@@ -45,8 +45,9 @@ function renderAt(path: string, element: React.ReactElement) {
 }
 
 describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
-  it('renders live Platform Analytics KPIs and BR-06 Commercial Neutrality badge on AdminOverviewPage', async () => {
+  it('shows the live platform numbers and says that company data stays private', async () => {
     vi.spyOn(platformAdminApi, 'analyticsOverview').mockResolvedValue({
+      openSupportTickets: 0,
       totalCompanies: 18,
       activeDevelopers: 6,
       activeBrokerages: 10,
@@ -98,8 +99,8 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
     renderAt('/admin', <AdminOverviewPage />);
 
     await waitFor(() => expect(screen.getByText('340')).toBeTruthy());
-    expect(screen.getByText(/BR-06 Commercial Neutrality Enforced/i)).toBeTruthy();
-    expect(screen.getByText(/6 developers · 10 brokerages \(3 VIP\)/i)).toBeTruthy();
+    expect(screen.getByText(/The platform team sees numbers only/)).toBeTruthy();
+    expect(screen.getByText('Brokerages').closest('div')).toHaveTextContent('10');
   });
 
   it('renders Launch Boost campaigns with CTR, Pause action, and unified Anti-Spam quota', async () => {
@@ -161,10 +162,10 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
     renderAt('/admin/campaigns', <AdminCampaignsPage />);
 
     await waitFor(() => expect(screen.getByText('Palm Crest East')).toBeTruthy());
-    expect(screen.getByText('12.50%')).toBeTruthy();
+    expect(screen.getByText('12.5%')).toBeTruthy();
     expect(screen.getByText('Paid by the customer: 2 pushes · a pinned community post (not pinned yet)')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Pause$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() =>
       expect(statusSpy).toHaveBeenCalledWith('cmp-101', SponsoredCampaignStatus.Paused),
     );
@@ -206,11 +207,11 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
     renderAt('/admin/moderation', <AdminModerationPage />);
 
     await waitFor(() => expect(screen.getByText('Off-Policy Promo')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /Remove Violating Post/i }));
-    fireEvent.change(screen.getByLabelText(/Mandatory Moderation Reason/i), {
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the post: Off-Policy Promo' }));
+    fireEvent.change(screen.getByLabelText(/Why are you removing it/), {
       target: { value: 'Violates community posting policy' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Removal/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
     await waitFor(() =>
       expect(removeSpy).toHaveBeenCalledWith('post-bad-1', 'Violates community posting policy'),
@@ -325,12 +326,10 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
 
     renderAt('/admin/system', <AdminSystemPage />);
 
-    await waitFor(() =>
-      expect(screen.getByText('marketplace-expire-sponsored-campaigns')).toBeTruthy(),
-    );
-    expect(screen.getByText('SponsoredCampaign.Created')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Automatic jobs: 1 Running')).toBeTruthy());
+    expect(screen.getByText('Made an advert')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Replay Delivery/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send again: Palm Crest Developments' }));
     await waitFor(() => expect(replaySpy).toHaveBeenCalledWith('wh-dlq-77'));
   });
 });

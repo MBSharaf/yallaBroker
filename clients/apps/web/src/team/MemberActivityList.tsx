@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDate } from '@yallabroker/core';
-import { teamCopy } from '@yallabroker/core/copy';
+import { activityText, teamCopy } from '@yallabroker/core/copy';
 import { useLocale } from '@yallabroker/ui';
 import { QueryView } from '../session/QueryView';
 import { activityQuery } from './queries';
@@ -23,7 +23,7 @@ export function MemberActivityList({ membershipId }: MemberActivityListProps) {
           <ol className="flex flex-col divide-y divide-ink/10">
             {items.map((entry) => (
               <li key={entry.id} className="py-3 text-sm">
-                <bdi className="block font-medium">{entry.summary}</bdi>
+                <bdi className="block font-medium">{activityText(entry.summary, locale)}</bdi>
                 <span className="text-ink-soft">{formatDate(entry.occurredAtUtc, locale)}</span>
               </li>
             ))}

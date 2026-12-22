@@ -23,7 +23,7 @@ export function DocumentsCard({ application, editable }: DocumentsCardProps) {
   const t = applicationCopy[locale];
   return (
     <GlassCard className="sm:p-8">
-      <h2 className="text-lg font-bold">{t.documents}</h2>
+      <h2 className="text-lg font-semibold">{t.documents}</h2>
       <ul className="mt-5 grid gap-5 sm:grid-cols-2">
         {application.requirements.map((requirement) => (
           <DocumentItem

@@ -1,25 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDate, platformAdminApi } from '@yallabroker/core';
+import { platformAdminApi } from '@yallabroker/core';
 import { platformAdminCopy } from '@yallabroker/core/copy';
-import {
-  GlassButton,
-  GlassCard,
-  Notice,
-  SelectField,
-  StatusPill,
-  TextField,
-  useLocale,
-} from '@yallabroker/ui';
-import { KeyRound, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
+import { CheckboxField, DataTable, GlassButton, GlassCard, GlassSwitch, Lines, Modal, Notice, SelectField, StatusPill, TextField, useLocale, Who } from '@yallabroker/ui';
+import { Plus, Trash2 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { adminHomeCopy } from './copy';
 import {
   ADMIN_ROLES_KEY,
   ADMIN_STAFF_KEY,
   adminPermsCatalogQuery,
   adminRolesQuery,
+  adminStaffQuery,
 } from './platformAdminQueries';
 
 type Tab = 'staff' | 'roles';
@@ -28,9 +22,11 @@ export function AdminStaffPage() {
   const { locale } = useLocale();
   const ar = locale === 'ar';
   const t = platformAdminCopy[locale].staff;
+  const own = adminHomeCopy[locale];
   const { can } = usePermissions();
 
   const [tab, setTab] = useState<Tab>('staff');
+  const [adding, setAdding] = useState(false);
 
   // New Admin form
   const [email, setEmail] = useState('');
@@ -46,10 +42,7 @@ export function AdminStaffPage() {
     'platform.audit.view',
   ]);
 
-  const staffQuery = useQuery({
-    queryKey: ADMIN_STAFF_KEY,
-    queryFn: () => platformAdminApi.staff({ pageSize: 50 }),
-  });
+  const staffQuery = useQuery(adminStaffQuery);
 
   const rolesQuery = useQuery(adminRolesQuery);
   const catalogQuery = useQuery({
@@ -63,6 +56,7 @@ export function AdminStaffPage() {
       done: t.createAdmin,
       refresh: [ADMIN_STAFF_KEY, ADMIN_ROLES_KEY],
       onDone: () => {
+        setAdding(false);
         setEmail('');
         setFullName('');
         setPassword('');
@@ -93,6 +87,7 @@ export function AdminStaffPage() {
       done: t.createRole,
       refresh: [ADMIN_ROLES_KEY],
       onDone: () => {
+        setAdding(false);
         setNewRoleName('');
         setNewRoleDesc('');
       },
@@ -123,246 +118,163 @@ export function AdminStaffPage() {
 
   const roleOptions = (rolesQuery.data ?? []).map((r) => ({ value: r.name, label: r.name }));
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setTab('staff')}
-          className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-            tab === 'staff'
-              ? 'spatial-pill-mint shadow-xs'
-              : 'border border-hairline bg-surface text-ink-soft hover:text-ink'
-          }`}
-        >
-          <Users aria-hidden className="size-3.5" />
-          {t.staffTab}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('roles')}
-          className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-            tab === 'roles'
-              ? 'spatial-pill-mint shadow-xs'
-              : 'border border-hairline bg-surface text-ink-soft hover:text-ink'
-          }`}
-        >
-          <KeyRound aria-hidden className="size-3.5" />
-          {t.rolesTab}
-        </button>
-      </div>
+  const manageUsers = can('platform.users.manage');
+  const manageRoles = can('platform.roles.manage');
+  const error = updateStaffRole.error ?? toggleStaffStatus.error ?? deleteRole.error;
+  const nameOf = (key: string) => {
+    const item = catalogQuery.data?.find((entry) => entry.key === key);
+    return item ? (ar ? item.displayNameAr : item.displayNameEn) : key;
+  };
 
-      {(createStaff.error ||
-        updateStaffRole.error ||
-        toggleStaffStatus.error ||
-        createRole.error ||
-        deleteRole.error) && (
-        <Notice tone="danger">
-          {createStaff.error ||
-            updateStaffRole.error ||
-            toggleStaffStatus.error ||
-            createRole.error ||
-            deleteRole.error}
-        </Notice>
-      )}
+  return (
+    <div className="s-row">
+      <div className="s-hd mb-0">
+        <div className="s-chips">
+          {([['staff', t.staffTab], ['roles', t.rolesTab]] as const).map(([id, label]) => (
+            <button key={id} type="button" className="s-pill" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </div>
+        {(tab === 'staff' ? manageUsers : manageRoles) && (
+          <GlassButton onClick={() => setAdding(true)}>
+            <Plus aria-hidden className="size-4" />
+            {tab === 'staff' ? own.invite : t.newRole}
+          </GlassButton>
+        )}
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
 
       {tab === 'staff' && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {can('platform.users.manage') && (
-            <GlassCard>
-              <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold text-ink">
-                <UserPlus aria-hidden className="size-4 text-emerald-deep" />
-                {t.addAdmin}
-              </h2>
-              <form onSubmit={handleCreateAdmin} className="flex flex-col gap-3">
-                <TextField label={t.fullName} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-                <TextField label={t.email} type="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" required />
-                <SelectField
-                  label={t.role}
-                  value={roleName}
-                  onChange={(e) => setRoleName(e.target.value)}
-                  options={
-                    roleOptions.length > 0
-                      ? roleOptions
-                      : [{ value: 'Platform Admin', label: 'Platform Admin' }]
-                  }
-                />
-                <TextField
-                  label={t.password}
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  dir="ltr"
-                  required
-                />
-                <GlassButton type="submit" size="sm" disabled={createStaff.busy}>
-                  {t.createAdmin}
-                </GlassButton>
-              </form>
-            </GlassCard>
-          )}
-
-          <GlassCard className="xl:col-span-2">
+        <div className="s-row s-g53">
+          <GlassCard className="self-start">
+            <h2 className="s-h2 mb-2">{t.staffTab}</h2>
             <QueryView query={staffQuery}>
               {(page) => (
-                <div className="divide-y divide-hairline">
-                  {page.items.map((member) => (
-                    <div
-                      key={member.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-extrabold text-ink">{member.fullName}</p>
-                          <StatusPill tone={member.isActive ? 'success' : 'neutral'}>
-                            {member.isActive ? t.active : t.inactive}
-                          </StatusPill>
-                          {member.mfaEnabled && (
-                            <StatusPill tone="success">
-                              <ShieldCheck aria-hidden className="size-3" />
-                              MFA
-                            </StatusPill>
-                          )}
-                        </div>
-                        <p className="text-xs text-ink-soft" dir="ltr">
-                          {member.email}
-                        </p>
-                        <p className="text-[11px] text-ink-muted">
-                          {member.lastLoginAtUtc
-                            ? formatDate(member.lastLoginAtUtc, locale)
-                            : formatDate(member.createdAtUtc, locale)}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {can('platform.users.manage') && roleOptions.length > 0 ? (
+                <DataTable
+                  label={t.staffTab}
+                  rows={page.items}
+                  rowKey={(member) => member.id}
+                  columns={[
+                    {
+                      key: 'person',
+                      header: own.person,
+                      cell: (member) => (
+                        <Who name={member.fullName}>
+                          <span className="s-sub block wrap-anywhere"><bdi dir="ltr">{member.email}</bdi></span>
+                        </Who>
+                      ),
+                    },
+                    {
+                      key: 'job',
+                      header: own.job,
+                      cell: (member) =>
+                        manageUsers && roleOptions.length > 0 ? (
                           <select
                             aria-label={`${t.role}: ${member.fullName}`}
                             value={member.platformRole}
-                            onChange={(e) =>
-                              updateStaffRole.run({ userId: member.id, nextRole: e.target.value })
-                            }
-                            className="rounded-full border border-hairline bg-surface px-3 py-1.5 text-xs font-bold text-ink"
+                            onChange={(event) => updateStaffRole.run({ userId: member.id, nextRole: event.target.value })}
+                            className="max-w-44 cursor-pointer rounded-full border border-hairline bg-surface px-3 py-2 text-sm text-ink"
                           >
-                            {roleOptions.map((o) => (
-                              <option key={o.value} value={o.value}>
-                                {o.label}
-                              </option>
-                            ))}
+                            {roleOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                           </select>
                         ) : (
-                          <StatusPill tone="neutral">{member.platformRole}</StatusPill>
-                        )}
-
-                        {can('platform.users.manage') && (
-                          <GlassButton
-                            size="sm"
-                            variant="glass"
+                          member.platformRole
+                        ),
+                    },
+                    {
+                      key: 'account',
+                      header: own.account,
+                      cell: (member) =>
+                        manageUsers ? (
+                          <GlassSwitch
+                            aria-label={own.accountOf(member.fullName)}
+                            checked={member.isActive}
                             disabled={toggleStaffStatus.busy}
-                            onClick={() =>
-                              toggleStaffStatus.run({ userId: member.id, isActive: !member.isActive })
-                            }
-                          >
-                            {member.isActive ? t.deactivate : t.reactivate}
-                          </GlassButton>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                            onCheckedChange={(isActive) => toggleStaffStatus.run({ userId: member.id, isActive })}
+                          />
+                        ) : (
+                          <StatusPill tone={member.isActive ? 'success' : 'neutral'}>{member.isActive ? t.active : t.inactive}</StatusPill>
+                        ),
+                    },
+                  ]}
+                />
               )}
             </QueryView>
+          </GlassCard>
+          <GlassCard className="self-start">
+            <h2 className="s-h2 mb-3">{own.everyoneDoes}</h2>
+            <Lines ruled items={(rolesQuery.data ?? []).map((role) => ({ label: role.name, value: own.can(role.permissions.length) }))} />
+            <p className="s-note mt-4">{own.noTouch}</p>
           </GlassCard>
         </div>
       )}
 
       {tab === 'roles' && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {can('platform.roles.manage') && (
-            <GlassCard>
-              <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold text-ink">
-                <KeyRound aria-hidden className="size-4 text-emerald-deep" />
-                {t.newRole}
-              </h2>
-              <form onSubmit={handleCreateRole} className="flex flex-col gap-3">
-                <TextField label={t.roleName} value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} required />
-                <TextField label={t.roleDesc} value={newRoleDesc} onChange={(e) => setNewRoleDesc(e.target.value)} />
-                <p className="text-xs font-bold text-ink-soft">{t.permissionsLabel}</p>
-                <div className="max-h-72 overflow-y-auto rounded-2xl border border-hairline bg-surface-muted/50 p-3">
-                  <div className="flex flex-col gap-2">
-                    {(catalogQuery.data ?? []).map((perm) => (
-                      <label key={perm.key} className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-                        <input
-                          type="checkbox"
-                          checked={selectedPerms.includes(perm.key)}
-                          onChange={() => togglePerm(perm.key)}
-                          className="size-4 accent-emerald-deep"
-                        />
-                        <span>{ar ? perm.displayNameAr : perm.displayNameEn}</span>
-                      </label>
-                    ))}
+        <QueryView query={rolesQuery}>
+          {(roles) => (
+            <div className="s-row s-g2">
+              {roles.map((role) => (
+                <GlassCard key={role.id} className="flex flex-col gap-3">
+                  <div className="s-hd mb-0">
+                    <div className="min-w-0">
+                      <h3 className="s-h2">{role.name}</h3>
+                      <p className="s-sub">{t.assignedCount(role.assignedAdminsCount)}</p>
+                    </div>
+                    {role.isSuperAdmin ? <StatusPill tone="vip">{t.superBadge}</StatusPill> : role.isSystemRole ? <StatusPill>{t.systemBadge}</StatusPill> : null}
+                    {manageRoles && !role.isSystemRole && !role.isSuperAdmin && (
+                      <GlassButton size="sm" variant="glass" className="text-danger" aria-label={`${t.deleteRole}: ${role.name}`} disabled={deleteRole.busy || role.assignedAdminsCount > 0} onClick={() => deleteRole.run(role.id)}>
+                        <Trash2 aria-hidden className="size-4" />
+                      </GlassButton>
+                    )}
                   </div>
-                </div>
-                <GlassButton
-                  type="submit"
-                  size="sm"
-                  disabled={createRole.busy || selectedPerms.length === 0}
-                >
-                  {t.createRole}
-                </GlassButton>
-              </form>
-            </GlassCard>
+                  {role.description && <p className="text-sm">{role.description}</p>}
+                  <details className="text-sm">
+                    <summary className="cursor-pointer font-medium">{own.whatItDoes} ({role.permissions.length})</summary>
+                    <ul className="mt-2 grid gap-1 ps-4 text-ink-soft">
+                      {role.permissions.map((key) => <li key={key}>{nameOf(key)}</li>)}
+                    </ul>
+                  </details>
+                </GlassCard>
+              ))}
+            </div>
           )}
+        </QueryView>
+      )}
 
-          <div className="flex flex-col gap-4 xl:col-span-2">
-            <QueryView query={rolesQuery}>
-              {(roles) =>
-                roles.map((r) => (
-                  <GlassCard key={r.id} className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-extrabold text-ink">{r.name}</h3>
-                          {r.isSuperAdmin ? (
-                            <StatusPill tone="success">{t.superBadge}</StatusPill>
-                          ) : r.isSystemRole ? (
-                            <StatusPill tone="neutral">{t.systemBadge}</StatusPill>
-                          ) : null}
-                          <StatusPill tone="gold">{t.assignedCount(r.assignedAdminsCount)}</StatusPill>
-                        </div>
-                        <p className="mt-1 text-xs text-ink-soft">{r.description}</p>
-                      </div>
+      {adding && tab === 'staff' && (
+        <Modal open size="wide" onClose={() => setAdding(false)} closeLabel={own.cancel} title={t.addAdmin}>
+          <form onSubmit={handleCreateAdmin} className="grid gap-4 sm:grid-cols-2">
+            {createStaff.error && <div className="sm:col-span-2"><Notice tone="danger">{createStaff.error}</Notice></div>}
+            <TextField label={t.fullName} value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+            <TextField label={t.email} type="email" value={email} onChange={(event) => setEmail(event.target.value)} dir="ltr" required />
+            <SelectField
+              label={t.role}
+              value={roleName}
+              onChange={(event) => setRoleName(event.target.value)}
+              options={roleOptions.length > 0 ? roleOptions : [{ value: 'Platform Admin', label: 'Platform Admin' }]}
+            />
+            <TextField label={t.password} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} dir="ltr" required />
+            <GlassButton type="submit" disabled={createStaff.busy} className="justify-self-start">{t.createAdmin}</GlassButton>
+          </form>
+        </Modal>
+      )}
 
-                      {can('platform.roles.manage') && !r.isSystemRole && !r.isSuperAdmin && (
-                        <GlassButton
-                          size="sm"
-                          variant="glass"
-                          disabled={deleteRole.busy || r.assignedAdminsCount > 0}
-                          onClick={() => deleteRole.run(r.id)}
-                        >
-                          <Trash2 aria-hidden className="size-3.5 text-danger" />
-                          {t.deleteRole}
-                        </GlassButton>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {r.permissions.map((key) => (
-                        <span
-                          key={key}
-                          className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink-soft"
-                          dir="ltr"
-                        >
-                          {key}
-                        </span>
-                      ))}
-                    </div>
-                  </GlassCard>
-                ))
-              }
-            </QueryView>
-          </div>
-        </div>
+      {adding && tab === 'roles' && (
+        <Modal open size="wide" onClose={() => setAdding(false)} closeLabel={own.cancel} title={t.newRole}>
+          <form onSubmit={handleCreateRole} className="grid gap-4">
+            {createRole.error && <Notice tone="danger">{createRole.error}</Notice>}
+            <TextField label={t.roleName} value={newRoleName} onChange={(event) => setNewRoleName(event.target.value)} required />
+            <TextField label={t.roleDesc} value={newRoleDesc} onChange={(event) => setNewRoleDesc(event.target.value)} />
+            <fieldset>
+              <legend className="s-sub mb-2">{t.permissionsLabel}</legend>
+              <div className="grid max-h-72 gap-x-4 overflow-y-auto rounded-panel bg-surface-muted p-3 sm:grid-cols-2">
+                {(catalogQuery.data ?? []).map((item) => (
+                  <CheckboxField key={item.key} label={ar ? item.displayNameAr : item.displayNameEn} checked={selectedPerms.includes(item.key)} onChange={() => togglePerm(item.key)} />
+                ))}
+              </div>
+            </fieldset>
+            <GlassButton type="submit" disabled={createRole.busy || selectedPerms.length === 0} className="justify-self-start">{t.createRole}</GlassButton>
+          </form>
+        </Modal>
       )}
     </div>
   );

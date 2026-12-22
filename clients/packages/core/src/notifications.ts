@@ -19,6 +19,8 @@ export const NotificationType = {
   NewActivity: 16,
   NewInvitation: 17,
   CompanyApproval: 18,
+  PlatformAnnouncement: 19,
+  SupportReply: 20,
 } as const;
 
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];

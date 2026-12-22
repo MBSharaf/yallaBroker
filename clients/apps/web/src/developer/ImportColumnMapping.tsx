@@ -23,7 +23,7 @@ export function ImportColumnMapping({ preview, onChange }: ImportColumnMappingPr
   return (
     <GlassCard>
       <details open={!preview.mapping.code || !preview.mapping.price}>
-        <summary className="cursor-pointer text-lg font-bold">{t.import.columns}</summary>
+        <summary className="cursor-pointer text-lg font-semibold">{t.import.columns}</summary>
         <p className="mt-1 mb-5 text-sm text-ink-soft">{t.import.columnsText}</p>
         {remap.error && <Notice tone="danger">{remap.error}</Notice>}
         <form

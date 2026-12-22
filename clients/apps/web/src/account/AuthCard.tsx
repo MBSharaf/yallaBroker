@@ -25,7 +25,7 @@ export function AuthCard({ title, text, footer, children }: AuthCardProps) {
       </header>
       <main className="grid flex-1 place-items-center">
         <GlassCard className="w-full max-w-md sm:p-8">
-          <h1 className="text-2xl font-extrabold">{title}</h1>
+          <h1 className="text-2xl font-semibold">{title}</h1>
           {text && <p className="mt-2 text-ink-soft">{text}</p>}
           <div className="mt-6">{children}</div>
           {footer && (

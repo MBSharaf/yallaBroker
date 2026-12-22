@@ -2,8 +2,14 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 @import './tokens.css';
+@import './studio.css';
 
 @source '../';
+
+@theme {
+  /* Never below 11px, also where the portal makes the root size smaller. */
+  --text-xs: max(0.75rem, 11px);
+}
 
 @theme inline {
   --color-canvas: var(--yb-canvas);

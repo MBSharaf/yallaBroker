@@ -1,5 +1,5 @@
 import { Field } from '@base-ui/react/field';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '../icons';
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 
@@ -25,8 +25,8 @@ export function SelectField({
   ...select
 }: SelectFieldProps) {
   return (
-    <Field.Root className={cn('flex flex-col gap-2', className)}>
-      <Field.Label className={hideLabel ? 'sr-only' : 'text-sm font-semibold text-ink'}>
+    <Field.Root className={cn('flex flex-col gap-1.5', className)}>
+      <Field.Label className={hideLabel ? 'sr-only' : 'text-sm text-ink-soft'}>
         {label}
       </Field.Label>
       <span className="relative">
@@ -40,7 +40,7 @@ export function SelectField({
               ))}
             </select>
           }
-          className="h-12 w-full cursor-pointer appearance-none rounded-input border border-hairline bg-surface ps-4 pe-10 text-[15px] text-ink hover:border-ink/25 disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-11 w-full cursor-pointer appearance-none rounded-input border border-hairline bg-surface ps-3.5 pe-10 text-[0.9375rem] font-medium text-ink hover:border-ink/25 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <ChevronDown
           aria-hidden

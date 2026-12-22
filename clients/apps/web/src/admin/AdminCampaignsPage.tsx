@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   adminBoostPush,
   adminCommunities,
-  formatDate,
+  formatDay,
   paidCampaignExtras,
   platformAdminApi,
   SponsoredCampaignStatus,
@@ -10,32 +10,15 @@ import {
   type SponsoredCampaignAdminItem,
 } from '@yallabroker/core';
 import { platformAdminCopy } from '@yallabroker/core/copy';
-import {
-  GlassButton,
-  GlassCard,
-  Notice,
-  SelectField,
-  StatusPill,
-  TextField,
-  useLocale,
-} from '@yallabroker/ui';
-import {
-  BarChart3,
-  Download,
-  Megaphone,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Rocket,
-  Square,
-} from 'lucide-react';
+import { EmptyState, GlassButton, GlassCard, Modal, Notice, Pairs, SelectField, StatusPill, TextField, useLocale } from '@yallabroker/ui';
+import { BarChart3, Download, Megaphone, Pencil, Plus } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { ADMIN_BOOST_QUOTA_KEY } from '../notifications/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
 import { AdminLaunchBoostPanel } from './AdminLaunchBoostPanel';
+import { adminHomeCopy } from './copy';
 import {
   ADMIN_ANALYTICS_KEY,
   ADMIN_CAMPAIGNS_KEY,
@@ -54,7 +37,7 @@ function defaultWindow() {
   return { start: start.toISOString().slice(0, 16), end: end.toISOString().slice(0, 16) };
 }
 
-function statusTone(status: number): 'success' | 'gold' | 'neutral' | 'danger' {
+function statusTone(status: number): 'success' | 'gold' | 'neutral' {
   if (status === SponsoredCampaignStatus.Active) return 'success';
   if (status === SponsoredCampaignStatus.Scheduled || status === SponsoredCampaignStatus.Paused) return 'gold';
   return 'neutral';
@@ -63,6 +46,7 @@ function statusTone(status: number): 'success' | 'gold' | 'neutral' | 'danger' {
 export function AdminCampaignsPage() {
   const { locale } = useLocale();
   const ar = locale === 'ar';
+  const own = adminHomeCopy[locale];
   const t = platformAdminCopy[locale].campaigns;
   const { can } = usePermissions();
 
@@ -214,47 +198,101 @@ export function AdminCampaignsPage() {
     }
   };
 
+  const error = statusAction.error ?? (formOpen || pushTarget ? null : (createAction.error ?? updateAction.error ?? pushAction.error));
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="s-row">
+      <div className="s-hd mb-0">
+        <div className="s-chips">
           {(['', '3', '2', '4', '5'] as const).map((code) => (
-            <button
-              key={code || 'all'}
-              type="button"
-              onClick={() => setStatusFilter(code)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                statusFilter === code
-                  ? 'spatial-pill-mint shadow-xs'
-                  : 'border border-hairline bg-surface text-ink-soft hover:text-ink'
-              }`}
-            >
-              {code === '' ? (ar ? 'الكل' : 'All') : t.status[Number(code)]}
+            <button key={code || 'all'} type="button" className="s-pill s-sm" aria-pressed={statusFilter === code} onClick={() => setStatusFilter(code)}>
+              {code === '' ? own.all : t.status[Number(code)]}
             </button>
           ))}
         </div>
-
         {can('platform.campaigns.create') && (
-          <GlassButton size="sm" onClick={openCreateForm}>
+          <GlassButton onClick={openCreateForm}>
             <Plus aria-hidden className="size-4" />
             {t.newCampaign}
           </GlassButton>
         )}
       </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <AdminLaunchBoostPanel />
 
-      {(createAction.error || updateAction.error || statusAction.error || pushAction.error) && (
-        <Notice tone="danger">
-          {createAction.error || updateAction.error || statusAction.error || pushAction.error}
-        </Notice>
-      )}
+      <QueryView query={campaignsQuery}>
+        {(page) =>
+          page.items.length === 0 ? (
+            <EmptyState title={t.empty} icon={<Megaphone className="size-7" />} />
+          ) : (
+            <div className="s-row s-g3">
+              {page.items.map((c) => {
+                const ctr = c.ctrPercent ?? (c.totalImpressions > 0 ? Math.round((c.totalClicks * 10_000) / c.totalImpressions) / 100 : 0);
+                const paidExtras = paidCampaignExtras(c, t);
+                const ended = c.status === SponsoredCampaignStatus.Ended;
+                const active = c.status === SponsoredCampaignStatus.Active;
+                const setStatus = (status: number) => statusAction.run({ id: c.id, status });
+                return (
+                  <GlassCard key={c.id} className="flex flex-col gap-3">
+                    <div className="s-chips">
+                      <StatusPill tone={statusTone(c.status)}>{t.status[c.status] ?? c.status}</StatusPill>
+                      <StatusPill tone="vip">{ar ? c.badgeLabelAr : c.badgeLabelEn}</StatusPill>
+                    </div>
+                    <div>
+                      <h3 className="s-h2 wrap-anywhere"><bdi>{c.projectName ?? c.targetId.slice(0, 8)}</bdi></h3>
+                      <p className="s-sub">
+                        <bdi>{c.developerName ?? c.developerTenantId.slice(0, 8)}</bdi> · {formatDay(c.startsAtUtc, locale)} – {formatDay(c.endsAtUtc, locale)}
+                      </p>
+                    </div>
+                    {paidExtras && <p className="s-note">{`${t.paidByCustomer}: ${paidExtras}`}</p>}
+                    <Pairs
+                      columns={3}
+                      items={[
+                        { label: t.impressions, value: c.totalImpressions.toLocaleString() },
+                        { label: t.clicks, value: c.totalClicks.toLocaleString() },
+                        { label: t.ctr, value: <bdi dir="ltr">{`${ctr.toFixed(1)}%`}</bdi> },
+                      ]}
+                    />
+                    <div className="s-chips mt-auto">
+                      {can('platform.campaigns.activate_stop') && !ended && (
+                        <>
+                          {active ? (
+                            <>
+                              <GlassButton size="sm" onClick={() => setPushTarget(c)}>{t.sendPush}</GlassButton>
+                              <GlassButton size="sm" variant="glass" disabled={statusAction.busy} onClick={() => setStatus(SponsoredCampaignStatus.Paused)}>{t.pause}</GlassButton>
+                            </>
+                          ) : (
+                            <GlassButton size="sm" disabled={statusAction.busy} onClick={() => setStatus(SponsoredCampaignStatus.Active)}>{t.activate}</GlassButton>
+                          )}
+                          <GlassButton size="sm" variant="glass" className="text-danger" disabled={statusAction.busy} onClick={() => setStatus(SponsoredCampaignStatus.Ended)}>{t.end}</GlassButton>
+                        </>
+                      )}
+                      {can('platform.campaigns.edit') && !ended && (
+                        <GlassButton size="sm" variant="glass" aria-label={`${t.editCampaign}: ${c.projectName ?? ''}`} title={t.editCampaign} onClick={() => openEditForm(c)}>
+                          <Pencil aria-hidden className="size-4" />
+                        </GlassButton>
+                      )}
+                      {can('platform.campaigns.analytics.view') && (
+                        <GlassButton size="sm" variant="glass" aria-label={`${t.analyticsTitle}: ${c.projectName ?? ''}`} title={t.analyticsTitle} onClick={() => setSelectedForAnalytics(c.id)}>
+                          <BarChart3 aria-hidden className="size-4" />
+                        </GlassButton>
+                      )}
+                    </div>
+                  </GlassCard>
+                );
+              })}
+            </div>
+          )
+        }
+      </QueryView>
 
-      {/* Create / Edit Campaign Drawer Card */}
       {formOpen && (
-        <GlassCard>
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-extrabold text-ink">
-            <Rocket aria-hidden className="size-5 text-emerald-deep" />
-            {editing ? t.editCampaign : t.newCampaign}
-          </h2>
+        <Modal open size="wide" onClose={closeForm} closeLabel={t.cancelBtn} title={editing ? t.editCampaign : t.newCampaign}>
+          {(createAction.error ?? updateAction.error) && <Notice tone="danger">{createAction.error ?? updateAction.error}</Notice>}
           {!editing && (eligibleQuery.data?.length ?? 0) === 0 ? (
             <Notice tone="gold">{t.noEligible}</Notice>
           ) : (
@@ -279,7 +317,7 @@ export function AdminCampaignsPage() {
                 value={communityId}
                 onChange={(e) => setCommunityId(e.target.value)}
                 options={[
-                  { value: '', label: ar ? 'بدون تثبيت في مجتمع محدد' : 'No specific community' },
+                  { value: '', label: own.noTarget },
                   ...(communitiesQuery.data ?? [])
                     .filter((c) => c.isActive && !c.isArchived)
                     .map((c) => ({
@@ -294,7 +332,7 @@ export function AdminCampaignsPage() {
                 value={pinnedPostId}
                 onChange={(e) => setPinnedPostId(e.target.value)}
                 options={[
-                  { value: '', label: ar ? 'بدون منشور مثبّت' : 'No pinned post' },
+                  { value: '', label: own.noPost },
                   ...(selectedProject?.eligiblePosts ?? []).map((p) => ({
                     value: p.postId,
                     label: p.title,
@@ -333,7 +371,7 @@ export function AdminCampaignsPage() {
               />
 
               {!editing && (
-                <label className="flex items-center gap-2.5 text-sm font-semibold text-ink md:col-span-2">
+                <label className="flex items-center gap-2.5 text-sm text-ink md:col-span-2">
                   <input
                     type="checkbox"
                     checked={activateImmediately}
@@ -361,226 +399,50 @@ export function AdminCampaignsPage() {
               </div>
             </form>
           )}
-        </GlassCard>
+        </Modal>
       )}
 
-      {/* Optional Launch Boost Push Confirmation Card */}
       {pushTarget && (
-        <GlassCard className="border-emerald-deep/30">
-          <h2 className="mb-2 flex items-center gap-2 text-base font-extrabold text-ink">
-            <Megaphone aria-hidden className="size-4 text-emerald-deep" />
-            {t.sendPush}: {pushTarget.projectName ?? pushTarget.targetId.slice(0, 8)}
-          </h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <TextField
-              label={t.pushHeadlineEn}
-              value={pushEn}
-              onChange={(e) => setPushEn(e.target.value)}
-              dir="ltr"
-              placeholder={`${pushTarget.badgeLabelEn}: ${pushTarget.projectName ?? ''}`}
-            />
-            <TextField
-              label={t.pushHeadlineAr}
-              value={pushAr}
-              onChange={(e) => setPushAr(e.target.value)}
-              dir="rtl"
-              placeholder={`${pushTarget.badgeLabelAr}: ${pushTarget.projectName ?? ''}`}
-            />
+        <Modal open size="wide" onClose={() => setPushTarget(null)} closeLabel={t.cancelBtn} title={`${t.sendPush}: ${pushTarget.projectName ?? ''}`}>
+          <div className="grid gap-4">
+            {pushAction.error && <Notice tone="danger">{pushAction.error}</Notice>}
+            <TextField label={t.pushHeadlineAr} value={pushAr} onChange={(event) => setPushAr(event.target.value)} dir="rtl" placeholder={`${pushTarget.badgeLabelAr}: ${pushTarget.projectName ?? ''}`} />
+            <TextField label={t.pushHeadlineEn} value={pushEn} onChange={(event) => setPushEn(event.target.value)} dir="ltr" placeholder={`${pushTarget.badgeLabelEn}: ${pushTarget.projectName ?? ''}`} />
+            <GlassButton className="justify-self-start" disabled={pushAction.busy} onClick={() => pushAction.run(pushTarget)}>{t.sendPush}</GlassButton>
           </div>
-          <div className="mt-4 flex gap-2">
-            <GlassButton size="sm" disabled={pushAction.busy} onClick={() => pushAction.run(pushTarget)}>
-              <Megaphone aria-hidden className="size-4" />
-              {t.sendPush}
-            </GlassButton>
-            <GlassButton size="sm" variant="glass" onClick={() => setPushTarget(null)}>
-              {t.cancelBtn}
-            </GlassButton>
-          </div>
-        </GlassCard>
+        </Modal>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {/* Campaigns Table / Cards */}
-        <div className="flex flex-col gap-4 xl:col-span-2">
-          <QueryView query={campaignsQuery}>
-            {(page) =>
-              page.items.length === 0 ? (
-                <GlassCard>
-                  <p className="text-sm text-ink-soft">{t.empty}</p>
-                </GlassCard>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {page.items.map((c) => {
-                    const ctr =
-                      c.ctrPercent ??
-                      (c.totalImpressions > 0
-                        ? Math.round((c.totalClicks * 10000) / c.totalImpressions) / 100
-                        : 0);
-                    const paidExtras = paidCampaignExtras(c, t);
-                    return (
-                      <GlassCard key={c.id} className="flex flex-col gap-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-extrabold text-ink">
-                                {c.projectName ?? c.targetId.slice(0, 8)}
-                              </h3>
-                              <StatusPill tone={statusTone(c.status)}>
-                                {t.status[c.status] ?? c.status}
-                              </StatusPill>
-                              <span className="rounded-full bg-[#F0FBB9] px-2.5 py-0.5 text-[11px] font-bold text-[#222B05]">
-                                {ar ? c.badgeLabelAr : c.badgeLabelEn}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs font-medium text-ink-soft">
-                              {c.developerName ?? c.developerTenantId.slice(0, 8)} ·{' '}
-                              {formatDate(c.startsAtUtc, locale)} → {formatDate(c.endsAtUtc, locale)}
-                            </p>
-                            {paidExtras && (
-                              <p className="mt-1 text-xs font-medium text-ink-soft">
-                                {`${t.paidByCustomer}: ${paidExtras}`}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-4 text-center">
-                            <div>
-                              <p className="text-[11px] font-semibold text-ink-muted">{t.impressions}</p>
-                              <p className="text-base font-extrabold text-ink tabular-nums">
-                                {c.totalImpressions.toLocaleString()}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-[11px] font-semibold text-ink-muted">{t.clicks}</p>
-                              <p className="text-base font-extrabold text-ink tabular-nums">
-                                {c.totalClicks.toLocaleString()}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-[11px] font-semibold text-ink-muted">{t.ctr}</p>
-                              <p className="text-base font-extrabold text-emerald-deep tabular-nums">
-                                {ctr.toFixed(2)}%
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
-                          {can('platform.campaigns.activate_stop') &&
-                            c.status !== SponsoredCampaignStatus.Active &&
-                            c.status !== SponsoredCampaignStatus.Ended && (
-                              <GlassButton
-                                size="sm"
-                                disabled={statusAction.busy}
-                                onClick={() =>
-                                  statusAction.run({ id: c.id, status: SponsoredCampaignStatus.Active })
-                                }
-                              >
-                                <Play aria-hidden className="size-3.5" />
-                                {t.activate}
-                              </GlassButton>
-                            )}
-                          {can('platform.campaigns.activate_stop') &&
-                            c.status === SponsoredCampaignStatus.Active && (
-                              <GlassButton
-                                size="sm"
-                                variant="glass"
-                                disabled={statusAction.busy}
-                                onClick={() =>
-                                  statusAction.run({ id: c.id, status: SponsoredCampaignStatus.Paused })
-                                }
-                              >
-                                <Pause aria-hidden className="size-3.5" />
-                                {t.pause}
-                              </GlassButton>
-                            )}
-                          {can('platform.campaigns.activate_stop') &&
-                            c.status !== SponsoredCampaignStatus.Ended && (
-                              <GlassButton
-                                size="sm"
-                                variant="glass"
-                                disabled={statusAction.busy}
-                                onClick={() =>
-                                  statusAction.run({ id: c.id, status: SponsoredCampaignStatus.Ended })
-                                }
-                              >
-                                <Square aria-hidden className="size-3.5" />
-                                {t.end}
-                              </GlassButton>
-                            )}
-                          {can('platform.campaigns.edit') &&
-                            c.status !== SponsoredCampaignStatus.Ended && (
-                              <GlassButton size="sm" variant="glass" onClick={() => openEditForm(c)}>
-                                <Pencil aria-hidden className="size-3.5" />
-                                {t.editCampaign}
-                              </GlassButton>
-                            )}
-                          {can('platform.campaigns.activate_stop') &&
-                            c.status === SponsoredCampaignStatus.Active && (
-                              <GlassButton size="sm" variant="glass" onClick={() => setPushTarget(c)}>
-                                <Megaphone aria-hidden className="size-3.5" />
-                                {t.sendPush}
-                              </GlassButton>
-                            )}
-                          {can('platform.campaigns.analytics.view') && (
-                            <GlassButton
-                              size="sm"
-                              variant="glass"
-                              onClick={() =>
-                                setSelectedForAnalytics((cur) => (cur === c.id ? null : c.id))
-                              }
-                            >
-                              <BarChart3 aria-hidden className="size-3.5" />
-                              {t.analyticsTitle}
-                            </GlassButton>
-                          )}
-                        </div>
-                      </GlassCard>
-                    );
-                  })}
-                </div>
-              )
-            }
-          </QueryView>
-
-          {/* Daily Analytics Breakdown & Safe CSV Export */}
-          {selectedForAnalytics && (
-            <GlassCard>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-extrabold text-ink">{t.analyticsTitle}</h2>
-                <a
-                  href={platformAdminApi.campaignAnalyticsCsvUrl(selectedForAnalytics)}
-                  download
-                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-surface-muted"
-                >
-                  <Download aria-hidden className="size-3.5" />
-                  {t.exportCsv}
-                </a>
-              </div>
+      {selectedForAnalytics && (
+        <Modal open size="wide" onClose={() => setSelectedForAnalytics(null)} closeLabel={t.cancelBtn} title={t.analyticsTitle}>
+          <a href={platformAdminApi.campaignAnalyticsCsvUrl(selectedForAnalytics)} download className="s-pill s-sm mb-3 inline-flex">
+            <Download aria-hidden className="size-4" />
+            {t.exportCsv}
+          </a>
               <QueryView query={analyticsQuery}>
                 {(analytics) =>
                   analytics.dailySeries.length === 0 ? (
-                    <p className="text-xs text-ink-soft">
-                      {ar ? 'لا توجد مشاهدات مسجلة بعد لهذه الحملة.' : 'No daily impressions recorded yet.'}
+                    <p className="s-sub py-6 text-center">
+                      {own.noDays}
                     </p>
                   ) : (
                     <div role="region" aria-label={t.analyticsTitle} tabIndex={0} className="overflow-x-auto">
-                      <table className="w-full text-start text-xs">
+                      <table className="s-table">
                         <thead>
-                          <tr className="border-b border-hairline text-ink-muted">
-                            <th className="py-2 text-start font-bold">{t.dateUtc}</th>
-                            <th className="py-2 text-start font-bold">{t.impressions}</th>
-                            <th className="py-2 text-start font-bold">{t.clicks}</th>
-                            <th className="py-2 text-start font-bold">{t.ctr}</th>
+                          <tr>
+                            <th scope="col">{t.dateUtc}</th>
+                            <th scope="col">{t.impressions}</th>
+                            <th scope="col">{t.clicks}</th>
+                            <th scope="col">{t.ctr}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-hairline tabular-nums">
+                        <tbody>
                           {analytics.dailySeries.map((pt) => (
                             <tr key={pt.dateUtc}>
-                              <td className="py-2 font-mono" dir="ltr">{pt.dateUtc}</td>
-                              <td className="py-2 font-bold">{pt.impressions.toLocaleString()}</td>
-                              <td className="py-2 font-bold">{pt.clicks.toLocaleString()}</td>
-                              <td className="py-2 font-bold text-emerald-deep">{pt.ctrPercent.toFixed(2)}%</td>
+                              <td>{formatDay(pt.dateUtc, locale)}</td>
+                              <td>{pt.impressions.toLocaleString()}</td>
+                              <td>{pt.clicks.toLocaleString()}</td>
+                              <td>{pt.ctrPercent.toFixed(2)}%</td>
                             </tr>
                           ))}
                         </tbody>
@@ -589,15 +451,8 @@ export function AdminCampaignsPage() {
                   )
                 }
               </QueryView>
-            </GlassCard>
-          )}
-        </div>
-
-        {/* Right Rail: Anti-Spam Daily Push Quota & Recent Dispatches (Phase 10 Engine) */}
-        <div className="flex flex-col gap-4">
-          <AdminLaunchBoostPanel />
-        </div>
-      </div>
+        </Modal>
+      )}
     </div>
   );
 }
