@@ -53,6 +53,7 @@
 | **إدارة المنصة (`Platform`)** | `platform.campaigns` | `platform.campaigns.view`, `platform.campaigns.create`, `platform.campaigns.edit`, `platform.campaigns.activate_stop`, `platform.campaigns.analytics.view`, `platform.campaigns.antispam.manage` |
 | **إدارة المنصة (`Platform`)** | `platform.users` | `platform.users.view`, `platform.users.manage`, `platform.roles.manage` |
 | **إدارة المنصة (`Platform`)** | `platform.system` | `platform.analytics.view`, `platform.settings.manage`, `platform.webhooks_dlq.manage`, `platform.jobs.view`, `platform.logs.view`, `platform.audit.view` |
+| **إدارة المنصة (`Platform`)** | `platform.support`, `platform.billing` | `platform.support.manage` (الرد على تذاكر الدعم)، `platform.billing.view` (متابعة الاشتراكات والأسعار) |
 
 ---
 
@@ -110,6 +111,8 @@
 | **Platform Users & Admin Roles** | ✅ | ⚙️ *(دون Super Admin)* | — | — | — | — |
 | **Platform Analytics** | ✅ | ✅ | 👁️ Onboarding | 👁️ Communities | 👁️ Moderation | 👁️ Health |
 | **Logs, Failed Webhooks / DLQ, Jobs** | ✅ | ✅ | — | — | — | ✅ *(تشخيص + Replay)* |
+| **Support Tickets** | ✅ | ✅ | — | — | — | ✅ |
+| **Subscriptions & Prices (View)** | ✅ | ✅ | — | — | — | — |
 | **Admin Audit Logs (قراءة فقط)** | 👁️ | 👁️ | — | — | — | 👁️ |
 
 ### جدول الصلاحيات المحظورة برمجياً على إدارة المنصة (`Hard-Denied Commercial Neutrality Guard` — `BR-06`)

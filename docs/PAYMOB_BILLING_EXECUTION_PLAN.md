@@ -100,7 +100,7 @@
 3. For **Stage B3**, implement:
    - `clients/packages/core/src/billing.ts` + bilingual copy `clients/packages/core/src/copy/billing.ts`.
    - Upgrade `clients/apps/web/src/landing/Pricing.tsx` to use `GET /api/v1/billing/pricing` with the exact `-25%` strikethrough `displayOriginalAmount`, `actualAmount`, `0% Sales Commission` pill, region badge (`أسعار مصر (EGP)` / `SA` / `AE` / `USD`), and Developer / Brokerage / Add-Ons & Launch Boost tabs.
-   - Add authenticated `/portal/billing` page + `/billing/success` & `/billing/failed` return pages (polling `GET /api/v1/billing/transactions/{id}`) + wire GitHub Demo interception in `clients/apps/web/src/demo/demoBilling.ts`.
+   - Add authenticated `/portal/billing` page + `/billing/success` & `/billing/failed` return pages (polling `GET /api/v1/billing/transactions/{id}`) + answer it in the sample build in `clients/apps/web/src/sample/billing.ts`.
    - Upgrade Mobile `clients/apps/mobile/src/app/plans.tsx` to display the 4-region pricing catalog, active subscription card, and Paymob checkout launcher (`Linking.openURL(checkoutUrl)`).
    - Add Vitest + RNTL tests proving strikethrough anchor rendering, exact currency formatting via `Intl.NumberFormat` + `tabular-nums`, and checkout payload containing **ZERO** client-supplied prices/amounts.
 4. After **Stage B3** passes 100%, proceed to **Stage B4 / Phase 17** (Full OWASP Audit + Multi-Tenant Penetration + k6 Load Tests + Playwright E2E).

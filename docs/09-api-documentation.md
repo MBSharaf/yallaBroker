@@ -171,3 +171,14 @@
 | `PATCH` | `/api/v1/admin/settings/antispam` | `platform.campaigns.antispam.manage` | تعديل `DailySponsoredPushLimit` (افتراضي = 1) مع تسجيل في `AdminAuditLogs` |
 | `GET/POST` | `/api/v1/admin/monitoring/webhooks/dlq` & `/{id}/replay` | `platform.webhooks_dlq.manage` | مراقبة وإعادة تشغيل الـWebhooks الفاشلة والـJobs وسجل `AdminAuditLogs` |
 | `GET` | `/health/live` & `/health/ready` | Internal / Infra | فحص جاهزية API وSQL Server وRedis وStorage |
+| `GET/POST` | `/api/v1/admin/support/tickets` و`/{id}` و`/{id}/messages` و`/{id}/solve` | `platform.support.manage` | تذاكر كل الشركات، والرد عليها وقفلها. الرد بيوصل للشركة كإشعار |
+| `GET` | `/api/v1/admin/billing/summary` و`/subscriptions` | `platform.billing.view` | أعداد الاشتراكات والدخل لكل شهر، وقائمة المشتركين |
+
+### 2.9 الدعم والاستخدام والتقييم
+| Method | Endpoint | الصلاحية | الوظيفة والضوابط |
+| :--- | :--- | :--- | :--- |
+| `GET/POST` | `/api/v1/support/tickets` و`/{id}` و`/{id}/messages` | أي موظف في شركة | تذاكر الشركة وفتح تذكرة والرد. اسم موظف المنصة مابيظهرش للشركة |
+| `GET` | `/api/v1/billing/usage` | `billing.manage` | حدود الباقة واللي اتستخدم من رسايل المساعد |
+| `PUT` | `/api/v1/chat/conversations/{id}/rating` | `broker_chat.send` | البروكر صاحب المحادثة بيقيّم الردود من 1 لـ5 |
+| `GET` | `/api/v1/developer/campaigns` | `projects.view` | إعلانات المطور ومشاهداتها يوم بيوم |
+| `GET` | `/api/v1/developer/reach` | `projects.view` | عدد المتابعين، وعدد البروكرز اللي ممكن يشوفوا إعلان |

@@ -49,7 +49,7 @@
 | **إجمالي Backend** | **101 / 101 Passed (100%)** | صفر تحذيرات (`WarningsAsErrors`) + صفر ثغرات NuGet Audit |
 | **`packages/core` / `packages/ui` / `apps/web` (Vitest)** | **21 / 8 / 2 Passed** | Node + TypeScript Strict + ESLint (0 errors) |
 | **الموبايل (`@yallabroker/mobile` Jest + RNTL)** | **7 / 7 Passed** | Node |
-| **بناء الويب الإنتاجي + نسخة العرض GitHub Pages** | **Built** | Vite 8 (`npm run build` خالٍ 100% من بيانات الديمو + `VITE_GITHUB_DEMO=true` للعرض) |
+| **بناء الويب الإنتاجي + نسخة GitHub Pages** | **Built** | Vite 8 (`npm run build` خالٍ 100% من البيانات النموذجية + `VITE_SAMPLE_DATA=true` للعرض) |
 | **الويب (Playwright + axe) — آخر تشغيل حي** | **70 Passed** | Chrome (منها 8 على API حقيقي) |
 | **الموبايل (رحلات كاملة) — آخر تشغيل حي** | **4 Passed** | `react-native-web` على API حقيقي |
 | **الموبايل على جهاز فعلي / محاكي (Maestro) ونسخة iOS** | **Blocked** | يتطلب جهاز/محاكي محلي وmacOS/EAS لـiOS |
