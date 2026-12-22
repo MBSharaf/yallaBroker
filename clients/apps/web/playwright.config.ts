@@ -12,7 +12,8 @@ export default defineConfig({
   // Four browsers use the whole processor of a 12-thread computer, and the API beside them then answers in seconds.
   workers: 2,
   retries: isCi ? 2 : 0,
-  reporter: 'list',
+  // On GitHub, a failed test also shows its error on the summary page of the run.
+  reporter: isCi ? [['list'], ['github']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',

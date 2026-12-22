@@ -9,7 +9,8 @@ const PORT = 4174;
 export default defineConfig({
   testDir: './e2e',
   globalSetup: '../../e2e/test-api.ts',
-  reporter: 'list',
+  // On GitHub, a failed test also shows its error on the summary page of the run.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   // The first page waits for the bundler.
   timeout: 90_000,
   use: {
