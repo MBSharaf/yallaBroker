@@ -71,6 +71,32 @@ public sealed class SponsoredCampaign : BaseEntity, IHasRowVersion
         };
     }
 
+    public void UpdateDetails(
+        Guid? pinnedPostId,
+        Guid? targetCommunityId,
+        string? badgeLabelEn,
+        string? badgeLabelAr,
+        DateTime startsAtUtc,
+        DateTime endsAtUtc)
+    {
+        if (Status == SponsoredCampaignStatus.Ended)
+        {
+            throw new InvalidOperationException("Cannot edit an ended sponsored campaign.");
+        }
+
+        if (endsAtUtc <= startsAtUtc)
+        {
+            throw new ArgumentException("EndsAtUtc must be after StartsAtUtc.", nameof(endsAtUtc));
+        }
+
+        PinnedPostId = pinnedPostId;
+        TargetCommunityId = targetCommunityId;
+        BadgeLabelEn = string.IsNullOrWhiteSpace(badgeLabelEn) ? "Featured · New Launch" : badgeLabelEn.Trim();
+        BadgeLabelAr = string.IsNullOrWhiteSpace(badgeLabelAr) ? "مميز · إطلاق جديد" : badgeLabelAr.Trim();
+        StartsAtUtc = startsAtUtc;
+        EndsAtUtc = endsAtUtc;
+    }
+
     public void Activate() => Status = SponsoredCampaignStatus.Active;
     public void Pause() => Status = SponsoredCampaignStatus.Paused;
     public void End() => Status = SponsoredCampaignStatus.Ended;

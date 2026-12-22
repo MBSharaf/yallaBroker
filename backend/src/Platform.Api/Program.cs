@@ -12,6 +12,7 @@ using Platform.Modules.Identity.Security;
 using Platform.Modules.Knowledge;
 using Platform.Modules.Marketplace;
 using Platform.Modules.Notifications;
+using Platform.Modules.PlatformAdmin;
 using Platform.Modules.Teams;
 using Scalar.AspNetCore;
 using Serilog;
@@ -35,6 +36,7 @@ builder.Services.AddChatModule(builder.Configuration);
 builder.Services.AddCrmModule(builder.Configuration);
 builder.Services.AddCommissionsModule(builder.Configuration);
 builder.Services.AddKnowledgeModule(builder.Configuration);
+builder.Services.AddPlatformAdminModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -78,6 +80,7 @@ v1.MapChatEndpoints();
 v1.MapCrmEndpoints();
 v1.MapCommissionsEndpoints();
 v1.MapKnowledgeEndpoints();
+v1.MapPlatformAdminEndpoints();
 app.MapNotificationsHub();
 app.MapChatHub();
 app.MapControllers();

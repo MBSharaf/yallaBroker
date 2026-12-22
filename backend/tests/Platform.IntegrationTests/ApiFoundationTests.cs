@@ -25,6 +25,7 @@ using Platform.Modules.Marketplace.Domain;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Notifications.Persistence;
 using Platform.Modules.Notifications.Push;
+using Platform.Modules.PlatformAdmin.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Contracts;
 using Platform.Shared.Security;
@@ -89,6 +90,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
             AddSqlite<CrmDbContext>(services);
             AddSqlite<CommissionsDbContext>(services);
             AddSqlite<KnowledgeDbContext>(services);
+            AddSqlite<PlatformAdminDbContext>(services);
         });
     }
 
@@ -133,10 +135,13 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<CommissionsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        var adminDb = scope.ServiceProvider.GetRequiredService<PlatformAdminDbContext>();
+        await adminDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
         // CreateTablesAsync creates the tables without their HasData rows
         await SeedSqliteIdentityRequirementsAsync(identityDb);
         await SeedSqliteMarketplaceCommunitiesAsync(marketplaceDb);
+        await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
     }
 
     /// <summary>Delivers waiting outbox events now, instead of waiting for the background worker.</summary>

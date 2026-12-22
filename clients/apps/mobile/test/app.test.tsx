@@ -15,6 +15,8 @@ import RegisterLeadScreen from '../src/app/crm/register-lead';
 import MobileCommissionsScreen from '../src/app/commissions/index';
 import MobileKnowledgeScreen from '../src/app/knowledge/index';
 import MobileReportsScreen from '../src/app/reports/index';
+import AdminBoostTabScreen from '../src/app/(tabs)/admin-boost';
+import VerificationTabScreen from '../src/app/(tabs)/verification';
 import CilPreview from '../src/preview/Cils';
 import SignInScreen from '../src/app/sign-in';
 import { LocaleProvider } from '../src/session/locale';
@@ -566,7 +568,7 @@ it('renders Mobile Commissions Ledger with 0% sovereignty summary and payout bal
   await open(<MobileCommissionsScreen />);
   await waitFor(() => expect(screen.getByText('COM-20261221-MOB01')).toBeTruthy());
   expect(screen.getByText('Partially Paid')).toBeTruthy();
-  expect(screen.getByText('Commissions Ledger (0% Cut)')).toBeTruthy();
+  await waitFor(() => expect(screen.getByText('Commissions Ledger (0% Cut)')).toBeTruthy());
 });
 
 it('renders Mobile Knowledge Center brochures with AI source badge and Mobile Enterprise Reports with live WhatsApp clicks', async () => {
@@ -646,4 +648,202 @@ it('renders Mobile Knowledge Center brochures with AI source badge and Mobile En
   await open(<MobileReportsScreen />);
   await waitFor(() => expect(screen.getByText('184')).toBeTruthy());
   expect(screen.getByText('Karim El-Masry')).toBeTruthy();
+});
+
+it('renders Mobile Admin Lite KPIs, Launch Boost emergency stop, and Audit Trail', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'tok-admin');
+  await SecureStore.setItemAsync('yb-refresh-token', 'ref-admin');
+
+  let pausedCalled = false;
+  fetchMock.mockImplementation((url, init) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-adm-1',
+        actorType: 3,
+        companyId: null,
+        companyType: 0,
+        companyName: null,
+        fullName: 'Super Admin',
+        email: 'admin@yallabroker.local',
+        platformRole: 'Super Admin',
+        isPlatformVip: false,
+      }));
+    }
+    if (url.includes('/team/my-permissions')) {
+      return Promise.resolve(json(200, {
+        dataScope: 3,
+        isCompanyOwner: false,
+        effectivePermissions: [
+          'platform.companies.view',
+          'platform.companies.verify',
+          'platform.analytics.view',
+          'platform.campaigns.view',
+          'platform.campaigns.activate_stop',
+          'platform.jobs.view',
+          'platform.audit.view',
+        ],
+      }));
+    }
+    if (url.includes('/admin/analytics/overview')) {
+      return Promise.resolve(json(200, {
+        totalCompanies: 12,
+        activeDevelopers: 4,
+        activeBrokerages: 6,
+        pendingCompanies: 2,
+        underReviewCompanies: 0,
+        suspendedCompanies: 0,
+        platformVipBrokerages: 2,
+        totalCompanyEmployees: 45,
+        activeBrokers: 28,
+        activePlatformAdmins: 3,
+        publishedProjects: 9,
+        draftProjects: 1,
+        publishedUnits: 120,
+        availableUnits: 85,
+        reservedUnits: 20,
+        soldUnits: 15,
+        publishedPosts: 14,
+        activeCommunities: 6,
+        activeCampaigns: 1,
+        scheduledCampaigns: 1,
+        totalCampaignImpressions: 1842,
+        totalCampaignClicks: 247,
+        overallCampaignCtrPercent: 13.41,
+        activeConversations: 5,
+        aiActiveConversations: 3,
+        humanActiveConversations: 1,
+        waitingForHumanConversations: 1,
+        totalLeads: 18,
+        activeLeads: 11,
+        totalDeals: 7,
+        closedSoldDeals: 3,
+        failedWebhooksDlqCount: 0,
+        retryingWebhooksCount: 0,
+        pendingOutboxCount: 0,
+        failedOutboxCount: 0,
+        last7DaysActivity: [],
+        generatedAtUtc: '2026-12-21T20:00:00Z',
+      }));
+    }
+    if (url.includes('/admin/companies')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'c-pend-1',
+          name: 'Horizon New Capital',
+          legalName: 'Horizon LLC',
+          companyType: 1,
+          status: 1,
+          commercialRegisterNo: 'CR-99',
+          goeicRegistryNo: null,
+          officialEmail: 'ops@horizon.eg',
+          isPlatformVip: false,
+          uploadedDocumentsCount: 2,
+          createdAtUtc: '2026-12-21T18:00:00Z',
+        }],
+        page: 1,
+        pageSize: 25,
+        totalCount: 1,
+        hasNextPage: false,
+      }));
+    }
+    if (url.includes('/admin/sponsored-campaigns/push-quota')) {
+      return Promise.resolve(json(200, {
+        dateUtc: '2026-12-21',
+        dailyLimit: 1,
+        usedToday: 0,
+        remainingToday: 1,
+        recentDispatches: [],
+      }));
+    }
+    if (url.includes('/admin/sponsored-campaigns/cmp-1/status') && init.method === 'PATCH') {
+      pausedCalled = true;
+      return Promise.resolve(json(200, {
+        id: 'cmp-1',
+        status: 4,
+      }));
+    }
+    if (url.includes('/admin/sponsored-campaigns')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 'cmp-1',
+          developerTenantId: 'dev-1',
+          developerName: 'Palm Crest',
+          targetType: 1,
+          targetId: 'proj-1',
+          projectName: 'Palm Crest East',
+          pinnedPostId: null,
+          targetCommunityId: null,
+          badgeLabelEn: 'Featured Launch',
+          badgeLabelAr: 'إطلاق مميز',
+          startsAtUtc: '2026-12-20T00:00:00Z',
+          endsAtUtc: '2026-12-30T00:00:00Z',
+          status: 3,
+          totalImpressions: 1842,
+          totalClicks: 247,
+          ctrPercent: 13.41,
+          createdAtUtc: '2026-12-20T00:00:00Z',
+        }],
+        page: 1,
+        pageSize: 20,
+        totalCount: 1,
+        hasNextPage: false,
+      }));
+    }
+    if (url.includes('/admin/system/health')) {
+      return Promise.resolve(json(200, {
+        overallStatus: 'Healthy',
+        databaseHealthy: true,
+        databaseProvider: 'SQL Server 2022',
+        storageProvider: 'S3',
+        hangfireEnabled: true,
+        pendingOutboxMessages: 0,
+        failedOutboxMessages: 0,
+        deadLetterOutboxMessages: 0,
+        processedOutboxLast24h: 100,
+        failedWebhooksDlqCount: 0,
+        retryingWebhooksCount: 0,
+        totalWebhookDeliveries: 50,
+        recurringJobs: [],
+        serverUtcNow: '2026-12-21T20:00:00Z',
+      }));
+    }
+    if (url.includes('/admin/system/audit-logs')) {
+      return Promise.resolve(json(200, {
+        items: [{
+          id: 99,
+          userId: 'u-adm-1',
+          tenantId: null,
+          actorType: 3,
+          action: 'SponsoredCampaign.StatusUpdated',
+          entityType: 'SponsoredCampaign',
+          entityId: 'cmp-1',
+          previousValuesJson: null,
+          newValuesJson: null,
+          timestampUtc: '2026-12-21T19:00:00Z',
+          ipAddress: '127.0.0.1',
+          correlationId: 'corr-99',
+          operationResult: 1,
+        }],
+        page: 1,
+        pageSize: 15,
+        totalCount: 1,
+        hasNextPage: false,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<VerificationTabScreen />);
+  await waitFor(() => expect(screen.getByText('Horizon New Capital')).toBeTruthy());
+  expect(screen.getByText('DLQ: 0')).toBeTruthy();
+
+  await open(<AdminBoostTabScreen />);
+  await waitFor(() => expect(screen.getByText('Palm Crest East')).toBeTruthy());
+  expect(screen.getByText('CTR: 13.41%')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  await waitFor(() => expect(pausedCalled).toBe(true));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Health & Audit' }));
+  await waitFor(() => expect(screen.getByText('SponsoredCampaign.StatusUpdated')).toBeTruthy());
 });

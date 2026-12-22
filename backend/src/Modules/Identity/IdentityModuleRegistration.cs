@@ -106,6 +106,7 @@ public static class IdentityModuleRegistration
         services.AddScoped<ICompanyDirectory, CompanyDirectory>();
         services.AddScoped<INotificationAudienceDirectory, NotificationAudienceDirectory>();
         services.AddScoped<IBrokerageCompanyReader, BrokerageCompanyReader>();
+        services.AddScoped<IPlatformAdminStaffBridge, PlatformAdminStaffBridge>();
         services.AddScoped<FirstPlatformAdmin>();
 
         services.AddScoped<IOutboxEventHandler, EmailVerificationEmailHandler>();

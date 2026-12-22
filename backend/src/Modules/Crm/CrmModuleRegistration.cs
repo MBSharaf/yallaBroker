@@ -43,6 +43,7 @@ public static class CrmModuleRegistration
 
         services.AddScoped<ICrmMetricsReader, CrmMetricsReader>();
         services.AddScoped<ICrmReportReader, CrmReportReader>();
+        services.AddScoped<ICrmPlatformMetricsReader, CrmPlatformMetricsReader>();
         services.AddScoped<ICrmDealCommissionReader, CrmDealCommissionReader>();
         services.AddScoped<LeadService>();
         services.AddScoped<ILeadService>(sp => sp.GetRequiredService<LeadService>());

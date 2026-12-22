@@ -217,7 +217,8 @@ public sealed record SponsorableProjectInfo(
     Guid DeveloperTenantId,
     string Name,
     bool IsPublished,
-    bool IsPublicOrSummaryOnly);
+    bool IsPublicOrSummaryOnly,
+    bool IsDeveloperApproved = true);
 
 /// <summary>
 /// Read-only cross-module contract implemented by Catalog.

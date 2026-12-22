@@ -193,6 +193,18 @@ public sealed class User : BaseEntity, IHasRowVersion
         SecurityStamp = Guid.CreateVersion7().ToString("N");
     }
 
+    public void UpdatePlatformRole(string platformRole)
+    {
+        if (!IsPlatformUser)
+        {
+            throw new InvalidOperationException("Platform role can only be updated on platform administrator accounts.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(platformRole);
+        PlatformRole = platformRole.Trim();
+        RotateSecurityStamp();
+    }
+
     public void Deactivate()
     {
         Status = UserStatus.Deactivated;

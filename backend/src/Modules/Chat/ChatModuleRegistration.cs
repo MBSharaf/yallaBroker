@@ -52,6 +52,7 @@ public static class ChatModuleRegistration
         services.AddScoped<IChatRealtimeBroadcaster, SignalRChatBroadcaster>();
         services.AddScoped<IChatMetricsReader, ChatMetricsReader>();
         services.AddScoped<IChatReportReader, ChatReportReader>();
+        services.AddScoped<IChatAdminBridge, ChatAdminBridge>();
         services.AddScoped<IAiAgentAuthenticator, AiAgentAuthenticator>();
         services.AddScoped<IChatAttachmentService, ChatAttachmentService>();
         services.AddScoped<IAiInventoryGatewayService, AiInventoryGatewayService>();

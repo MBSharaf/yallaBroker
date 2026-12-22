@@ -68,6 +68,14 @@ public sealed record CreateSponsoredCampaignRequest(
     DateTime EndsAtUtc,
     bool ActivateImmediately = true);
 
+public sealed record UpdateSponsoredCampaignRequest(
+    Guid? PinnedPostId,
+    Guid? TargetCommunityId,
+    string? BadgeLabelEn,
+    string? BadgeLabelAr,
+    DateTime StartsAtUtc,
+    DateTime EndsAtUtc);
+
 public sealed record UpdateCampaignStatusRequest(SponsoredCampaignStatus Status);
 
 public sealed record SponsoredCampaignAdminDto(
@@ -84,7 +92,20 @@ public sealed record SponsoredCampaignAdminDto(
     SponsoredCampaignStatus Status,
     long TotalImpressions,
     long TotalClicks,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? DeveloperName = null,
+    string? ProjectName = null,
+    decimal CtrPercent = 0m);
+
+public sealed record SponsoredCampaignDailyPoint(
+    DateOnly DateUtc,
+    long Impressions,
+    long Clicks,
+    decimal CtrPercent);
+
+public sealed record SponsoredCampaignAnalyticsDto(
+    SponsoredCampaignAdminDto Campaign,
+    IReadOnlyList<SponsoredCampaignDailyPoint> DailySeries);
 
 public sealed record MarketplaceOverviewResponse(
     bool IsPlatformVip,

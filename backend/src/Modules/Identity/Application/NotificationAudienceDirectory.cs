@@ -61,6 +61,29 @@ public sealed class NotificationAudienceDirectory(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<AudienceRecipient>> GetAllApprovedCompanyUsersAsync(
+        CompanyType? companyTypeFilter = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        var query = db.Users.AsNoTracking().IgnoreQueryFilters()
+            .Where(u => !u.IsDeleted
+                && u.Status == UserStatus.Active
+                && u.CompanyId != null
+                && u.Company != null
+                && !u.Company.IsDeleted
+                && u.Company.Status == CompanyStatus.Approved);
+
+        if (companyTypeFilter.HasValue)
+        {
+            query = query.Where(u => u.Company!.CompanyType == companyTypeFilter.Value);
+        }
+
+        return await query
+            .Select(u => new AudienceRecipient(u.Id, u.CompanyId, u.Company!.IsPlatformVip))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<AudienceRecipient>> GetCompanyOwnerUsersAsync(
         Guid companyId,
         CancellationToken cancellationToken = default)

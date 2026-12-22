@@ -48,3 +48,14 @@ public sealed class CreateSponsoredCampaignValidator : AbstractValidator<CreateS
             .WithMessage("EndsAtUtc must be after StartsAtUtc.");
     }
 }
+
+public sealed class UpdateSponsoredCampaignValidator : AbstractValidator<UpdateSponsoredCampaignRequest>
+{
+    public UpdateSponsoredCampaignValidator()
+    {
+        RuleFor(x => x.BadgeLabelEn).MaximumLength(80);
+        RuleFor(x => x.BadgeLabelAr).MaximumLength(80);
+        RuleFor(x => x.EndsAtUtc).GreaterThan(x => x.StartsAtUtc)
+            .WithMessage("EndsAtUtc must be after StartsAtUtc.");
+    }
+}

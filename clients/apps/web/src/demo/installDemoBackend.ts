@@ -30,6 +30,7 @@ import {
 } from './demoKnowledgeAndReports';
 import { handleDemoMarketplace } from './demoMarketplace';
 import { handleDemoNotifications } from './demoNotifications';
+import { handleDemoPlatformAdmin, resetDemoPlatformAdmin } from './demoPlatformAdmin';
 
 const STORAGE_KEY = 'yb-github-demo-persona';
 let state: DemoState = createInitialDemoState();
@@ -68,6 +69,7 @@ export function resetDemoState() {
   resetDemoCrm();
   resetDemoCommissions();
   resetDemoKnowledgeAndReports();
+  resetDemoPlatformAdmin();
   listeners.forEach((fn) => fn());
 }
 
@@ -798,9 +800,25 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
   if (
     path.startsWith('/notifications')
     || path.startsWith('/marketplace/follows')
-    || path.startsWith('/admin/sponsored-campaigns')
+    || path.startsWith('/admin/sponsored-campaigns/push-quota')
+    || path.startsWith('/admin/sponsored-campaigns/anti-spam-limit')
+    || /\/admin\/sponsored-campaigns\/[^/]+\/push-boost$/.test(path)
   ) {
     const handled = handleDemoNotifications(method, path, urlObj, await parseBody(init));
+    if (handled) return handled;
+  }
+
+  if (
+    path.startsWith('/admin/analytics')
+    || path.startsWith('/admin/sponsored-campaigns')
+    || path.startsWith('/admin/moderation')
+    || path.startsWith('/admin/announcements')
+    || path === '/announcements/active'
+    || path.startsWith('/admin/staff')
+    || path.startsWith('/admin/roles')
+    || path.startsWith('/admin/system')
+  ) {
+    const handled = handleDemoPlatformAdmin(method, path, urlObj, state, await parseBody(init));
     if (handled) return handled;
   }
 

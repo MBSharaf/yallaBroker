@@ -10,4 +10,5 @@ export * from './knowledge';
 export * from './marketplace';
 export * from './notifications';
 export * from './onboarding';
+export * from './platformAdmin';
 export * from './team';

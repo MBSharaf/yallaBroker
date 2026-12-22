@@ -775,10 +775,17 @@ public sealed class MarketplaceCatalogReader(
             return null;
         }
 
+        var isDeveloperApproved = await companies.GetApprovedDeveloperAsync(row.TenantId, ct) is not null;
         var isPublicOrSummary = row.VisibilityMode is VisibilityMode.Public or VisibilityMode.SummaryOnly
             || (row.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && row.EarlyAccessEndsAtUtc <= now);
 
-        return new SponsorableProjectInfo(row.Id, row.TenantId, row.Name, row.Status == ProjectStatus.Published, isPublicOrSummary);
+        return new SponsorableProjectInfo(
+            row.Id,
+            row.TenantId,
+            row.Name,
+            row.Status == ProjectStatus.Published,
+            isPublicOrSummary,
+            isDeveloperApproved);
     }
 
     public async Task<bool> IsPublishedPublicPostAsync(Guid postId, CancellationToken ct = default)

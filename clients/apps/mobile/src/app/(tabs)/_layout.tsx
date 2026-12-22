@@ -10,6 +10,7 @@ import FolderKanban from 'lucide-react-native/icons/folder-kanban';
 import House from 'lucide-react-native/icons/house';
 import ListChecks from 'lucide-react-native/icons/list-checks';
 import MessageSquare from 'lucide-react-native/icons/message-square';
+import Rocket from 'lucide-react-native/icons/rocket';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Users from 'lucide-react-native/icons/users';
 import { useTr } from '../../session/locale';
@@ -36,6 +37,7 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={options}>
       <Tabs.Screen name="verification" options={{ href: only('admin'), title: tr('KYC', 'التوثيق'), tabBarIcon: ({ color }) => <ListChecks color={color} /> }} />
+      <Tabs.Screen name="admin-boost" options={{ href: only('admin'), title: tr('Boost', 'الحملات'), tabBarIcon: ({ color }) => <Rocket color={color} /> }} />
       <Tabs.Screen name="application" options={{ href: only('application'), title: tr('Application', 'طلبي'), tabBarIcon: ({ color }) => <FileCheck color={color} /> }} />
       <Tabs.Screen name="overview" options={{ href: developer, title: tr('Overview', 'نظرة عامة'), tabBarIcon: ({ color }) => <House color={color} /> }} />
       <Tabs.Screen name="projects" options={{ href: developer, title: tr('Projects', 'المشروعات'), tabBarIcon: ({ color }) => <FolderKanban color={color} /> }} />

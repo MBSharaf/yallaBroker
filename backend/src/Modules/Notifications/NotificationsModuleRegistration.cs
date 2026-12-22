@@ -73,6 +73,7 @@ public static class NotificationsModuleRegistration
         services.AddScoped<INotificationDispatchEngine, NotificationDispatchEngine>();
         services.AddScoped<ICatalogNotificationFanOutService, CatalogNotificationFanOutService>();
         services.AddScoped<ISponsoredBoostPushService, SponsoredBoostPushService>();
+        services.AddScoped<IAnnouncementBroadcastBridge, AnnouncementBroadcastBridge>();
 
         // Outbox handlers (multiple modules can now subscribe to the same event cleanly)
         services.AddScoped<IOutboxEventHandler, CatalogProjectUpdatedOutboxHandler>();

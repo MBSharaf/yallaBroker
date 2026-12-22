@@ -21,6 +21,7 @@ using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Knowledge.Persistence;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Notifications.Persistence;
+using Platform.Modules.PlatformAdmin.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
@@ -112,6 +113,12 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
                 options.UseSqlite(_sqliteConnection);
                 options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
             });
+
+            services.AddDbContext<PlatformAdminDbContext>((sp, options) =>
+            {
+                options.UseSqlite(_sqliteConnection);
+                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+            });
         });
     }
 
@@ -135,6 +142,9 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<CommissionsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         await scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        var adminDb = scope.ServiceProvider.GetRequiredService<PlatformAdminDbContext>();
+        await adminDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
     }
 
     public new async Task DisposeAsync()

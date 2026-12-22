@@ -11,6 +11,7 @@
     <ProjectReference Include="..\Modules\Crm\Platform.Modules.Crm.csproj" />
     <ProjectReference Include="..\Modules\Commissions\Platform.Modules.Commissions.csproj" />
     <ProjectReference Include="..\Modules\Knowledge\Platform.Modules.Knowledge.csproj" />
+    <ProjectReference Include="..\Modules\PlatformAdmin\Platform.Modules.PlatformAdmin.csproj" />
     <ProjectReference Include="..\Modules\Teams\Platform.Modules.Teams.csproj" />
   </ItemGroup>
   <ItemGroup>

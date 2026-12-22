@@ -65,7 +65,7 @@ public sealed class MarketplaceBoostReader(
             TargetCommunitySlug: community?.Slug,
             TargetCommunityNameEn: community?.NameEn,
             TargetCommunityNameAr: community?.NameAr,
-            IsActive: campaign.Status == SponsoredCampaignStatus.Active && projectInfo.IsPublished && projectInfo.IsPublicOrSummaryOnly,
+            IsActive: campaign.Status == SponsoredCampaignStatus.Active && projectInfo.IsDeveloperApproved && projectInfo.IsPublished && projectInfo.IsPublicOrSummaryOnly,
             StartsAtUtc: campaign.StartsAtUtc,
             EndsAtUtc: campaign.EndsAtUtc);
     }

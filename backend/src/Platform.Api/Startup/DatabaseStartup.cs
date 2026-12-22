@@ -14,6 +14,7 @@ using Platform.Modules.Knowledge.Persistence;
 using Platform.Modules.Marketplace.Application;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Notifications.Persistence;
+using Platform.Modules.PlatformAdmin.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
@@ -48,6 +49,9 @@ internal static class DatabaseStartup
             await services.GetRequiredService<CrmDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<CommissionsDbContext>().Database.MigrateAsync();
             await services.GetRequiredService<KnowledgeDbContext>().Database.MigrateAsync();
+            var adminDb = services.GetRequiredService<PlatformAdminDbContext>();
+            await adminDb.Database.MigrateAsync();
+            await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)

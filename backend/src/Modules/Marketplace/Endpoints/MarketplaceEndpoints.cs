@@ -112,13 +112,32 @@ internal static class MarketplaceEndpoints
             => (await svc.PinPostAsync(communityId, postId, request, ct)).ToHttpResult(http)).Needs(P.PlatformAdmin.CommunitiesPin);
 
         // Platform Admin: Sponsored / Launch Boost Slot Campaigns
-        var adminCampaigns = v1.MapGroup("/admin/sponsored-campaigns").WithTags("Platform Admin — Sponsored Slots");
-        adminCampaigns.MapGet("/", async (int? page, int? pageSize, ISponsoredSlotService svc, CancellationToken ct)
-            => Results.Ok(await svc.ListForAdminAsync(page ?? 1, pageSize ?? 25, ct))).Needs(P.PlatformAdmin.CampaignsView);
+        var adminCampaigns = v1.MapGroup("/admin/sponsored-campaigns")
+            .RequireAuthorization("PlatformAdminOnly")
+            .WithTags("Platform Admin — Sponsored Slots");
+        adminCampaigns.MapGet("/", async (int? page, int? pageSize, SponsoredCampaignStatus? status, ISponsoredSlotService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListForAdminAsync(page ?? 1, pageSize ?? 25, status, ct))).Needs(P.PlatformAdmin.CampaignsView);
+        adminCampaigns.MapGet("/eligible-targets", async (string? search, int? take, ICatalogAdminBridge catalogAdmin, CancellationToken ct)
+            => Results.Ok(await catalogAdmin.ListSponsorableProjectsAsync(search, take ?? 50, ct))).Needs(P.PlatformAdmin.CampaignsView);
         adminCampaigns.MapPost("/", async (CreateSponsoredCampaignRequest request, ISponsoredSlotService svc, HttpContext http, CancellationToken ct)
             => (await svc.CreateAsync(request, ct)).ToHttpResult(http, created: true)).ValidateRequest<CreateSponsoredCampaignRequest>().Needs(P.PlatformAdmin.CampaignsCreate);
+        adminCampaigns.MapPut("/{campaignId:guid}", async (Guid campaignId, UpdateSponsoredCampaignRequest request, ISponsoredSlotService svc, HttpContext http, CancellationToken ct)
+            => (await svc.UpdateAsync(campaignId, request, ct)).ToHttpResult(http)).ValidateRequest<UpdateSponsoredCampaignRequest>().Needs(P.PlatformAdmin.CampaignsEdit);
         adminCampaigns.MapPatch("/{campaignId:guid}/status", async (Guid campaignId, UpdateCampaignStatusRequest request, ISponsoredSlotService svc, HttpContext http, CancellationToken ct)
             => (await svc.UpdateStatusAsync(campaignId, request, ct)).ToHttpResult(http)).Needs(P.PlatformAdmin.CampaignsActivateStop);
+        adminCampaigns.MapGet("/{campaignId:guid}/analytics", async (Guid campaignId, ISponsoredSlotService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetAnalyticsAsync(campaignId, ct)).ToHttpResult(http)).Needs(P.PlatformAdmin.CampaignsAnalyticsView);
+        adminCampaigns.MapGet("/{campaignId:guid}/analytics/export", async (Guid campaignId, ISponsoredSlotService svc, HttpContext http, CancellationToken ct) =>
+        {
+            var result = await svc.ExportAnalyticsCsvAsync(campaignId, ct);
+            if (result.IsFailure)
+            {
+                return result.Error.ToProblemResult(http);
+            }
+
+            var (fileName, csv) = result.Value;
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", fileName);
+        }).Needs(P.PlatformAdmin.CampaignsAnalyticsView);
 
         return v1;
     }

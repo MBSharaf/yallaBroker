@@ -12,7 +12,10 @@ namespace Platform.Modules.Teams.Application;
 /// Effective(u) = (Union(RolePermissions) U GrantedOverrides) \ DeniedOverrides.
 /// Enforces BR-06 Hard Commercial Neutrality Guard for Platform Admins and scope filtering per CompanyType.
 /// </summary>
-public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge userAccounts) : IPermissionEvaluator
+public sealed class PermissionEvaluator(
+    TeamsDbContext db,
+    IUserAccountBridge userAccounts,
+    IPlatformAdminRolePermissionResolver? platformAdminRoles = null) : IPermissionEvaluator
 {
     public async Task<EffectivePermissionSet?> GetEffectivePermissionsAsync(
         Guid userId,
@@ -25,10 +28,33 @@ public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge us
         if (actorType == ActorType.PlatformAdmin)
         {
             var roleName = await userAccounts.GetPlatformRoleAsync(userId, cancellationToken);
-            var role = DefaultRoleTemplates.PlatformAdminRoles.FirstOrDefault(r => IsSameRole(r.Name, roleName));
-            if (role is null)
+            if (string.IsNullOrWhiteSpace(roleName))
             {
                 return null;
+            }
+
+            IReadOnlySet<string>? dynamicPermissions = platformAdminRoles is not null
+                ? await platformAdminRoles.ResolvePermissionsAsync(roleName, cancellationToken)
+                : null;
+
+            HashSet<string> safePlatformPermissions;
+            if (dynamicPermissions is not null)
+            {
+                safePlatformPermissions = dynamicPermissions
+                    .Where(key => PlatformPermissions.IsValidForCompanyType(key, CompanyType.Platform))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                var role = DefaultRoleTemplates.PlatformAdminRoles.FirstOrDefault(r => IsSameRole(r.Name, roleName));
+                if (role is null)
+                {
+                    return null;
+                }
+
+                safePlatformPermissions = role.Permissions
+                    .Where(key => PlatformPermissions.IsValidForCompanyType(key, CompanyType.Platform))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
 
             return new EffectivePermissionSet(
@@ -39,7 +65,7 @@ public sealed class PermissionEvaluator(TeamsDbContext db, IUserAccountBridge us
                 DataScope.Company,
                 TeamId: null,
                 IsCompanyOwner: false,
-                Permissions: role.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase));
+                Permissions: safePlatformPermissions);
         }
 
         if (actorType != ActorType.CompanyEmployee || !tenantId.HasValue)

@@ -96,6 +96,30 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/AdminCommunitiesPage')).AdminCommunitiesPage,
       }),
       pageRoute({
+        path: 'campaigns',
+        page: 'adminCampaigns',
+        permission: 'platform.campaigns.view',
+        load: async () => (await import('./admin/AdminCampaignsPage')).AdminCampaignsPage,
+      }),
+      pageRoute({
+        path: 'moderation',
+        page: 'adminModeration',
+        permission: 'platform.posts.view',
+        load: async () => (await import('./admin/AdminModerationPage')).AdminModerationPage,
+      }),
+      pageRoute({
+        path: 'staff',
+        page: 'adminStaff',
+        permission: 'platform.users.view',
+        load: async () => (await import('./admin/AdminStaffPage')).AdminStaffPage,
+      }),
+      pageRoute({
+        path: 'system',
+        page: 'adminSystem',
+        permission: 'platform.audit.view',
+        load: async () => (await import('./admin/AdminSystemPage')).AdminSystemPage,
+      }),
+      pageRoute({
         path: 'settings',
         page: 'settings',
         permission: 'platform.verification_docs.manage',

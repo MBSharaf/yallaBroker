@@ -37,10 +37,12 @@ public static class MarketplaceModuleRegistration
         services.AddScoped<IMarketplaceDiscoveryService, MarketplaceDiscoveryService>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceBoostReader, MarketplaceBoostReader>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceBrokerageReader, MarketplaceBrokerageReader>();
+        services.AddScoped<Platform.Shared.Contracts.IMarketplaceAdminMetricsReader, MarketplaceAdminMetricsReader>();
         services.AddScoped<IValidator<SaveCommunityRequest>, SaveCommunityValidator>();
         services.AddScoped<IValidator<SaveItemRequest>, SaveItemValidator>();
         services.AddScoped<IValidator<AssignPostCommunitiesRequest>, AssignPostCommunitiesValidator>();
         services.AddScoped<IValidator<CreateSponsoredCampaignRequest>, CreateSponsoredCampaignValidator>();
+        services.AddScoped<IValidator<UpdateSponsoredCampaignRequest>, UpdateSponsoredCampaignValidator>();
 
         return services;
     }

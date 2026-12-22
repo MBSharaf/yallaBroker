@@ -18,6 +18,10 @@ public interface INotificationAudienceDirectory
         bool vipOnly,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<AudienceRecipient>> GetAllApprovedCompanyUsersAsync(
+        Platform.Shared.Abstractions.CompanyType? companyTypeFilter = null,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AudienceRecipient>> GetCompanyOwnerUsersAsync(
         Guid companyId,
         CancellationToken cancellationToken = default);

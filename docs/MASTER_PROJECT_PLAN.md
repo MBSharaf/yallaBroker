@@ -1,8 +1,8 @@
 # الخطة الكاملة للمشروع (Master Project Plan)
 # منصة التعاون والتواصل وإدارة الأعمال العقارية (Real Estate B2B SaaS — Web + Mobile)
 
-> **تاريخ الإنشاء / آخر تحديث:** 2026-12-19  
-> **الحالة الحالية:** Phase 0، Phase 1، Phase 2، وPhase 3 مكتملة ومعتمدة | **Phase 4 (تصميم UI/UX):** مملوكة بالكامل لصاحب المشروع (يُسلّم التصميم جاهزاً لنكتب الكود المطابق له فقط دون إنشاء أي تصميم تلقائي).  
+> **تاريخ الإنشاء / آخر تحديث:** 2026-12-22  
+> **الحالة الحالية:** المراحل **Phase 0 حتى Phase 16 (17 / 19 مرحلة — 89.5%)** مكتملة ومختبرة على Backend + SQL Server 2022 Docker + Web + Mobile | المرحلة القادمة: **Phase 17 (الاختبارات الشاملة، التأمين OWASP، واختبارات الحمل k6)**.  
 > **نطاق التسليم:** Backend (`.NET 10 LTS` + `SQL Server`) + Web App (`React 19 + Base UI`) + **Mobile App (`React Native + Expo` — Shared Monorepo لـ iOS & Android)** + وثائق هندسية وتشغيلية كاملة (25+ مخرجاً).  
 > **ملاحظة حول نظام الربح والاشتراكات:** تم تأجيل تحديد وبناء نظام الربح والاشتراكات والباقات إلى **الخطوة الأخيرة (Final Commercial Step)** لحين انتهاء صاحب المشروع وفريقه من دراسة ملفات النظام وتحديد النموذج المالي النهائي.
 
@@ -212,6 +212,17 @@ flowchart TD
 * **المخرجات:** `docs/03-business-analysis.md`، `docs/04-prd.md`، `docs/05-permissions-matrix.md`، `docs/06-rtm.md`.
 * **الاختبار والـDoD:** تدقيق RTM 100% وموافقة صاحب المشروع قبل Phase 3.
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ---
 
@@ -254,6 +265,17 @@ flowchart TD
 * **المؤجل:** تشغيل `Docker Compose` و`MinIO` و`Testcontainers` لحين انتهاء تحميل Docker. البديل المحلي الحالي: `LocalDB` + تخزين الملفات على القرص (راجع `DOC-13`).
 * **المخرجات المكتملة:** هيكل كود الباكاند والـDocker كامل + `docs/13-environment-setup-guide.md` + `docs/14-database-migration-guide.md` + `docs/15-master-test-plan.md`.
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ---
 
@@ -282,6 +304,17 @@ flowchart TD
 * **الواجهات ✅:** على الويب والموبايل: الموظفون، الدعوات، التعطيل، وصلاحيات كل موظف (Accordion على الموبايل). على الويب فقط: إنشاء الأدوار والفرق الفرعية ونطاق البيانات.
 * **إصلاحات المراجعة ✅:** سد ثغرات تصعيد الصلاحيات (رفع المنع، توسيع نطاق البيانات، تعديل دور أعلى، إعادة تفعيل المالك) وإرسال إيميل الدعوة.
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ---
 
@@ -438,6 +471,17 @@ flowchart TD
   * **Mobile App:** عرض سجلات العمولات وحالاتها وتاريخ الدفعات للمطور ولصاحب شركة التسويق (وفق الصلاحية)، مع إمكانية تحديث حالة الاستحقاق/تسجيل دفعة سريعة للمخولين لدى المطور.
 * **خطة الاختبار:** اختبارات حسابية شاملة لكل القواعد والدفعات الجزئية والكاملة، اختبارات منع تعديل/وصول غير المطور، وScenario 8 على Web + Mobile (`.maestro/08-commissions.yaml`).
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ---
 
@@ -476,6 +520,17 @@ flowchart TD
   * **اختبار `Admin Audit Log`:** التأكد من تسجيل كل إجراء (إنشاء/تفعيل/جدولة/إيقاف/تغيير حد Anti-Spam) بسجل غير قابل للتعديل أو الحذف.
   * **اختبار الـ`Deep Link` و`Impressions / Clicks` على Web (`Playwright`) وMobile (`Jest/RNTL` + `.maestro/10-platform-admin.yaml`):** استقبال إشعار `SponsoredLaunchBoost` والضغط عليه لفتح صفحة المشروع مباشرة، والتحقق من زيادة عدّاد `Impressions` و`Clicks` بدقة.
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ---
 
@@ -500,6 +555,17 @@ flowchart TD
   * إعداد **Expo EAS Build & Submit Pipeline** لبناء وتوقيع ورفع تطبيق الموبايل إلى **Google Play Console** و**Apple App Store Connect** (OTA updates policy + Deep Linking `assetlinks.json` / `apple-app-site-association`).
   * تسليم وتدقيق جميع أدلة المستخدمين (Admin, Developer, Brokerage, AI Automation, Webhooks, Maintenance, Mobile Release Guide) و**Final System Report**.
 * **درجة التعقيد:** High.
+* **المنجز الفعلي ✅ (Phase 16 — مكتمل ومختبر 100%):**
+  * **Backend (`Platform.Modules.PlatformAdmin` + ترقيات `Marketplace`, `Catalog`, `Identity`, `Chat`, `Crm`, `Notifications`, `Teams`):**
+    * إنشاء موديول `Platform.Modules.PlatformAdmin` مستقل بالكامل بـMigration رسمية على SQL Server (`20261221233546_PlatformAdminSchemaAndSeed`) وجداول `[adm].[PlatformAdminRoles]`، `[adm].[PlatformAdminRolePermissions]`، `[adm].[PlatformAnnouncements]`، و`[adm].[PostModerationRecords]` مع بذر تلقائي متكرر آمن (Idempotent) للأدوار الإدارية الـ7 (بما فيها `Campaign Manager` و`Super Admin` المحمي).
+    * **حماية الحياد التجاري BR-06 في طبقتي API وSQL Server RLS:** منع مطلق لأي Admin (حتى `Super Admin`) من تعديل عمولات أو أسعار أو صفقات الشركات (`403 Forbidden` + `0` صفوف متأثرة في RLS) ومنع إضافة أي صلاحية تجارية داخل أدوار الإدارة المخصصة (`400 INVALID_PLATFORM_PERMISSION`).
+    * **إدارة حملات `Sponsored / Launch Boost` الكاملة:** فحص أهلية صارم (رفض المسودات، المطور المعلّق، ووحدات VIP/Early Access)، إنشاء/تعديل/جدولة/تفعيل/إيقاف/إنهاء، تفعيل وإنهاء أوتوماتيكي بـ`Hangfire` (يزيل الـFeatured Slot ويلغي تثبيت المنشور تلقائياً)، إحصائيات `Impressions / Clicks / CTR` يومية + **تصدير CSV آمن محصّن ضد Formula Injection**، وإعادة استخدام محرك إشعارات `Phase 10` الموحد بحد `Anti-Spam` اليومي الذري (`sp_getapplock`).
+    * **الحوكمة والمراقبة الحية (Zero Mock Data):** تحليلات المنصة الحية، مراقبة وإزالة المنشورات المخالفة مع سبب إلزامي، الإعلانات الإدارية للمنصة (مع خيار البث الفوري عبر محرك إشعارات `Phase 10`)، إدارة مسؤولي المنصة والأدوار المخصصة (بمنع تصعيد الصلاحيات وحماية آخر `Super Admin` وطرد الجلسة فوراً عند التعطيل)، مراقبة صحة النظام ومهام `Hangfire` والـ`Outbox`، قائمة **Failed Webhooks DLQ** مع إعادة الإرسال بضغطة واحدة، إعدادات المنصة العامة، وسجل التدقيق الإداري المحمي (`Admin Audit Logs` للقراءة فقط).
+  * **Shared Core + Spatial Studio Web (`clients/apps/web/src/admin/`):**
+    * ترقية `AdminOverviewPage` بتحليلات المنصة الحية ورسم نبض الـ7 أيام وشارة الحياد التجاري `BR-06` + بناء 4 شاشات مركز قيادة جديدة: `AdminCampaignsPage` (إدارة Launch Boost الكاملة + CSV + Anti-Spam)، `AdminModerationPage` (مراقبة المحتوى والإعلانات الإدارية)، `AdminStaffPage` (المسؤولون وباني الأدوار الإدارية)، و`AdminSystemPage` (صحة النظام، DLQ Replay، الإعدادات، وسجل التدقيق) مع دعم الوضع المضيء والليلي وRTL/LTR وبيانات المعاينة في GitHub Demo.
+  * **Mobile Admin Lite (`clients/apps/mobile/src/app/(tabs)/`):**
+    * ترقية شاشة `verification.tsx` بمؤشرات المنصة الحية وتنبيهات الـDLQ، وإضافة تبويب `admin-boost.tsx` لمراقبة حملات `Launch Boost` (الظهور/الضغطات/CTR)، الإيقاف الطارئ بضغطة واحدة، إرسال إشعار الإطلاق، ومتابعة صحة النظام وسجل التدقيق من الهاتف.
+  * **الاختبارات المُتحقّق منها فعلياً:** `50/50` Unit Tests + `77/77` Integration Tests (بما فيها Scenario 11 الكامل، BR-06، Custom Admin Roles، Moderation، DLQ Replay) + `15/15` Security Tests + `3/3` اختبارات **SQL Server 2022 Docker الحقيقية** (`PlatformAdminSqlServerTests` + `NotificationsRlsTests`) + اختبارات `Web Vitest` و`Mobile Jest/RNTL` و`TypeScript` و`ESLint` و`Production/Demo Builds` و`Expo Android Bundle`.
 
 ### FINAL COMMERCIAL STEP (الخطوة التجارية الأخيرة — مؤجلة بقرار صاحب المشروع)
 * **الهدف:** إضافة نظام الباقات والاشتراكات والفوترة وحدود استهلاك الـAI (بدون أي نسبة من العمولات العقارية) بعد دراسة صاحب المشروع وفريقه لملفات النظام والاتفاق على نموذج الربح النهائي، **وربط باقة VIP الخاصة بشركات التسويق آلياً بحقل `Companies.IsPlatformVip` وشارة `Verified VIP Badge` وصلاحية `Platform VIP Early Access` الجاهزة مسبقاً في النظام**.
@@ -525,7 +591,7 @@ flowchart TD
 | 12 | AI Automation Integration & Webhook Contracts | `docs/10-ai-webhook-contracts.md` | Phase 3 / 12 | ✅ مكتمل (العقود التعاقدية جاهزة لفريق AI) |
 | 13 | Security & Multi-Tenancy Architecture | `docs/11-security-and-multitenancy.md` | Phase 3 | ✅ مكتمل |
 | 14 | UI/UX Design (Web + Mobile) | يُسلّم جاهزاً من صاحب المشروع | Phase 4 | ✅ مُستلم ومنفَّذ |
-| 15 | Full Source Code (Backend + Web + Mobile + Shared) | `backend/`, `clients/`, `infra/` | Phases 5–16 | ⏳ قادم |
+| 15 | Full Source Code (Backend + Web + Mobile + Shared) | `backend/`, `clients/`, `infra/` | Phases 5–16 | ✅ مكتمل (Phases 5–16) |
 | 16 | Environment Configuration Guide | `docs/13-environment-setup-guide.md` | Phase 5 | ✅ مكتمل |
 | 17 | SQL Server Database Migration Guide | `docs/14-database-migration-guide.md` | Phase 5 | ✅ مكتمل |
 | 18 | Master Test Plan (Backend + Web + Mobile) | `docs/15-master-test-plan.md` | Phase 5 | ✅ مكتمل |
@@ -554,5 +620,13 @@ flowchart TD
 | Phase 6 — Identity & Verification (`Auth, MFA, KYC, GOEIC, S3`) | ✅ Backend + Web + Mobile | 100% |
 | Phase 7 — Teams & Permissions (`RBAC + Permission Builder`) | ✅ Backend + Web + Mobile | 100% |
 | Phase 8 — Developer Workspace (`Part 1 + Part 2 Complete`) | ✅ Backend + Web + Mobile + RLS | 100% |
-| Phases 9–18 | ⬜ Not Started (Next: Phase 9 Marketplace) | 0% |
-| **الإجمالي الكلي للمشروع (9 / 19 مرحلة مكتملة بالكامل)** | **جاهز للانتقال إلى Phase 9 (السوق العقاري والمجتمعات)** | **47.4%** |
+| Phase 9 — Global Marketplace, Communities & Launch Boost Slots | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 10 — Following, Real-Time SignalR & Unified Push Notifications | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 11 — Brokerage Office & Personal Broker Workspace (`DataScope`) | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 12 — Tenant-Isolated AI Chat, HMAC Webhooks & Human Takeover | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 13 — CRM Leads (CIL Receipt), 11-Stage Deals & Business Pipeline | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 14 — Commission Management Engine (Developer Sovereignty 0% Cut) | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 15 — Knowledge Center (AI Gateway) & Live Enterprise Reports | ✅ Backend + Web + Mobile + RLS | 100% |
+| Phase 16 — Full Platform Admin Control Center & Sponsored Launch Boost | ✅ Backend + Web + Mobile Lite + SQL Server 2022 RLS | 100% |
+| Phases 17–18 | ⬜ Next: Phase 17 Full Hardening, OWASP & k6 Load Testing | 0% |
+| **الإجمالي الكلي للمشروع (17 / 19 مرحلة مكتملة بالكامل)** | **جاهز للانتقال إلى Phase 17 (الاختبارات الشاملة والتأمين والأداء)** | **89.5%** |
