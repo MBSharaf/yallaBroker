@@ -50,7 +50,11 @@ public static class PlatformAdminModuleRegistration
         services.AddScoped<IPlatformAnalyticsService, PlatformAnalyticsService>();
         services.AddScoped<IPlatformSystemMonitoringService, PlatformSystemMonitoringService>();
 
+        services.AddScoped<IContactMessageService, ContactMessageService>();
+        services.AddScoped<IOutboxEventHandler, ContactMessageEmailHandler>();
+
         // Explicit FluentValidation registrations (zero reflection scanning overhead)
+        services.AddScoped<IValidator<SendContactMessageRequest>, SendContactMessageRequestValidator>();
         services.AddScoped<IValidator<ModerateRemovePostRequest>, ModerateRemovePostRequestValidator>();
         services.AddScoped<IValidator<SavePlatformAnnouncementRequest>, SavePlatformAnnouncementRequestValidator>();
         services.AddScoped<IValidator<SavePlatformAdminRoleRequest>, SavePlatformAdminRoleRequestValidator>();

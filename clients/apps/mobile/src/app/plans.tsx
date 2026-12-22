@@ -1,14 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
+  BillingAudienceType,
+  CompanyType,
+  ProjectStatus,
+  SubscriptionStatus,
+  VisibilityMode,
+  catalog,
+  billingApi,
+  errorMessage,
+  formatBillingRegionLabel,
   formatCurrency,
-  formatRegionName,
-  pricing,
-  type CompanyRole,
+  formatDate,
+  team,
+  type RegionalPlanItem,
 } from '@yallabroker/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useLocale } from '../session/locale';
+import { useCurrentUser, useSession } from '../session/session';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Choices } from '../ui/Choices';
@@ -17,52 +27,114 @@ import { LocaleButton, QueryView, Screen } from '../ui/Screen';
 import { colors } from '../ui/theme';
 import { Txt } from '../ui/Txt';
 
+type MobilePlanTab = 'developer' | 'brokerage' | 'addons';
+
 const copy = {
   en: {
-    title: 'Subscription Plans',
-    subtitle: 'Automatic regional pricing · 0% sales commission',
-    audience: 'Company type',
+    title: 'Plans & Billing',
+    subtitle: '4-region pricing · 0% sales commission · Paymob checkout',
+    audience: 'Category',
     developer: 'Developers',
     brokerage: 'Brokerages',
+    addons: 'Add-Ons & Boost',
     perMonth: '/ month',
     empty: 'No plans are currently available for this category.',
     apply: 'Apply for Access',
+    payPaymob: 'Pay via Paymob',
+    openingCheckout: 'Opening Paymob…',
+    includedFree: 'Included Free',
     back: 'Back',
-    region: (name: string, cur: string) => `${name} · ${cur}`,
-    fallback: (cur: string) => `International · ${cur}`,
-    popular: 'Recommended',
+    activePlan: 'Active Subscription',
+    kycLocked: 'KYC Country Locked',
+    vipActive: 'Verified VIP · 48h Early Access',
+    ends: 'Ends on',
+    noAutoRenew: 'It does not renew by itself; pay again to extend it.',
+    ended: 'Your subscription ended on',
+    ownerOnly: 'Only a team member who can manage billing can pay.',
+    boostProject: 'Project the Launch Boost promotes',
+    boostEmpty: 'To buy a Launch Boost, first publish a project that every brokerage can see.',
   },
   ar: {
-    title: 'باقات الاشتراك',
-    subtitle: 'تسعير تلقائي حسب دولتك · 0% عمولة مبيعات',
-    audience: 'نوع الشركة',
+    title: 'الباقات والاشتراكات',
+    subtitle: 'تسعير 4 مناطق · 0% عمولة مبيعات · دفع Paymob',
+    audience: 'الفئة',
     developer: 'المطورون',
     brokerage: 'شركات التسويق',
+    addons: 'الإضافات والإعلانات',
     perMonth: '/ شهريًا',
     empty: 'لا توجد باقات متاحة حاليًا لهذه الفئة.',
     apply: 'قدّم طلب انضمام',
+    payPaymob: 'ادفع عبر Paymob',
+    openingCheckout: 'جارٍ فتح Paymob…',
+    includedFree: 'مشمولة مجانًا',
     back: 'رجوع',
-    region: (name: string, cur: string) => `${name} · ${cur}`,
-    fallback: (cur: string) => `التسعير الدولي · ${cur}`,
-    popular: 'الأكثر طلبًا',
+    activePlan: 'الاشتراك النشط',
+    kycLocked: 'مقفول بدولة الشركة',
+    vipActive: 'شركة VIP معتمدة · إطلاق مبكر 48 ساعة',
+    ends: 'بينتهي يوم',
+    noAutoRenew: 'مفيش تجديد تلقائي: ادفع قبلها عشان يكمل.',
+    ended: 'اشتراكك انتهى يوم',
+    ownerOnly: 'الدفع متاح بس لعضو الفريق اللي معاه صلاحية إدارة الاشتراك.',
+    boostProject: 'المشروع اللي حملة الإطلاق هتعلن عنه',
+    boostEmpty: 'عشان تشتري حملة إطلاق، انشر مشروع الأول وخليه ظاهر لكل شركات التسويق.',
   },
 };
 
 export default function PlansScreen() {
   const { locale } = useLocale();
+  const { signedIn } = useSession();
+  const user = useCurrentUser().data;
   const t = copy[locale];
-  const [audience, setAudience] = useState<CompanyRole>('developer');
+  const [selectedTab, setSelectedTab] = useState<MobilePlanTab | null>(null);
+  const tab: MobilePlanTab =
+    selectedTab ?? (user?.companyType === CompanyType.Brokerage ? 'brokerage' : 'developer');
+  const [payError, setPayError] = useState<string | null>(null);
 
   const query = useQuery({
-    queryKey: ['pricing', 'plans'] as const,
-    queryFn: () => pricing.getPlans(),
+    queryKey: ['billing', 'pricing', 'mobile'] as const,
+    queryFn: () => billingApi.getPricing(),
     staleTime: 5 * 60_000,
   });
 
+  const subQuery = useQuery({
+    queryKey: ['billing', 'subscription', 'mobile'] as const,
+    queryFn: () => billingApi.getSubscription(),
+    enabled: signedIn && Boolean(user?.companyId),
+  });
+
+  const canPay = signedIn && Boolean(user?.companyId);
+  const permissions = useQuery({ queryKey: ['my-permissions'], queryFn: team.myPermissions, enabled: canPay });
+  const mayPay = canPay && (permissions.data?.effectivePermissions.includes('billing.manage') ?? false);
+  const [boostProjectId, setBoostProjectId] = useState<string | null>(null);
+  const projects = useQuery({
+    queryKey: ['developer', 'projects'],
+    queryFn: catalog.projects,
+    enabled: mayPay && tab === 'addons' && user?.companyType === CompanyType.Developer,
+  });
+  const boostProjects = (projects.data ?? []).filter(
+    (project) =>
+      project.status === ProjectStatus.Published &&
+      (project.visibilityMode === VisibilityMode.Public || project.visibilityMode === VisibilityMode.SummaryOnly),
+  );
+  const subscription = subQuery.data;
+
+  const checkoutMutation = useMutation({
+    mutationFn: (plan: RegionalPlanItem) => {
+      setPayError(null);
+      return billingApi.createPaymobCheckout({
+        planCode: plan.planCode,
+        quantity: 1,
+        targetProjectId: plan.audienceType === BillingAudienceType.LaunchBoost ? (boostProjectId ?? undefined) : undefined,
+      });
+    },
+    onSuccess: async (resp) => {
+      await Linking.openURL(resp.checkoutUrl);
+    },
+    onError: (err) => setPayError(errorMessage(err, locale)),
+  });
+
   const regionBadge = query.data
-    ? query.data.isFallbackToDefault
-      ? t.fallback(query.data.currency)
-      : t.region(formatRegionName(query.data.resolvedCountryCode, locale), query.data.currency)
+    ? formatBillingRegionLabel(query.data.resolvedRegion, query.data.currencyCode, locale)
     : undefined;
 
   return (
@@ -70,24 +142,93 @@ export default function PlansScreen() {
       title={t.title}
       subtitle={t.subtitle}
       action={<LocaleButton />}
-      onRefresh={() => query.refetch()}
+      onRefresh={async () => {
+        await Promise.all([query.refetch(), canPay ? subQuery.refetch() : Promise.resolve()]);
+      }}
       refreshing={query.isRefetching}
     >
-      {regionBadge && <Pill tone="gold" label={regionBadge} />}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {regionBadge && <Pill tone="gold" label={regionBadge} />}
+        {query.data?.isGeoLocked && <Pill tone="success" label={t.kycLocked} />}
+      </View>
+
+      {canPay && subscription && subscription.status !== SubscriptionStatus.Active && (
+        <Card>
+          <Txt>
+            {t.ended} {formatDate(subscription.currentPeriodEndUtc, locale)}
+          </Txt>
+        </Card>
+      )}
+
+      {canPay && subscription?.status === SubscriptionStatus.Active && (
+        <Card hero>
+          <Txt look="small" color={colors.mintTint}>
+            {t.activePlan}
+          </Txt>
+          <Txt look="heading" color={colors.white}>
+            {subscription.planCode} ·{' '}
+            {formatCurrency(subscription.lockedActualAmount, subscription.currencyCode, locale)}
+          </Txt>
+          <Txt look="small" color={colors.mintTint}>
+            {t.ends} {formatDate(subscription.currentPeriodEndUtc, locale)}. {t.noAutoRenew}
+          </Txt>
+          {subscription.grantsPlatformVip && <Pill tone="gold" label={t.vipActive} />}
+        </Card>
+      )}
+
+      {payError && (
+        <Card>
+          <Txt color={colors.danger}>{payError}</Txt>
+        </Card>
+      )}
+
       <Choices
         label={t.audience}
-        value={audience}
-        onChange={setAudience}
+        value={tab}
+        onChange={setSelectedTab}
         options={[
           { value: 'developer', label: t.developer },
           { value: 'brokerage', label: t.brokerage },
+          { value: 'addons', label: t.addons },
         ]}
       />
 
+      {canPay && permissions.isSuccess && !mayPay && (
+        <Card>
+          <Txt color={colors.slate600}>{t.ownerOnly}</Txt>
+        </Card>
+      )}
+
+      {tab === 'addons' && projects.isError && (
+        <Card>
+          <Txt color={colors.danger}>{errorMessage(projects.error, locale)}</Txt>
+        </Card>
+      )}
+      {tab === 'addons' && projects.isSuccess && (
+        boostProjects.length === 0 ? (
+          <Card>
+            <Txt color={colors.slate600}>{t.boostEmpty}</Txt>
+          </Card>
+        ) : (
+          <Choices
+            label={t.boostProject}
+            value={boostProjectId ?? ''}
+            onChange={setBoostProjectId}
+            options={boostProjects.map((project) => ({ value: project.id, label: project.name }))}
+          />
+        )
+      )}
+
       <QueryView query={query}>
         {(data) => {
-          const plans = data.plans.filter((plan) => plan.audience === audience);
-          if (plans.length === 0) {
+          const items: RegionalPlanItem[] =
+            tab === 'developer'
+              ? data.developerPlans
+              : tab === 'brokerage'
+                ? data.brokeragePlans
+                : [...data.addOns, ...data.launchBoosts];
+
+          if (items.length === 0) {
             return (
               <Card>
                 <Txt color={colors.slate600}>{t.empty}</Txt>
@@ -96,30 +237,82 @@ export default function PlansScreen() {
             );
           }
 
-          return plans.map((plan) => (
-            <Card key={plan.planCode} hero={plan.isHighlighted}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <Txt look="heading" color={plan.isHighlighted ? colors.white : colors.slate900}>
-                  {locale === 'ar' ? plan.displayNameAr : plan.displayNameEn}
+          return items.map((plan) => {
+            const isMonthly =
+              plan.audienceType === BillingAudienceType.Developer ||
+              plan.audienceType === BillingAudienceType.Brokerage ||
+              plan.planCode.startsWith('ADDON_SEAT_');
+            const actualText = formatCurrency(plan.actualAmount, plan.currencyCode, locale, {
+              startsAt: plan.startsAt,
+            });
+            const origText =
+              plan.displayOriginalAmount !== null
+                ? formatCurrency(plan.displayOriginalAmount, plan.currencyCode, locale, {
+                    startsAt: plan.startsAt,
+                  })
+                : null;
+
+            return (
+              <Card key={plan.planCode} hero={plan.isHighlighted}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <Txt look="heading" color={plan.isHighlighted ? colors.white : colors.slate900}>
+                    {locale === 'ar' ? plan.nameAr : plan.nameEn}
+                  </Txt>
+                  {plan.marketingDiscountBadge && (
+                    <Pill tone="gold" label={plan.marketingDiscountBadge} />
+                  )}
+                </View>
+
+                <Txt look="title" color={plan.isHighlighted ? colors.white : colors.emeraldDeep}>
+                  {actualText}
                 </Txt>
-                {plan.isHighlighted && <Pill tone="gold" label={t.popular} />}
-              </View>
-              <Txt look="title" color={plan.isHighlighted ? colors.white : colors.emeraldDeep}>
-                {formatCurrency(plan.amount, plan.currency, locale, { startsAt: plan.startsAt })}
-              </Txt>
-              <Txt look="small" color={plan.isHighlighted ? colors.mintTint : colors.slate600}>
-                {t.perMonth}
-                {plan.regularAmount !== null
-                  ? ` · ${formatCurrency(plan.regularAmount, plan.currency, locale, { startsAt: plan.startsAt })}`
-                  : ''}
-              </Txt>
-              <Button
-                variant={plan.isHighlighted ? 'glass' : 'primary'}
-                label={t.apply}
-                onPress={() => router.push('/apply')}
-              />
-            </Card>
-          ));
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {isMonthly && (
+                    <Txt look="small" color={plan.isHighlighted ? colors.mintTint : colors.slate600}>
+                      {t.perMonth}
+                    </Txt>
+                  )}
+                  {origText && (
+                    <Txt
+                      look="small"
+                      color={plan.isHighlighted ? colors.mintTint : colors.slate600}
+                      style={{ textDecorationLine: 'line-through' }}
+                    >
+                      {origText}
+                    </Txt>
+                  )}
+                </View>
+
+                <Txt look="small" color={plan.isHighlighted ? colors.mintTint : colors.slate600}>
+                  {locale === 'ar' ? plan.descriptionAr : plan.descriptionEn}
+                </Txt>
+
+                {canPay ? (
+                  plan.actualAmount === 0 ? (
+                    <Button variant="glass" label={t.includedFree} disabled onPress={() => {}} />
+                  ) : (
+                    <Button
+                      variant={plan.isHighlighted ? 'glass' : 'primary'}
+                      label={checkoutMutation.isPending ? t.openingCheckout : t.payPaymob}
+                      disabled={
+                        !mayPay ||
+                        checkoutMutation.isPending ||
+                        (plan.audienceType === BillingAudienceType.LaunchBoost && !boostProjectId)
+                      }
+                      onPress={() => checkoutMutation.mutate(plan)}
+                    />
+                  )
+                ) : (
+                  <Button
+                    variant={plan.isHighlighted ? 'glass' : 'primary'}
+                    label={t.apply}
+                    onPress={() => router.push('/apply')}
+                  />
+                )}
+              </Card>
+            );
+          });
         }}
       </QueryView>
 

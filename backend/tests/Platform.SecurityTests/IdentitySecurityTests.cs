@@ -3,13 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Billing.Persistence;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Chat.Persistence;
@@ -25,18 +25,20 @@ using Platform.Modules.PlatformAdmin.Persistence;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
+using Platform.TestSupport;
 using Shouldly;
 
 namespace Platform.SecurityTests;
 
 public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly SqliteConnection _sqliteConnection = new("DataSource=:memory:");
+    private readonly SqlServerTestDatabase _sqlServer = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("Testing:UseSqlite", "true");
+        builder.UseSetting("SQL_SERVER_CONNECTION_STRING", _sqlServer.ConnectionString);
+        builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", "SecurityTest_Deterministic_JwtKey_AtLeast64CharactersLong_2026!!");
@@ -48,109 +50,19 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<Platform.Shared.Contracts.IEmailSender>(new RecordingEmailSender());
-            services.AddDbContext<PlatformDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<IdentityDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<CatalogDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<TeamsDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<MarketplaceDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<NotificationsDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<BrokerageDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<ChatDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<CrmDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<CommissionsDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<KnowledgeDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
-
-            services.AddDbContext<PlatformAdminDbContext>((sp, options) =>
-            {
-                options.UseSqlite(_sqliteConnection);
-                options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-            });
         });
     }
 
     public async Task InitializeAsync()
     {
-        await _sqliteConnection.OpenAsync();
-        using var scope = Services.CreateScope();
-        var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
-        await platformDb.Database.EnsureCreatedAsync();
-
-        var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-
-        var teamsDb = scope.ServiceProvider.GetRequiredService<TeamsDbContext>();
-        await teamsDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<ChatDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CommissionsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        var adminDb = scope.ServiceProvider.GetRequiredService<PlatformAdminDbContext>();
-        await adminDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
+        await _sqlServer.StartAsync();
+        _ = Services; // Starting the host applies the real migrations.
     }
 
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        await _sqliteConnection.DisposeAsync();
+        await _sqlServer.DisposeAsync();
     }
 }
 

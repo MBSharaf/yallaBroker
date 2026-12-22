@@ -233,7 +233,7 @@ export function CrmLeadsPage() {
                             {t.leadStatuses[summary.status]}
                           </StatusPill>
                         </div>
-                        <h3 className="text-xl font-extrabold">{summary.customerFullName}</h3>
+                        <h2 className="text-xl font-extrabold">{summary.customerFullName}</h2>
                         <p className="text-sm text-ink-soft" dir="ltr">
                           {summary.customerPhone}
                           {summary.customerEmail ? ` · ${summary.customerEmail}` : ''}
@@ -428,7 +428,7 @@ export function CrmLeadsPage() {
                     )}
 
                     <section className="flex flex-col gap-3">
-                      <h4 className="text-sm font-extrabold">{t.notes.title}</h4>
+                      <h3 className="text-sm font-extrabold">{t.notes.title}</h3>
                       {can('leads.edit') && (
                         <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                           <textarea
@@ -491,7 +491,7 @@ export function CrmLeadsPage() {
                     </section>
 
                     <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                      <h4 className="text-sm font-extrabold">{t.timeline.title}</h4>
+                      <h3 className="text-sm font-extrabold">{t.timeline.title}</h3>
                       <ol className="divide-y divide-hairline">
                         {data.history.map((item) => (
                           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">

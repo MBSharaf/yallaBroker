@@ -7,10 +7,10 @@ import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
 import { useAction } from '../session/useAction';
-import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { textOrNull } from './formValues';
 import { MediaSection } from './MediaSection';
-import { DEVELOPER_KEY, profileQuery } from './queries';
+import { assetsQuery, DEVELOPER_KEY, profileQuery } from './queries';
 
 export function ProfilePage() {
   const profile = useQuery(profileQuery);
@@ -19,7 +19,7 @@ export function ProfilePage() {
     <QueryView query={profile}>
       {(data) => (
         <div className="flex flex-col gap-6">
-          <ProfileForm profile={data} />
+          <ProfileForm profile={data} companyId={user.companyId ?? ''} />
           {user.companyId && (
             <MediaSection
               ownerKind={CatalogAssetOwnerKind.CompanyProfile}
@@ -33,30 +33,27 @@ export function ProfilePage() {
   );
 }
 
-function ProfileForm({ profile }: { profile: DeveloperProfile }) {
+function ProfileForm({ profile, companyId }: { profile: DeveloperProfile; companyId: string }) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
+  const assets = useQuery({ ...assetsQuery(CatalogAssetOwnerKind.CompanyProfile, companyId), enabled: companyId !== '' });
+  const imageOf = (role: number) => assets.data?.find((asset) => asset.role === role)?.signedUrl;
   const canEdit = usePermissions().can('company.profile.edit');
   const save = useAction(catalog.saveProfile, { done: t.saved, refresh: [DEVELOPER_KEY] });
   return (
     <GlassCard className="max-w-3xl overflow-hidden">
       <div className="relative mb-6 h-44 overflow-hidden rounded-panel bg-surface-muted sm:h-52">
-        <img
-          src={PINTEREST_ARCHITECTURE.villaGoldenSunset}
-          alt={profile.companyName}
-          referrerPolicy="no-referrer"
-          className="size-full object-cover"
-        />
+        <PropertyPhoto src={imageOf(CatalogAssetRole.Cover)} alt={profile.companyName} loading="eager" className="size-full" />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
         />
         <div className="absolute bottom-3 start-4 flex items-center gap-3">
-          <img
-            src={PINTEREST_ARCHITECTURE.villaGlassPavilion}
+          <PropertyPhoto
+            src={imageOf(CatalogAssetRole.Logo)}
             alt={profile.companyName}
-            referrerPolicy="no-referrer"
-            className="size-14 rounded-2xl border-2 border-white object-cover shadow-md"
+            loading="eager"
+            className="size-14 rounded-2xl border-2 border-white shadow-md"
           />
           <div className="text-white drop-shadow-sm">
             <h2 className="text-lg font-extrabold wrap-anywhere">{profile.companyName}</h2>

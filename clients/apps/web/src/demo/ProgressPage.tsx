@@ -39,8 +39,8 @@ export function ProgressPage() {
             <h1 className="mt-3 text-3xl font-extrabold">{ar ? `اكتمل ${completed} من ${total} مرحلة (${percent}%)` : `${completed} of ${total} Phases Completed (${percent}%)`}</h1>
             <p className="mt-2 max-w-2xl text-sm text-[#BEF9E3]/85">
               {ar
-                ? 'المراحل 0 حتى 15 مكتملة بالكامل على الباكاند (.NET 10 + SQL Server 2022 RLS + Redis + Docker) والويب والموبايل، ومختبرة بالكامل. جميع الشاشات في الشريط العلوي تفاعلية بالكامل ببيانات تجريبية مؤقتة.'
-                : 'Phases 0 through 15 are 100% complete across Backend (.NET 10 + SQL Server 2022 RLS + Redis + Docker), Web, and Mobile. Use the top bar to test every completed module live.'}
+                ? 'المراحل 0 حتى 16 + نظام التسعير الإقليمي (4 مناطق) وبوابة Paymob مكتملة بالكامل على الباكاند (.NET 10 + SQL Server 2022 RLS + Redis + Docker) والويب والموبايل، ومختبرة بالكامل. جميع الشاشات في الشريط العلوي تفاعلية بالكامل ببيانات تجريبية مؤقتة.'
+                : 'Phases 0 through 16 plus 4-Region Geo-Pricing & Paymob Unified Checkout are 100% complete across Backend (.NET 10 + SQL Server 2022 RLS + Redis + Docker), Web, and Mobile. Use the top bar to test every completed module live.'}
             </p>
           </div>
           <div className="rounded-panel border border-white/15 bg-white/10 px-6 py-4 text-center">

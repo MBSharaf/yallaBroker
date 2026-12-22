@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence;
 using Platform.Modules.Chat.Domain;
 using Platform.Modules.Chat.Persistence;
 using Platform.Modules.Chat.Realtime;
@@ -48,7 +49,7 @@ public sealed class InboundAiWebhookService(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<Result<InboundAiWebhookResult>> HandleInboundMessageAsync(
+    public Task<Result<InboundAiWebhookResult>> HandleInboundMessageAsync(
         string? agentKeyId,
         string? timestampHeader,
         string? signatureHeader,
@@ -56,6 +57,17 @@ public sealed class InboundAiWebhookService(
         string? correlationId,
         string rawBody,
         CancellationToken ct = default)
+        => db.RetryOnConflictAsync(
+            () => DeliverInboundMessageAsync(agentKeyId, timestampHeader, signatureHeader, idempotencyKey, correlationId, rawBody, ct), ct);
+
+    private async Task<Result<InboundAiWebhookResult>> DeliverInboundMessageAsync(
+        string? agentKeyId,
+        string? timestampHeader,
+        string? signatureHeader,
+        string? idempotencyKey,
+        string? correlationId,
+        string rawBody,
+        CancellationToken ct)
     {
         var auth = await AuthenticateAgentAsync(agentKeyId, timestampHeader, signatureHeader, rawBody, ct);
         if (!auth.IsSuccess)

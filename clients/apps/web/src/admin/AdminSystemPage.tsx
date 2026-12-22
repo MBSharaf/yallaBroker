@@ -109,7 +109,7 @@ export function AdminSystemPage() {
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-2xl border border-hairline bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold text-ink-muted">Status</p>
+                    <p className="text-xs font-semibold text-ink-muted">{t.health.status}</p>
                     <div className="mt-1.5">
                       <StatusPill
                         tone={
@@ -132,27 +132,27 @@ export function AdminSystemPage() {
                   <div className="rounded-2xl border border-hairline bg-surface-muted/60 p-4">
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
                       <Database aria-hidden className="size-3.5" />
-                      Database &amp; Storage
+                      {t.health.database}
                     </p>
                     <p className="mt-1 text-sm font-extrabold text-ink">{h.databaseProvider}</p>
-                    <p className="text-[11px] text-ink-soft">Storage: {h.storageProvider}</p>
+                    <p className="text-[11px] text-ink-soft">{t.health.storage(h.storageProvider)}</p>
                   </div>
                   <div className="rounded-2xl border border-hairline bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold text-ink-muted">Transactional Outbox</p>
+                    <p className="text-xs font-semibold text-ink-muted">{t.health.outbox}</p>
                     <p className="mt-1 text-sm font-extrabold text-ink tabular-nums">
-                      {h.processedOutboxLast24h} processed (24h)
+                      {t.health.processed(h.processedOutboxLast24h)}
                     </p>
                     <p className="text-[11px] text-ink-soft tabular-nums">
-                      {h.pendingOutboxMessages} pending · {h.failedOutboxMessages + h.deadLetterOutboxMessages} failed
+                      {t.health.waiting(h.pendingOutboxMessages, h.failedOutboxMessages + h.deadLetterOutboxMessages)}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-hairline bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold text-ink-muted">AI Webhooks DLQ</p>
+                    <p className="text-xs font-semibold text-ink-muted">{t.health.webhooks}</p>
                     <p className="mt-1 text-sm font-extrabold text-ink tabular-nums">
-                      {h.failedWebhooksDlqCount} DLQ / {h.retryingWebhooksCount} retrying
+                      {t.health.webhookFailures(h.failedWebhooksDlqCount, h.retryingWebhooksCount)}
                     </p>
                     <p className="text-[11px] text-ink-soft tabular-nums">
-                      {h.totalWebhookDeliveries} total deliveries
+                      {t.health.deliveries(h.totalWebhookDeliveries)}
                     </p>
                   </div>
                 </div>
@@ -313,14 +313,14 @@ export function AdminSystemPage() {
               page.items.length === 0 ? (
                 <p className="text-sm text-ink-soft">{t.noAudits}</p>
               ) : (
-                <div className="overflow-x-auto">
+                <div role="region" aria-label={t.auditTitle} tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-start text-xs">
                     <thead>
                       <tr className="border-b border-hairline text-ink-muted">
-                        <th className="py-2 text-start font-bold">Time (UTC)</th>
-                        <th className="py-2 text-start font-bold">Action</th>
-                        <th className="py-2 text-start font-bold">Entity</th>
-                        <th className="py-2 text-start font-bold">Correlation</th>
+                        <th className="py-2 text-start font-bold">{t.auditColumns.time}</th>
+                        <th className="py-2 text-start font-bold">{t.auditColumns.action}</th>
+                        <th className="py-2 text-start font-bold">{t.auditColumns.entity}</th>
+                        <th className="py-2 text-start font-bold">{t.auditColumns.correlation}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-hairline">

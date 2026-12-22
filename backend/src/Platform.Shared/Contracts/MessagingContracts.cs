@@ -1,6 +1,7 @@
 namespace Platform.Shared.Contracts;
 
-public sealed record EmailMessage(string To, string Subject, string HtmlBody);
+/// <param name="ReplyTo">Where an answer goes, when that is not the sender address.</param>
+public sealed record EmailMessage(string To, string Subject, string HtmlBody, string? ReplyTo = null);
 
 public interface IEmailSender
 {

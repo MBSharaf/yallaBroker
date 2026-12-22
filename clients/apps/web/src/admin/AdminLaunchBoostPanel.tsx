@@ -34,10 +34,10 @@ export function AdminLaunchBoostPanel() {
     <GlassCard className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-extrabold">
+          <h2 className="flex items-center gap-2 text-lg font-extrabold">
             <Megaphone aria-hidden className="size-5 text-emerald-deep" />
             {t.title}
-          </h3>
+          </h2>
           <p className="mt-1 text-sm text-ink-soft">{t.subtitle}</p>
         </div>
       </div>
@@ -85,7 +85,7 @@ export function AdminLaunchBoostPanel() {
             )}
 
             <div>
-              <h4 className="mb-2 text-sm font-bold">{t.recentDispatches}</h4>
+              <h3 className="mb-2 text-sm font-bold">{t.recentDispatches}</h3>
               {data.recentDispatches.length === 0 ? (
                 <p className="text-xs text-ink-soft">{t.noDispatches}</p>
               ) : (

@@ -55,7 +55,7 @@ export function MarketplaceDevelopersTab() {
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h3 className="truncate text-lg font-extrabold">{dev.name}</h3>
+                      <h2 className="truncate text-lg font-extrabold">{dev.name}</h2>
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         <StatusPill>{t.projectsCount(dev.visibleProjectsCount)}</StatusPill>
                         {dev.activeOffersCount > 0 && (

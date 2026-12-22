@@ -95,7 +95,9 @@ public sealed record SponsoredCampaignAdminDto(
     DateTime CreatedAtUtc,
     string? DeveloperName = null,
     string? ProjectName = null,
-    decimal CtrPercent = 0m);
+    decimal CtrPercent = 0m,
+    int IncludedPushes = 0,
+    bool IncludesPinnedPost = false);
 
 public sealed record SponsoredCampaignDailyPoint(
     DateOnly DateUtc,

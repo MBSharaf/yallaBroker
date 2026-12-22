@@ -181,7 +181,7 @@ export function MarketplaceProjectCardView({
           <Building2 aria-hidden className="size-3.5" />
           {project.developerName}
         </Link>
-        <h3 className="mt-1 text-lg font-extrabold wrap-anywhere">{project.name}</h3>
+        <h2 className="mt-1 text-lg font-extrabold wrap-anywhere">{project.name}</h2>
         <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">
           <MapPin aria-hidden className="size-3.5 shrink-0" />
           {project.district} · {project.city}

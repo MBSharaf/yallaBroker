@@ -20,7 +20,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { resolveUnitPhoto } from '../spatial/demoMedia';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { SaveItemButton, VisibilityBadges } from './MarketplaceBadges';
 import { unitsSearchQuery } from './queries';
 import { UnitShareCardModal } from './UnitShareCardModal';
@@ -162,12 +162,10 @@ export function MarketplaceUnitCardView({
   return (
     <GlassCard interactive className="flex flex-col gap-3">
       <div className="aspect-[16/10] overflow-hidden rounded-panel bg-surface-muted">
-        <img
-          src={resolveUnitPhoto(unit.id, unit.projectId)}
+        <PropertyPhoto
+          src={unit.coverImageUrl}
           alt={`${unit.code} · ${unit.projectName}`}
-          referrerPolicy="no-referrer"
-          loading="lazy"
-          className="size-full object-cover transition-transform duration-500 hover:scale-105"
+          className="size-full transition-transform duration-500 hover:scale-105"
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -181,9 +179,9 @@ export function MarketplaceUnitCardView({
       </div>
       <div>
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-lg font-extrabold">
+          <h2 className="text-lg font-extrabold">
             <bdi dir="ltr">{unit.code}</bdi>
-          </h3>
+          </h2>
           <span className="text-lg font-extrabold text-emerald-deep tabular-nums">
             <bdi>{formatCurrency(unit.price, unit.currencyCode, locale)}</bdi>
           </span>

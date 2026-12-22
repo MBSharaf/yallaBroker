@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Persistence.Entities;
+using Platform.Infrastructure.Persistence;
 using Platform.Modules.Chat.Domain;
 using Platform.Modules.Chat.Persistence;
 using Platform.Modules.Chat.Realtime;
@@ -40,6 +41,7 @@ public sealed class ChatConversationService(
     IAiAgentConfigService agentConfigService,
     IChatAttachmentService attachmentService,
     IOutboundWebhookDispatcher webhookDispatcher,
+    IAiMessageQuota aiQuota,
     IChatRealtimeBroadcaster realtime,
     IChatMetricsReader metricsReader,
     ICompanyDirectory companies,
@@ -171,7 +173,7 @@ public sealed class ChatConversationService(
 
     public async Task<Result<PagedResult<ConversationSummaryDto>>> ListConversationsAsync(ConversationFilter filter, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Only company employees can access chat conversations.");
         }
@@ -229,7 +231,7 @@ public sealed class ChatConversationService(
 
     public async Task<Result<ConversationDetailDto>> GetConversationDetailAsync(Guid conversationId, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Only company employees can view conversations.");
         }
@@ -275,7 +277,7 @@ public sealed class ChatConversationService(
 
     public async Task<Result<PagedResult<ChatMessageDto>>> ListMessagesAsync(Guid conversationId, int page, int pageSize, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Only company employees can view chat messages.");
         }
@@ -326,7 +328,28 @@ public sealed class ChatConversationService(
 
     public async Task<Result<ChatMessageDto>> SendMessageAsync(Guid conversationId, SendChatMessageRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        var saved = await db.RetryOnConflictAsync(() => SaveMessageAsync(conversationId, request, ct), ct);
+        if (saved.IsFailure)
+        {
+            return saved.Error;
+        }
+
+        var (message, conversation, tookOver) = saved.Value;
+        var dto = MapMessageDto(message, new Dictionary<Guid, ReferencedUnitPreviewDto>(), clock.UtcNow);
+        // Without a conversation the message is a repeat of one that was already saved and announced.
+        if (conversation is not null)
+        {
+            await AnnounceMessageAsync(conversation, message, dto, tookOver, ct);
+        }
+
+        return Result<ChatMessageDto>.Success(dto);
+    }
+
+    private sealed record SavedMessage(ChatMessage Message, Conversation? Conversation, bool TookOver);
+
+    private async Task<Result<SavedMessage>> SaveMessageAsync(Guid conversationId, SendChatMessageRequest request, CancellationToken ct)
+    {
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Only company employees can send messages.");
         }
@@ -361,7 +384,7 @@ public sealed class ChatConversationService(
                 .FirstOrDefaultAsync(m => m.ConversationId == conversationId && m.ClientMessageId == cleanClientId, ct);
             if (existingMsg is not null)
             {
-                return Result<ChatMessageDto>.Success(MapMessageDto(existingMsg, new Dictionary<Guid, ReferencedUnitPreviewDto>(), clock.UtcNow));
+                return Result<SavedMessage>.Success(new SavedMessage(existingMsg, Conversation: null, TookOver: false));
             }
         }
 
@@ -478,18 +501,30 @@ public sealed class ChatConversationService(
         }
 
         await db.SaveChangesAsync(ct);
+        return Result<SavedMessage>.Success(new SavedMessage(message, conversation, autoTookOver));
+    }
 
-        var dto = MapMessageDto(message, new Dictionary<Guid, ReferencedUnitPreviewDto>(), now);
+    /// <summary>Tells the open pages and, while the AI answers this chat, the developer's AI agent.</summary>
+    private async Task AnnounceMessageAsync(Conversation conversation, ChatMessage message, ChatMessageDto dto, bool tookOver, CancellationToken ct)
+    {
+        var now = message.CreatedAtUtc;
         await realtime.BroadcastMessageAsync(conversation.DeveloperTenantId, conversation.BrokerageTenantId, dto, ct);
 
-        if (autoTookOver)
+        if (tookOver)
         {
             await BroadcastTakeoverStartedAsync(conversation, now, ct);
         }
 
         // Dispatch Outbound AI Webhook ONLY when Broker sends while conversation is AI_Active (DOC-10 Section 3.1)!
-        if (companyType == CompanyType.Brokerage && conversation.State == ConversationState.AiActive)
+        if (message.SenderType == ChatSenderType.Broker && conversation.State == ConversationState.AiActive)
         {
+            if (await IsAiAgentEnabledAsync(conversation.DeveloperTenantId, ct)
+                && !await aiQuota.TryConsumeAsync(conversation.DeveloperTenantId, ct))
+            {
+                await db.RetryOnConflictAsync(() => HandToSalesTeamAsync(conversation.Id, now, ct), ct);
+                return;
+            }
+
             var brokerageIdentity = await brokerageReader.GetBrokerageIdentityAsync(conversation.BrokerageTenantId, ct);
             var webhookPayload = new
             {
@@ -507,10 +542,10 @@ public sealed class ChatConversationService(
                 },
                 sender = new
                 {
-                    userId,
+                    userId = message.SenderUserId,
                     brokerageTenantId = conversation.BrokerageTenantId,
                     brokerageName = conversation.BrokerageName,
-                    displayName = senderDisplayName,
+                    displayName = message.SenderDisplayName,
                     verifiedVisibilityContext = new
                     {
                         isPlatformVip = brokerageIdentity?.IsPlatformVip ?? false
@@ -519,7 +554,7 @@ public sealed class ChatConversationService(
                 message = new
                 {
                     messageId = message.Id,
-                    messageType = resolvedType.ToString(),
+                    messageType = message.MessageType.ToString(),
                     textContent = message.TextContent,
                     attachments = dto.Attachments.Select(a => new
                     {
@@ -543,13 +578,54 @@ public sealed class ChatConversationService(
                 webhookPayload,
                 ct);
         }
-
-        return Result<ChatMessageDto>.Success(dto);
     }
 
-    public async Task<Result> MarkReadAsync(Guid conversationId, CancellationToken ct = default)
+    private async Task<bool> IsAiAgentEnabledAsync(Guid developerTenantId, CancellationToken ct)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        using var bypass = mutableTenantContext.BeginTemporarySystemBypass();
+        return await db.AiAgentConfigurations.AsNoTracking().IgnoreQueryFilters()
+            .AnyAsync(c => c.TenantId == developerTenantId && !c.IsDeleted && c.IsEnabled, ct);
+    }
+
+    /// <summary>The developer's AI allowance is spent. The broker still gets an answer, from a person.</summary>
+    private async Task<bool> HandToSalesTeamAsync(Guid conversationId, DateTime now, CancellationToken ct)
+    {
+        var conversation = await db.Conversations.FirstAsync(c => c.Id == conversationId, ct);
+        conversation.RequestHumanEscalation("AI message allowance is used up.", now);
+        db.AddOutboxEvent(new ChatNotificationOutboxDomainEvent(new ChatNotificationOutboxPayload(
+            Guid.CreateVersion7(),
+            now,
+            conversation.Id,
+            conversation.DeveloperTenantId,
+            conversation.BrokerageTenantId,
+            TargetUserId: null,
+            NotifyDeveloperSupportTeam: true,
+            IsHumanReply: false,
+            IsHighPriority: true,
+            TitleEn: "AI messages used up: a broker is waiting",
+            TitleAr: "رصيد رسائل المساعد الذكي خلص، وفيه وسيط مستني رد",
+            BodyEn: $"Reply to {conversation.BrokerageName}. Add AI messages from Billing to turn the assistant back on.",
+            BodyAr: $"رد على {conversation.BrokerageName}. تقدر تزود رسائل المساعد من صفحة الاشتراكات والدفع.",
+            DeepLink: $"/portal/chat/{conversation.Id}")), conversation.DeveloperTenantId);
+        await db.SaveChangesAsync(ct);
+
+        await realtime.BroadcastStateChangedAsync(
+            conversation.DeveloperTenantId,
+            conversation.BrokerageTenantId,
+            new ChatStateChangedEvent(
+                conversation.Id, conversation.State, conversation.ActiveHumanEmployeeId,
+                conversation.ActiveHumanDisplayName, conversation.TakeoverStartedAtUtc,
+                conversation.TakeoverEndedAtUtc, conversation.EscalationReason, now),
+            ct);
+        return true;
+    }
+
+    public Task<Result> MarkReadAsync(Guid conversationId, CancellationToken ct = default)
+        => db.RetryOnConflictAsync(() => SaveReadAsync(conversationId, ct), ct);
+
+    private async Task<Result> SaveReadAsync(Guid conversationId, CancellationToken ct)
+    {
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Result.Failure(Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required."));
         }
@@ -590,7 +666,7 @@ public sealed class ChatConversationService(
 
     public async Task<Result> BroadcastTypingAsync(Guid conversationId, bool isTyping, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out _, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out _, out var userId, out var companyType))
         {
             return Result.Failure(Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required."));
         }
@@ -607,12 +683,18 @@ public sealed class ChatConversationService(
         return Result.Success();
     }
 
-    public async Task<Result<ConversationSummaryDto>> RequestHumanEscalationAsync(
+    public Task<Result<ConversationSummaryDto>> RequestHumanEscalationAsync(
         Guid conversationId,
         EscalateConversationRequest request,
         CancellationToken ct = default)
+        => db.RetryOnConflictAsync(() => SaveEscalationAsync(conversationId, request, ct), ct);
+
+    private async Task<Result<ConversationSummaryDto>> SaveEscalationAsync(
+        Guid conversationId,
+        EscalateConversationRequest request,
+        CancellationToken ct)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
         {
             return Error.Forbidden("BROKERAGE_ONLY", "Only brokerage employees can request human escalation.");
         }
@@ -685,7 +767,7 @@ public sealed class ChatConversationService(
         TakeoverConversationRequest request,
         CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can take over a conversation from AI.");
         }
@@ -701,7 +783,8 @@ public sealed class ChatConversationService(
             return Error.Conflict("CONVERSATION_CLOSED", "Cannot take over a closed or archived conversation.");
         }
 
-        if (request.RowVersion is { Length: > 0 })
+        // The version guards a colleague's takeover. A new message changes it too, and an AI reply must not block an employee.
+        if (request.RowVersion is { Length: > 0 } && conversation.State == ConversationState.HumanActive && conversation.ActiveHumanEmployeeId != userId)
         {
             db.Entry(conversation).Property(c => c.RowVersion).OriginalValue = request.RowVersion;
         }
@@ -767,12 +850,18 @@ public sealed class ChatConversationService(
         return Result<ConversationSummaryDto>.Success(ToSummaryDto(conversation, companyType, names));
     }
 
-    public async Task<Result<ConversationSummaryDto>> HandbackToAiAsync(
+    public Task<Result<ConversationSummaryDto>> HandbackToAiAsync(
         Guid conversationId,
         HandbackConversationRequest request,
         CancellationToken ct = default)
+        => db.RetryOnConflictAsync(() => SaveHandbackAsync(conversationId, request, ct), ct);
+
+    private async Task<Result<ConversationSummaryDto>> SaveHandbackAsync(
+        Guid conversationId,
+        HandbackConversationRequest request,
+        CancellationToken ct)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can return a conversation to AI.");
         }
@@ -841,14 +930,14 @@ public sealed class ChatConversationService(
     }
 
     public Task<Result<ConversationSummaryDto>> CloseConversationAsync(Guid conversationId, CancellationToken ct = default)
-        => TransitionTerminalStateAsync(conversationId, archive: false, ct);
+        => db.RetryOnConflictAsync(() => TransitionTerminalStateAsync(conversationId, archive: false, ct), ct);
 
     public Task<Result<ConversationSummaryDto>> ArchiveConversationAsync(Guid conversationId, CancellationToken ct = default)
-        => TransitionTerminalStateAsync(conversationId, archive: true, ct);
+        => db.RetryOnConflictAsync(() => TransitionTerminalStateAsync(conversationId, archive: true, ct), ct);
 
     public async Task<Result<DeveloperChatDashboardDto>> GetDeveloperDashboardAsync(CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out _, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out _, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can view the live chat dashboard.");
         }
@@ -890,7 +979,7 @@ public sealed class ChatConversationService(
 
     private async Task<Result<ConversationSummaryDto>> TransitionTerminalStateAsync(Guid conversationId, bool archive, CancellationToken ct)
     {
-        if (!TryGetCompanyCaller(out _, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out _, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can close or archive conversations.");
         }
@@ -1132,23 +1221,6 @@ public sealed class ChatConversationService(
         {
             return [];
         }
-    }
-
-    private bool TryGetCompanyCaller(out Guid tenantId, out Guid userId, out CompanyType companyType)
-    {
-        if (tenantContext.TenantId is { } tid && tenantContext.UserId is { } uid
-            && tenantContext.CompanyType is CompanyType.Developer or CompanyType.Brokerage)
-        {
-            tenantId = tid;
-            userId = uid;
-            companyType = tenantContext.CompanyType;
-            return true;
-        }
-
-        tenantId = Guid.Empty;
-        userId = Guid.Empty;
-        companyType = CompanyType.Platform;
-        return false;
     }
 
     private static string Truncate(string text, int maxLen)

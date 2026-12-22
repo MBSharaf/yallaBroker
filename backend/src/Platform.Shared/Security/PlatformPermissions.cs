@@ -38,6 +38,11 @@ public static class PlatformPermissions
         public const string ProfileEdit = "company.profile.edit";
     }
 
+    public static class Billing
+    {
+        public const string Manage = "billing.manage";
+    }
+
     public static class Team
     {
         public const string View = "team.view";
@@ -230,6 +235,7 @@ public static class PlatformPermissions
         // Common Company Permissions
         new(Company.ProfileView, "company", "view", PermissionScope.CompanyCommon, false, "View Company Profile", "عرض ملف الشركة"),
         new(Company.ProfileEdit, "company", "edit", PermissionScope.CompanyCommon, false, "Edit Company Profile", "تعديل ملف الشركة"),
+        new(Billing.Manage, "billing", "manage", PermissionScope.CompanyCommon, false, "Manage Subscription & Payments", "إدارة الاشتراك والمدفوعات"),
         new(Team.View, "team", "view", PermissionScope.CompanyCommon, true, "View Team Members", "عرض الموظفين"),
         new(Team.Invite, "team", "create", PermissionScope.CompanyCommon, false, "Invite Employees", "دعوة الموظفين"),
         new(Team.Edit, "team", "edit", PermissionScope.CompanyCommon, false, "Edit Employees", "تعديل بيانات الموظفين"),

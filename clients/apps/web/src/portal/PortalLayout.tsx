@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { admin, CompanyStatus, CompanyType, homeAreaOf } from '@yallabroker/core';
+import { admin, CompanyStatus, CompanyType, homeAreaOf, initialsOf } from '@yallabroker/core';
 import {
   BrandMark,
   cn,
@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   Coins,
   Compass,
+  CreditCard,
   Crown,
   FolderKanban,
   Globe,
@@ -94,6 +95,7 @@ const DEVELOPER_NAV: NavEntry[] = [
   { id: 'profile', path: '/portal/profile', icon: Building2, permission: 'company.profile.view' },
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
+  { id: 'billing', path: '/portal/billing', icon: CreditCard, permission: 'billing.manage' },
   NOTIFICATIONS,
   SECURITY,
 ];
@@ -112,6 +114,7 @@ const BROKERAGE_NAV: NavEntry[] = [
   { id: 'brokerageProfile', path: '/portal/brokerage/profile', icon: Building2, permission: 'company.profile.view' },
   { id: 'team', path: '/portal/team', icon: Users, permission: 'team.view' },
   { id: 'roles', path: '/portal/roles', icon: KeyRound, permission: 'roles.view' },
+  { id: 'billing', path: '/portal/billing', icon: CreditCard, permission: 'billing.manage' },
   SECURITY,
 ];
 
@@ -123,15 +126,6 @@ export const pendingCountQuery = {
 /** Chooses the frame for the signed-in user and keeps it mounted while pages change. */
 export function AreaLayout() {
   return homeAreaOf(useUser()) === 'application' ? <ApplicationLayout /> : <PortalLayout />;
-}
-
-function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0];
-  const last = parts[parts.length - 1];
-  if (!first) return 'YB';
-  if (parts.length === 1 || !last) return first.slice(0, 2).toUpperCase();
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
 function PortalLayout() {
@@ -184,6 +178,7 @@ function PortalLayout() {
     enabled: isAdmin && can('platform.companies.verify'),
   }).data?.totalCount;
   const unreadNotifications = useQuery(unreadCountQuery).data?.unreadCount ?? 0;
+  const unreadBadge = unreadNotifications > 99 ? '99+' : String(unreadNotifications);
   useNotificationsRealtime(import.meta.env.VITE_GITHUB_DEMO !== 'true');
 
   const navSet = isAdmin
@@ -299,14 +294,18 @@ function PortalLayout() {
             <button
               type="button"
               onClick={() => void navigate('/notifications')}
-              aria-label={t.pages.notifications.title}
+              aria-label={
+                unreadNotifications > 0
+                  ? `${t.pages.notifications.title}: ${unreadBadge}`
+                  : t.pages.notifications.title
+              }
               title={t.pages.notifications.title}
               className="relative grid size-10 cursor-pointer place-items-center rounded-full border border-hairline bg-surface text-ink shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-sm"
             >
               <Bell aria-hidden className="size-4" />
               {unreadNotifications > 0 && (
                 <span className="absolute -end-0.5 -top-0.5 grid min-w-4.5 place-items-center rounded-full bg-[#65FAC3] px-1 text-[10px] font-extrabold text-[#002C14] tabular-nums shadow-xs">
-                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                  {unreadBadge}
                 </span>
               )}
             </button>

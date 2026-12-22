@@ -4,6 +4,7 @@ import { catalogCopy } from '@yallabroker/core/copy';
 import { BrandLockup, buttonClass, GlassCard, LocaleToggle, useLocale } from '@yallabroker/ui';
 import { Link, Navigate, useParams } from 'react-router';
 import { brand } from '../brand';
+import { SiteFooter } from '../company/SiteFooter';
 import { QueryView } from '../session/QueryView';
 import { currentUserQuery } from '../session/session';
 
@@ -57,6 +58,7 @@ export function ProjectTeaserPage() {
           </div>
         </GlassCard>
       </main>
+      <SiteFooter />
     </div>
   );
 }

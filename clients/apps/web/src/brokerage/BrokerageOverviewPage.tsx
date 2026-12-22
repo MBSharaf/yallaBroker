@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDate, type BrokerageTeamSummary } from '@yallabroker/core';
+import { formatClock, formatCurrency, formatDate, type BrokerageTeamSummary } from '@yallabroker/core';
 import { brokerageCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import {
   buttonClass,
@@ -27,7 +27,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { PINTEREST_ARCHITECTURE } from '../spatial/demoMedia';
+import { projectsSearchQuery } from '../marketplace/queries';
+import type { StageSlides } from '../spatial/ArchitecturalStageShowcase';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import {
   SpatialCommandDashboard,
   type SpatialFrostedControlItem,
@@ -36,17 +38,8 @@ import {
 } from '../spatial/SpatialCommandDashboard';
 import { brokerageOverviewQuery, brokerageTeamActivityQuery } from './queries';
 
-function formatClock(iso: string, locale: 'ar' | 'en') {
-  try {
-    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(iso));
-  } catch {
-    return '09:00';
-  }
-}
+/** Newest marketplace projects shown on the stage. */
+const STAGE_PROJECTS = 3;
 
 export function BrokerageOverviewPage() {
   const { locale } = useLocale();
@@ -56,7 +49,7 @@ export function BrokerageOverviewPage() {
   const { can } = usePermissions();
   const navigate = useNavigate();
   const overview = useQuery(brokerageOverviewQuery);
-  const [devPinState, setDevPinState] = useState<Record<string, boolean>>({});
+  const launches = useQuery(projectsSearchQuery({ page: 1, pageSize: STAGE_PROJECTS }));
 
   return (
     <QueryView query={overview}>
@@ -64,42 +57,35 @@ export function BrokerageOverviewPage() {
         const totalSaved = data.mySavedProjectsCount + data.mySavedUnitsCount;
         const discoveryPct =
           data.totalApprovedDevelopers > 0
-            ? Math.min(100, Math.max(22, Math.round((data.myFollowedDevelopersCount / data.totalApprovedDevelopers) * 100)))
-            : 60;
+            ? Math.min(100, Math.round((data.myFollowedDevelopersCount / data.totalApprovedDevelopers) * 100))
+            : 0;
         const dealMomentumPct =
           data.myLeadsCount > 0
-            ? Math.min(100, Math.max(25, Math.round((data.myDealsCount / data.myLeadsCount) * 100)))
-            : Math.min(100, Math.max(35, totalSaved * 8));
+            ? Math.min(100, Math.round((data.myDealsCount / data.myLeadsCount) * 100))
+            : 0;
 
-        const stageSlides = [
-          {
-            id: 'floor1' as const,
-            imageUrl: PINTEREST_ARCHITECTURE.villaGoldenSunset,
-            alt: ar ? 'بالم كريست — القاهرة الجديدة' : 'Palm Crest East · New Cairo',
-            caption: ar
-              ? 'Palm Crest East · التجمع الخامس — إطلاق متاح الآن'
-              : 'Palm Crest East · New Cairo — Live Inventory',
-            badge: ar ? 'أحدث إطلاق في السوق' : 'Featured Launch',
-          },
-          {
-            id: 'floor2' as const,
-            imageUrl: PINTEREST_ARCHITECTURE.coastalInfinitySea,
-            alt: ar ? 'سيدي كوف — رأس الحكمة' : 'Sidi Cove · Ras El Hekma',
-            caption: ar
-              ? 'Sidi Cove Ras El Hekma · فيلات وشاليهات صف أول بحر'
-              : 'Sidi Cove Ras El Hekma · Direct Sea Villas & Chalets',
-            badge: ar ? 'إطلاق مبكر حصري VIP' : 'VIP Early Access',
-          },
-          {
-            id: 'terrace' as const,
-            imageUrl: PINTEREST_ARCHITECTURE.hubCurvedAtrium,
-            alt: ar ? 'كريست بيزنس هب — الشيخ زايد' : 'Crest Business Hub · Sheikh Zayed',
-            caption: ar
-              ? 'Crest Business Hub · مكاتب إدارية وعيادات بالشيخ زايد'
-              : 'Crest Business Hub · Sheikh Zayed Smart Offices',
-            badge: ar ? 'عروض خاصة نشطة' : 'Active Special Offers',
-          },
-        ] as const;
+        const projectSlides = (launches.data?.items ?? []).map((project) => ({
+          id: project.id,
+          imageUrl: project.coverImageUrl,
+          alt: project.name,
+          caption: `${project.name} · ${project.district} · ${project.developerName}`,
+          badge:
+            project.fromPrice === null
+              ? undefined
+              : `${ar ? 'يبدأ من' : 'From'} ${formatCurrency(project.fromPrice, project.currencyCode, locale)}`,
+        }));
+        const [firstSlide, ...otherSlides] = projectSlides;
+        const stageSlides: StageSlides = firstSlide
+          ? [firstSlide, ...otherSlides]
+          : [
+              {
+                id: 'market',
+                alt: t.overview.kpis.projectsDiscovered,
+                caption: ar
+                  ? `${data.totalProjectsDiscovered} مشروع · ${data.activeOffersCount} عرض`
+                  : `${data.totalProjectsDiscovered} projects · ${data.activeOffersCount} offers`,
+              },
+            ];
 
         const developerCards: SpatialProjectCardItem[] =
           data.followedDevelopers.length > 0
@@ -107,14 +93,7 @@ export function BrokerageOverviewPage() {
                 id: dev.developerId,
                 title: dev.developerName,
                 subtitle: `${dev.countryCode} · ${ar ? 'مطور متابَع' : 'Followed'}`,
-                imageUrl:
-                  idx === 0
-                    ? PINTEREST_ARCHITECTURE.villaGlassPavilion
-                    : PINTEREST_ARCHITECTURE.coastalArchedLanterns,
-                active: devPinState[dev.developerId] ?? true,
                 accent: idx === 0 ? 'mint' : 'sky',
-                onToggle: (checked) =>
-                  setDevPinState((prev) => ({ ...prev, [dev.developerId]: checked })),
                 onOpen: () => void navigate(`/portal/marketplace/developers/${dev.developerId}`),
               }))
             : [
@@ -124,10 +103,7 @@ export function BrokerageOverviewPage() {
                   subtitle: ar
                     ? `${data.totalProjectsDiscovered} مشروع منشور`
                     : `${data.totalProjectsDiscovered} published projects`,
-                  imageUrl: PINTEREST_ARCHITECTURE.villaGoldenSunset,
-                  active: true,
                   accent: 'mint',
-                  onToggle: () => void navigate('/portal/marketplace'),
                   onOpen: () => void navigate('/portal/marketplace'),
                 },
               ];
@@ -202,17 +178,13 @@ export function BrokerageOverviewPage() {
             id: m.userId,
             name: m.fullName,
             role: m.jobTitle,
-          })) ?? [{ id: data.companyId, name: data.companyName, role: 'VIP' }];
+          })) ?? [{ id: data.companyId, name: data.companyName }];
 
         return (
           <SpatialCommandDashboard
             stageTitle={data.companyName}
             stageSubtitle={t.overview.heroSubtitle}
-            floorTabs={[
-              { id: 'floor1', label: ar ? 'القاهرة الجديدة' : 'New Cairo' },
-              { id: 'floor2', label: ar ? 'الساحل الشمالي VIP' : 'North Coast VIP' },
-              { id: 'terrace', label: ar ? 'الشيخ زايد الإداري' : 'Business Hub' },
-            ]}
+            floorTabs={projectSlides.map((slide) => ({ id: slide.id, label: slide.alt }))}
             stageSlides={stageSlides}
             topSectionLabel={t.overview.sections.followedDevelopers}
             topSectionCount={data.myFollowedDevelopersCount}
@@ -332,10 +304,10 @@ export function BrokerageOverviewPage() {
                 {data.followedDevelopers.length > 0 && (
                   <GlassCard className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-2 text-base font-extrabold text-ink">
+                      <h2 className="flex items-center gap-2 text-base font-extrabold text-ink">
                         <Building2 aria-hidden className="size-4 text-ink-soft" />
                         {t.overview.sections.followedDevelopers}
-                      </h3>
+                      </h2>
                       <Link
                         to="/portal/marketplace"
                         className="text-xs font-bold text-ink-soft hover:text-ink"
@@ -350,13 +322,7 @@ export function BrokerageOverviewPage() {
                           to={`/portal/marketplace/developers/${dev.developerId}`}
                           className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-surface-muted/60 p-3 text-sm font-semibold text-ink transition-all hover:-translate-y-0.5 hover:bg-surface"
                         >
-                          <img
-                            src={PINTEREST_ARCHITECTURE.villaGlassPavilion}
-                            alt={dev.developerName}
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                            className="size-10 shrink-0 rounded-xl object-cover"
-                          />
+                          <PropertyPhoto src={null} alt={dev.developerName} className="size-10 shrink-0 rounded-xl" />
                           <span className="min-w-0 flex-1 truncate">{dev.developerName}</span>
                           <ArrowUpRight aria-hidden className="size-4 shrink-0 text-ink-soft rtl:-scale-x-100" />
                         </Link>
@@ -391,7 +357,7 @@ function TeamSupervisionSection({ initialSummary }: { initialSummary: BrokerageT
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Users aria-hidden className="size-5 text-ink" />
-          <h3 className="text-lg font-extrabold text-ink">{t.overview.sections.teamSupervision}</h3>
+          <h2 className="text-lg font-extrabold text-ink">{t.overview.sections.teamSupervision}</h2>
           <StatusPill tone="success">{t.team.scopeLabels[activeSummary.appliedDataScope] ?? ''}</StatusPill>
           <StatusPill>{t.team.scopedMembers(initialSummary.scopedMembersCount)}</StatusPill>
           <StatusPill>{t.team.last7DaysActions(activeSummary.recentActivitiesLast7Days)}</StatusPill>
@@ -414,7 +380,7 @@ function TeamSupervisionSection({ initialSummary }: { initialSummary: BrokerageT
         </label>
       </div>
 
-      <div className="overflow-x-auto">
+      <div role="region" aria-label={t.overview.sections.teamSupervision} tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-start text-sm">
           <thead>
             <tr className="border-b border-hairline text-xs text-ink-soft">

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.PlatformAdmin.Application;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.PlatformAdmin.Endpoints;
@@ -18,6 +19,15 @@ internal static class PlatformAdminEndpoints
             .RequireAuthorization()
             .WithTags("Platform Announcements")
             .WithName("GetActivePlatformAnnouncements");
+
+        // The contact page: open to everyone, so it has the tight per-address limit.
+        v1.MapPost("/public/contact", async (SendContactMessageRequest request, IContactMessageService svc, CancellationToken ct)
+            => Results.Accepted(value: await svc.ReceiveAsync(request, ct)))
+            .ValidateRequest<SendContactMessageRequest>()
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Credentials)
+            .WithTags("Public")
+            .WithName("SendContactMessage");
 
         var admin = v1.MapGroup("/admin")
             .RequireAuthorization("PlatformAdminOnly");

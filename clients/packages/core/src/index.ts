@@ -1,10 +1,13 @@
 export * from './admin';
 export * from './applicationSchema';
 export * from './auth';
+export * from './billing';
 export * from './brokerage';
+export * from './business';
 export * from './catalog';
 export * from './chat';
 export * from './commissions';
+export * from './contact';
 export * from './crm';
 export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './client';
 export * from './documents';

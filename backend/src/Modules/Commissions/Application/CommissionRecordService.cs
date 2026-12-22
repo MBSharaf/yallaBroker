@@ -175,7 +175,7 @@ public sealed class CommissionRecordService(
             return Error.Forbidden("DEVELOPER_ONLY", "Only the developer company can create commission records.");
         }
 
-        if (request.InitialStatus == CommissionStatus.Approved && !await HasPermissionAsync(P.Commissions.Approve, ct))
+        if (request.InitialStatus == CommissionStatus.Approved && !await permissionEvaluator.HasPermissionAsync(tenantContext, P.Commissions.Approve, ct))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Missing 'commissions.approve' permission to create an already-approved commission.");
         }
@@ -329,7 +329,7 @@ public sealed class CommissionRecordService(
             return Error.Forbidden("DEVELOPER_ONLY", "Only the developer company can approve or change commission status.");
         }
 
-        if (request.TargetStatus == CommissionStatus.Approved && !await HasPermissionAsync(P.Commissions.Approve, ct))
+        if (request.TargetStatus == CommissionStatus.Approved && !await permissionEvaluator.HasPermissionAsync(tenantContext, P.Commissions.Approve, ct))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Missing required permission 'commissions.approve'.");
         }
@@ -625,14 +625,6 @@ public sealed class CommissionRecordService(
         tenantId = tenantContext.TenantId.Value;
         userId = tenantContext.UserId.Value;
         return true;
-    }
-
-    private async Task<bool> HasPermissionAsync(string key, CancellationToken ct)
-    {
-        if (!tenantContext.UserId.HasValue) return false;
-        var effective = await permissionEvaluator.GetEffectivePermissionsAsync(
-            tenantContext.UserId.Value, tenantContext.TenantId, tenantContext.ActorType, tenantContext.CompanyType, ct);
-        return effective is not null && effective.Permissions.Contains(key);
     }
 
     private static string GenerateReference(string prefix, DateTime utcNow)

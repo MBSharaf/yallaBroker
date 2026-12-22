@@ -35,6 +35,19 @@ public interface IPermissionEvaluator
         CancellationToken cancellationToken = default);
 }
 
+public static class PermissionEvaluatorExtensions
+{
+    /// <summary>True when the caller of this request holds the permission.</summary>
+    public static async Task<bool> HasPermissionAsync(
+        this IPermissionEvaluator evaluator,
+        ITenantContext caller,
+        string permissionKey,
+        CancellationToken cancellationToken = default)
+        => caller.UserId is { } userId
+            && await evaluator.HasPermissionAsync(
+                userId, caller.TenantId, caller.ActorType, caller.CompanyType, permissionKey, cancellationToken);
+}
+
 /// <summary>
 /// Cross-module contract allowing Identity to trigger default role + owner membership creation
 /// inside the Teams module upon company registration without circular dependencies.

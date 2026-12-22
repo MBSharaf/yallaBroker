@@ -1,16 +1,17 @@
+import { initialsOf, resolveUrl } from '@yallabroker/core';
 import {
   cn,
   GlassSwitch,
   useLocale,
   VerticalPillGauge,
 } from '@yallabroker/ui';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   ArchitecturalStageShowcase,
   type SpatialHotspotItem,
-  type SpatialPhotoSlide,
+  type StageSlides,
   type StageViewId,
 } from './ArchitecturalStageShowcase';
 
@@ -18,10 +19,10 @@ export interface SpatialProjectCardItem {
   id: string;
   title: string;
   subtitle: string;
-  imageUrl?: string;
-  active: boolean;
+  imageUrl?: string | null;
   accent: 'sky' | 'stone' | 'mint' | 'lavender';
-  onToggle: (checked: boolean) => void;
+  /** Shows a switch on the card. Leave it out when there is nothing to switch. */
+  toggle?: { active: boolean; onChange: (checked: boolean) => void };
   onOpen: () => void;
 }
 
@@ -56,7 +57,7 @@ export interface SpatialCommandDashboardProps {
   stageTitle: string;
   stageSubtitle: string;
   floorTabs: ReadonlyArray<{ id: StageViewId; label: string }>;
-  stageSlides: readonly [SpatialPhotoSlide, SpatialPhotoSlide, SpatialPhotoSlide];
+  stageSlides: StageSlides;
 
   /** Left floating column: Top white cards */
   topSectionLabel: string;
@@ -128,15 +129,6 @@ function buildWeekDays(locale: 'ar' | 'en') {
   return { days, monthLabel };
 }
 
-function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0];
-  const last = parts[parts.length - 1];
-  if (!first) return 'YB';
-  if (parts.length === 1 || !last) return first.slice(0, 2).toUpperCase();
-  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
-}
-
 /**
  * Spatial Architectural Studio Command Dashboard with bright real architectural photography,
  * luminous frosted glass controls + Mint/Lavender vertical gauges, and pure-white Right Inspector Rail.
@@ -170,7 +162,9 @@ export function SpatialCommandDashboard({
 }: SpatialCommandDashboardProps) {
   const { locale } = useLocale();
   const ar = locale === 'ar';
-  const [activeView, setActiveView] = useState<StageViewId>(floorTabs[0]?.id ?? 'floor1');
+  const [chosenView, setActiveView] = useState<StageViewId | null>(null);
+  // Slides can arrive after the first render, so fall back to the first one until the user picks.
+  const activeView = stageSlides.find((slide) => slide.id === chosenView)?.id ?? stageSlides[0].id;
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const { days, monthLabel } = buildWeekDays(locale);
   const [selectedDayKey, setSelectedDayKey] = useState<string>(
@@ -190,38 +184,40 @@ export function SpatialCommandDashboard({
             <p className="mt-0.5 text-xs font-medium text-ink-soft">{stageSubtitle}</p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label={ar ? 'معرض صور المشروع' : 'Architectural views'}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {floorTabs.map((tab) => {
-              const active = activeView === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveView(tab.id)}
-                  className={cn(
-                    'cursor-pointer rounded-full px-4 py-2 text-xs font-bold transition-all',
-                    active
-                      ? 'spatial-pill-mint shadow-[0_6px_18px_-8px_rgba(0,44,20,0.28)]'
-                      : 'border border-hairline bg-surface text-ink-soft shadow-xs hover:text-ink',
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          {floorTabs.length > 0 && (
+            <div
+              role="tablist"
+              aria-label={ar ? 'معرض صور المشروع' : 'Architectural views'}
+              className="flex flex-wrap items-center gap-2"
+            >
+              {floorTabs.map((tab) => {
+                const active = activeView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveView(tab.id)}
+                    className={cn(
+                      'cursor-pointer rounded-full px-4 py-2 text-xs font-bold transition-all',
+                      active
+                        ? 'spatial-pill-mint shadow-[0_6px_18px_-8px_rgba(0,44,20,0.28)]'
+                        : 'border border-hairline bg-surface text-ink-soft shadow-xs hover:text-ink',
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Floating Left Rail + Luminous Architectural Photo Showcase */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[276px_minmax(0,1fr)]">
           {/* Left Floating Control Stack */}
-          <aside className="flex flex-col gap-6">
+          <aside aria-label={topSectionLabel} className="flex flex-col gap-6">
             {/* Top White Floating Cards with real project photography thumbnails */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between px-1">
@@ -257,7 +253,7 @@ export function SpatialCommandDashboard({
                     >
                       {card.imageUrl ? (
                         <img
-                          src={card.imageUrl}
+                          src={resolveUrl(card.imageUrl)}
                           alt={card.title}
                           referrerPolicy="no-referrer"
                           loading="lazy"
@@ -283,11 +279,13 @@ export function SpatialCommandDashboard({
                         </span>
                       </span>
                     </button>
-                    <GlassSwitch
-                      aria-label={card.title}
-                      checked={card.active}
-                      onCheckedChange={card.onToggle}
-                    />
+                    {card.toggle && (
+                      <GlassSwitch
+                        aria-label={card.title}
+                        checked={card.toggle.active}
+                        onCheckedChange={card.toggle.onChange}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -388,7 +386,7 @@ export function SpatialCommandDashboard({
       </div>
 
       {/* RIGHT PURE-WHITE INSPECTOR RAIL */}
-      <aside className="flex flex-col gap-7 border-t border-hairline/70 bg-surface px-5 py-6 sm:px-7 xl:border-s xl:border-t-0">
+      <aside aria-label={inspectorTitle} className="flex flex-col gap-7 border-t border-hairline/70 bg-surface px-5 py-6 sm:px-7 xl:border-s xl:border-t-0">
         {/* Two-line contrasting editorial heading */}
         <div className="flex flex-col gap-2">
           <div className="leading-tight">
@@ -434,13 +432,13 @@ export function SpatialCommandDashboard({
                 aria-label={ar ? 'عرض كامل الفريق' : 'View all team members'}
                 className="spatial-pill-mint grid size-10 place-items-center rounded-full text-xs font-extrabold shadow-xs transition-transform hover:scale-105"
               >
-                +{Math.max(extraMembersCount, 1)}
+                {extraMembersCount > 0 ? `+${extraMembersCount}` : <Users aria-hidden className="size-4" />}
               </Link>
-            ) : (
+            ) : extraMembersCount > 0 ? (
               <span className="spatial-pill-mint grid size-10 place-items-center rounded-full text-xs font-extrabold">
-                +{Math.max(extraMembersCount, 1)}
+                +{extraMembersCount}
               </span>
-            )}
+            ) : null}
           </div>
         </section>
 

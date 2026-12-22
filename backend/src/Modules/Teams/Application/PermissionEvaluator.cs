@@ -107,6 +107,12 @@ public sealed class PermissionEvaluator(
             }
         }
 
+        // Owner roles saved before this key existed do not hold it, and somebody must be able to pay.
+        if (membership.IsCompanyOwner)
+        {
+            effective.Add(PlatformPermissions.Billing.Manage);
+        }
+
         // Apply individual grants (+), then explicit denies (-)
         foreach (var ov in overrides.Where(o => o.IsGranted))
         {

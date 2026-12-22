@@ -5,6 +5,7 @@ import {
   formatDate,
   notificationsApi,
   NotificationType,
+  errorMessage,
   toMobileDeepLink,
   type NotificationItem,
   type NotificationPreference,
@@ -15,7 +16,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocale } from '../../session/locale';
-import { registerMobilePushDevice } from '../../session/pushDevice';
+import { registerMobilePushDevice, type PushRegistration } from '../../session/pushDevice';
 import { useCurrentUser } from '../../session/session';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -35,7 +36,10 @@ export default function NotificationsTabScreen() {
   const isBrokerage = user.data?.companyType === CompanyType.Brokerage;
 
   const [tab, setTab] = useState<Tab>('all');
-  const [pushRegistered, setPushRegistered] = useState(false);
+  const [pushState, setPushState] = useState<PushRegistration | null>(null);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const pushRegistered = pushState === 'registered';
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [draftPrefs, setDraftPrefs] = useState<Record<number, UpdateNotificationPreferenceItem>>({});
 
@@ -78,8 +82,15 @@ export default function NotificationsTabScreen() {
   };
 
   const enablePush = async () => {
-    await registerMobilePushDevice();
-    setPushRegistered(true);
+    setPushBusy(true);
+    setPushError(null);
+    try {
+      setPushState(await registerMobilePushDevice());
+    } catch (error) {
+      setPushError(errorMessage(error, locale));
+    } finally {
+      setPushBusy(false);
+    }
   };
 
   const togglePref = (pref: NotificationPreference, field: 'inAppEnabled' | 'pushEnabled') => {
@@ -203,8 +214,19 @@ export default function NotificationsTabScreen() {
               small
               variant={pushRegistered ? 'primary' : 'glass'}
               label={pushRegistered ? t.actions.pushActive : t.actions.enablePush}
+              busy={pushBusy}
               onPress={() => void enablePush()}
             />
+            {(pushError ?? pushState === 'denied') && (
+              <Txt look="small" color={colors.danger}>
+                {pushError ?? t.actions.pushDenied}
+              </Txt>
+            )}
+            {pushState === 'unavailable' && (
+              <Txt look="small" color={colors.slate600}>
+                {t.actions.pushUnavailable}
+              </Txt>
+            )}
           </Card>
           <QueryView query={preferences}>
             {(items) => (

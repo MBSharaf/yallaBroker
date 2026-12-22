@@ -87,6 +87,7 @@ const en = {
     liveBadge: '100% Live Database Metrics',
     exportCsv: 'Export Safe CSV',
     printReport: 'Print / PDF',
+    dateRange: 'Date range',
     ranges: {
       '7': 'Last 7 Days',
       '30': 'Last 30 Days',
@@ -237,6 +238,7 @@ const ar: typeof en = {
     liveBadge: 'بيانات حية 100% من قاعدة البيانات',
     exportCsv: 'تصدير CSV آمن',
     printReport: 'طباعة / PDF',
+    dateRange: 'الفترة الزمنية',
     ranges: {
       '7': 'آخر 7 أيام',
       '30': 'آخر 30 يوماً',

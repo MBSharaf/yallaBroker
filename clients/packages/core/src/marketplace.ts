@@ -99,6 +99,7 @@ export interface MarketplaceUnitCard {
   isEarlyAccessActive: boolean;
   hasActiveOffer: boolean;
   updatedAtUtc: string;
+  coverImageUrl: string | null;
 }
 
 export interface MarketplaceProjectDetail {

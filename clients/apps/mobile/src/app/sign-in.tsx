@@ -1,5 +1,5 @@
 import { auth, type LoginOutcomeResponse } from '@yallabroker/core';
-import { accountCopy } from '@yallabroker/core/copy';
+import { accountCopy, publicPagesCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
@@ -74,6 +74,7 @@ export default function SignInScreen() {
         label={locale === 'ar' ? 'عرض الباقات والأسعار' : 'View Subscription Plans'}
         onPress={() => router.push('/plans')}
       />
+      <Button variant="glass" label={publicPagesCopy[locale].links.help} onPress={() => router.push('/help')} />
     </Screen>
   );
 }

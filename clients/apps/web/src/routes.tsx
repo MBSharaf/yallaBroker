@@ -1,6 +1,7 @@
 import { homeAreaOf, type HomeArea } from '@yallabroker/core';
+import type { PolicyId } from '@yallabroker/core/copy';
 import type { ReactNode } from 'react';
-import { Navigate, Outlet, type RouteObject } from 'react-router';
+import { Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { NotFoundPage } from './NotFoundPage';
 import type { PageId } from './portal/copy';
 import { RequirePermission } from './portal/permissions';
@@ -40,6 +41,46 @@ const pageRoute = ({ path, page, permission, load }: PageRoute): RouteObject => 
   },
 });
 
+const policyRoute = (policy: PolicyId): RouteObject => ({
+  path: `/${policy}`,
+  lazy: async () => {
+    const { PolicyPage } = await import('./company/PolicyPage');
+    return { Component: () => <PolicyPage policy={policy} /> };
+  },
+});
+
+/** Pages that link to each other at the bottom: the next one must open at its top. */
+const visitorRoutes: RouteObject[] = [
+  {
+    path: '/',
+    lazy: async () => ({ Component: (await import('./landing/LandingPage')).LandingPage }),
+  },
+  {
+    path: '/about',
+    lazy: async () => ({ Component: (await import('./company/AboutPage')).AboutPage }),
+  },
+  {
+    path: '/contact',
+    lazy: async () => ({ Component: (await import('./company/ContactPage')).ContactPage }),
+  },
+  policyRoute('privacy'),
+  policyRoute('terms'),
+  policyRoute('refunds'),
+  policyRoute('cookies'),
+  policyRoute('acceptable-use'),
+  policyRoute('data-deletion'),
+  {
+    path: '/apply',
+    lazy: async () => ({
+      Component: (await import('./onboarding/OnboardingPage')).OnboardingPage,
+    }),
+  },
+  {
+    path: '/sign-in',
+    lazy: async () => ({ Component: (await import('./account/SignInPage')).SignInPage }),
+  },
+];
+
 const signedInRoutes: RouteObject[] = [
   pageRoute({
     path: '/notifications',
@@ -50,6 +91,22 @@ const signedInRoutes: RouteObject[] = [
     path: '/account/security',
     page: 'security',
     load: async () => (await import('./account/SecurityPage')).SecurityPage,
+  }),
+  pageRoute({
+    path: '/billing/success',
+    page: 'billingReturn',
+    load: async () => {
+      const { BillingReturnPage } = await import('./billing/BillingReturnPage');
+      return () => <BillingReturnPage mode="success" />;
+    },
+  }),
+  pageRoute({
+    path: '/billing/failed',
+    page: 'billingReturn',
+    load: async () => {
+      const { BillingReturnPage } = await import('./billing/BillingReturnPage');
+      return () => <BillingReturnPage mode="failed" />;
+    },
   }),
   {
     element: <OnlyArea area="application" />,
@@ -311,6 +368,12 @@ const signedInRoutes: RouteObject[] = [
         permission: 'reports.view',
         load: async () => (await import('./reports/ReportsPage')).ReportsPage,
       }),
+      pageRoute({
+        path: 'billing',
+        page: 'billing',
+        permission: 'billing.manage',
+        load: async () => (await import('./billing/BillingPage')).BillingPage,
+      }),
     ],
   },
 ];
@@ -355,24 +418,19 @@ export const routes: RouteObject[] = [
     ErrorBoundary: RouteErrorFallback,
     children: [
       {
-        path: '/',
-        lazy: async () => ({ Component: (await import('./landing/LandingPage')).LandingPage }),
-      },
-      {
-        path: '/apply',
-        lazy: async () => ({
-          Component: (await import('./onboarding/OnboardingPage')).OnboardingPage,
-        }),
+        element: (
+          <>
+            <Outlet />
+            <ScrollRestoration />
+          </>
+        ),
+        children: visitorRoutes,
       },
       {
         path: '/p/:projectId',
         lazy: async () => ({
           Component: (await import('./public/ProjectTeaserPage')).ProjectTeaserPage,
         }),
-      },
-      {
-        path: '/sign-in',
-        lazy: async () => ({ Component: (await import('./account/SignInPage')).SignInPage }),
       },
       {
         path: '/forgot-password',

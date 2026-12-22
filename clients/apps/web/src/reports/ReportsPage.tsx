@@ -83,7 +83,7 @@ export function ReportsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Date range"
+            aria-label={t.dateRange}
             value={rangeDays}
             onChange={(e) => setRangeDays(e.target.value as RangeDays)}
             className="rounded-control border border-white/25 bg-black/25 px-3 py-2 text-sm font-semibold text-white backdrop-blur"
@@ -243,7 +243,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
           {report.whatsAppEffectiveness.byProject.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">{t.emptySection}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={t.sections.whatsappEffectiveness} tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b border-hairline text-xs text-ink-soft">
                   <tr>
@@ -279,7 +279,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
           {report.crm.employeePerformance.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">{t.emptySection}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={t.sections.employeePerformance} tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b border-hairline text-xs text-ink-soft">
                   <tr>
@@ -313,7 +313,7 @@ function DeveloperReportContent({ report }: { report: DeveloperEnterpriseReport 
           {report.inventory.projects.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">{t.emptySection}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={t.sections.inventoryByProject} tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b border-hairline text-xs text-ink-soft">
                   <tr>
@@ -426,7 +426,7 @@ function BrokerageReportContent({ report }: { report: BrokerageEnterpriseReport 
           {report.crm.brokerPerformance.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">{t.emptySection}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div role="region" aria-label={t.sections.brokerPerformance} tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b border-hairline text-xs text-ink-soft">
                   <tr>

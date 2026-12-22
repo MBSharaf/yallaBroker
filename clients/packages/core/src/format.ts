@@ -63,7 +63,7 @@ export function formatCurrency(
 /** Human-readable region name for a 2-letter ISO code (or International for DEFAULT). */
 export function formatRegionName(countryCode: string, locale: Locale): string {
   const normalized = countryCode.trim().toUpperCase();
-  if (!normalized || normalized === 'DEFAULT') {
+  if (!normalized || normalized === 'DEFAULT' || normalized === 'INTL') {
     return locale === 'ar' ? 'التسعير الدولي' : 'International';
   }
   try {
@@ -72,4 +72,27 @@ export function formatRegionName(countryCode: string, locale: Locale): string {
   } catch {
     return normalized;
   }
+}
+
+/** Hour and minute, 24-hour clock. Empty for a value that is not a date. */
+export function formatClock(iso: string, locale: Locale) {
+  try {
+    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(iso));
+  } catch {
+    return '';
+  }
+}
+
+/** Up to two letters that stand for a person in an avatar. */
+export function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first) return 'YB';
+  if (parts.length === 1 || !last) return first.slice(0, 2).toUpperCase();
+  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }

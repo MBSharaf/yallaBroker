@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Entities;
 using Platform.Modules.Teams.Domain;
 using Platform.Modules.Teams.Persistence;
@@ -39,6 +40,7 @@ public sealed class TeamManagementService(
     TenantContext tenantContext,
     IPermissionEvaluator permissionEvaluator,
     IUserAccountBridge userAccountBridge,
+    ICompanyEntitlementReader entitlements,
     ISecretProtector secretProtector,
     IDateTimeProvider clock) : ITeamManagementService
 {
@@ -216,6 +218,12 @@ public sealed class TeamManagementService(
             return Result<InvitationCreatedResult>.Failure(Error.Conflict("USER_EMAIL_ALREADY_REGISTERED", "A user with this email already exists on the platform."));
         }
 
+        await using var seatLimit = await LockSeatsAsync(tenantId, cancellationToken);
+        if (await FindSeatErrorAsync(tenantId, utcNow, countPendingInvitations: true, cancellationToken) is { } seatError)
+        {
+            return Result<InvitationCreatedResult>.Failure(seatError);
+        }
+
         var rawToken = GenerateToken();
         var tokenHash = HashSha256(rawToken);
         var expiresAt = utcNow.AddDays(InvitationValidityDays);
@@ -258,6 +266,14 @@ public sealed class TeamManagementService(
         if (invitation.Status != InvitationStatus.Pending)
         {
             return Result<InvitationCreatedResult>.Failure(Error.Conflict("INVITATION_NOT_PENDING", $"Cannot resend an invitation with status '{invitation.Status}'."));
+        }
+
+        // An expired invitation gave its seat back, so it needs a free one again.
+        await using var seatLimit = await LockSeatsAsync(tenantId, cancellationToken);
+        if (invitation.ExpiresAtUtc <= utcNow
+            && await FindSeatErrorAsync(tenantId, utcNow, countPendingInvitations: true, cancellationToken) is { } seatError)
+        {
+            return Result<InvitationCreatedResult>.Failure(seatError);
         }
 
         var rawToken = GenerateToken();
@@ -321,6 +337,13 @@ public sealed class TeamManagementService(
                 invitation.MarkExpired();
                 await db.SaveChangesAsync(cancellationToken);
                 return Result<AcceptInvitationResponse>.Failure(Error.Validation("INVITATION_EXPIRED", "This invitation has expired. Ask your company admin to resend it."));
+            }
+
+            // The plan may have ended after the invitation was sent.
+            await using var seatLimit = await LockSeatsAsync(invitation.TenantId, cancellationToken);
+            if (await FindSeatErrorAsync(invitation.TenantId, utcNow, countPendingInvitations: false, cancellationToken) is { } seatError)
+            {
+                return Result<AcceptInvitationResponse>.Failure(seatError);
             }
 
             var displayName = string.IsNullOrWhiteSpace(request.FullName) ? invitation.FullName : request.FullName.Trim();
@@ -593,6 +616,36 @@ public sealed class TeamManagementService(
         return await GetMemberDetailAsync(member.Id, cancellationToken);
     }
 
+    /// <summary>Held from <see cref="FindSeatErrorAsync"/> until the save, so that requests sent together share the free seats.</summary>
+    private Task<IAsyncDisposable> LockSeatsAsync(Guid tenantId, CancellationToken cancellationToken)
+        => db.LockCompanyAsync(tenantId, "seat-limit", cancellationToken);
+
+    /// <summary>Employees already in the company keep their access when a plan shrinks; only new seats are refused.</summary>
+    private async Task<Error?> FindSeatErrorAsync(
+        Guid tenantId,
+        DateTime utcNow,
+        bool countPendingInvitations,
+        CancellationToken cancellationToken)
+    {
+        if ((await entitlements.GetAsync(tenantId, cancellationToken)).MaxSeats is not { } maxSeats)
+        {
+            return null;
+        }
+
+        var usedSeats = await db.CompanyMemberships.AsNoTracking()
+            .CountAsync(m => m.TenantId == tenantId && m.Status != MembershipStatus.Deactivated, cancellationToken);
+        if (countPendingInvitations)
+        {
+            usedSeats += await db.Invitations.AsNoTracking().CountAsync(
+                i => i.TenantId == tenantId && i.Status == InvitationStatus.Pending && i.ExpiresAtUtc > utcNow,
+                cancellationToken);
+        }
+
+        return usedSeats < maxSeats
+            ? null
+            : Error.Conflict("SEAT_LIMIT_REACHED", $"Your plan includes {maxSeats} seats and all are in use. Upgrade the plan or add a seat.");
+    }
+
     public async Task<Result> DeactivateMemberAsync(Guid membershipId, string? ipAddress, CancellationToken cancellationToken = default)
     {
         var tenantId = tenantContext.TenantId!.Value;
@@ -654,6 +707,12 @@ public sealed class TeamManagementService(
         if (member.Status != MembershipStatus.Deactivated)
         {
             return Result.Failure(Error.Conflict("MEMBER_NOT_DEACTIVATED", $"Only Deactivated employees can be reactivated (current: '{member.Status}')."));
+        }
+
+        await using var seatLimit = await LockSeatsAsync(tenantId, cancellationToken);
+        if (await FindSeatErrorAsync(tenantId, utcNow, countPendingInvitations: true, cancellationToken) is { } seatError)
+        {
+            return Result.Failure(seatError);
         }
 
         member.Reactivate();

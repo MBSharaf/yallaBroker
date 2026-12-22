@@ -1,10 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Chat.Application;
 using Platform.Modules.Chat.Domain;
-using Platform.Modules.Chat.Persistence;
 using Platform.Shared.Abstractions;
 
 namespace Platform.Modules.Chat.Realtime;
@@ -36,7 +34,7 @@ public sealed record ChatMessagesReadEvent(
 /// Enforces bilateral tenant verification before admitting any connection to a conversation group.
 /// </summary>
 [Authorize]
-public sealed class ChatHub(ChatDbContext db, TenantContext tenantContext) : Hub
+public sealed class ChatHub(IChatConversationService conversations, TenantContext tenantContext) : Hub
 {
     public const string Route = "/hubs/chat";
     public const string EventMessageReceived = "MessageReceived";
@@ -72,10 +70,9 @@ public sealed class ChatHub(ChatDbContext db, TenantContext tenantContext) : Hub
         }
 
         tenantContext.SetAuthenticatedContext(tenantId, companyType, false, userId, ActorType.CompanyEmployee);
-        var allowed = await db.Conversations.AsNoTracking()
-            .AnyAsync(c => c.Id == conversationId && (c.DeveloperTenantId == tenantId.Value || c.BrokerageTenantId == tenantId.Value), Context.ConnectionAborted);
-
-        if (!allowed)
+        // The same rule as reading the chat through the API: company, permission and data scope.
+        var conversation = await conversations.GetConversationDetailAsync(conversationId, Context.ConnectionAborted);
+        if (conversation.IsFailure)
         {
             throw new HubException("Conversation not found or access denied.");
         }

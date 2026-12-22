@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Modules.Catalog.Application;
@@ -98,6 +99,7 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
         // Simulate time reaching EarlyAccessEndsAtUtc and Hangfire EarlyAccessReleaser running
         using (var scope = factory.Services.CreateScope())
         {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SetSystemWorkerContext();
             var catDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
             var u = await catDb.Units.IgnoreQueryFilters().SingleAsync(x => x.Id == earlyUnit.Id);
             u.SetVisibility(VisibilityMode.PlatformVipEarlyAccess, DateTime.UtcNow.AddMinutes(-2));
@@ -143,6 +145,53 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
 
         // Clean up unused warning for adminClient
         adminClient.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Search_ShouldSortAndCountTheSameOnEveryPage()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await factory.EnsurePlatformAdminAsync(AdminEmail, AdminPass);
+        var (_, devClient) = await CreateApprovedCompanyAsync(CompanyType.Developer, $"SortDev-{tag}", isVip: false);
+        var (_, broker) = await CreateApprovedCompanyAsync(CompanyType.Brokerage, $"SortBrok-{tag}", isVip: false);
+        var cheap = await PublishProjectAsync(devClient, $"B {tag}");
+        var dear = await PublishProjectAsync(devClient, $"A {tag}");
+        var (_, secondDeveloper) = await CreateApprovedCompanyAsync(CompanyType.Developer, $"EmptyDev-{tag}", isVip: false);
+        await PublishProjectAsync(secondDeveloper, $"C {tag} no units");
+        foreach (var millions in new[] { 4, 2, 5, 3, 1 })
+        {
+            await CreateUnitAsync(devClient, cheap, $"{millions}M-{tag}", millions * 1_000_000m);
+        }
+        await CreateUnitAsync(devClient, dear, $"9M-{tag}", 9_000_000m);
+
+        await ShouldPageAsync("price_asc", 1, [$"1M-{tag}", $"2M-{tag}"]);
+        await ShouldPageAsync("price_asc", 2, [$"3M-{tag}", $"4M-{tag}"]);
+        await ShouldPageAsync("price_asc", 3, [$"5M-{tag}"]);
+        await ShouldPageAsync("price_asc", 4, []);
+        await ShouldPageAsync("price_desc", 1, [$"5M-{tag}", $"4M-{tag}"]);
+
+        var ownUnits = (await devClient.GetFromJsonAsync<JsonElement>("/api/v1/developer/units?page=2&pageSize=2"));
+        ownUnits.GetProperty("totalCount").GetInt32().ShouldBe(6);
+        ownUnits.GetProperty("items").EnumerateArray().Select(u => u.GetProperty("code").GetString()).ShouldBe([$"2M-{tag}", $"3M-{tag}"], "by project name, then code");
+
+        var byName = await ProjectsAsync("sortBy=name&pageSize=2");
+        byName.TotalCount.ShouldBe(3);
+        byName.Items.Select(p => (p.Name, p.FromPrice, p.AvailableUnitsCount)).ShouldBe([($"A {tag}", 9_000_000m, 1), ($"B {tag}", 1_000_000m, 5)]);
+        (await ProjectsAsync("sortBy=name&pageSize=2&page=2")).Items.Single().AvailableUnitsCount.ShouldBe(0);
+        (await ProjectsAsync("sortBy=price_desc")).Items.Select(p => p.Name).ShouldBe([$"A {tag}", $"B {tag}", $"C {tag} no units"]);
+        (await ProjectsAsync("maxPrice=5000000")).Items.Single().Id.ShouldBe(cheap);
+        (await ProjectsAsync("pageSize=1")).Items.Single().Name.ShouldBe($"C {tag} no units", "the newest project comes first");
+
+        async Task ShouldPageAsync(string sort, int page, string[] codes)
+        {
+            var result = (await broker.GetFromJsonAsync<SharedPaged.PagedResult<MarketplaceUnitCard>>(
+                $"/api/v1/marketplace/units?projectId={cheap}&sortBy={sort}&page={page}&pageSize=2"))!;
+            result.Items.Select(u => u.Code).ShouldBe(codes);
+            result.TotalCount.ShouldBe(5);
+        }
+
+        async Task<SharedPaged.PagedResult<MarketplaceProjectCard>> ProjectsAsync(string filter)
+            => (await broker.GetFromJsonAsync<SharedPaged.PagedResult<MarketplaceProjectCard>>($"/api/v1/marketplace/projects?search={tag}&{filter}"))!;
     }
 
     [Fact]
@@ -214,6 +263,16 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
 
         var overviewAfter = await brokClient.GetFromJsonAsync<MarketplaceOverviewResponse>("/api/v1/marketplace/overview");
         overviewAfter!.FeaturedSlots.ShouldNotContain(s => s.CampaignId == campaign.Id);
+    }
+
+    private static async Task<Guid> PublishProjectAsync(HttpClient devClient, string name)
+    {
+        var created = await devClient.PostAsJsonAsync("/api/v1/developer/projects", new SaveProjectRequest(
+            name, ProjectType.Residential, "Cairo", "New Cairo", null, null, null, null, null));
+        var project = (await created.Content.ReadFromJsonAsync<ProjectDto>())!;
+        (await devClient.PostAsJsonAsync($"/api/v1/developer/projects/{project.Id}/status", new SetProjectStatusRequest(ProjectStatus.Published)))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        return project.Id;
     }
 
     private async Task<UnitDto> CreateUnitAsync(HttpClient devClient, Guid projectId, string code, decimal price)

@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-import { API, approvedCompany, checkPages, signIn } from './api';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../e2e/test';
+import { approvedCompany, checkPages, expectCompanyHome, openSection, signIn } from './api';
 import { LOCALES } from './viewports';
 
-/** Phase 8 against the running API. Without it these tests are skipped, never counted as passed. */
+/** Phase 8 against the real API and database that `e2e/test-api.ts` starts. */
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
 
 const tag = Date.now().toString(36);
@@ -11,15 +12,13 @@ const brokerage = `Horizon ${tag}`;
 let projectUrl = '';
 
 test.beforeAll(async ({ request }) => {
-  const up = await request.get(`${API}/health/ready`).then((r) => r.ok(), () => false);
-  test.skip(!up, 'The API is not running');
   await approvedCompany(request, 1, `Palm Homes ${tag}`, owner);
   await approvedCompany(request, 2, brokerage, `broker.${tag}@example.com`);
 });
 
 async function openProject(page: Page) {
   await signIn(page, owner);
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expectCompanyHome(page);
   await page.goto(projectUrl);
 }
 
@@ -27,7 +26,7 @@ const sheet = (text: string) => ({ name: 'أسعار.csv', mimeType: 'text/csv',
 
 test('a developer adds a project, publishes it and adds a unit', async ({ page }) => {
   await signIn(page, owner);
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await openSection(page, 'Projects');
   await page.getByRole('button', { name: 'New Project' }).click();
   const dialog = page.getByRole('dialog', { name: 'New Project' });
   await dialog.getByLabel('Project name').fill('Palm Crest East');
@@ -55,6 +54,8 @@ test('a developer adds a project, publishes it and adds a unit', async ({ page }
 test('a price sheet is reviewed, corrected and saved', async ({ page }) => {
   await openProject(page);
   await page.getByRole('link', { name: 'Upload Price Sheet' }).click();
+  // The project page has file inputs of its own.
+  await page.waitForURL(/\/import$/);
   await page.locator('input[type=file]').setInputFiles({ ...sheet('x'), name: 'photo.png' });
   await expect(page.getByText('Choose an XLSX or CSV file.')).toBeVisible();
 
@@ -96,13 +97,14 @@ test('price, status and visibility change from the unit window', async ({ page }
   await page.getByRole('dialog').getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Sold' });
   await page.getByRole('button', { name: 'Save Status' }).click();
   await expect(page.getByRole('cell', { name: /^Sold/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
-  await expect(page.getByText('1 sold')).toBeVisible();
+  await openSection(page, 'Overview');
+  await page.getByRole('tab', { name: 'Units' }).click();
+  await expect(page.getByText(/ 1 sold/)).toBeVisible();
 });
 
 test('a private partner is found by name, added and removed', async ({ page }) => {
   await signIn(page, owner);
-  await page.getByRole('link', { name: 'VIP Partners', exact: true }).click();
+  await openSection(page, 'VIP Partners');
   await page.getByLabel('Brokerage name').fill(brokerage);
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('button', { name: `Add: ${brokerage}` }).click();
@@ -110,7 +112,9 @@ test('a private partner is found by name, added and removed', async ({ page }) =
   await expect(page.getByText('No partners yet.', { exact: false })).toBeVisible();
 });
 
-test('the WhatsApp message leads to a public page without private details', async ({ page, browser }) => {
+test('the WhatsApp message leads to a public page without private details', async ({ page, browser, allowConsoleErrors }) => {
+  // The visitor has no session, and the last address is of no project.
+  allowConsoleErrors(/401 .*auth\/me/, /404 .*public\/projects\/00000000-/);
   await openProject(page);
   await page.getByRole('button', { name: 'New Unit' }).click();
   const unit = page.getByRole('dialog', { name: 'New Unit' });
@@ -138,7 +142,7 @@ test('the WhatsApp message leads to a public page without private details', asyn
 for (const locale of LOCALES) {
   test(`developer pages have a sound layout in ${locale}`, async ({ page }, info) => {
     await signIn(page, owner);
-    await expect(page.getByRole('navigation')).toBeVisible();
+    await expectCompanyHome(page);
     const id = projectUrl.split('/').pop();
     const paths = ['/portal/overview', '/portal/projects', projectUrl, `${projectUrl}/import`, '/portal/partners', '/portal/profile', `/p/${id}`];
     await checkPages(page, paths, locale, (name) => info.outputPath(name.replaceAll(id ?? '', 'id')));

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { onFields } from '../account/onFields';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
-import { resolveUnitPhoto } from '../spatial/demoMedia';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { BulkUpdateDialog } from './BulkUpdateDialog';
 import { optionsOf } from './formValues';
 import { UnitStatusPill, VisibilityPill } from './pills';
@@ -88,7 +88,8 @@ export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
                 columns={[
                   {
                     key: 'pick',
-                    header: '',
+                    header: t.bulk.select,
+                    headerHidden: true,
                     cell: (unit) => (
                       <CheckboxField
                         label=""
@@ -103,13 +104,7 @@ export function ProjectUnitsSection({ project }: ProjectUnitsSectionProps) {
                     header: t.unit,
                     cell: (unit) => (
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={resolveUnitPhoto(unit.id, unit.projectId)}
-                          alt={unit.code}
-                          referrerPolicy="no-referrer"
-                          loading="lazy"
-                          className="size-10 shrink-0 rounded-xl object-cover shadow-xs"
-                        />
+                        <PropertyPhoto src={unit.coverImageUrl} alt={unit.code} className="size-10 shrink-0 rounded-xl shadow-xs" />
                         <bdi dir="ltr" className="font-bold">{unit.code}</bdi>
                       </div>
                     ),

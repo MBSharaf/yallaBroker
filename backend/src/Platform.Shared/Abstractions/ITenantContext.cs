@@ -28,6 +28,31 @@ public interface ITenantContext
     bool IsAuthenticated { get; }
 }
 
+public static class TenantContextExtensions
+{
+    /// <summary>The caller's company and user. False for anyone who does not act for a developer or a brokerage.</summary>
+    public static bool TryGetCompanyCaller(
+        this ITenantContext caller,
+        out Guid tenantId,
+        out Guid userId,
+        out CompanyType companyType)
+    {
+        if (caller.TenantId is { } tid && caller.UserId is { } uid
+            && caller.CompanyType is CompanyType.Developer or CompanyType.Brokerage)
+        {
+            tenantId = tid;
+            userId = uid;
+            companyType = caller.CompanyType;
+            return true;
+        }
+
+        tenantId = Guid.Empty;
+        userId = Guid.Empty;
+        companyType = CompanyType.Platform;
+        return false;
+    }
+}
+
 public sealed class TenantContext : ITenantContext
 {
     public Guid? TenantId { get; private set; }

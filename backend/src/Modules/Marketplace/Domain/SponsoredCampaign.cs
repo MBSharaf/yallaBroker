@@ -33,7 +33,14 @@ public sealed class SponsoredCampaign : BaseEntity, IHasRowVersion
     public DateTime StartsAtUtc { get; private set; }
     public DateTime EndsAtUtc { get; private set; }
     public SponsoredCampaignStatus Status { get; private set; } = SponsoredCampaignStatus.Draft;
+    /// <summary>The admin who created it, or the customer who bought it.</summary>
     public Guid CreatedByAdminId { get; private set; }
+    /// <summary>Set when the campaign was bought through Billing.</summary>
+    public Guid? PaymentTransactionId { get; private set; }
+    /// <summary>Push notifications the customer paid for. An admin sends them, one a day at most.</summary>
+    public int IncludedPushes { get; private set; }
+    /// <summary>The customer paid for a pinned community post. An admin chooses the post and the community.</summary>
+    public bool IncludesPinnedPost { get; private set; }
     public byte[] RowVersion { get; set; } = [];
 
     private SponsoredCampaign() { }
@@ -69,6 +76,13 @@ public sealed class SponsoredCampaign : BaseEntity, IHasRowVersion
             Status = SponsoredCampaignStatus.Scheduled,
             CreatedByAdminId = adminUserId
         };
+    }
+
+    public void LinkPayment(Guid paymentTransactionId, int includedPushes, bool includesPinnedPost)
+    {
+        PaymentTransactionId = paymentTransactionId;
+        IncludedPushes = includedPushes;
+        IncludesPinnedPost = includesPinnedPost;
     }
 
     public void UpdateDetails(

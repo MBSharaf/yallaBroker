@@ -11,7 +11,7 @@ import {
   type ChatMessage,
   type ConversationDetail,
 } from '@yallabroker/core';
-import type { ChatCopy } from '@yallabroker/core/copy';
+import { systemNoticeText, type ChatCopy } from '@yallabroker/core/copy';
 import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import {
   Bot,
@@ -335,7 +335,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
                   {att.fileName}
                   <button
                     type="button"
-                    aria-label="Remove attachment"
+                    aria-label={t.actions.removeAttachment}
                     className="ms-1 text-ink-soft hover:text-ink"
                     onClick={() => setPendingAttachments((prev) => prev.filter((x) => x.id !== att.id))}
                   >
@@ -406,6 +406,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
               </button>
               <input
                 type="text"
+                dir="auto"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={isRecording ? t.actions.recordingVoice : t.composerPlaceholder}
@@ -440,7 +441,7 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
     return (
       <div className="my-1 flex justify-center">
         <span className="rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[11px] font-medium text-ink-soft">
-          {message.textContent}
+          {message.textContent && systemNoticeText(message.textContent, locale)}
         </span>
       </div>
     );
@@ -472,7 +473,7 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
           SENDER_BUBBLE_STYLE[message.senderType],
         )}
       >
-        {message.textContent && <p className="whitespace-pre-wrap leading-relaxed">{message.textContent}</p>}
+        {message.textContent && <p dir="auto" className="whitespace-pre-wrap leading-relaxed">{message.textContent}</p>}
 
         {message.attachments.length > 0 && (
           <div className="mt-2 flex flex-col gap-2">

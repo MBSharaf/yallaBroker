@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Persistence;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
@@ -40,7 +41,9 @@ public sealed class InventoryService(
     IDateTimeProvider clock,
     IPermissionEvaluator permissions,
     IChatMetricsReader chatMetrics,
-    ICrmMetricsReader crmMetrics) : IInventoryService
+    ICrmMetricsReader crmMetrics,
+    ICompanyEntitlementReader entitlements,
+    IObjectStorage storage) : IInventoryService
 {
     private const int MaxPageSize = 100;
     private const int MaxProjectsList = 200;
@@ -93,10 +96,35 @@ public sealed class InventoryService(
     }
 
     public async Task<IReadOnlyList<ProjectDto>> ProjectsAsync(CancellationToken ct)
-        => await ProjectDtos(db.Projects.OrderByDescending(p => p.CreatedAtUtc).Take(MaxProjectsList)).ToListAsync(ct);
+    {
+        var projects = await ProjectDtos(db.Projects.OrderByDescending(p => p.CreatedAtUtc).Take(MaxProjectsList)).ToListAsync(ct);
+        var covers = await CoversAsync(CatalogAssetOwnerKind.Project, projects.Select(p => p.Id).ToArray(), ct);
+        return projects.Select(p => p with { CoverImageUrl = covers.GetValueOrDefault(p.Id) }).ToList();
+    }
 
     public async Task<Result<ProjectDto>> ProjectAsync(Guid id, CancellationToken ct)
-        => await ProjectDtos(db.Projects.Where(p => p.Id == id)).FirstOrDefaultAsync(ct) is { } dto ? dto : CatalogErrors.ProjectNotFound;
+    {
+        if (await ProjectDtos(db.Projects.Where(p => p.Id == id)).FirstOrDefaultAsync(ct) is not { } project)
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        var covers = await CoversAsync(CatalogAssetOwnerKind.Project, [id], ct);
+        return project with { CoverImageUrl = covers.GetValueOrDefault(id) };
+    }
+
+    /// <summary>One image per owner: its cover, or else its first uploaded picture.</summary>
+    private async Task<Dictionary<Guid, string>> CoversAsync(CatalogAssetOwnerKind kind, Guid[] ownerIds, CancellationToken ct)
+    {
+        var images = await db.CatalogAssets.AsNoTracking()
+            .Where(a => a.OwnerKind == kind && ownerIds.Contains(a.OwnerId) && a.ContentType.StartsWith("image/"))
+            .OrderByDescending(a => a.Role == CatalogAssetRole.Cover).ThenBy(a => a.SortOrder)
+            .Select(a => new { a.OwnerId, a.StorageKey })
+            .ToListAsync(ct);
+        return images
+            .DistinctBy(a => a.OwnerId)
+            .ToDictionary(a => a.OwnerId, a => storage.CreateObjectDownloadUrl(a.StorageKey, clock.UtcNow).Url);
+    }
 
     private IQueryable<ProjectDto> ProjectDtos(IQueryable<Project> query)
         => query.AsNoTracking().Select(p => new ProjectDto(
@@ -105,11 +133,20 @@ public sealed class InventoryService(
             db.Units.Count(u => u.ProjectId == p.Id),
             db.Units.Count(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available),
             db.Units.Where(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available).Min(u => (decimal?)u.Price),
-            p.RowVersion));
+            p.RowVersion,
+            null));
 
     public async Task<Result<ProjectDto>> CreateProjectAsync(SaveProjectRequest request, CancellationToken ct)
     {
-        var project = Project.Create(tenant.TenantId!.Value, request.ToDetails());
+        var tenantId = tenant.TenantId!.Value;
+        await using var projectLimit = await db.LockCompanyAsync(tenantId, "project-limit", ct);
+        if ((await entitlements.GetAsync(tenantId, ct)).MaxProjects is { } maxProjects
+            && await db.Projects.CountAsync(p => p.TenantId == tenantId, ct) >= maxProjects)
+        {
+            return CatalogErrors.ProjectLimitReached(maxProjects);
+        }
+
+        var project = Project.Create(tenantId, request.ToDetails());
         db.Projects.Add(project);
         Audit("PROJECT_CREATED", project, null, request.ToDetails());
         return await SaveProjectAsync(project, ct);
@@ -201,9 +238,14 @@ public sealed class InventoryService(
             query = query.Where(u => u.Code.Contains(search));
         }
 
-        var items = await query.OrderBy(u => u.Project!.Name).ThenBy(u => u.Code)
-            .Skip((page - 1) * size).Take(size).Select(ToUnitDto).ToListAsync(ct);
-        return new PagedResult<UnitDto>(items, page, size, await query.CountAsync(ct));
+        // Sort only the IDs: sorting complete rows, descriptions included, is much slower in a large inventory.
+        var pageIds = await query.OrderBy(u => u.Project!.Name).ThenBy(u => u.Code)
+            .Skip((page - 1) * size).Take(size).Select(u => u.Id).ToListAsync(ct);
+        var units = await db.Units.AsNoTracking().Where(u => pageIds.Contains(u.Id)).Select(ToUnitDto).ToListAsync(ct);
+        var items = units.OrderBy(u => pageIds.IndexOf(u.Id)).ToList();
+        var covers = await CoversAsync(CatalogAssetOwnerKind.Unit, items.Select(u => u.Id).ToArray(), ct);
+        return new PagedResult<UnitDto>(
+            items.Select(u => u with { CoverImageUrl = covers.GetValueOrDefault(u.Id) }).ToList(), page, size, await query.CountAsync(ct));
     }
 
     public async Task<Result<UnitDto>> UnitAsync(Guid id, CancellationToken ct)
@@ -211,7 +253,7 @@ public sealed class InventoryService(
 
     private static readonly Expression<Func<Unit, UnitDto>> ToUnitDto = u => new UnitDto(
         u.Id, u.ProjectId, u.Project!.Name, u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
-        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion);
+        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion, null);
 
     public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
     {
@@ -481,7 +523,7 @@ public sealed class InventoryService(
     }
 
     private Task<bool> HasAsync(string permission, CancellationToken ct)
-        => permissions.HasPermissionAsync(tenant.UserId!.Value, tenant.TenantId, tenant.ActorType, tenant.CompanyType, permission, ct);
+        => permissions.HasPermissionAsync(tenant, permission, ct);
 
     private void ExpectVersion(IHasRowVersion entity, byte[] rowVersion)
         => db.Entry(entity).Property(nameof(IHasRowVersion.RowVersion)).OriginalValue = rowVersion;

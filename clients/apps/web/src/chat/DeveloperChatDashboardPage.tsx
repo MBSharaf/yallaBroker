@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { chatApi, ConversationState, formatDate } from '@yallabroker/core';
-import { chatCopy } from '@yallabroker/core/copy';
+import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import {
   BentoGrid,
   buttonClass,
@@ -45,7 +45,7 @@ export function DeveloperChatDashboardPage() {
                   <Bot aria-hidden className="size-3.5" />
                   {locale === 'ar' ? data.assistantDisplayNameAr : data.assistantDisplayNameEn}
                 </StatusPill>
-                {data.useBuiltInSandbox && <StatusPill tone="neutral">Sandbox Live Inventory</StatusPill>}
+                {data.useBuiltInSandbox && <StatusPill className="bg-white/10 text-white">{t.agentSettings.sandboxBadge}</StatusPill>}
               </div>
               <h2 className="text-2xl font-extrabold">{t.dashboard.title}</h2>
               <p className="max-w-2xl text-sm text-mint-tint">{t.dashboard.subtitle}</p>
@@ -104,9 +104,11 @@ export function DeveloperChatDashboardPage() {
                           </StatusPill>
                         </div>
                         <p className="mt-1 text-xs text-ink-soft">
-                          {item.escalationReason ?? item.lastMessagePreview ?? item.contextProjectName ?? ''}
+                          <bdi>
+                            {systemNoticeText(item.escalationReason ?? item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}
+                          </bdi>
                         </p>
-                        <span className="text-[11px] text-ink-soft/80">{formatDate(item.lastMessageAtUtc, locale)}</span>
+                        <span className="text-[11px] text-ink-soft">{formatDate(item.lastMessageAtUtc, locale)}</span>
                       </div>
 
                       {item.state !== ConversationState.HumanActive && can('chat.takeover') ? (

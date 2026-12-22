@@ -35,6 +35,7 @@ public static class MarketplaceModuleRegistration
         services.AddScoped<IMarketplaceSavedService, MarketplaceSavedService>();
         services.AddScoped<ISponsoredSlotService, SponsoredSlotService>();
         services.AddScoped<IMarketplaceDiscoveryService, MarketplaceDiscoveryService>();
+        services.AddScoped<Platform.Shared.Contracts.ILaunchBoostFulfillment, LaunchBoostFulfillment>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceBoostReader, MarketplaceBoostReader>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceBrokerageReader, MarketplaceBrokerageReader>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceAdminMetricsReader, MarketplaceAdminMetricsReader>();

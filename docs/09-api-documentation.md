@@ -106,6 +106,7 @@
 | `GET/POST/DELETE` | `/api/v1/developer/vip-partners` و`/search?name=` | `visibility.vip_partners.manage` | قائمة الشركاء، والبحث بحرفين على الأقل |
 | `PATCH` | `/api/v1/developer/units/{id}/visibility` و`/projects/{id}/visibility` | `visibility.manage_mode` / `visibility.early_access.toggle` | `mode` و`durationHours` (24 أو 48) |
 | `POST` | `/api/v1/developer/whatsapp-broadcast/generate` | `posts.whatsapp_broadcast` | رسالة عربية أو إنجليزية. ترفض المحتوى غير العام بـ`409 CONTENT_NOT_PUBLIC` |
+| `POST` | `/api/v1/public/contact` | Public | رسالة من صفحة «تواصل معنا». `fullName` و`email` و`topic` (`sales`, `support`, `billing`, `privacy`, `complaint`, `other`) و`message` (10 إلى 4,000 حرف)، و`phoneNumber` و`companyName` اختياريان. يرجع `202` مع `reference` ويرسل بريدًا إلى `CONTACT_EMAIL`. محدود بنفس حد محاولات الدخول (`429`) |
 | `GET` | `/api/v1/public/projects/{id}` | Public | بيانات عامة فقط للمشروع المنشور، بدون أكواد أو أعداد |
 | `POST` | `/api/v1/developer/units/bulk-update` | `units.view` + صلاحية التعديل المطلوبة | تحديث جماعي ذري حتى 200 وحدة (سعر % أو ثابت، حالة، ظهور) مع حماية الوحدات المباعة |
 | `GET/POST/DELETE` | `/api/v1/developer/assets` و`/presign` | `projects.view` / `projects.edit` | رفع وإرفاق الصور والبروشورات (S3/RustFS/Local) مع فحص `Magic Bytes` |

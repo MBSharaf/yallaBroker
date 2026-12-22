@@ -34,6 +34,7 @@
 | **مشترك للشركات** | `roles` | `roles.view`, `roles.create`, `roles.edit`, `roles.delete`, `roles.assign_permissions` |
 | **مشترك للشركات** | `reports` | `reports.view`, `reports.export` |
 | **مشترك للشركات** | `audit` | `audit.company.view` |
+| **مشترك للشركات** | `billing` | `billing.manage` (الدفع وسجل المدفوعات؛ المالك معاه الصلاحية دايمًا) |
 | **المطور (`Developer`)** | `projects` | `projects.view`, `projects.create`, `projects.edit`, `projects.delete`, `projects.publish` |
 | **المطور (`Developer`)** | `units` | `units.view`, `units.create`, `units.edit`, `units.delete`, `units.price.edit`, `units.status.edit`, `units.offers.manage`, `units.import_ai`, `units.export` |
 | **المطور (`Developer`)** | `visibility` | `visibility.manage_mode`, `visibility.vip_partners.manage`, `visibility.early_access.toggle` |

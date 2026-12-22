@@ -24,6 +24,7 @@ cd "d:\real state\clients"; npm.cmd install; npm.cmd run dev
 cd "d:\real state\clients\apps\mobile"; npx.cmd expo start
 ```
 * بيانات دخول الأدمن: `PLATFORM_ADMIN_EMAIL` و`PLATFORM_ADMIN_PASSWORD` في `.env`. غيّرها قبل أي استخدام حقيقي.
+* رسائل صفحة «تواصل معنا» تصل إلى `CONTACT_EMAIL`، وإن كان فارغًا فإلى `PLATFORM_ADMIN_EMAIL`. خارج التطوير لا يعمل السيرفر إذا كان الاثنان فارغين.
 * الإيميلات في التطوير تُحفظ ملفات HTML في `backend/src/Platform.Api/App_Data/emails`، والمستندات المرفوعة على القرص (`STORAGE_PROVIDER=Local`).
 * الموبايل الحقيقي يحتاج أن يستمع الـAPI على عنوان الشبكة وليس `localhost` فقط.
 

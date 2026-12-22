@@ -40,6 +40,7 @@ export interface ChatCopy {
   actions: {
     send: string;
     attachFile: string;
+    removeAttachment: string;
     voiceNote: string;
     recordingVoice: string;
     stopVoice: string;
@@ -90,6 +91,7 @@ export interface ChatCopy {
     displayNameEn: string;
     displayNameAr: string;
     enabledLabel: string;
+    sandboxBadge: string;
     sandboxLabel: string;
     sandboxHint: string;
     webhookUrlLabel: string;
@@ -106,6 +108,8 @@ export interface ChatCopy {
     deliveriesEmpty: string;
     replayButton: string;
     replayedToast: string;
+    deliveryColumns: { event: string; status: string; response: string; attempts: string; time: string; action: string };
+    deliveryStatuses: { succeeded: string; deadLetter: string; retrying: string; failed: string; pending: string };
   };
 }
 
@@ -149,6 +153,7 @@ const EN: ChatCopy = {
   actions: {
     send: 'Send',
     attachFile: 'Attach file',
+    removeAttachment: 'Remove attachment',
     voiceNote: 'Voice note',
     recordingVoice: 'Recording voice note…',
     stopVoice: 'Send voice',
@@ -199,6 +204,7 @@ const EN: ChatCopy = {
     displayNameEn: 'Assistant name (English)',
     displayNameAr: 'Assistant name (Arabic)',
     enabledLabel: 'Enable AI Assistant for incoming broker chats',
+    sandboxBadge: 'Sandbox Live Inventory',
     sandboxLabel: 'Use Built-in Live Inventory AI Sandbox',
     sandboxHint: 'Queries your live Dual-VIP authorized inventory via the full signed webhook contract for testing before connecting external n8n/AI workflows.',
     webhookUrlLabel: 'Outbound AI Automation Webhook URL (HTTPS)',
@@ -215,6 +221,8 @@ const EN: ChatCopy = {
     deliveriesEmpty: 'No outbound webhook deliveries recorded yet.',
     replayButton: 'Replay',
     replayedToast: 'Webhook delivery replayed.',
+    deliveryColumns: { event: 'Event', status: 'Status', response: 'HTTP / Latency', attempts: 'Attempts', time: 'Time', action: 'Action' },
+    deliveryStatuses: { succeeded: 'Succeeded', deadLetter: 'Stopped (DLQ)', retrying: 'Retrying', failed: 'Failed', pending: 'Pending' },
   },
 };
 
@@ -258,6 +266,7 @@ const AR: ChatCopy = {
   actions: {
     send: 'إرسال',
     attachFile: 'إرفاق ملف',
+    removeAttachment: 'إزالة المرفق',
     voiceNote: 'رسالة صوتية',
     recordingVoice: 'جارٍ تسجيل رسالة صوتية…',
     stopVoice: 'إرسال الصوت',
@@ -308,6 +317,7 @@ const AR: ChatCopy = {
     displayNameEn: 'اسم المساعد (بالإنجليزية)',
     displayNameAr: 'اسم المساعد (بالعربية)',
     enabledLabel: 'تفعيل المساعد الذكي للرد التلقائي على محادثات الوسطاء',
+    sandboxBadge: 'مساعد تجريبي على المخزون الحي',
     sandboxLabel: 'استخدام المساعد التجريبي المدمج (Live Inventory Sandbox)',
     sandboxHint: 'يستعلم من مخزون شركتك الحي مع تطبيق كامل لقواعد Dual VIP و HMAC للاختبار قبل ربط Workflows فريق الـ AI.',
     webhookUrlLabel: 'رابط Webhook الصادر لفريق الـ AI (HTTPS)',
@@ -324,6 +334,8 @@ const AR: ChatCopy = {
     deliveriesEmpty: 'لم يتم إرسال أي Webhooks حتى الآن.',
     replayButton: 'إعادة إرسال',
     replayedToast: 'تمت إعادة إرسال الحدث.',
+    deliveryColumns: { event: 'الحدث', status: 'الحالة', response: 'رد HTTP / الزمن', attempts: 'المحاولات', time: 'الوقت', action: 'الإجراء' },
+    deliveryStatuses: { succeeded: 'نجح', deadLetter: 'توقف (DLQ)', retrying: 'إعادة محاولة', failed: 'فشل', pending: 'قيد الانتظار' },
   },
 };
 

@@ -70,6 +70,9 @@ public sealed class MarketplaceDbContext(
             entity.Property(x => x.BadgeLabelEn).HasMaxLength(80).IsRequired();
             entity.Property(x => x.BadgeLabelAr).HasMaxLength(80).IsRequired();
             entity.HasIndex(x => new { x.Status, x.StartsAtUtc, x.EndsAtUtc }).HasDatabaseName("IX_SponsoredCampaigns_Window");
+            entity.HasIndex(x => x.PaymentTransactionId).IsUnique()
+                .HasFilter(isSqlServer ? "[PaymentTransactionId] IS NOT NULL" : "\"PaymentTransactionId\" IS NOT NULL")
+                .HasDatabaseName("UQ_SponsoredCampaigns_Payment");
             entity.HasIndex(x => new { x.TargetCommunityId, x.Status }).HasDatabaseName("IX_SponsoredCampaigns_Community");
         });
 

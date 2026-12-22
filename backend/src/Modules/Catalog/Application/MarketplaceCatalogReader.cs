@@ -93,9 +93,19 @@ public sealed class MarketplaceCatalogReader(
             return new SharedPaged.PagedResult<MarketplaceProjectCard>([], 0, page, pageSize);
         }
 
-        var cards = await HydrateProjectCardsAsync(rawProjects, devNames, brokerageId, isPlatformVip, now, ct);
+        var sortBy = filter.SortBy?.Trim().ToLowerInvariant();
+        var dependsOnUnits = filter.MinPrice.HasValue || filter.MaxPrice.HasValue || filter.HasOffersOnly || sortBy is "price_asc" or "price_desc";
+        if (!dependsOnUnits)
+        {
+            var pageRows = (sortBy == "name" ? rawProjects.OrderBy(p => p.Name) : rawProjects.OrderByDescending(p => p.UpdatedAtUtc))
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+            return new SharedPaged.PagedResult<MarketplaceProjectCard>(
+                await HydrateProjectCardsAsync(pageRows, devNames, brokerageId, isPlatformVip, now, ct), rawProjects.Count, page, pageSize);
+        }
 
-        IEnumerable<MarketplaceProjectCard> filtered = cards;
+        IEnumerable<MarketplaceProjectCard> filtered = await HydrateProjectCardsAsync(rawProjects, devNames, brokerageId, isPlatformVip, now, ct);
         if (filter.MinPrice.HasValue)
         {
             filtered = filtered.Where(c => c.FromPrice.HasValue && c.FromPrice.Value >= filter.MinPrice.Value);
@@ -109,7 +119,7 @@ public sealed class MarketplaceCatalogReader(
             filtered = filtered.Where(c => c.ActiveOfferCount > 0);
         }
 
-        var ordered = (filter.SortBy?.Trim().ToLowerInvariant() switch
+        var ordered = (sortBy switch
         {
             "price_asc" => filtered.OrderBy(c => c.FromPrice ?? decimal.MaxValue).ThenBy(c => c.Name),
             "price_desc" => filtered.OrderByDescending(c => c.FromPrice ?? -1m).ThenBy(c => c.Name),
@@ -191,11 +201,11 @@ public sealed class MarketplaceCatalogReader(
                 g.Key.CurrencyCode))
             .ToList();
 
-        var unitCards = detailedUnitRows
+        var unitCards = await WithCoversAsync(detailedUnitRows
             .OrderBy(u => u.Status)
             .ThenBy(u => u.Price)
             .Select(u => ToUnitCard(u, devName, unitIdsWithOffer.Contains(u.Id), now))
-            .ToList();
+            .ToList(), ct);
 
         return new MarketplaceProjectDetail(
             summary,
@@ -334,12 +344,6 @@ public sealed class MarketplaceCatalogReader(
                 || matchedDevs.Contains(u.TenantId));
         }
 
-        var totalCount = await query.CountAsync(ct);
-        if (totalCount == 0)
-        {
-            return new SharedPaged.PagedResult<MarketplaceUnitCard>([], 0, page, pageSize);
-        }
-
         var ordered = filter.SortBy?.Trim().ToLowerInvariant() switch
         {
             "price_asc" => query.OrderBy(u => u.Price).ThenBy(u => u.Id),
@@ -348,9 +352,18 @@ public sealed class MarketplaceCatalogReader(
             _ => query.OrderByDescending(u => u.UpdatedAtUtc ?? u.CreatedAtUtc).ThenBy(u => u.Id)
         };
 
-        var rows = await ordered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+        // Sort only the IDs: sorting 50,000 complete rows to show 20 of them is much slower.
+        var pageIds = await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(u => u.Id).ToListAsync(ct);
+        var totalCount = pageIds.Count < pageSize && (pageIds.Count > 0 || page == 1)
+            ? (page - 1) * pageSize + pageIds.Count
+            : await query.CountAsync(ct);
+        if (pageIds.Count == 0)
+        {
+            return new SharedPaged.PagedResult<MarketplaceUnitCard>([], totalCount, page, pageSize);
+        }
+
+        var unordered = await VisibleUnitsQuery(brokerageId, isPlatformVip, now, excludeSummaryOnly: true)
+            .Where(u => pageIds.Contains(u.Id))
             .Select(u => new UnitRow(
                 u.Id, u.TenantId, u.ProjectId, u.Project!.Name, u.Project.Type, u.Project.City, u.Project.District,
                 u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
@@ -358,6 +371,7 @@ public sealed class MarketplaceCatalogReader(
                 u.UpdatedAtUtc ?? u.CreatedAtUtc))
             .ToListAsync(ct);
 
+        var rows = unordered.OrderBy(r => pageIds.IndexOf(r.Id)).ToList();
         var projectIds = rows.Select(r => r.ProjectId).Distinct().ToArray();
         var activeOfferTargets = await db.UnitOffers.AsNoTracking().IgnoreQueryFilters()
             .Where(o => o.IsActive && !o.IsDeleted && (o.EndsAtUtc == null || o.EndsAtUtc > now) && projectIds.Contains(o.ProjectId))
@@ -370,7 +384,7 @@ public sealed class MarketplaceCatalogReader(
             return ToUnitCard(r, devNames.GetValueOrDefault(r.TenantId, string.Empty), hasOffer, now);
         }).ToList();
 
-        return new SharedPaged.PagedResult<MarketplaceUnitCard>(items, totalCount, page, pageSize);
+        return new SharedPaged.PagedResult<MarketplaceUnitCard>(await WithCoversAsync(items, ct), totalCount, page, pageSize);
     }
 
     public async Task<MarketplaceUnitDetail?> GetUnitDetailAsync(Guid unitId, CancellationToken ct = default)
@@ -442,7 +456,8 @@ public sealed class MarketplaceCatalogReader(
 
         var approvedDevs = await companies.ListApprovedDevelopersAsync(search: null, ct);
         var devNames = approvedDevs.ToDictionary(d => d.Id, d => d.Name);
-        return rows.Select(r => ToUnitCard(r, devNames.GetValueOrDefault(r.TenantId, string.Empty), hasOffer: false, now)).ToList();
+        return await WithCoversAsync(
+            rows.Select(r => ToUnitCard(r, devNames.GetValueOrDefault(r.TenantId, string.Empty), hasOffer: false, now)).ToList(), ct);
     }
 
     public async Task<MarketplaceUnitShareCard?> GetUnitShareCardAsync(Guid unitId, CancellationToken ct = default)
@@ -886,8 +901,16 @@ public sealed class MarketplaceCatalogReader(
 
         var unitStats = await VisibleUnitsQuery(brokerageId, isPlatformVip, now, excludeSummaryOnly: false)
             .Where(u => ids.Contains(u.ProjectId) && u.Status == UnitStatus.Available)
-            .Select(u => new { u.ProjectId, u.Price, u.CurrencyCode, u.VisibilityMode })
-            .ToListAsync(ct);
+            .GroupBy(u => u.ProjectId)
+            .Select(g => new
+            {
+                ProjectId = g.Key,
+                FromPrice = g.Min(u => u.Price),
+                CurrencyCode = g.Min(u => u.CurrencyCode),
+                Count = g.Count(),
+                SummaryOnlyCount = g.Count(u => u.VisibilityMode == VisibilityMode.SummaryOnly)
+            })
+            .ToDictionaryAsync(x => x.ProjectId, ct);
 
         var offerCounts = await VisibleOffersQuery(brokerageId, isPlatformVip, now)
             .Where(o => ids.Contains(o.ProjectId))
@@ -899,14 +922,11 @@ public sealed class MarketplaceCatalogReader(
 
         return projects.Select(p =>
         {
-            var projectUnits = unitStats.Where(u => u.ProjectId == p.Id).ToList();
+            var units = unitStats.GetValueOrDefault(p.Id);
             var isSummaryOnly = p.VisibilityMode == VisibilityMode.SummaryOnly;
-            var hasSummaryOnlyUnits = projectUnits.Any(u => u.VisibilityMode == VisibilityMode.SummaryOnly);
-            var fromPrice = projectUnits.Count > 0 ? projectUnits.Min(u => u.Price) : (decimal?)null;
-            var currency = projectUnits.FirstOrDefault()?.CurrencyCode ?? "EGP";
 
             // NEVER expose exact available count when project is SummaryOnly or contains SummaryOnly units!
-            int? availableCount = (isSummaryOnly || hasSummaryOnlyUnits) ? null : projectUnits.Count;
+            int? availableCount = isSummaryOnly || units?.SummaryOnlyCount > 0 ? null : units?.Count ?? 0;
 
             return new MarketplaceProjectCard(
                 p.Id,
@@ -925,8 +945,8 @@ public sealed class MarketplaceCatalogReader(
                 IsPrivateVipAccess: p.VisibilityMode == VisibilityMode.MyVipPartnersOnly,
                 IsEarlyAccessActive: p.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && p.EarlyAccessEndsAtUtc > now,
                 IsSummaryOnly: isSummaryOnly,
-                FromPrice: fromPrice,
-                CurrencyCode: currency,
+                FromPrice: units?.FromPrice,
+                CurrencyCode: units?.CurrencyCode ?? "EGP",
                 AvailableUnitsCount: availableCount,
                 ActiveOfferCount: offerCounts.GetValueOrDefault(p.Id, 0),
                 UpdatedAtUtc: p.UpdatedAtUtc);
@@ -1042,13 +1062,26 @@ public sealed class MarketplaceCatalogReader(
         var map = new Dictionary<Guid, string>();
         foreach (var (ownerId, list) in all)
         {
-            var pick = list.FirstOrDefault(a => a.Role == (byte)preferredRole) ?? list.FirstOrDefault();
+            var images = list.Where(a => a.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)).ToList();
+            var pick = images.FirstOrDefault(a => a.Role == (byte)preferredRole) ?? images.FirstOrDefault();
             if (pick is not null)
             {
                 map[ownerId] = pick.Url;
             }
         }
         return map;
+    }
+
+    /// <summary>A unit shows its own photo, or the cover of its project when it has none.</summary>
+    private async Task<List<MarketplaceUnitCard>> WithCoversAsync(List<MarketplaceUnitCard> cards, CancellationToken ct)
+    {
+        var unitCovers = await LoadPrimaryAssetsByOwnerAsync(
+            CatalogAssetOwnerKind.Unit, cards.Select(c => c.Id).ToArray(), CatalogAssetRole.Cover, ct);
+        var projectCovers = await LoadPrimaryAssetsByOwnerAsync(
+            CatalogAssetOwnerKind.Project, cards.Select(c => c.ProjectId).Distinct().ToArray(), CatalogAssetRole.Cover, ct);
+        return cards
+            .Select(c => c with { CoverImageUrl = unitCovers.GetValueOrDefault(c.Id) ?? projectCovers.GetValueOrDefault(c.ProjectId) })
+            .ToList();
     }
 
     private static MarketplaceUnitCard ToUnitCard(UnitRow u, string devName, bool hasOffer, DateTime now) => new(

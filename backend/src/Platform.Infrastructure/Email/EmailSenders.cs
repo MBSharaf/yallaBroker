@@ -15,6 +15,11 @@ public sealed class SmtpEmailSender(EmailOptions options) : IEmailSender
             Credentials = new NetworkCredential(options.SmtpUser, options.SmtpPassword)
         };
         using var mail = new MailMessage(options.From, message.To, message.Subject, message.HtmlBody) { IsBodyHtml = true };
+        if (message.ReplyTo is not null)
+        {
+            mail.ReplyToList.Add(new MailAddress(message.ReplyTo));
+        }
+
         await client.SendMailAsync(mail, cancellationToken);
     }
 }

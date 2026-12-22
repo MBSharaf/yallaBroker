@@ -19,10 +19,14 @@ const router = isGithubDemo ? createHashRouter(routes) : createBrowserRouter(rou
 // A session that cannot be renewed ends on the sign-in form, with no company data left in memory.
 configureWebApi(() => {
   const { pathname } = router.state.location;
-  queryClient.clear();
   if (/^\/(admin|portal|application|account)/.test(pathname)) {
+    queryClient.clear();
     void router.navigate(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    return;
   }
+  // A visitor on a public page has no session either. Keep what that page is still loading.
+  queryClient.getMutationCache().clear();
+  queryClient.removeQueries({ type: 'inactive' });
 });
 
 async function mount() {

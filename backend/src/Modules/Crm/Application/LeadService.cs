@@ -48,7 +48,7 @@ public sealed class LeadService(
 
     public async Task<Result<CilReceiptDto>> RegisterLeadAsync(RegisterLeadRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var callerTenantId, out var callerUserId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var callerTenantId, out var callerUserId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Only approved company employees can register leads.");
         }
@@ -202,7 +202,7 @@ public sealed class LeadService(
 
     public async Task<Result<PagedResult<LeadSummaryDto>>> ListLeadsAsync(LeadFilter filter, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -210,24 +210,12 @@ public sealed class LeadService(
         var query = await BuildScopedLeadsQueryAsync(tenantId, userId, companyType, ct);
         if (query is null) return Error.Forbidden("ACCESS_FORBIDDEN", "Missing required lead view permission.");
 
-        query = ApplyLeadFilter(query, filter);
-
-        var page = Math.Max(1, filter.Page);
-        var pageSize = Math.Clamp(filter.PageSize <= 0 ? 25 : filter.PageSize, 1, MaxPageSize);
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(l => l.SubmittedAtUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(l => ToSummary(l))
-            .ToListAsync(ct);
-
-        return Result<PagedResult<LeadSummaryDto>>.Success(new PagedResult<LeadSummaryDto>(items, total, page, pageSize));
+        return Result<PagedResult<LeadSummaryDto>>.Success(await ReadPageAsync(ApplyLeadFilter(query, filter), filter, ct));
     }
 
     public async Task<Result<LeadDetailDto>> GetLeadDetailAsync(Guid leadId, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -264,7 +252,7 @@ public sealed class LeadService(
 
     public async Task<Result<LeadSummaryDto>> UpdateLeadByBrokerAsync(Guid leadId, UpdateLeadByBrokerRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
         {
             return Error.Forbidden("BROKERAGE_ONLY", "Only brokerage employees can use the broker lead update endpoint.");
         }
@@ -323,7 +311,7 @@ public sealed class LeadService(
 
     public async Task<Result<LeadSummaryDto>> UpdateLeadByDeveloperAsync(Guid leadId, UpdateLeadByDeveloperRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can edit leads.");
         }
@@ -361,7 +349,7 @@ public sealed class LeadService(
 
     public async Task<Result<LeadSummaryDto>> ReviewLeadAsync(Guid leadId, ReviewLeadRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only the developer company can approve, reject, or request updates on a lead.");
         }
@@ -461,7 +449,7 @@ public sealed class LeadService(
 
     public async Task<Result<LeadSummaryDto>> AssignEmployeeAsync(Guid leadId, AssignEmployeeRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developers can assign employees to leads.");
         }
@@ -492,7 +480,7 @@ public sealed class LeadService(
 
     public async Task<Result<CrmNoteDto>> AddNoteAsync(Guid leadId, AddCrmNoteRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -560,7 +548,7 @@ public sealed class LeadService(
 
     public async Task<Result> ArchiveLeadAsync(Guid leadId, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Result.Failure(Error.Forbidden("DEVELOPER_ONLY", "Only developers can archive leads."));
         }
@@ -631,6 +619,23 @@ public sealed class LeadService(
         return false;
     }
 
+    internal static async Task<PagedResult<LeadSummaryDto>> ReadPageAsync(IQueryable<Lead> query, LeadFilter filter, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+        var pageSize = Math.Clamp(filter.PageSize <= 0 ? 25 : filter.PageSize, 1, MaxPageSize);
+        var items = await query
+            .OrderByDescending(l => l.SubmittedAtUtc)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(l => ToSummary(l))
+            .ToListAsync(ct);
+        // A page that is not full is the last one, so its size gives the total without searching every lead a second time.
+        var total = items.Count < pageSize && (items.Count > 0 || page == 1)
+            ? (page - 1) * pageSize + items.Count
+            : await query.CountAsync(ct);
+        return new PagedResult<LeadSummaryDto>(items, total, page, pageSize);
+    }
+
     internal static IQueryable<Lead> ApplyLeadFilter(IQueryable<Lead> query, LeadFilter filter)
     {
         if (filter.DeveloperId.HasValue) query = query.Where(l => l.DeveloperTenantId == filter.DeveloperId.Value);
@@ -669,22 +674,6 @@ public sealed class LeadService(
     {
         var suffix = Convert.ToHexString(RandomNumberGenerator.GetBytes(3));
         return $"{prefix}-{utcNow:yyyyMMdd}-{suffix}";
-    }
-
-    private bool TryGetCompanyCaller(out Guid tenantId, out Guid userId, out CompanyType companyType)
-    {
-        if (tenantContext.TenantId is { } tid && tenantContext.UserId is { } uid
-            && tenantContext.CompanyType is CompanyType.Developer or CompanyType.Brokerage)
-        {
-            tenantId = tid;
-            userId = uid;
-            companyType = tenantContext.CompanyType;
-            return true;
-        }
-        tenantId = Guid.Empty;
-        userId = Guid.Empty;
-        companyType = CompanyType.Platform;
-        return false;
     }
 
     private static string Truncate(string value, int maxLen) => value.Length <= maxLen ? value : value[..maxLen] + "...";

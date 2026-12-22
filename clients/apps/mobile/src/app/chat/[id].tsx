@@ -10,7 +10,7 @@ import {
   formatMoney,
   type ChatAttachment,
 } from '@yallabroker/core';
-import { chatCopy } from '@yallabroker/core/copy';
+import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -243,7 +243,11 @@ export default function MobileChatConversationScreen() {
                               {formatDate(msg.createdAtUtc, locale)}
                             </Txt>
                           </View>
-                          {msg.textContent && <Txt>{msg.textContent}</Txt>}
+                          {msg.textContent && (
+                            <Txt>
+                              {msg.senderType === ChatSenderType.System ? systemNoticeText(msg.textContent, locale) : msg.textContent}
+                            </Txt>
+                          )}
 
                           {msg.attachments.map((att) => (
                             <Button

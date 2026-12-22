@@ -77,101 +77,14 @@ public sealed class SponsoredBoostPushService(
         // Compute target audience before holding the atomic quota lock
         var recipients = await ResolveTargetAudienceAsync(targetCommunityId, ct);
 
-        SponsoredPushDispatchLog logEntry;
-        int usedAfter;
-
-        if (db.Database.IsSqlServer())
+        var reservation = await ReserveDailySlotAsync(
+            campaign, targetCommunityId, adminUserId, recipients.Count, todayUtc, dailyLimit, now, ct);
+        if (reservation.IsFailure)
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var lockResult = await AcquireDailyAppLockAsync(todayUtc, ct);
-            if (lockResult < 0)
-            {
-                return Error.Conflict("SPONSORED_PUSH_BUSY", "Another launch boost dispatch is in progress. Please retry.");
-            }
-
-            var usedToday = await db.SponsoredPushDispatchLogs.CountAsync(l => l.DispatchDateUtc == todayUtc, ct);
-            if (usedToday >= dailyLimit)
-            {
-                return Error.Conflict(
-                    "SPONSORED_PUSH_DAILY_LIMIT_REACHED",
-                    $"Anti-Spam daily limit reached ({usedToday}/{dailyLimit} Sponsored Launch Boost push sent today).");
-            }
-
-            usedAfter = usedToday + 1;
-            logEntry = SponsoredPushDispatchLog.Create(
-                todayUtc, usedAfter, campaign.CampaignId, campaign.ProjectId, targetCommunityId,
-                adminUserId, recipients.Count, now);
-            db.SponsoredPushDispatchLogs.Add(logEntry);
-            db.AddAuditEntry(clock, new AuditEntry(
-                "SPONSORED_LAUNCH_BOOST_DISPATCHED",
-                nameof(SponsoredPushDispatchLog),
-                logEntry.Id.ToString(),
-                NewValuesJson: AuditJson.Serialize(new
-                {
-                    campaign.CampaignId,
-                    campaign.ProjectId,
-                    targetCommunityId,
-                    recipientsCount = recipients.Count,
-                    dailyUsed = usedAfter,
-                    dailyLimit
-                })));
-
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                return Error.Conflict(
-                    "SPONSORED_PUSH_DAILY_LIMIT_REACHED",
-                    $"Anti-Spam daily limit reached ({dailyLimit}/{dailyLimit} Sponsored Launch Boost push sent today).");
-            }
+            return reservation.Error;
         }
-        else
-        {
-            await InProcessSqliteGate.WaitAsync(ct);
-            try
-            {
-                var usedToday = await db.SponsoredPushDispatchLogs.CountAsync(l => l.DispatchDateUtc == todayUtc, ct);
-                if (usedToday >= dailyLimit)
-                {
-                    return Error.Conflict(
-                        "SPONSORED_PUSH_DAILY_LIMIT_REACHED",
-                        $"Anti-Spam daily limit reached ({usedToday}/{dailyLimit} Sponsored Launch Boost push sent today).");
-                }
 
-                usedAfter = usedToday + 1;
-                logEntry = SponsoredPushDispatchLog.Create(
-                    todayUtc, usedAfter, campaign.CampaignId, campaign.ProjectId, targetCommunityId,
-                    adminUserId, recipients.Count, now);
-                db.SponsoredPushDispatchLogs.Add(logEntry);
-                db.AddAuditEntry(clock, new AuditEntry(
-                    "SPONSORED_LAUNCH_BOOST_DISPATCHED",
-                    nameof(SponsoredPushDispatchLog),
-                    logEntry.Id.ToString(),
-                    NewValuesJson: AuditJson.Serialize(new
-                    {
-                        campaign.CampaignId,
-                        campaign.ProjectId,
-                        targetCommunityId,
-                        recipientsCount = recipients.Count,
-                        dailyUsed = usedAfter,
-                        dailyLimit
-                    })));
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                return Error.Conflict(
-                    "SPONSORED_PUSH_DAILY_LIMIT_REACHED",
-                    $"Anti-Spam daily limit reached ({dailyLimit}/{dailyLimit} Sponsored Launch Boost push sent today).");
-            }
-            finally
-            {
-                InProcessSqliteGate.Release();
-            }
-        }
+        var (logEntry, usedAfter) = reservation.Value;
 
         // Reuse THE SAME unified notification engine (In-App + SignalR + Mobile Push + Deep Link)
         var titleEn = string.IsNullOrWhiteSpace(request.CustomHeadlineEn)
@@ -312,6 +225,91 @@ public sealed class SponsoredBoostPushService(
         var followerUserIds = followers.Select(f => f.UserId).ToHashSet();
         return activeUsers.Where(u => followerUserIds.Contains(u.UserId)).ToList();
     }
+
+    private async Task<Result<(SponsoredPushDispatchLog Log, int UsedAfter)>> ReserveDailySlotAsync(
+        SponsoredBoostCampaignContext campaign,
+        Guid? targetCommunityId,
+        Guid adminUserId,
+        int recipientsCount,
+        DateOnly todayUtc,
+        int dailyLimit,
+        DateTime now,
+        CancellationToken ct)
+    {
+        if (db.Database.IsSqlServer())
+        {
+            // EnableRetryOnFailure only accepts a manual transaction when the whole unit runs inside its strategy.
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+            {
+                db.ChangeTracker.Clear();
+                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+                if (await AcquireDailyAppLockAsync(todayUtc, token) < 0)
+                {
+                    return Error.Conflict("SPONSORED_PUSH_BUSY", "Another launch boost dispatch is in progress. Please retry.");
+                }
+
+                var reserved = await WriteDispatchLogAsync(token);
+                if (reserved.IsSuccess)
+                {
+                    await tx.CommitAsync(token);
+                }
+
+                return reserved;
+            }, ct);
+        }
+
+        await InProcessSqliteGate.WaitAsync(ct);
+        try
+        {
+            return await WriteDispatchLogAsync(ct);
+        }
+        finally
+        {
+            InProcessSqliteGate.Release();
+        }
+
+        async Task<Result<(SponsoredPushDispatchLog Log, int UsedAfter)>> WriteDispatchLogAsync(CancellationToken token)
+        {
+            var usedToday = await db.SponsoredPushDispatchLogs.CountAsync(l => l.DispatchDateUtc == todayUtc, token);
+            if (usedToday >= dailyLimit)
+            {
+                return DailyLimitReached(usedToday, dailyLimit);
+            }
+
+            var usedAfter = usedToday + 1;
+            var log = SponsoredPushDispatchLog.Create(
+                todayUtc, usedAfter, campaign.CampaignId, campaign.ProjectId, targetCommunityId,
+                adminUserId, recipientsCount, now);
+            db.SponsoredPushDispatchLogs.Add(log);
+            db.AddAuditEntry(clock, new AuditEntry(
+                "SPONSORED_LAUNCH_BOOST_DISPATCHED",
+                nameof(SponsoredPushDispatchLog),
+                log.Id.ToString(),
+                NewValuesJson: AuditJson.Serialize(new
+                {
+                    campaign.CampaignId,
+                    campaign.ProjectId,
+                    targetCommunityId,
+                    recipientsCount,
+                    dailyUsed = usedAfter,
+                    dailyLimit
+                })));
+
+            try
+            {
+                await db.SaveChangesAsync(token);
+                return (log, usedAfter);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is not SqlException { IsTransient: true })
+            {
+                return DailyLimitReached(dailyLimit, dailyLimit);
+            }
+        }
+    }
+
+    private static Error DailyLimitReached(int used, int limit) => Error.Conflict(
+        "SPONSORED_PUSH_DAILY_LIMIT_REACHED",
+        $"Anti-Spam daily limit reached ({used}/{limit} Sponsored Launch Boost push sent today).");
 
     private async Task<int> AcquireDailyAppLockAsync(DateOnly dateUtc, CancellationToken ct)
     {

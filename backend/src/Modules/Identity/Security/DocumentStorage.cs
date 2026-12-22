@@ -41,7 +41,7 @@ public static class VerificationDocumentFiles
         ["image/webp"] = ".webp"
     };
 
-    public static bool IsSupported(string contentType) => MimeToExtension.ContainsKey(contentType.Trim());
+    public static bool IsSupported(string? contentType) => contentType is not null && MimeToExtension.ContainsKey(contentType.Trim());
 
     public static string CompanyPrefix(Guid companyId) => $"tenants/{companyId:N}/verification/";
 
@@ -55,16 +55,6 @@ public static class VerificationDocumentFiles
     public static string ContentTypeOf(string storageKey)
         => MimeToExtension.FirstOrDefault(pair => storageKey.EndsWith(pair.Value, StringComparison.Ordinal)).Key
             ?? "application/octet-stream";
-
-    /// <summary>Compares magic bytes, so a renamed executable cannot pass as a PDF or an image.</summary>
-    public static bool MatchesContentType(ReadOnlySpan<byte> head, string contentType) => contentType.Trim().ToLowerInvariant() switch
-    {
-        "application/pdf" => head.StartsWith("%PDF-"u8),
-        "image/jpeg" => head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
-        "image/png" => head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
-        "image/webp" => head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
-        _ => false
-    };
 }
 
 /// <summary>S3-compatible storage: MinIO, Cloudflare R2 or AWS S3. URLs carry a standard SigV4 signature.</summary>

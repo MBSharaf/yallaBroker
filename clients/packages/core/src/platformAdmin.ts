@@ -94,6 +94,22 @@ export interface SponsoredCampaignAdminItem {
   developerName?: string | null;
   projectName?: string | null;
   ctrPercent?: number;
+  /** Sponsored pushes the developer paid for with this campaign. */
+  includedPushes?: number;
+  /** The developer paid for a pinned community post. An admin chooses the post and the community. */
+  includesPinnedPost?: boolean;
+}
+
+/** What an admin still delivers by hand for a paid campaign. Empty when the campaign was not bought. */
+export function paidCampaignExtras(
+  campaign: SponsoredCampaignAdminItem,
+  t: { paidPushes: (count: number) => string; paidPin: (isPinned: boolean) => string },
+) {
+  const pushes = campaign.includedPushes ?? 0;
+  return [
+    ...(pushes > 0 ? [t.paidPushes(pushes)] : []),
+    ...(campaign.includesPinnedPost ? [t.paidPin(Boolean(campaign.pinnedPostId && campaign.targetCommunityId))] : []),
+  ].join(' · ');
 }
 
 export interface CreateSponsoredCampaignInput {

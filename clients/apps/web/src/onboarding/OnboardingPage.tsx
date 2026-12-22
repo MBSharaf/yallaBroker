@@ -4,7 +4,9 @@ import { GlassButton, GlassCard, Notice, RoleCards, useLocale } from '@yallabrok
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2 } from 'lucide-react';
 import { useRef } from 'react';
 import { AccountStep } from './AccountStep';
+import { SiteFooter } from '../company/SiteFooter';
 import { ActivationStep } from './ActivationStep';
+import { ApplicationConsent } from './ApplicationConsent';
 import { BenefitsCard } from './BenefitsCard';
 import { CompanyStep } from './CompanyStep';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -75,6 +77,7 @@ export function OnboardingPage() {
                 />
               )}
 
+              {isCompanyStep && <ApplicationConsent />}
               {submitError && <Notice tone="danger">{errorMessage(submitError, locale)}</Notice>}
 
               <div className="flex flex-wrap-reverse items-center justify-between gap-3 max-sm:*:grow">
@@ -95,6 +98,7 @@ export function OnboardingPage() {
         )}
         <BenefitsCard copy={t.benefits} />
       </main>
+      <SiteFooter />
     </div>
   );
 }

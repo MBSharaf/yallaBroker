@@ -50,9 +50,8 @@ it('renders Spatial Architectural Command Dashboard with real photography, switc
                 title: 'Palm Crest Phase 1',
                 subtitle: '34 avail · New Cairo',
                 imageUrl: PINTEREST_ARCHITECTURE.villaHeroTwilight,
-                active: true,
                 accent: 'sky',
-                onToggle: vi.fn(),
+                toggle: { active: true, onChange: vi.fn() },
                 onOpen: vi.fn(),
               },
             ]}

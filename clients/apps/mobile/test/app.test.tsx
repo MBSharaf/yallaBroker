@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { auth } from '@yallabroker/core';
 import * as SecureStore from 'expo-secure-store';
 import type { ReactNode } from 'react';
-import { Text } from 'react-native';
+import { Linking, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ApplyScreen from '../src/app/apply';
+import PlansScreen from '../src/app/plans';
 import BrokerHomeTabScreen from '../src/app/(tabs)/broker-home';
 import ChatTabScreen from '../src/app/(tabs)/chat';
 import MarketplaceTabScreen from '../src/app/(tabs)/marketplace';
@@ -26,6 +27,9 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
+
+// The first screen of a run compiles its modules, which can take more than the default second.
+configure({ asyncUtilTimeout: 4_000 });
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
 const json = (status: number, body: unknown) =>
@@ -184,6 +188,36 @@ it('renders Marketplace with VIP badge and Summary Only project card on mobile',
   await waitFor(() => expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy());
   await waitFor(() => expect(screen.getByText('Nile Summary Tower')).toBeTruthy());
   expect(screen.getByText('Summary Only')).toBeTruthy();
+});
+
+it('counts one view of a sponsored project, and a click when it is opened', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-mkt');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-mkt');
+  const slot = {
+    campaignId: 'camp-1',
+    targetType: 1,
+    badgeLabelEn: 'Featured',
+    badgeLabelAr: 'مميز',
+    endsAtUtc: '2027-01-01T00:00:00Z',
+    project: { id: 'proj-1', name: 'Palm Heights', developerName: 'Palm Oasis', district: 'New Capital' },
+  };
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/marketplace/overview')) {
+      return Promise.resolve(json(200, { isPlatformVip: false, featuredSlots: [slot] }));
+    }
+    return Promise.resolve(json(200, { items: [], projects: [], units: [], page: 1, pageSize: 20, totalCount: 0 }));
+  });
+  const sent = (action: string) =>
+    fetchMock.mock.calls.filter(([url]) => url.endsWith(`/marketplace/sponsored/camp-1/${action}`)).length;
+
+  await open(<MarketplaceTabScreen />);
+  await waitFor(() => expect(screen.getByText('Palm Heights')).toBeTruthy());
+  await waitFor(() => expect(sent('impression')).toBe(1));
+
+  await fireEvent.press(screen.getByText('Developers'));
+  await fireEvent.press(screen.getByText('Open Project'));
+  await waitFor(() => expect(sent('click')).toBe(1));
+  expect(sent('impression')).toBe(1);
 });
 
 it('renders VIP Early Access notification on mobile and navigates via Deep Link', async () => {
@@ -835,7 +869,8 @@ it('renders Mobile Admin Lite KPIs, Launch Boost emergency stop, and Audit Trail
 
   await open(<VerificationTabScreen />);
   await waitFor(() => expect(screen.getByText('Horizon New Capital')).toBeTruthy());
-  expect(screen.getByText('DLQ: 0')).toBeTruthy();
+  // The queue and the system health are two requests, and either can answer first.
+  await waitFor(() => expect(screen.getByText('DLQ: 0')).toBeTruthy());
 
   await open(<AdminBoostTabScreen />);
   await waitFor(() => expect(screen.getByText('Palm Crest East')).toBeTruthy());
@@ -846,4 +881,94 @@ it('renders Mobile Admin Lite KPIs, Launch Boost emergency stop, and Audit Trail
 
   await fireEvent.press(screen.getByRole('button', { name: 'Health & Audit' }));
   await waitFor(() => expect(screen.getByText('SponsoredCampaign.StatusUpdated')).toBeTruthy());
+});
+
+it('mobile PlansScreen renders 4-region pricing with -25% anchor and launches Paymob checkout with zero client-supplied price', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-brok');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-brok');
+  const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined);
+  const captured: Record<string, unknown>[] = [];
+
+  fetchMock.mockImplementation((url, init) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-brok-1',
+        email: 'brok@nile.eg',
+        fullName: 'Nadia Broker',
+        actorType: 1,
+        companyId: 'c-brok-1',
+        companyName: 'Nile Brokerage',
+        companyType: 2,
+        companyStatus: 3,
+        isPlatformVip: false,
+        platformRole: null,
+        permissions: ['marketplace.view'],
+      }));
+    }
+    if (url.includes('/team/my-permissions') || url.includes('/my-permissions')) {
+      return Promise.resolve(json(200, { dataScope: 1, isCompanyOwner: true, effectivePermissions: ['billing.manage'] }));
+    }
+    if (url.includes('/billing/pricing')) {
+      return Promise.resolve(json(200, {
+        resolvedRegion: 'EG',
+        currencyCode: 'EGP',
+        currencySymbol: 'EGP',
+        isGeoLocked: true,
+        resolutionSource: 'KycCompanyCountry',
+        developerPlans: [],
+        brokeragePlans: [{
+          planCode: 'BRK_VIP',
+          audienceType: 2,
+          nameEn: 'VIP',
+          nameAr: 'VIP',
+          descriptionEn: '40 seats + 48h Early Access.',
+          descriptionAr: '40 مقعداً + إطلاق مبكر.',
+          includedSeats: 40,
+          startsAt: false,
+          isHighlighted: true,
+          grantsPlatformVip: true,
+          features: ['48h Early Access'],
+          regionCode: 'EG',
+          currencyCode: 'EGP',
+          displayOriginalAmount: 15_200,
+          actualAmount: 11_400,
+          marketingDiscountBadge: '-25%',
+        }],
+        addOns: [],
+        launchBoosts: [],
+      }));
+    }
+    if (url.includes('/billing/subscription')) {
+      return Promise.resolve(json(200, null));
+    }
+    if (url.includes('/billing/paymob/checkout')) {
+      captured.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(json(201, {
+        transactionId: 'tx-mob-1',
+        planCode: 'BRK_VIP',
+        regionCode: 'EG',
+        currencyCode: 'EGP',
+        amountCents: 1_140_000,
+        paymobIntentionId: 'pi_sandbox_mob',
+        checkoutUrl: 'https://accept.paymob.com/unifiedcheckout/?clientSecret=mob_1',
+        isSandbox: true,
+      }));
+    }
+    return Promise.resolve(json(200, {}));
+  });
+
+  await open(<PlansScreen />);
+  await waitFor(() => expect(screen.getByText('Prices for Egypt (EGP)')).toBeTruthy());
+  expect(screen.getByText('KYC Country Locked')).toBeTruthy();
+  // The brokerage plans need the signed-in company too, and the prices can arrive before it.
+  await waitFor(() => expect(screen.getByText(/11,400/)).toBeTruthy());
+  expect(screen.getByText(/15,200/)).toBeTruthy();
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Pay via Paymob' })).toBeEnabled());
+  await fireEvent.press(screen.getByRole('button', { name: 'Pay via Paymob' }));
+  await waitFor(() => expect(openUrlSpy).toHaveBeenCalledWith('https://accept.paymob.com/unifiedcheckout/?clientSecret=mob_1'));
+  expect(captured.length).toBe(1);
+  expect(captured[0]?.planCode).toBe('BRK_VIP');
+  expect(captured[0]).not.toHaveProperty('amount');
+  expect(captured[0]).not.toHaveProperty('currency');
 });

@@ -49,16 +49,15 @@ export default function MobileDealDetailScreen() {
     enabled: id !== '',
   });
 
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['mobile', 'crm'] });
-  };
+  // Each step waits for this, so that the next one carries the new version of the deal.
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['mobile', 'crm'] });
 
   const stageMutation = useMutation({
     mutationFn: ({ target, rowVersion }: { target: DealStatusValue; rowVersion: string }) =>
       crmApi.transitionDealStatus(id, { targetStatus: target, rowVersion }),
     onSuccess: () => {
       setErrorText(null);
-      invalidate();
+      return invalidate();
     },
     onError: (err) => setErrorText(errorMessage(err, locale)),
   });
@@ -69,7 +68,7 @@ export default function MobileDealDetailScreen() {
       setNote('');
       setInternalOnly(false);
       setErrorText(null);
-      invalidate();
+      return invalidate();
     },
     onError: (err) => setErrorText(errorMessage(err, locale)),
   });

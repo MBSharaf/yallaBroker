@@ -12,6 +12,8 @@ export function useAction<Input = void, Result = unknown>(
   const { mutate, isPending, error } = useMutation({
     mutationFn: action,
     onSuccess: async (result) => {
+      // A first load that began before the change would be reused, and would show the old data.
+      await Promise.all(refresh.map((queryKey) => queryClient.cancelQueries({ queryKey })));
       await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       onDone?.(result);
     },

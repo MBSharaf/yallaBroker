@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
-import { formatAgo, formatCurrency, formatRegionName } from './format';
+import { formatAgo, formatClock, formatCurrency, formatRegionName, initialsOf } from './format';
 import { toMobileDeepLink } from './notifications';
 import { pricing } from './pricing';
 
@@ -116,4 +116,18 @@ it('maps CRM lead, deal, pipeline and chat web deep links to mobile routes and l
   expect(errorMessage(new ApiError('UNIT_ALREADY_LOCKED'), 'en')).toContain('already reserved or sold');
   expect(errorMessage(new ApiError('PAYMENT_EXCEEDS_REMAINING'), 'ar')).toContain('المتبقي');
   expect(errorMessage(new ApiError('INVALID_FILE_SIGNATURE'), 'ar')).toContain('لا يطابق');
+});
+
+it('shows the hour on a 24-hour clock, and nothing for a value that is not a date', () => {
+  expect(formatClock('2026-01-05T17:04:00', 'en')).toBe('17:04');
+  expect(formatClock('not a date', 'en')).toBe('');
+});
+
+it.each([
+  ['Mona Adel Samir', 'MS'],
+  ['  mona ', 'MO'],
+  ['منى سمير', 'مس'],
+  ['', 'YB'],
+])('makes the avatar letters of "%s"', (name, letters) => {
+  expect(initialsOf(name)).toBe(letters);
 });

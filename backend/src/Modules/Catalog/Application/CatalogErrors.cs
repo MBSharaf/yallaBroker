@@ -4,6 +4,9 @@ namespace Platform.Modules.Catalog.Application;
 
 internal static class CatalogErrors
 {
+    public static Error ProjectLimitReached(int maxProjects) => Error.Conflict(
+        "PROJECT_LIMIT_REACHED", $"Your plan includes {maxProjects} projects. Upgrade the plan to add more.");
+
     public static readonly Error ProjectNotFound = Error.NotFound("PROJECT_NOT_FOUND", "The project does not exist.");
     public static readonly Error UnitNotFound = Error.NotFound("UNIT_NOT_FOUND", "The unit does not exist.");
     public static readonly Error ImportNotFound = Error.NotFound("IMPORT_NOT_FOUND", "The price sheet does not exist.");

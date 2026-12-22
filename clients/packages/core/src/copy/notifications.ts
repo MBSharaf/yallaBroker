@@ -26,6 +26,8 @@ interface NotificationsLocaleCopy {
     unfollowedToast: string;
     enablePush: string;
     pushActive: string;
+    pushDenied: string;
+    pushUnavailable: string;
   };
   badges: {
     vipEarlyAccess: string;
@@ -87,6 +89,8 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       unfollowedToast: 'Developer unfollowed.',
       enablePush: 'Enable device push alerts',
       pushActive: 'Device alerts registered',
+      pushDenied: 'Notifications are off for this app. Turn them on in your phone settings.',
+      pushUnavailable: 'This version of the app cannot receive phone alerts yet. You still see every notification here.',
     },
     badges: {
       vipEarlyAccess: '⚡ VIP Early Access',
@@ -173,6 +177,8 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       unfollowedToast: 'تم إلغاء متابعة المطور.',
       enablePush: 'تفعيل إشعارات الجهاز',
       pushActive: 'إشعارات الجهاز مفعّلة',
+      pushDenied: 'الإشعارات مقفولة للتطبيق ده. افتحها من إعدادات الموبايل.',
+      pushUnavailable: 'النسخة دي من التطبيق لسه مش بتستقبل إشعارات على الموبايل. كل الإشعارات هتلاقيها هنا.',
     },
     badges: {
       vipEarlyAccess: '⚡ إطلاق مبكر VIP',

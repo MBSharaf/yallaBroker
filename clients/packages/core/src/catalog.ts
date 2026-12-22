@@ -78,6 +78,8 @@ export interface Project extends ProjectInput, Visibility {
   availableCount: number;
   fromPrice: number | null;
   rowVersion: string;
+  /** The uploaded cover, or null when the company uploaded no picture. */
+  coverImageUrl: string | null;
 }
 
 export interface UnitInput {
@@ -101,6 +103,7 @@ export interface Unit extends UnitInput, Visibility {
   status: number;
   /** Sent back with every change, so that nobody overwrites a colleague's newer one. */
   rowVersion: string;
+  coverImageUrl: string | null;
 }
 
 export interface UnitHistory {

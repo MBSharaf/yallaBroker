@@ -12,6 +12,9 @@ on:
     paths:
       - 'backend/**'
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -29,6 +32,12 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore RealEstatePlatform.sln
+
+      - name: Refuse packages with a known vulnerability
+        shell: bash
+        run: |
+          dotnet list RealEstatePlatform.sln package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
 
       - name: Build (Release, Warnings as Errors)
         run: dotnet build RealEstatePlatform.sln --configuration Release --no-restore

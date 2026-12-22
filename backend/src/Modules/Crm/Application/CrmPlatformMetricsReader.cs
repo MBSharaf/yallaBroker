@@ -20,21 +20,25 @@ public sealed class CrmPlatformMetricsReader(
 
         var leadStatuses = await db.Leads.AsNoTracking().IgnoreQueryFilters()
             .Where(l => !l.IsDeleted)
-            .Select(l => l.Status)
+            .GroupBy(l => l.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         var dealStatuses = await db.Deals.AsNoTracking().IgnoreQueryFilters()
             .Where(d => !d.IsDeleted)
-            .Select(d => d.Status)
+            .GroupBy(d => d.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        var activeLeads = leadStatuses.Count(s => s is LeadStatus.Pending or LeadStatus.UnderReview or LeadStatus.Accepted or LeadStatus.UpdateRequested);
-        var closedSoldDeals = dealStatuses.Count(s => s is DealStatus.Sold or DealStatus.Contracted);
+        var activeLeads = leadStatuses
+            .Where(s => s.Status is LeadStatus.Pending or LeadStatus.UnderReview or LeadStatus.Accepted or LeadStatus.UpdateRequested)
+            .Sum(s => s.Count);
+        var closedSoldDeals = dealStatuses.Where(s => s.Status is DealStatus.Sold or DealStatus.Contracted).Sum(s => s.Count);
 
         return new CrmPlatformMetrics(
-            TotalLeads: leadStatuses.Count,
+            TotalLeads: leadStatuses.Sum(s => s.Count),
             ActiveLeads: activeLeads,
-            TotalDeals: dealStatuses.Count,
+            TotalDeals: dealStatuses.Sum(s => s.Count),
             ClosedSoldDeals: closedSoldDeals);
     }
 }

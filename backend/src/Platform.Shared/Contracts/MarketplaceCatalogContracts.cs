@@ -127,7 +127,8 @@ public sealed record MarketplaceUnitCard(
     bool IsPrivateVipAccess,
     bool IsEarlyAccessActive,
     bool HasActiveOffer,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    string? CoverImageUrl = null);
 
 public sealed record MarketplaceProjectDetail(
     MarketplaceProjectCard Summary,

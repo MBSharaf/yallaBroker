@@ -86,7 +86,7 @@ export function MarketplaceDeveloperPage() {
                 {dev.phone && (
                   <span className="inline-flex items-center gap-1.5">
                     <Phone aria-hidden className="size-3.5" />
-                    {dev.phone}
+                    <bdi dir="ltr">{dev.phone}</bdi>
                   </span>
                 )}
                 {dev.email && (
@@ -99,7 +99,7 @@ export function MarketplaceDeveloperPage() {
             </GlassCard>
 
             <section className="flex flex-col gap-4">
-              <h3 className="text-lg font-extrabold">{t.tabs.projects}</h3>
+              <h2 className="text-lg font-extrabold">{t.tabs.projects}</h2>
               {dev.projects.length === 0 ? (
                 <GlassCard>
                   <p className="py-8 text-center text-ink-soft">{t.empty.projects}</p>
@@ -119,7 +119,7 @@ export function MarketplaceDeveloperPage() {
 
             {dev.recentPosts.length > 0 && (
               <section className="flex flex-col gap-4">
-                <h3 className="text-lg font-extrabold">{t.sections.feed}</h3>
+                <h2 className="text-lg font-extrabold">{t.sections.feed}</h2>
                 <div className="grid gap-4 lg:grid-cols-2">
                   {dev.recentPosts.map((post) => (
                     <GlassCard key={post.id} className="flex flex-col gap-2">
@@ -127,7 +127,7 @@ export function MarketplaceDeveloperPage() {
                         <StatusPill>{cat.posts.types[post.postType]}</StatusPill>
                         <span className="text-xs text-ink-soft">{formatDate(post.publishedAtUtc, locale)}</span>
                       </div>
-                      <h4 className="font-bold wrap-anywhere">{post.title}</h4>
+                      <h3 className="font-bold wrap-anywhere">{post.title}</h3>
                       <p className="text-sm text-ink-soft whitespace-pre-line wrap-anywhere">{post.body}</p>
                     </GlassCard>
                   ))}

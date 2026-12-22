@@ -88,7 +88,7 @@ export function handleDemoMarketplace(method: string, path: string, url: URL, st
       downPayment: u.downPayment, status: u.status, visibilityMode: u.visibilityMode,
       earlyAccessEndsAtUtc: u.earlyAccessEndsAtUtc, isPrivateVipAccess: u.visibilityMode === VisibilityMode.MyVipPartnersOnly,
       isEarlyAccessActive: u.visibilityMode === VisibilityMode.PlatformVipEarlyAccess, hasActiveOffer: false,
-      updatedAtUtc: new Date().toISOString(),
+      updatedAtUtc: new Date().toISOString(), coverImageUrl: resolveUnitPhoto(u.id, u.projectId),
     };
   };
 

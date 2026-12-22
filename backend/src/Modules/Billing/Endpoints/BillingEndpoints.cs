@@ -1,0 +1,86 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Platform.Infrastructure.Http;
+using Platform.Modules.Billing.Application;
+using Platform.Shared.Security;
+
+namespace Platform.Modules.Billing.Endpoints;
+
+internal static class BillingEndpoints
+{
+    private static readonly string ManageBilling = PlatformPermissions.PolicyNameFor(PlatformPermissions.Billing.Manage);
+
+    public static RouteGroupBuilder MapBillingModuleEndpoints(this RouteGroupBuilder v1)
+    {
+        var billing = v1.MapGroup("/billing").WithTags("Billing — Multi-Region Geo-Pricing & Paymob");
+
+        // 1. Public / Authenticated 4-Region Geo-Pricing Catalog (EG/SA/AE/INTL USD fallback)
+        billing.MapGet("/pricing", async (
+            string? previewRegion,
+            IBillingPricingService svc,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            http.Response.Headers.Append("Vary", PlatformHeaderNames.CloudflareCountry);
+            return Results.Ok(await svc.GetRegionalCatalogAsync(previewRegion, ct));
+        })
+        .AllowAnonymous()
+        .WithName("GetBillingRegionalPricing");
+
+        // 2. Authenticated Tenant Subscription & Transaction History
+        billing.MapGet("/subscription", async (IPaymobCheckoutService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetMySubscriptionAsync(ct)).ToHttpResult(http))
+            .RequireAuthorization("ApprovedCompanyOnly")
+            .WithName("GetMySubscription");
+
+        billing.MapGet("/transactions", async (int? page, int? pageSize, IPaymobCheckoutService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ListMyTransactionsAsync(page ?? 1, pageSize ?? 25, ct)).ToHttpResult(http))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .WithName("ListMyPaymentTransactions");
+
+        billing.MapGet("/transactions/{transactionId:guid}", async (Guid transactionId, IPaymobCheckoutService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetMyTransactionByIdAsync(transactionId, ct)).ToHttpResult(http))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .WithName("GetMyPaymentTransaction");
+
+        // 3. Paymob Unified Checkout (Server-Side Price Authority — Rate-Limited, Idempotent)
+        billing.MapPost("/paymob/checkout", async (
+            CreatePaymobCheckoutRequest request,
+            IPaymobCheckoutService svc,
+            HttpContext http,
+            CancellationToken ct) =>
+            (await svc.CreateCheckoutAsync(request, ct)).ToHttpResult(http, created: true))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .RequireRateLimiting(RateLimitPolicies.Credentials)
+            .ValidateRequest<CreatePaymobCheckoutRequest>()
+            .WithName("CreatePaymobCheckout");
+
+        // 4. Paymob Webhook Callback (Public, Strict Constant-Time HMAC-SHA512 Verification)
+        billing.MapPost("/paymob/webhook", async (
+            string? hmac,
+            HttpContext http,
+            IPaymobCheckoutService svc,
+            CancellationToken ct) =>
+        {
+            using var reader = new StreamReader(http.Request.Body);
+            var rawBody = await reader.ReadToEndAsync(ct);
+            var result = await svc.ProcessWebhookAsync(rawBody, hmac, ct);
+            return result.ToHttpResult(http);
+        })
+        .AllowAnonymous()
+        .WithName("HandlePaymobWebhook");
+
+        // 5. Development / Sandbox Simulator (Strictly disabled outside Development / Sandbox!)
+        billing.MapPost("/paymob/sandbox-complete/{transactionId:guid}", async (
+            Guid transactionId,
+            IPaymobCheckoutService svc,
+            HttpContext http,
+            CancellationToken ct) =>
+            (await svc.SimulateSandboxSuccessAsync(transactionId, ct)).ToHttpResult(http))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .WithName("SimulatePaymobSandboxComplete");
+
+        return v1;
+    }
+}

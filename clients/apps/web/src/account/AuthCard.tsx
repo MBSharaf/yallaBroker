@@ -2,6 +2,7 @@ import { BrandLockup, GlassCard, LocaleToggle, useLocale } from '@yallabroker/ui
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { brand } from '../brand';
+import { SiteFooter } from '../company/SiteFooter';
 
 interface AuthCardProps {
   title: string;
@@ -22,7 +23,7 @@ export function AuthCard({ title, text, footer, children }: AuthCardProps) {
         </Link>
         <LocaleToggle />
       </header>
-      <main className="grid flex-1 place-items-center pb-16">
+      <main className="grid flex-1 place-items-center">
         <GlassCard className="w-full max-w-md sm:p-8">
           <h1 className="text-2xl font-extrabold">{title}</h1>
           {text && <p className="mt-2 text-ink-soft">{text}</p>}
@@ -32,6 +33,7 @@ export function AuthCard({ title, text, footer, children }: AuthCardProps) {
           )}
         </GlassCard>
       </main>
+      <SiteFooter />
     </div>
   );
 }

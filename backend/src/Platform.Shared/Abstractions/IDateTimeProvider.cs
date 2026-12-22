@@ -8,6 +8,15 @@ public interface IDateTimeProvider
 
 public sealed class SystemDateTimeProvider(TimeProvider timeProvider) : IDateTimeProvider
 {
-    public DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
+    /// <summary>Whole milliseconds, as DATETIME2(3) stores them, so a value reads back exactly as it was returned.</summary>
+    public DateTime UtcNow
+    {
+        get
+        {
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
+        }
+    }
+
     public DateOnly UtcToday => DateOnly.FromDateTime(UtcNow);
 }

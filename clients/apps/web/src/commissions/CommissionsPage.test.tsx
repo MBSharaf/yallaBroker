@@ -8,6 +8,7 @@ import {
 } from '@yallabroker/core';
 import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommissionsPage } from './CommissionsPage';
@@ -139,6 +140,37 @@ describe('Phase 14 Web Commission Management Engine', () => {
     await waitFor(() => expect(screen.getByText('INTERNAL TREASURY COST CENTER 77')).toBeTruthy());
     expect(screen.getByRole('button', { name: /Record Payout/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create Commission Record/i })).toBeTruthy();
+  });
+
+  it('keeps the next step closed until the page has the new version of the record', async () => {
+    mockCompanyType = CompanyType.Developer;
+    const before = { ...sampleRecord, status: CommissionStatus.Pending, paidAmount: 0, rowVersion: 'v1' };
+    const after = { ...before, status: CommissionStatus.Eligible, rowVersion: 'v2' };
+    let saved = false;
+    let finishReload = () => {};
+    vi.spyOn(commissionsApi, 'summary').mockRejectedValue(new Error('not needed here'));
+    vi.spyOn(commissionsApi, 'listRecords').mockImplementation(() =>
+      Promise.resolve({ items: [saved ? after : before], page: 1, pageSize: 50, totalCount: 1, hasNextPage: false }));
+    vi.spyOn(commissionsApi, 'getRecord').mockImplementation(async () => {
+      const summary = saved ? after : before;
+      if (saved) await new Promise<void>((resolve) => (finishReload = resolve));
+      return { summary, payments: [], history: [] };
+    });
+    const change = vi.spyOn(commissionsApi, 'transitionStatus').mockImplementation(() => {
+      saved = true;
+      return Promise.resolve(after);
+    });
+
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark Eligible' }));
+    await waitFor(() => expect(change).toHaveBeenCalledOnce());
+    await screen.findByText(/Commission updated to/);
+    expect(screen.getByRole('button', { name: 'Approve Commission' })).toBeDisabled();
+
+    finishReload();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve Commission' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Approve Commission' }));
+    expect(change).toHaveBeenLastCalledWith('com-1', expect.objectContaining({ rowVersion: 'v2' }));
   });
 
   it('renders Brokerage read-only view with zero mutation buttons and zero internal finance notes', async () => {

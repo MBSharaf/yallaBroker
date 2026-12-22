@@ -54,7 +54,7 @@ export function BrokerageWorkspacePage() {
               <BentoGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                 {data.followedDevelopers.map((dev) => (
                   <GlassCard key={dev.developerId} className="flex flex-col gap-3">
-                    <h3 className="text-base font-extrabold">{dev.developerName}</h3>
+                    <h2 className="text-base font-extrabold">{dev.developerName}</h2>
                     <p className="text-xs text-ink-soft">{formatDate(dev.followedAtUtc, locale)}</p>
                     <Link
                       to={`/portal/marketplace/developers/${dev.developerId}`}
@@ -73,7 +73,7 @@ export function BrokerageWorkspacePage() {
             return (
               <div className="flex flex-col gap-6">
                 <section className="flex flex-col gap-3">
-                  <h3 className="text-lg font-extrabold">{t.workspace.savedProjectsHeading}</h3>
+                  <h2 className="text-lg font-extrabold">{t.workspace.savedProjectsHeading}</h2>
                   {data.savedProjects.length === 0 ? (
                     <GlassCard><p className="py-8 text-center text-ink-soft">{t.workspace.noSavedProjects}</p></GlassCard>
                   ) : (
@@ -90,7 +90,7 @@ export function BrokerageWorkspacePage() {
                 </section>
 
                 <section className="flex flex-col gap-3">
-                  <h3 className="text-lg font-extrabold">{t.workspace.savedUnitsHeading}</h3>
+                  <h2 className="text-lg font-extrabold">{t.workspace.savedUnitsHeading}</h2>
                   {data.savedUnits.length === 0 ? (
                     <GlassCard><p className="py-8 text-center text-ink-soft">{t.workspace.noSavedUnits}</p></GlassCard>
                   ) : (
@@ -130,9 +130,9 @@ export function BrokerageWorkspacePage() {
                 {data.latestNotifications.map((item) => (
                   <GlassCard key={item.id} className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <h3 className={cn('text-sm wrap-anywhere', !item.isRead && 'font-extrabold')}>
+                      <h2 className={cn('text-sm wrap-anywhere', !item.isRead && 'font-extrabold')}>
                         {locale === 'ar' ? item.titleAr : item.titleEn}
-                      </h3>
+                      </h2>
                       <p className="mt-0.5 text-xs text-ink-soft wrap-anywhere">
                         {locale === 'ar' ? item.bodyAr : item.bodyEn}
                       </p>

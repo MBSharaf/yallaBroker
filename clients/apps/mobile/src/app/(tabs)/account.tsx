@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { auth, formatAgo } from '@yallabroker/core';
-import { accountCopy } from '@yallabroker/core/copy';
+import { accountCopy, publicPagesCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -54,6 +54,7 @@ export default function AccountScreen() {
           }
         </QueryView>
       </Card>
+      <Button variant="glass" label={publicPagesCopy[locale].links.help} onPress={() => router.push('/help')} />
       {__DEV__ && <Button variant="glass" label={tr('Open design preview', 'افتح معاينة التصميم')} onPress={() => router.push('/preview')} />}
       <Button variant="danger" label={tr('Sign Out', 'تسجيل الخروج')} onPress={() => void signOut()} />
     </Screen>

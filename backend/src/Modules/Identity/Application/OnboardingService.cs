@@ -332,7 +332,7 @@ public sealed class OnboardingService(
         }
 
         var contentType = VerificationDocumentFiles.ContentTypeOf(request.StorageKey);
-        if (!VerificationDocumentFiles.MatchesContentType(stored.Head, contentType))
+        if (!AllowedFileRules.MatchesMagicBytes(stored.Head, contentType))
         {
             return Result<UploadedDocumentDto>.Failure(Error.Validation("FILE_CONTENT_MISMATCH", "The file content does not match its type."));
         }

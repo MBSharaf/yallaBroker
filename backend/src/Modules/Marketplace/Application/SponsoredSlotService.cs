@@ -155,7 +155,7 @@ public sealed class SponsoredSlotService(
             .Select(c => new
             {
                 c.Id, c.DeveloperTenantId, c.TargetType, c.TargetId, c.PinnedPostId, c.TargetCommunityId,
-                c.BadgeLabelEn, c.BadgeLabelAr, c.StartsAtUtc, c.EndsAtUtc, c.Status, c.CreatedAtUtc
+                c.BadgeLabelEn, c.BadgeLabelAr, c.StartsAtUtc, c.EndsAtUtc, c.Status, c.CreatedAtUtc, c.IncludedPushes, c.IncludesPinnedPost
             })
             .ToListAsync(ct);
 
@@ -192,7 +192,9 @@ public sealed class SponsoredSlotService(
                 stat.Impressions, stat.Clicks, r.CreatedAtUtc,
                 devNames.GetValueOrDefault(r.DeveloperTenantId),
                 projNames.GetValueOrDefault(r.TargetId),
-                ComputeCtr(stat.Impressions, stat.Clicks));
+                ComputeCtr(stat.Impressions, stat.Clicks),
+                r.IncludedPushes,
+                r.IncludesPinnedPost);
         }).ToList();
 
         return new PagedResult<SponsoredCampaignAdminDto>(items, total, page, pageSize);
@@ -413,7 +415,7 @@ public sealed class SponsoredSlotService(
             campaign.Id, campaign.DeveloperTenantId, campaign.TargetType, campaign.TargetId, campaign.PinnedPostId,
             campaign.TargetCommunityId, campaign.BadgeLabelEn, campaign.BadgeLabelAr, campaign.StartsAtUtc,
             campaign.EndsAtUtc, campaign.Status, totalImpressions, totalClicks, campaign.CreatedAtUtc,
-            devName, projInfo?.Name, ComputeCtr(totalImpressions, totalClicks));
+            devName, projInfo?.Name, ComputeCtr(totalImpressions, totalClicks), campaign.IncludedPushes, campaign.IncludesPinnedPost);
 
         return new SponsoredCampaignAnalyticsDto(summary, dailyPoints);
     }
@@ -493,7 +495,7 @@ public sealed class SponsoredSlotService(
             campaign.Id, campaign.DeveloperTenantId, campaign.TargetType, campaign.TargetId, campaign.PinnedPostId,
             campaign.TargetCommunityId, campaign.BadgeLabelEn, campaign.BadgeLabelAr, campaign.StartsAtUtc,
             campaign.EndsAtUtc, campaign.Status, impressions, clicks, campaign.CreatedAtUtc,
-            devName, projectName, ComputeCtr(impressions, clicks));
+            devName, projectName, ComputeCtr(impressions, clicks), campaign.IncludedPushes, campaign.IncludesPinnedPost);
     }
 
     private async Task UpsertPinnedPostAsync(Guid communityId, Guid postId, Guid developerTenantId, DateTime endsAtUtc, CancellationToken ct)

@@ -201,5 +201,5 @@ public sealed class PostService(
             p.ScheduledForUtc, p.PublishedAtUtc, p.CreatedAtUtc, p.RowVersion));
 
     private Task<bool> HasAsync(string permission, CancellationToken ct)
-        => permissions.HasPermissionAsync(tenant.UserId!.Value, tenant.TenantId, tenant.ActorType, tenant.CompanyType, permission, ct);
+        => permissions.HasPermissionAsync(tenant, permission, ct);
 }

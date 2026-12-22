@@ -1,5 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Catalog.Domain;
@@ -20,6 +22,7 @@ public sealed class CatalogVisibilityRlsTests : IAsyncLifetime
     private readonly Guid _developer = Guid.CreateVersion7();
     private readonly Guid _trusted = Guid.CreateVersion7();
     private readonly Guid _granted = Guid.CreateVersion7();
+    private readonly Guid _grantedProject = Guid.CreateVersion7();
     private readonly Guid _stranger = Guid.CreateVersion7();
 
     public async Task InitializeAsync()
@@ -69,6 +72,11 @@ public sealed class CatalogVisibilityRlsTests : IAsyncLifetime
             TenantId = _developer, TargetKind = VisibilityTargetKind.Unit, TargetId = grantedUnit.Id,
             BrokerageTenantId = _granted, GrantedAtUtc = DateTime.UtcNow
         });
+        catalog.VisibilityGrants.Add(new VisibilityGrant
+        {
+            TenantId = _developer, TargetKind = VisibilityTargetKind.Project, TargetId = forPartners.Id,
+            BrokerageTenantId = _grantedProject, GrantedAtUtc = DateTime.UtcNow
+        });
 
         var pubPost = Post.Create(_developer, new PostDetails("Public Launch", "Details", PostType.NewProject, published.Id, null));
         pubPost.SetStatus(PostStatus.Published, null, DateTime.UtcNow);
@@ -101,6 +109,22 @@ public sealed class CatalogVisibilityRlsTests : IAsyncLifetime
         (await CodesAsync(Brokerage(_stranger, vip: true))).ShouldBe(["EARLY", "ENDED", "PUBLIC", "SUMMARY"], "platform VIP never opens a private partner unit, suspended unit, or soft-deleted unit");
         (await CodesAsync(Brokerage(_trusted))).ShouldBe(["ENDED", "GRANTED-ONE", "IN-PARTNER-PROJECT", "PARTNER", "PUBLIC", "SUMMARY"]);
         (await CodesAsync(Brokerage(_granted))).ShouldBe(["ENDED", "GRANTED-ONE", "PUBLIC", "SUMMARY"], "per-unit grant opens ONLY that granted unit");
+        (await CodesAsync(Brokerage(_grantedProject))).ShouldBe(["ENDED", "IN-PARTNER-PROJECT", "PUBLIC", "SUMMARY"], "a project grant opens that project only, not private units elsewhere");
+    }
+
+    [Fact]
+    public async Task RollingBackTheFasterUnitRule_AndApplyingItAgain_ShouldKeepTheSameIsolation()
+    {
+        string[] openToStranger = ["ENDED", "PUBLIC", "SUMMARY"];
+        await using var catalog = Open(System());
+
+        await catalog.GetService<IMigrator>().MigrateAsync("CatalogMediaPostsOffersAndRlsHardening");
+        (await CodesAsync(Brokerage(_stranger))).ShouldBe(openToStranger);
+        (await CodesAsync(Developer(Guid.CreateVersion7()))).ShouldBeEmpty();
+
+        await catalog.Database.MigrateAsync();
+        (await CodesAsync(Brokerage(_stranger))).ShouldBe(openToStranger);
+        (await CodesAsync(Developer(Guid.CreateVersion7()))).ShouldBeEmpty();
     }
 
     [Fact]

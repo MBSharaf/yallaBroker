@@ -239,7 +239,9 @@ public sealed class ChatAndAiWebhookTests(FoundationWebApplicationFactory factor
         blockedReply.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
         // 4. Developer executes Human Takeover -> HumanActive + TakeoverLog + Broker notification
-        var takeoverResp = await devClient.PostAsJsonAsync($"/api/v1/chat/conversations/{conv.Summary.Id}/takeover", new TakeoverConversationRequest());
+        // The version is from before the messages above: a page opened earlier must still be able to take over.
+        var takeoverResp = await devClient.PostAsJsonAsync($"/api/v1/chat/conversations/{conv.Summary.Id}/takeover",
+            new TakeoverConversationRequest(conv.Summary.RowVersion));
         takeoverResp.StatusCode.ShouldBe(HttpStatusCode.OK);
         var taken = (await takeoverResp.Content.ReadFromJsonAsync<ConversationSummaryDto>(JsonOpts))!;
         taken.State.ShouldBe(ConversationState.HumanActive);

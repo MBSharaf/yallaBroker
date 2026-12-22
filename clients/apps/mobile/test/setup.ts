@@ -1,3 +1,4 @@
+jest.setTimeout(15_000);
 // This Reanimated version cannot load in Jest, even through its own mock. Tests need only a plain view.
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual('react-native');
@@ -11,5 +12,12 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn((key: string) => Promise.resolve(void memory.delete(key))),
   };
 });
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 6 },
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
+  getExpoPushTokenAsync: jest.fn(() => Promise.reject(new Error('no push service in tests'))),
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'device-1' }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));

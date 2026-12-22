@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 export interface Column<Row> {
   key: string;
   header: string;
+  /** Keeps the header for screen readers only, for a column of checkboxes or buttons. */
+  headerHidden?: boolean;
   cell: (row: Row) => ReactNode;
 }
 
@@ -32,7 +34,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey }: DataTableProps<
                 scope="col"
                 className="px-5 py-3.5 text-start text-xs font-semibold tracking-wide text-ink-soft"
               >
-                {column.header}
+                {column.headerHidden ? <span className="sr-only">{column.header}</span> : column.header}
               </th>
             ))}
           </tr>

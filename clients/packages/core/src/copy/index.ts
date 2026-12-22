@@ -11,4 +11,7 @@ export * from './marketplace';
 export * from './notifications';
 export * from './onboarding';
 export * from './platformAdmin';
+export * from './policies';
+export * from './publicPages';
 export * from './team';
+export * from './serverTexts';

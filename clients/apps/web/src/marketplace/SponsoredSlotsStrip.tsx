@@ -48,7 +48,7 @@ export function SponsoredSlotsStrip({ slots }: { slots: readonly SponsoredSlotDt
               <span className="text-xs font-semibold text-mint-tint">{slot.project.developerName}</span>
             </div>
             <div>
-              <h3 className="text-xl font-extrabold wrap-anywhere">{slot.project.name}</h3>
+              <h2 className="text-xl font-extrabold wrap-anywhere">{slot.project.name}</h2>
               <p className="mt-1 flex items-center gap-1 text-sm text-mint-tint">
                 <MapPin aria-hidden className="size-3.5 shrink-0" />
                 {slot.project.district} · {slot.project.city}

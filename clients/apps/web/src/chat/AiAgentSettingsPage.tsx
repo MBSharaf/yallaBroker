@@ -304,16 +304,16 @@ function WebhookDeliveryList({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div role="region" aria-label={t.agentSettings.deliveriesTitle} tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-start text-xs">
         <thead className="border-b border-hairline text-ink-soft">
           <tr>
-            <th className="pb-2 text-start font-semibold">Event</th>
-            <th className="pb-2 text-start font-semibold">Status</th>
-            <th className="pb-2 text-start font-semibold">HTTP / Latency</th>
-            <th className="pb-2 text-start font-semibold">Attempts</th>
-            <th className="pb-2 text-start font-semibold">Time</th>
-            <th className="pb-2 text-end font-semibold">Action</th>
+            <th className="pb-2 text-start font-semibold">{t.agentSettings.deliveryColumns.event}</th>
+            <th className="pb-2 text-start font-semibold">{t.agentSettings.deliveryColumns.status}</th>
+            <th className="pb-2 text-start font-semibold">{t.agentSettings.deliveryColumns.response}</th>
+            <th className="pb-2 text-start font-semibold">{t.agentSettings.deliveryColumns.attempts}</th>
+            <th className="pb-2 text-start font-semibold">{t.agentSettings.deliveryColumns.time}</th>
+            <th className="pb-2 text-end font-semibold">{t.agentSettings.deliveryColumns.action}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
@@ -323,14 +323,14 @@ function WebhookDeliveryList({
               <td className="py-2.5">
                 <StatusPill tone={WEBHOOK_DELIVERY_TONE[d.status]}>
                   {d.status === WebhookDeliveryStatus.Succeeded
-                    ? 'Succeeded'
+                    ? t.agentSettings.deliveryStatuses.succeeded
                     : d.status === WebhookDeliveryStatus.DeadLetter
-                      ? 'DeadLetter'
+                      ? t.agentSettings.deliveryStatuses.deadLetter
                       : d.status === WebhookDeliveryStatus.Retrying
-                        ? 'Retrying'
+                        ? t.agentSettings.deliveryStatuses.retrying
                         : d.status === WebhookDeliveryStatus.FailedPermanent
-                          ? 'Failed'
-                          : 'Pending'}
+                          ? t.agentSettings.deliveryStatuses.failed
+                          : t.agentSettings.deliveryStatuses.pending}
                 </StatusPill>
               </td>
               <td className="py-2.5 text-ink-soft">

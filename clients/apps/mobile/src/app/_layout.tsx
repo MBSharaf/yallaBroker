@@ -11,16 +11,24 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { LocaleProvider } from '../session/locale';
 import { SessionProvider, useSession } from '../session/session';
+import { useFreshData } from '../session/useFreshData';
+import { usePushLinks } from '../session/usePushLinks';
 import { colors } from '../ui/theme';
 
 function Navigation() {
   const { ready, signedIn } = useSession();
+  usePushLinks(ready && signedIn);
+  useFreshData();
   if (!ready) return null;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="plans" />
       <Stack.Screen name="p/[projectId]" />
+      <Stack.Screen name="help" />
+      <Stack.Screen name="about" />
+      <Stack.Screen name="contact" />
+      <Stack.Screen name="policy/[id]" />
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="brokerage/profile" />

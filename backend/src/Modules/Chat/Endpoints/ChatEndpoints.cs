@@ -80,7 +80,7 @@ public static class ChatEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Developer ? P.Chat.Reply : P.BrokerChat.Send;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -99,7 +99,7 @@ public static class ChatEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Developer ? P.Chat.Reply : P.BrokerChat.Send;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -225,7 +225,7 @@ public static class ChatEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Platform ? P.PlatformAdmin.WebhooksDlqManage : P.Chat.AgentSettingsManage;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -243,7 +243,7 @@ public static class ChatEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Platform ? P.PlatformAdmin.WebhooksDlqManage : P.Chat.AgentSettingsManage;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -330,17 +330,5 @@ public static class ChatEndpoints
     {
         using var reader = new StreamReader(request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
         return await reader.ReadToEndAsync(ct);
-    }
-
-    private static async Task<bool> HasPermissionAsync(
-        IPermissionEvaluator evaluator,
-        ITenantContext tenant,
-        string permissionKey,
-        CancellationToken ct)
-    {
-        if (!tenant.UserId.HasValue) return false;
-        var effective = await evaluator.GetEffectivePermissionsAsync(
-            tenant.UserId.Value, tenant.TenantId, tenant.ActorType, tenant.CompanyType, ct);
-        return effective is not null && effective.Permissions.Contains(permissionKey);
     }
 }

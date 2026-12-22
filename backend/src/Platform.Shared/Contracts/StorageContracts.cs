@@ -44,8 +44,8 @@ public static class AllowedFileRules
         "image/webp"
     };
 
-    public static bool IsSupportedMediaOrDocument(string contentType) => MimeToExtension.ContainsKey(contentType.Trim());
-    public static bool IsSupportedImage(string contentType) => ImageTypes.Contains(contentType.Trim());
+    public static bool IsSupportedMediaOrDocument(string? contentType) => contentType is not null && MimeToExtension.ContainsKey(contentType.Trim());
+    public static bool IsSupportedImage(string? contentType) => contentType is not null && ImageTypes.Contains(contentType.Trim());
 
     public static string TenantPrefix(Guid tenantId, string area) => $"tenants/{tenantId:N}/{area}/";
 
@@ -61,6 +61,7 @@ public static class AllowedFileRules
         return $"{TenantPrefix(tenantId, area)}{safeTag}_{Guid.CreateVersion7():N}{extension}";
     }
 
+    /// <summary>Compares the first bytes, so a renamed executable cannot pass as a PDF or an image.</summary>
     public static bool MatchesMagicBytes(ReadOnlySpan<byte> head, string contentType) => contentType.Trim().ToLowerInvariant() switch
     {
         "application/pdf" => head.StartsWith("%PDF-"u8),
@@ -113,7 +114,7 @@ public static class ChatAttachmentRules
         ["video/webm"] = new(".webm", AttachmentKind.Video, MaxVideoBytes)
     };
 
-    public static bool IsSupported(string contentType) => Allowed.ContainsKey(contentType.Trim());
+    public static bool IsSupported(string? contentType) => contentType is not null && Allowed.ContainsKey(contentType.Trim());
 
     public static long MaxBytesFor(string contentType)
         => Allowed.TryGetValue(contentType.Trim(), out var rule) ? rule.MaxBytes : 0;
@@ -132,10 +133,6 @@ public static class ChatAttachmentRules
 
     public static bool MatchesMagicBytes(ReadOnlySpan<byte> head, string contentType) => contentType.Trim().ToLowerInvariant() switch
     {
-        "application/pdf" => head.StartsWith("%PDF-"u8),
-        "image/jpeg" => head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
-        "image/png" => head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
-        "image/webp" => head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
         "audio/wav" => head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WAVE"u8),
         "audio/ogg" => head.StartsWith("OggS"u8),
         "audio/mpeg" => head.StartsWith("ID3"u8) || (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0),
@@ -143,7 +140,7 @@ public static class ChatAttachmentRules
         "audio/webm" or "video/webm" => head.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]),
-        _ => false
+        _ => AllowedFileRules.MatchesMagicBytes(head, contentType)
     };
 }
 
@@ -168,7 +165,7 @@ public static class KnowledgeFileRules
         ["image/webp"] = ".webp"
     };
 
-    public static bool IsSupported(string contentType) => Allowed.ContainsKey(contentType.Trim());
+    public static bool IsSupported(string? contentType) => contentType is not null && Allowed.ContainsKey(contentType.Trim());
 
     public static string NewKnowledgeStorageKey(Guid developerTenantId, Guid documentId, int versionNumber, string contentType)
     {
@@ -178,13 +175,9 @@ public static class KnowledgeFileRules
 
     public static bool MatchesMagicBytes(ReadOnlySpan<byte> head, string contentType) => contentType.Trim().ToLowerInvariant() switch
     {
-        "application/pdf" => head.StartsWith("%PDF-"u8),
-        "image/jpeg" => head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
-        "image/png" => head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
-        "image/webp" => head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]),
         "text/csv" or "text/plain" => head.Length > 0 && !head.Contains((byte)0x00),
-        _ => false
+        _ => AllowedFileRules.MatchesMagicBytes(head, contentType)
     };
 }

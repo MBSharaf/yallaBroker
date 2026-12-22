@@ -100,7 +100,8 @@ public static class NotificationsModuleRegistration
 
     public static IEndpointRouteBuilder MapNotificationsHub(this IEndpointRouteBuilder app)
     {
-        app.MapHub<NotificationsHub>(NotificationsHub.Route);
+        // A person who was signed out or deactivated stops receiving when the access token ends.
+        app.MapHub<NotificationsHub>(NotificationsHub.Route, options => options.CloseOnAuthenticationExpiration = true);
         return app;
     }
 }

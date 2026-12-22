@@ -32,7 +32,7 @@ public sealed class AssignPostCommunitiesValidator : AbstractValidator<AssignPos
     public AssignPostCommunitiesValidator()
     {
         RuleFor(x => x.CommunityIds).NotNull();
-        RuleFor(x => x.CommunityIds.Count).LessThanOrEqualTo(10);
+        RuleFor(x => x.CommunityIds.Count).LessThanOrEqualTo(10).When(x => x.CommunityIds is not null);
     }
 }
 

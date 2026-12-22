@@ -17,7 +17,7 @@ public sealed class UpdateNotificationPreferencesRequestValidator : AbstractVali
 {
     public UpdateNotificationPreferencesRequestValidator()
     {
-        RuleFor(x => x.Preferences).NotEmpty().Must(list => list.Count <= 30)
+        RuleFor(x => x.Preferences).NotEmpty().Must(list => list is null || list.Count <= 30)
             .WithMessage("Too many preference entries in one request.");
         RuleForEach(x => x.Preferences).ChildRules(item =>
         {

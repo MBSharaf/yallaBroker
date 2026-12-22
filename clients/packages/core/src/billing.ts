@@ -1,0 +1,185 @@
+import type { Page } from './admin';
+import { api, query } from './client';
+import type { Locale } from './errors';
+
+export const BillingAudienceType = {
+  Developer: 1,
+  Brokerage: 2,
+  AddOn: 3,
+  LaunchBoost: 4,
+} as const;
+export type BillingAudienceTypeValue = (typeof BillingAudienceType)[keyof typeof BillingAudienceType];
+
+export const PaymentTransactionStatus = {
+  Pending: 1,
+  Succeeded: 2,
+  Failed: 3,
+  Refunded: 4,
+} as const;
+export type PaymentTransactionStatusValue =
+  (typeof PaymentTransactionStatus)[keyof typeof PaymentTransactionStatus];
+
+export const SubscriptionStatus = {
+  Active: 1,
+  PastDue: 2,
+  Cancelled: 3,
+  Expired: 4,
+} as const;
+export type SubscriptionStatusValue = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
+export type BillingRegionCode = 'EG' | 'SA' | 'AE' | 'INTL';
+
+export interface RegionalPlanItem {
+  planCode: string;
+  audienceType: BillingAudienceTypeValue;
+  nameEn: string;
+  nameAr: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  includedSeats: number | null;
+  startsAt: boolean;
+  isHighlighted: boolean;
+  grantsPlatformVip: boolean;
+  features: string[];
+  regionCode: BillingRegionCode;
+  currencyCode: string;
+  /** Strictly cosmetic strikethrough anchor (never discounted again!). */
+  displayOriginalAmount: number | null;
+  /** Authoritative final post-discount price billed via Paymob. */
+  actualAmount: number;
+  marketingDiscountBadge: string | null;
+}
+
+export interface BillingRegionalCatalog {
+  resolvedRegion: BillingRegionCode;
+  currencyCode: string;
+  currencySymbol: string;
+  isGeoLocked: boolean;
+  resolutionSource: string;
+  developerPlans: RegionalPlanItem[];
+  brokeragePlans: RegionalPlanItem[];
+  addOns: RegionalPlanItem[];
+  launchBoosts: RegionalPlanItem[];
+}
+
+/**
+ * Server-side price authority: clients NEVER send amount, currency, or discount!
+ * Paymob amount is always computed server-side from RegionalPlanPrices.ActualAmount.
+ */
+export interface CreatePaymobCheckoutRequest {
+  planCode: string;
+  quantity?: number;
+  idempotencyKey?: string;
+  /** Required for a Launch Boost: the project it promotes. */
+  targetProjectId?: string;
+}
+
+export interface PaymobCheckoutResponse {
+  transactionId: string;
+  planCode: string;
+  regionCode: BillingRegionCode;
+  currencyCode: string;
+  amountCents: number;
+  paymobIntentionId: string;
+  checkoutUrl: string;
+  isSandbox: boolean;
+}
+
+export interface PaymentTransaction {
+  id: string;
+  planCode: string;
+  quantity: number;
+  regionCode: BillingRegionCode;
+  currencyCode: string;
+  expectedAmountCents: number;
+  paidAmountCents: number | null;
+  status: PaymentTransactionStatusValue;
+  paymobIntentionId: string | null;
+  paymobTransactionId: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+}
+
+export interface TenantSubscription {
+  id: string;
+  planCode: string;
+  regionCode: BillingRegionCode;
+  currencyCode: string;
+  lockedActualAmount: number;
+  status: SubscriptionStatusValue;
+  currentPeriodStartUtc: string;
+  currentPeriodEndUtc: string;
+  autoRenew: boolean;
+  extraSeatsPurchased: number;
+  extraAiMessagesBalance: number;
+  grantsPlatformVip: boolean;
+}
+
+export interface PaymobSandboxCompleteResponse {
+  processed: boolean;
+  duplicateIgnored: boolean;
+  transactionId: string | null;
+  status: string;
+}
+
+export interface GetBillingCatalogOptions {
+  /** Strictly for Development / Platform Admin QA display preview (NEVER used during checkout). */
+  previewRegion?: BillingRegionCode;
+}
+
+export function formatBillingRegionLabel(regionCode: string, currencyCode: string, locale: Locale): string {
+  const code = regionCode.trim().toUpperCase();
+  const labels: Record<string, { en: string; ar: string }> = {
+    EG: { en: `Prices for Egypt (${currencyCode})`, ar: `أسعار مصر (${currencyCode})` },
+    SA: { en: `Prices for Saudi Arabia (${currencyCode})`, ar: `أسعار السعودية (${currencyCode})` },
+    AE: { en: `Prices for UAE (${currencyCode})`, ar: `أسعار الإمارات (${currencyCode})` },
+    INTL: { en: `International Pricing (${currencyCode})`, ar: `التسعير الدولي (${currencyCode})` },
+  };
+  const entry = labels[code] ?? labels.INTL;
+  return entry ? entry[locale] : `${code} (${currencyCode})`;
+}
+
+export function generateBillingIdempotencyKey(planCode: string): string {
+  const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `yb-${planCode.toLowerCase()}-${rand}`;
+}
+
+export const billingApi = {
+  getPricing(options?: GetBillingCatalogOptions) {
+    return api.get<BillingRegionalCatalog>(
+      `/billing/pricing${query({ previewRegion: options?.previewRegion })}`,
+    );
+  },
+
+  getSubscription() {
+    return api.get<TenantSubscription | null>('/billing/subscription');
+  },
+
+  listTransactions(page = 1, pageSize = 20) {
+    return api.get<Page<PaymentTransaction>>(`/billing/transactions${query({ page, pageSize })}`);
+  },
+
+  getTransactionById(transactionId: string) {
+    return api.get<PaymentTransaction>(`/billing/transactions/${encodeURIComponent(transactionId)}`);
+  },
+
+  createPaymobCheckout(request: CreatePaymobCheckoutRequest) {
+    // Strictly sanitize payload so client-side code can never accidentally forward a price or currency.
+    const safePayload: CreatePaymobCheckoutRequest = {
+      planCode: request.planCode,
+      quantity: request.quantity ?? 1,
+      idempotencyKey: request.idempotencyKey ?? generateBillingIdempotencyKey(request.planCode),
+      targetProjectId: request.targetProjectId,
+    };
+    return api.post<PaymobCheckoutResponse>('/billing/paymob/checkout', safePayload);
+  },
+
+  sandboxComplete(transactionId: string) {
+    return api.post<PaymobSandboxCompleteResponse>(
+      `/billing/paymob/sandbox-complete/${encodeURIComponent(transactionId)}`,
+    );
+  },
+};

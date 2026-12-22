@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -12,10 +11,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Modules.Billing.Persistence;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Chat.Persistence;
 using Platform.Modules.Commissions.Persistence;
+using Platform.Modules.Billing.Domain;
+using Platform.Shared.Abstractions;
 using Platform.Modules.Crm.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
@@ -34,19 +36,16 @@ using Shouldly;
 namespace Platform.IntegrationTests;
 
 /// <summary>
-/// The whole API over in-memory SQLite, or over a real SQL Server (migrations and RLS included)
-/// when TEST_SQLSERVER is set.
+/// The whole API over a real SQL Server, migrations and RLS included.
 /// </summary>
 public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string _sqlitePath = Path.Combine(Path.GetTempPath(), $"yb-test-{Guid.NewGuid():N}.db");
-    private readonly SqlServerTestDatabase? _sqlServer =
-        string.IsNullOrWhiteSpace(SqlServerTestDatabase.ConfiguredServer) ? null : new SqlServerTestDatabase();
+    private readonly SqlServerTestDatabase _sqlServer = new();
     private readonly string _storageFolder = Path.Combine(Path.GetTempPath(), $"yb-test-{Guid.NewGuid():N}");
 
-    private string SqliteConnectionString => $"Data Source={_sqlitePath};Default Timeout=10;Pooling=True;";
-
     public const string TestSigningKey = "TestOnly_Deterministic_JwtSigningKey_AtLeast64CharactersLong_2026!!";
+
+    public const string ContactInbox = "contact.inbox@example.com";
 
     public RecordingEmailSender Emails { get; } = new();
     public RecordingPushSender Pushes { get; } = new();
@@ -56,92 +55,40 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("Testing:UseSqlite", _sqlServer is null ? "true" : "false");
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", TestSigningKey);
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
         builder.UseSetting("Auth:LocalStorageFolder", _storageFolder);
+        builder.UseSetting("CONTACT_EMAIL", ContactInbox);
         builder.UseSetting("RateLimiting:DefaultPerMinute", "10000");
         builder.UseSetting("RateLimiting:CredentialsPerMinute", CredentialsPerMinute.ToString(CultureInfo.InvariantCulture));
-        if (_sqlServer is not null)
-        {
-            builder.UseSetting("SQL_SERVER_CONNECTION_STRING", _sqlServer.ConnectionString);
-        }
+        builder.UseSetting("SQL_SERVER_CONNECTION_STRING", _sqlServer.ConnectionString);
 
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IPushNotificationSender>(Pushes);
-            if (_sqlServer is not null)
-            {
-                return;
-            }
-
-            AddSqlite<PlatformDbContext>(services);
-            AddSqlite<IdentityDbContext>(services);
-            AddSqlite<TeamsDbContext>(services);
-            AddSqlite<CatalogDbContext>(services);
-            AddSqlite<MarketplaceDbContext>(services);
-            AddSqlite<NotificationsDbContext>(services);
-            AddSqlite<BrokerageDbContext>(services);
-            AddSqlite<ChatDbContext>(services);
-            AddSqlite<CrmDbContext>(services);
-            AddSqlite<CommissionsDbContext>(services);
-            AddSqlite<KnowledgeDbContext>(services);
-            AddSqlite<PlatformAdminDbContext>(services);
         });
     }
 
-    private void AddSqlite<TContext>(IServiceCollection services)
-        where TContext : DbContext
-        => services.AddDbContext<TContext>((sp, options) =>
-        {
-            options.UseSqlite(SqliteConnectionString);
-            options.AddInterceptors(sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
-        });
+    /// <summary>Gives a company a paid plan, for tests that need more than the default limits.</summary>
+    public async Task GrantPlanAsync(Guid companyId, string planCode)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SetSystemWorkerContext();
+        var db = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
+        var plan = await db.PricingPlans.SingleAsync(p => p.PlanCode == planCode);
+        var now = DateTime.UtcNow;
+        db.TenantSubscriptions.Add(TenantSubscription.ActivateNew(companyId, plan.Id, plan.PlanCode, "EG", "EGP", 1m, now, now.AddMonths(1)));
+        await db.SaveChangesAsync();
+    }
 
     public async Task InitializeAsync()
     {
-        if (_sqlServer is not null)
-        {
-            await _sqlServer.StartAsync();
-            _ = Services; // Starting the host applies the real migrations.
-            return;
-        }
-
-        // Enable WAL mode so concurrent API requests in tests (e.g. parallel unit reservation) use separate connections safely.
-        await using (var setupConn = new SqliteConnection(SqliteConnectionString))
-        {
-            await setupConn.OpenAsync();
-            await using var walCmd = setupConn.CreateCommand();
-            walCmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;";
-            await walCmd.ExecuteNonQueryAsync();
-        }
-
-        using var scope = Services.CreateScope();
-
-        await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.EnsureCreatedAsync();
-        var identityDb = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        await identityDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<TeamsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        var marketplaceDb = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
-        await marketplaceDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<BrokerageDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<ChatDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CrmDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<CommissionsDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        await scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>().GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-        var adminDb = scope.ServiceProvider.GetRequiredService<PlatformAdminDbContext>();
-        await adminDb.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
-
-        // CreateTablesAsync creates the tables without their HasData rows
-        await SeedSqliteIdentityRequirementsAsync(identityDb);
-        await SeedSqliteMarketplaceCommunitiesAsync(marketplaceDb);
-        await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
+        await _sqlServer.StartAsync();
+        _ = Services; // Starting the host applies the real migrations.
     }
 
     /// <summary>Delivers waiting outbox events now, instead of waiting for the background worker.</summary>
@@ -172,58 +119,10 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         return admin;
     }
 
-    private static async Task SeedSqliteIdentityRequirementsAsync(IdentityDbContext db)
-    {
-        if (await db.VerificationDocumentRequirements.AnyAsync())
-        {
-            return;
-        }
-
-        db.VerificationDocumentRequirements.AddRange(
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Developer, "COMMERCIAL_REGISTER", "السجل التجاري الحديث", "Commercial Register", "صورة حديثة من السجل التجاري.", "Recent Commercial Register extract.", true, 1),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Developer, "TAX_CARD", "البطاقة الضريبية", "Tax Card", "البطاقة الضريبية السارية.", "Valid corporate Tax Card.", true, 2),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Developer, "AUTHORIZED_SIGNATORY_ID", "بطاقة المفوض", "Authorized Signatory ID", "هوية المفوض.", "Signatory ID.", true, 3),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "COMMERCIAL_REGISTER", "السجل التجاري الحديث", "Commercial Register", "صورة حديثة من السجل التجاري.", "Recent Commercial Register extract.", true, 1),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "TAX_CARD", "البطاقة الضريبية", "Tax Card", "البطاقة الضريبية السارية.", "Valid corporate Tax Card.", true, 2),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "GOEIC_REGISTRY_CERT", "شهادة القيد (GOEIC)", "GOEIC Registry Certificate", "شهادة القيد بسجل الوسطاء العقاريين.", "GOEIC brokerage registry certificate.", true, 3),
-            VerificationDocumentRequirement.Create("EG", Shared.Abstractions.CompanyType.Brokerage, "AUTHORIZED_SIGNATORY_ID", "بطاقة المفوض", "Authorized Signatory ID", "هوية المفوض.", "Signatory ID.", true, 4));
-        await db.SaveChangesAsync();
-    }
-
-    private static async Task SeedSqliteMarketplaceCommunitiesAsync(MarketplaceDbContext db)
-    {
-        if (await db.Communities.AnyAsync())
-        {
-            return;
-        }
-
-        db.Communities.AddRange(
-            Community.Create("new-capital", "New Capital", "العاصمة الإدارية الجديدة", "Residential, administrative and commercial launches.", "إطلاقات سكنية وإدارية وتجارية.", null, null, 1),
-            Community.Create("new-cairo", "New Cairo", "القاهرة الجديدة", "Fifth Settlement and Mostakbal City developments.", "مشروعات التجمع الخامس ومدينة المستقبل.", null, null, 2),
-            Community.Create("north-coast", "North Coast", "الساحل الشمالي", "Coastal vacation communities.", "مشروعات الساحل الشمالي.", null, null, 3),
-            Community.Create("west-cairo", "Sheikh Zayed & October", "الشيخ زايد وأكتوبر", "West Cairo residential compounds.", "مجمعات غرب القاهرة.", null, null, 4),
-            Community.Create("commercial-admin", "Commercial & Admin", "التجاري والإداري", "Malls, offices and clinics.", "المولات والمكاتب والعيادات.", null, null, 5),
-            Community.Create("luxury-coastal", "Luxury & Coastal", "العقارات الفاخرة والساحلية", "Signature villas and prime residences.", "الفيلات الفاخرة والوحدات المميزة.", null, null, 6));
-        await db.SaveChangesAsync();
-    }
-
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-        foreach (var suffix in new[] { "", "-wal", "-shm" })
-        {
-            var file = _sqlitePath + suffix;
-            if (File.Exists(file))
-            {
-                try { File.Delete(file); } catch { /* Best-effort temp cleanup */ }
-            }
-        }
-        if (_sqlServer is not null)
-        {
-            await _sqlServer.DisposeAsync();
-        }
-
+        await _sqlServer.DisposeAsync();
         if (Directory.Exists(_storageFolder))
         {
             Directory.Delete(_storageFolder, recursive: true);

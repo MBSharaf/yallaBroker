@@ -61,10 +61,9 @@ public sealed class UpdateAiAgentConfigRequestValidator : AbstractValidator<Upda
         RuleFor(x => x.OutboundWebhookUrl)
             .MaximumLength(500)
             .Must(url => string.IsNullOrWhiteSpace(url)
-                || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase)
-                || url.StartsWith("sandbox://", StringComparison.OrdinalIgnoreCase))
+                || url.StartsWith("sandbox://", StringComparison.OrdinalIgnoreCase)
+                || (Uri.TryCreate(url, UriKind.Absolute, out var target)
+                    && (target.Scheme == Uri.UriSchemeHttps || (target.Scheme == Uri.UriSchemeHttp && target.IsLoopback))))
             .WithMessage("Outbound webhook URL must use HTTPS (or localhost/sandbox in development).");
     }
 }

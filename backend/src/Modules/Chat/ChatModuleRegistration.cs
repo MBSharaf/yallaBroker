@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Chat.Application;
@@ -11,6 +12,7 @@ using Platform.Modules.Chat.Endpoints;
 using Platform.Modules.Chat.Persistence;
 using Platform.Modules.Chat.Realtime;
 using Platform.Shared.Contracts;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.Chat;
 
@@ -46,7 +48,8 @@ public static class ChatModuleRegistration
         services.AddHttpClient(OutboundWebhookDispatcher.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(45);
-        });
+        }).ConfigurePrimaryHttpMessageHandler(sp =>
+            PublicAddressGuard.CreateHandler(allowLoopback: sp.GetRequiredService<IHostEnvironment>().IsDevelopment()));
 
         services.AddSingleton<IWebhookSignatureService, WebhookSignatureService>();
         services.AddScoped<IChatRealtimeBroadcaster, SignalRChatBroadcaster>();
@@ -81,7 +84,8 @@ public static class ChatModuleRegistration
 
     public static IEndpointRouteBuilder MapChatHub(this IEndpointRouteBuilder app)
     {
-        app.MapHub<ChatHub>(ChatHub.Route);
+        // A person who was signed out or deactivated stops receiving when the access token ends.
+        app.MapHub<ChatHub>(ChatHub.Route, options => options.CloseOnAuthenticationExpiration = true);
         return app;
     }
 }

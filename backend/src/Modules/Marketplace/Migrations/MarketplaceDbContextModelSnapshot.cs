@@ -486,8 +486,17 @@ namespace Platform.Modules.Marketplace.Migrations
                     b.Property<DateTime>("EndsAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<int>("IncludedPushes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IncludesPinnedPost")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("PaymentTransactionId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("PinnedPostId")
                         .HasColumnType("uniqueidentifier");
@@ -520,6 +529,11 @@ namespace Platform.Modules.Marketplace.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PaymentTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_SponsoredCampaigns_Payment")
+                        .HasFilter("[PaymentTransactionId] IS NOT NULL");
 
                     b.HasIndex("TargetCommunityId", "Status")
                         .HasDatabaseName("IX_SponsoredCampaigns_Community");

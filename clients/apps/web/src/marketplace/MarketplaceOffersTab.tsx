@@ -35,7 +35,7 @@ export function MarketplaceOffersTab() {
                   )}
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold wrap-anywhere">{offer.title}</h3>
+                  <h2 className="text-lg font-extrabold wrap-anywhere">{offer.title}</h2>
                   <p className="mt-0.5 text-xs font-semibold text-emerald-deep">
                     {offer.projectName} · {offer.developerName}
                   </p>

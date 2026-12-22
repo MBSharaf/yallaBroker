@@ -29,7 +29,8 @@ public sealed record OverviewDto(
 public sealed record ProjectDto(
     Guid Id, string Name, ProjectType Type, string City, string District, string? Description, string? Facilities,
     DateOnly? DeliveryDate, decimal? DownPaymentPercent, int? InstallmentYears, ProjectStatus Status,
-    VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, int UnitCount, int AvailableCount, decimal? FromPrice, byte[] RowVersion);
+    VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, int UnitCount, int AvailableCount, decimal? FromPrice, byte[] RowVersion,
+    string? CoverImageUrl);
 
 public sealed record SaveProjectRequest(
     string Name, ProjectType Type, string City, string District, string? Description, string? Facilities,
@@ -43,7 +44,8 @@ public sealed record SetProjectStatusRequest(ProjectStatus Status);
 public sealed record UnitDto(
     Guid Id, Guid ProjectId, string ProjectName, string Code, UnitType Type, decimal AreaSqm, int? Bedrooms, int? Bathrooms,
     string? Floor, string? View, string? Finishing, decimal Price, string CurrencyCode, decimal? DownPayment, string? Description,
-    UnitStatus Status, VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, byte[] RowVersion);
+    UnitStatus Status, VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, byte[] RowVersion,
+    string? CoverImageUrl);
 
 public sealed record CreateUnitRequest(
     Guid ProjectId, string Code, UnitType Type, decimal AreaSqm, decimal Price, int? Bedrooms = null, int? Bathrooms = null,
@@ -211,7 +213,7 @@ public sealed class BulkUpdateUnitsValidator : AbstractValidator<BulkUpdateUnits
 {
     public BulkUpdateUnitsValidator()
     {
-        RuleFor(x => x.UnitIds).NotEmpty().Must(ids => ids.Count <= 200).WithMessage("At most 200 units may be updated at once.");
+        RuleFor(x => x.UnitIds).NotEmpty().Must(ids => ids is null || ids.Count <= 200).WithMessage("At most 200 units may be updated at once.");
         RuleFor(x => x.PricePercentDelta).InclusiveBetween(-50, 200).When(x => x.PricePercentDelta.HasValue);
         RuleFor(x => x.PriceFixedDelta).InclusiveBetween(-UnitDetailsValidator.MaxPrice, UnitDetailsValidator.MaxPrice).When(x => x.PriceFixedDelta.HasValue);
         RuleFor(x => x.Status).IsInEnum().When(x => x.Status.HasValue);

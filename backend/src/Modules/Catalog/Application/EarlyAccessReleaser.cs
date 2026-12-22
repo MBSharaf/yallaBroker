@@ -27,20 +27,26 @@ public sealed class EarlyAccessReleaser(CatalogDbContext db, TenantContext tenan
 
         if (db.Database.IsSqlServer())
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-            var lockResult = await AcquireAppLockAsync(ct);
-            if (lockResult < 0)
-            {
-                // Another API replica is already executing this tick.
-                return 0;
-            }
-
-            var released = await ReleaseBatchAsync(ct);
-            await tx.CommitAsync(ct);
-            return released;
+            // EnableRetryOnFailure only accepts a manual transaction when the whole unit runs inside its strategy.
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(ReleaseInTransactionAsync, ct);
         }
 
         return await ReleaseBatchAsync(ct);
+    }
+
+    private async Task<int> ReleaseInTransactionAsync(CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        if (await AcquireAppLockAsync(ct) < 0)
+        {
+            // Another API replica is already executing this tick.
+            return 0;
+        }
+
+        var released = await ReleaseBatchAsync(ct);
+        await tx.CommitAsync(ct);
+        return released;
     }
 
     private async Task<int> ReleaseBatchAsync(CancellationToken ct)

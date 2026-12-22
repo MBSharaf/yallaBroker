@@ -131,7 +131,7 @@ export function MarketplaceProjectPage() {
 
               {data.summaryOnlyModels.length > 0 && (
                 <section className="flex flex-col gap-4">
-                  <h3 className="text-lg font-extrabold">{t.sections.summaryModels}</h3>
+                  <h2 className="text-lg font-extrabold">{t.sections.summaryModels}</h2>
                   <Notice tone="gold">{t.sections.summaryNote}</Notice>
                   <BentoGrid className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                     {data.summaryOnlyModels.map((model) => (
@@ -157,7 +157,7 @@ export function MarketplaceProjectPage() {
 
               {!summary.isSummaryOnly && (
                 <section className="flex flex-col gap-4">
-                  <h3 className="text-lg font-extrabold">{t.sections.units}</h3>
+                  <h2 className="text-lg font-extrabold">{t.sections.units}</h2>
                   {data.units.length === 0 ? (
                     <GlassCard>
                       <p className="py-8 text-center text-ink-soft">{t.empty.units}</p>

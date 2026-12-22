@@ -8,7 +8,7 @@ import {
 } from '@yallabroker/core';
 import { catalogCopy, formatTimeRemaining, marketplaceCopy, notificationsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { useLocale } from '../../session/locale';
 import { Button } from '../../ui/Button';
@@ -54,6 +54,17 @@ export default function MarketplaceTabScreen() {
   });
   const saved = useQuery({ queryKey: ['marketplace', 'saved'], queryFn: () => marketplace.saved() });
   const followStatus = useQuery({ queryKey: ['marketplace', 'follows', 'status'], queryFn: () => followsApi.status() });
+
+  // Each sponsored project counts one view while this screen is open, as on the web.
+  const viewed = useRef<Set<string>>(new Set());
+  const featuredSlots = overview.data?.featuredSlots;
+  useEffect(() => {
+    for (const { campaignId } of featuredSlots ?? []) {
+      if (viewed.current.has(campaignId)) continue;
+      viewed.current.add(campaignId);
+      void marketplace.recordImpression(campaignId).catch(() => undefined);
+    }
+  }, [featuredSlots]);
 
   const savedProjects = new Set((saved.data?.projects ?? []).map((p) => p.id));
   const savedUnits = new Set((saved.data?.units ?? []).map((u) => u.id));

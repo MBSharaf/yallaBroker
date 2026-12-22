@@ -30,7 +30,7 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -69,9 +69,10 @@ export function CrmDealsPage() {
     enabled: activeDealId !== null,
   });
 
+  // Each step waits for the deal's reload, so that the next one carries its new version and is not refused as a conflict.
   const invalidateAll = () => {
-    void queryClient.invalidateQueries({ queryKey: CRM_KEY });
     void queryClient.invalidateQueries({ queryKey: ['catalog'] });
+    return queryClient.invalidateQueries({ queryKey: CRM_KEY });
   };
 
   const stageMutation = useMutation({
@@ -80,13 +81,13 @@ export function CrmDealsPage() {
     onSuccess: (updated) => {
       setNextStage('');
       setStageReason('');
-      invalidateAll();
       toast(
         locale === 'ar'
           ? `تم تحديث مرحلة الصفقة إلى: ${t.dealStatuses[updated.status]}`
           : `Deal moved to: ${t.dealStatuses[updated.status]}`,
         'success',
       );
+      return invalidateAll();
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
@@ -97,7 +98,7 @@ export function CrmDealsPage() {
     onSuccess: () => {
       setNoteContent('');
       setNoteInternal(false);
-      invalidateAll();
+      return invalidateAll();
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
@@ -111,8 +112,8 @@ export function CrmDealsPage() {
         docInternal,
       ),
     onSuccess: () => {
-      invalidateAll();
       toast(locale === 'ar' ? 'تم رفع مستند الصفقة بنجاح.' : 'Deal document uploaded.', 'success');
+      return invalidateAll();
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
@@ -209,7 +210,7 @@ export function CrmDealsPage() {
                             {t.dealStatuses[summary.status]}
                           </StatusPill>
                         </div>
-                        <h3 className="text-xl font-extrabold">{summary.customerFullName}</h3>
+                        <h2 className="text-xl font-extrabold">{summary.customerFullName}</h2>
                         <p className="text-sm font-bold text-emerald-deep tabular-nums">
                           {formatCurrency(summary.dealValue, summary.currencyCode, locale)}
                         </p>
@@ -222,7 +223,7 @@ export function CrmDealsPage() {
                       <MetaField label={t.fields.broker} value={summary.brokerDisplayName} />
                       <MetaField label={t.fields.project} value={summary.projectName} />
                       <MetaField label={t.fields.unit} value={summary.unitCode ?? '—'} />
-                      <MetaField label={t.fields.phone} value={summary.customerPhone} />
+                      <MetaField label={t.fields.phone} value={<bdi dir="ltr">{summary.customerPhone}</bdi>} />
                       <MetaField
                         label={t.fields.assigned}
                         value={summary.responsibleEmployeeDisplayName ?? t.fields.unassigned}
@@ -281,10 +282,11 @@ export function CrmDealsPage() {
                     )}
 
                     <section className="flex flex-col gap-3">
-                      <h4 className="text-sm font-extrabold">{t.documents.title}</h4>
+                      <h3 className="text-sm font-extrabold">{t.documents.title}</h3>
                       {can('deals.documents.manage') && (
                         <div className="flex flex-wrap items-center gap-2 rounded-panel border border-hairline bg-canvas p-3">
                           <select
+                            aria-label={t.documents.title}
                             value={docCategory}
                             onChange={(e) => setDocCategory(Number(e.target.value) as DealDocumentCategoryValue)}
                             className="rounded-panel border border-hairline bg-surface px-2.5 py-1.5 text-xs text-ink"
@@ -344,7 +346,7 @@ export function CrmDealsPage() {
                     </section>
 
                     <section className="flex flex-col gap-3">
-                      <h4 className="text-sm font-extrabold">{t.notes.title}</h4>
+                      <h3 className="text-sm font-extrabold">{t.notes.title}</h3>
                       {can('deals.edit') && (
                         <form className="flex flex-col gap-2" onSubmit={handleNoteSubmit}>
                           <textarea
@@ -405,7 +407,7 @@ export function CrmDealsPage() {
                     </section>
 
                     <section className="flex flex-col gap-2 border-t border-hairline pt-4">
-                      <h4 className="text-sm font-extrabold">{t.timeline.title}</h4>
+                      <h3 className="text-sm font-extrabold">{t.timeline.title}</h3>
                       <ol className="divide-y divide-hairline">
                         {data.history.map((item) => (
                           <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
@@ -468,7 +470,7 @@ function DealRow({
   );
 }
 
-function MetaField({ label, value }: { label: string; value: string }) {
+function MetaField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-ink-soft">{label}</dt>

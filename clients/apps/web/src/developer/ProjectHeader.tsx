@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
-import { resolveProjectPhoto } from '../spatial/demoMedia';
+import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { ConfirmDialog } from '../team/ConfirmDialog';
 import { GrantsSection } from './GrantsSection';
 import { ProjectStatusPill, VisibilityPill } from './pills';
@@ -49,12 +49,7 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
   return (
     <GlassCard className="flex flex-col gap-5">
       <div className="relative h-52 overflow-hidden rounded-panel bg-surface-muted sm:h-64">
-        <img
-          src={resolveProjectPhoto(project.id, project.type)}
-          alt={project.name}
-          referrerPolicy="no-referrer"
-          className="size-full object-cover"
-        />
+        <PropertyPhoto src={project.coverImageUrl} alt={project.name} loading="eager" className="size-full" />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-white/10"

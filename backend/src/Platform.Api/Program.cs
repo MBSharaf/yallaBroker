@@ -2,6 +2,7 @@ using Platform.Api.Endpoints;
 using Platform.Api.Middleware;
 using Platform.Api.Startup;
 using Platform.Infrastructure;
+using Platform.Modules.Billing;
 using Platform.Modules.Brokerage;
 using Platform.Modules.Catalog;
 using Platform.Modules.Chat;
@@ -18,6 +19,7 @@ using Scalar.AspNetCore;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+ProductionSettingsGuard.EnsureSafe(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Host.UseSerilog((ctx, services, cfg) => cfg
     .ReadFrom.Configuration(ctx.Configuration)
@@ -37,6 +39,7 @@ builder.Services.AddCrmModule(builder.Configuration);
 builder.Services.AddCommissionsModule(builder.Configuration);
 builder.Services.AddKnowledgeModule(builder.Configuration);
 builder.Services.AddPlatformAdminModule(builder.Configuration);
+builder.Services.AddBillingModule(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -81,6 +84,7 @@ v1.MapCrmEndpoints();
 v1.MapCommissionsEndpoints();
 v1.MapKnowledgeEndpoints();
 v1.MapPlatformAdminEndpoints();
+v1.MapBillingEndpoints();
 app.MapNotificationsHub();
 app.MapChatHub();
 app.MapControllers();

@@ -100,6 +100,7 @@ public sealed class NotificationsApiTests(FoundationWebApplicationFactory factor
         // 4. EarlyAccess expires via EarlyAccessReleaser -> NOW Regular follower receives Public release notification!
         using (var scope = factory.Services.CreateScope())
         {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().SetSystemWorkerContext();
             var catDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
             var u = await catDb.Units.IgnoreQueryFilters().SingleAsync(x => x.Id == earlyUnit.Id);
             u.SetVisibility(VisibilityMode.PlatformVipEarlyAccess, DateTime.UtcNow.AddMinutes(-5));

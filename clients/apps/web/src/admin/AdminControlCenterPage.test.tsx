@@ -122,6 +122,8 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
           totalImpressions: 1000,
           totalClicks: 125,
           ctrPercent: 12.5,
+          includedPushes: 2,
+          includesPinnedPost: true,
           createdAtUtc: '2026-12-20T00:00:00Z',
         },
       ],
@@ -160,6 +162,7 @@ describe('Phase 16 Platform Admin Control Center & Launch Boost', () => {
 
     await waitFor(() => expect(screen.getByText('Palm Crest East')).toBeTruthy());
     expect(screen.getByText('12.50%')).toBeTruthy();
+    expect(screen.getByText('Paid by the customer: 2 pushes · a pinned community post (not pinned yet)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Pause$/i }));
     await waitFor(() =>

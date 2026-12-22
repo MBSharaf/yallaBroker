@@ -1,5 +1,5 @@
-import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
-import { resolveUrl } from './client';
+import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
+import { createHubConnection } from './hub';
 import type { NotificationItem } from './notifications';
 
 export interface NotificationsHubOptions {
@@ -17,16 +17,7 @@ export function connectNotificationsHub(options: NotificationsHubOptions): () =>
   let connection: HubConnection | null = null;
 
   try {
-    const hubUrl = resolveUrl('/hubs/notifications');
-    connection = new HubConnectionBuilder()
-      .withUrl(hubUrl, {
-        ...(options.accessTokenFactory
-          ? { accessTokenFactory: options.accessTokenFactory, withCredentials: false }
-          : { withCredentials: true }),
-      })
-      .withAutomaticReconnect([0, 2000, 5000, 15000, 30000])
-      .configureLogging(LogLevel.None)
-      .build();
+    connection = createHubConnection('/hubs/notifications', options.accessTokenFactory);
 
     if (options.onNotification) {
       connection.on('NotificationReceived', options.onNotification);

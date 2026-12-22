@@ -107,6 +107,12 @@ export const api = {
   raw: send,
 };
 
+/** The headers of the app's requests, for a client that does not send through `api`. */
+export const requestHeaders = () => currentTransport().headers();
+
+/** Renews an expired session, for the same clients. Returns false when the user has to sign in again. */
+export const renewSession = () => currentTransport().refresh();
+
 /** Signed storage URLs are relative to the API in development and absolute in production. */
 export const resolveUrl = (url: string) =>
   url.startsWith('/') ? `${currentTransport().baseUrl}${url}` : url;

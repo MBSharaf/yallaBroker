@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatAgo, formatMoney, type RecentChange } from '@yallabroker/core';
+import { CatalogAssetOwnerKind, formatAgo, formatClock, formatMoney, type RecentChange } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import {
   buttonClass,
@@ -29,11 +29,6 @@ import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
 import {
-  PINTEREST_ARCHITECTURE,
-  resolveProjectGallery,
-  resolveProjectPhoto,
-} from '../spatial/demoMedia';
-import {
   SpatialCommandDashboard,
   type SpatialFrostedControlItem,
   type SpatialProjectCardItem,
@@ -41,19 +36,7 @@ import {
 } from '../spatial/SpatialCommandDashboard';
 import { membersQuery } from '../team/queries';
 import { UnitStatusPill } from './pills';
-import { overviewQuery, projectsQuery } from './queries';
-
-function formatClock(iso: string, locale: 'ar' | 'en') {
-  try {
-    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(iso));
-  } catch {
-    return '09:00';
-  }
-}
+import { assetsQuery, overviewQuery, projectsQuery } from './queries';
 
 export function OverviewPage() {
   const { locale } = useLocale();
@@ -68,6 +51,11 @@ export function OverviewPage() {
   const members = useQuery({ ...membersQuery(''), enabled: can('team.view') });
 
   const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
+  const stageProjectId = focusedProjectId ?? projects.data?.[0]?.id ?? '';
+  const gallery = useQuery({
+    ...assetsQuery(CatalogAssetOwnerKind.Project, stageProjectId),
+    enabled: stageProjectId !== '',
+  });
 
   return (
     <QueryView query={overview}>
@@ -75,61 +63,54 @@ export function OverviewPage() {
         const totalUnits =
           data.units.available + data.units.reserved + data.units.sold + data.units.suspended;
         const availabilityPct =
-          totalUnits > 0 ? Math.round((data.units.available / totalUnits) * 100) : 64;
+          totalUnits > 0 ? Math.round((data.units.available / totalUnits) * 100) : 0;
         const totalDeals = data.totalDeals ?? 0;
         const totalLeads = data.totalLeads ?? 0;
         const conversionPct =
           totalLeads > 0
-            ? Math.min(100, Math.max(18, Math.round((totalDeals / totalLeads) * 100)))
-            : 45;
+            ? Math.min(100, Math.round((totalDeals / totalLeads) * 100))
+            : 0;
 
         const projectList = projects.data ?? [];
         const activeProject =
           projectList.find((p) => p.id === focusedProjectId) ?? projectList[0];
 
-        const [img1, img2, img3] = activeProject
-          ? resolveProjectGallery(activeProject.id)
-          : [
-              PINTEREST_ARCHITECTURE.villaHeroTwilight,
-              PINTEREST_ARCHITECTURE.compoundWarmLouvers,
-              PINTEREST_ARCHITECTURE.interiorPenthouseCove,
-            ];
-
+        const photos = (gallery.data ?? [])
+          .filter((asset) => asset.contentType.startsWith('image/'))
+          .map((asset) => asset.signedUrl);
         const stageSlides = [
           {
-            id: 'floor1' as const,
-            imageUrl: img1,
-            alt: activeProject?.name ?? (ar ? 'الواجهة المعمارية الرئيسية' : 'Signature architectural facade'),
+            id: 'project',
+            imageUrl: photos[0] ?? activeProject?.coverImageUrl,
+            alt: activeProject?.name ?? t.overview.projects,
             caption: activeProject
               ? `${activeProject.name} · ${activeProject.district} (${activeProject.availableCount} ${ar ? 'متاح' : 'available'})`
-              : ar
-                ? 'واجهة المشروع الرئيسية · إضاءة معمارية'
-                : 'Signature Exterior · Architectural Lighting',
+              : t.overview.projects,
             badge: activeProject?.fromPrice
               ? `${ar ? 'يبدأ من' : 'From'} ${formatMoney(activeProject.fromPrice, locale, true)}`
-              : ar
-                ? 'مخزون حي متزامن'
-                : 'Live Synced Inventory',
+              : undefined,
           },
           {
-            id: 'floor2' as const,
-            imageUrl: img2,
-            alt: ar ? 'العمارات السكنية والحدائق' : 'Contemporary residences & gardens',
+            id: 'units',
+            imageUrl: photos[1] ?? photos[0] ?? activeProject?.coverImageUrl,
+            alt: ar ? 'الوحدات' : 'Units',
             caption: ar
-              ? `${activeProject?.name ?? 'المشروع'} · نماذج الوحدات وخصوصية VIP`
-              : `${activeProject?.name ?? 'Portfolio'} · Units & Dual-VIP Controls`,
+              ? `كل المشروعات · ${data.units.available} متاح · ${data.units.reserved} محجوز · ${data.units.sold} مباع`
+              : `All projects · ${data.units.available} available · ${data.units.reserved} reserved · ${data.units.sold} sold`,
             badge: ar
-              ? `${data.earlyAccessItems} وحدات إطلاق مبكر VIP`
+              ? `${data.earlyAccessItems} إطلاق مبكر VIP`
               : `${data.earlyAccessItems} VIP Early Access`,
           },
           {
-            id: 'terrace' as const,
-            imageUrl: img3,
-            alt: ar ? 'التشطيبات الداخلية الفاخرة' : 'Sunlit luxury interior & lounge',
+            id: 'deals',
+            imageUrl: photos[2] ?? photos[0] ?? activeProject?.coverImageUrl,
+            alt: ar ? 'العملاء والصفقات' : 'Leads and deals',
             caption: ar
-              ? `بنتهاوس وتشطيبات فاخرة · ${totalLeads} عميل CIL · ${totalDeals} صفقة`
-              : `Luxury Interiors · ${totalLeads} CIL Leads · ${totalDeals} Deals`,
-            badge: ar ? 'مساعد AI معزول نشط' : 'Isolated AI Agent Live',
+              ? `${totalLeads} عميل CIL · ${totalDeals} صفقة`
+              : `${totalLeads} CIL Leads · ${totalDeals} Deals`,
+            badge: ar
+              ? `${data.activeAiConversations ?? 0} محادثة مع المساعد الذكي`
+              : `${data.activeAiConversations ?? 0} AI chats active`,
           },
         ] as const;
 
@@ -143,10 +124,9 @@ export function OverviewPage() {
                   subtitle: ar
                     ? `${proj.availableCount} متاح · ${proj.district}`
                     : `${proj.availableCount} avail · ${proj.district}`,
-                  imageUrl: resolveProjectPhoto(proj.id, proj.type),
-                  active: isSelected,
+                  imageUrl: proj.coverImageUrl,
                   accent: idx === 0 ? 'sky' : 'stone',
-                  onToggle: () => setFocusedProjectId(proj.id),
+                  toggle: { active: isSelected, onChange: () => setFocusedProjectId(proj.id) },
                   onOpen: () => void navigate(`/portal/projects/${proj.id}`),
                 };
               })
@@ -155,20 +135,14 @@ export function OverviewPage() {
                   id: 'catalog-projects',
                   title: t.overview.projects,
                   subtitle: t.overview.publishedNote(data.publishedProjects),
-                  imageUrl: PINTEREST_ARCHITECTURE.villaHeroTwilight,
-                  active: true,
                   accent: 'sky',
-                  onToggle: () => void navigate('/portal/projects'),
                   onOpen: () => void navigate('/portal/projects'),
                 },
                 {
                   id: 'vip-partners',
                   title: ar ? 'شركاء VIP الخاصون' : 'Private VIP Partners',
                   subtitle: t.overview.partners(data.vipPartners),
-                  imageUrl: PINTEREST_ARCHITECTURE.coastalInfinitySea,
-                  active: data.vipPartners > 0,
                   accent: 'lavender',
-                  onToggle: () => void navigate('/portal/partners'),
                   onOpen: () => void navigate('/portal/partners'),
                 },
               ];
@@ -256,9 +230,9 @@ export function OverviewPage() {
                 : t.overview.availableNote(formatMoney(data.availableValue, locale, true))
             }
             floorTabs={[
-              { id: 'floor1', label: ar ? 'الواجهة والمسبح' : 'Exterior & Pool' },
-              { id: 'floor2', label: ar ? 'المباني والوحدات' : 'Residences & VIP' },
-              { id: 'terrace', label: ar ? 'التشطيبات الداخلية' : 'Luxury Interiors' },
+              { id: 'project', label: ar ? 'المشروع' : 'Project' },
+              { id: 'units', label: ar ? 'الوحدات' : 'Units' },
+              { id: 'deals', label: ar ? 'العملاء والصفقات' : 'Leads & Deals' },
             ]}
             stageSlides={stageSlides}
             topSectionLabel={ar ? 'المشروعات النشطة' : 'Active Projects'}

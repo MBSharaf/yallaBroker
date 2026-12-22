@@ -6,7 +6,7 @@ import {
   formatDate,
   type ConversationStateValue,
 } from '@yallabroker/core';
-import { chatCopy } from '@yallabroker/core/copy';
+import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -159,7 +159,7 @@ export default function ChatTabScreen() {
                     )}
                     {item.lastMessagePreview && (
                       <Txt look="small" numberOfLines={2}>
-                        {item.lastMessagePreview}
+                        {systemNoticeText(item.lastMessagePreview, locale)}
                       </Txt>
                     )}
                     <Txt look="small" color={colors.slate500}>

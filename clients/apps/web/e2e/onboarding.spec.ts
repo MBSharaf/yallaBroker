@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../e2e/test';
 import { expectSoundLayout, setLocale } from './checks';
 import { LOCALES, VIEWPORTS } from './viewports';
 
@@ -166,7 +167,8 @@ test('brokerages must give GOEIC details, developers may', async ({ page }) => {
   expect(calls[0]?.body).toMatchObject({ companyType: 1, goeicRegistryNo: 'G-77' });
 });
 
-test('a taken email returns to the account step with the answers kept', async ({ page }) => {
+test('a taken email returns to the account step with the answers kept', async ({ page, allowConsoleErrors }) => {
+  allowConsoleErrors(/409 .*companies\/register/);
   await mockApi(page, { conflict: 'DUPLICATE_EMAIL' });
   await page.goto('/apply');
   await fillAccount(page);
@@ -176,7 +178,8 @@ test('a taken email returns to the account step with the answers kept', async ({
   await expect(page.getByLabel('Your Full Name')).toHaveValue('Khaled Samir');
 });
 
-test('failed uploads are resent without registering again', async ({ page }) => {
+test('failed uploads are resent without registering again', async ({ page, allowConsoleErrors }) => {
+  allowConsoleErrors(/403 .*storage\.test/);
   const { calls } = await mockApi(page, { failStorage: 2 });
   await page.goto('/apply');
   await fillAccount(page);
@@ -207,7 +210,8 @@ test('a file with an Arabic name uploads, and a wrong type is refused', async ({
   expect(storageHeaders).toEqual(Array(3).fill('application/pdf'));
 });
 
-test('losing the connection keeps the form and explains why', async ({ page }) => {
+test('losing the connection keeps the form and explains why', async ({ page, allowConsoleErrors }) => {
+  allowConsoleErrors(/ERR_FAILED .*companies\/register/);
   await mockApi(page);
   await page.goto('/apply');
   await fillAccount(page);

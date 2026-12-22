@@ -47,7 +47,7 @@ public sealed class DealService(
 
     public async Task<Result<DealDetailDto>> ConvertLeadToDealAsync(Guid leadId, ConvertLeadToDealRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can convert a lead into a deal.");
         }
@@ -155,7 +155,7 @@ public sealed class DealService(
 
     public async Task<Result<DealDetailDto>> CreateDealAsync(CreateDealRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can create deals.");
         }
@@ -226,7 +226,7 @@ public sealed class DealService(
 
     public async Task<Result<PagedResult<DealSummaryDto>>> ListDealsAsync(DealFilter filter, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -251,7 +251,7 @@ public sealed class DealService(
 
     public async Task<Result<DealDetailDto>> GetDealDetailAsync(Guid dealId, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -292,7 +292,7 @@ public sealed class DealService(
 
     public async Task<Result<DealSummaryDto>> UpdateDealAsync(Guid dealId, UpdateDealRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can update deal details.");
         }
@@ -336,7 +336,7 @@ public sealed class DealService(
 
     public async Task<Result<DealSummaryDto>> TransitionStatusAsync(Guid dealId, TransitionDealStatusRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can transition deal lifecycle stages.");
         }
@@ -407,7 +407,7 @@ public sealed class DealService(
 
     public async Task<Result<CrmNoteDto>> AddNoteAsync(Guid dealId, AddCrmNoteRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType))
         {
             return Error.Forbidden("ACCESS_FORBIDDEN", "Company membership required.");
         }
@@ -448,7 +448,7 @@ public sealed class DealService(
 
     public async Task<Result<PrepareDealDocumentResponse>> PrepareDocumentUploadAsync(Guid dealId, PrepareDealDocumentRequest request, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can upload deal documents.");
         }
@@ -481,7 +481,7 @@ public sealed class DealService(
 
     public async Task<Result<DealDocumentDto>> ConfirmDocumentUploadAsync(Guid dealId, Guid documentId, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out _, out var companyType) || companyType != CompanyType.Developer)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out _, out var companyType) || companyType != CompanyType.Developer)
         {
             return Error.Forbidden("DEVELOPER_ONLY", "Only developer employees can confirm deal documents.");
         }
@@ -508,7 +508,7 @@ public sealed class DealService(
 
     public async Task<Result<MyBusinessPipelineDto>> GetMyBusinessPipelineAsync(LeadFilter leadFilter, DealFilter dealFilter, CancellationToken ct = default)
     {
-        if (!TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
+        if (!tenantContext.TryGetCompanyCaller(out var tenantId, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
         {
             return Error.Forbidden("BROKERAGE_ONLY", "Only approved brokerage employees can access My Business Pipeline.");
         }
@@ -530,7 +530,7 @@ public sealed class DealService(
 
         var pagedLeads = leadsQuery is null
             ? new PagedResult<LeadSummaryDto>([], 0, 1, 25)
-            : await ExecutePagedLeadsAsync(LeadService.ApplyLeadFilter(leadsQuery, leadFilter), leadFilter, ct);
+            : await LeadService.ReadPageAsync(LeadService.ApplyLeadFilter(leadsQuery, leadFilter), leadFilter, ct);
 
         var pagedDeals = dealsQuery is null
             ? new PagedResult<DealSummaryDto>([], 0, 1, 25)
@@ -555,16 +555,6 @@ public sealed class DealService(
             TotalSoldValue: totalSoldValue,
             Leads: pagedLeads,
             Deals: pagedDeals));
-    }
-
-    private static async Task<PagedResult<LeadSummaryDto>> ExecutePagedLeadsAsync(IQueryable<Lead> query, LeadFilter filter, CancellationToken ct)
-    {
-        var page = Math.Max(1, filter.Page);
-        var size = Math.Clamp(filter.PageSize <= 0 ? 25 : filter.PageSize, 1, MaxPageSize);
-        var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(l => l.SubmittedAtUtc).Skip((page - 1) * size).Take(size)
-            .Select(l => LeadService.ToSummary(l)).ToListAsync(ct);
-        return new PagedResult<LeadSummaryDto>(items, total, page, size);
     }
 
     private static async Task<PagedResult<DealSummaryDto>> ExecutePagedDealsAsync(IQueryable<Deal> query, DealFilter filter, CancellationToken ct)
@@ -666,20 +656,4 @@ public sealed class DealService(
         d.CustomerFullName, d.CustomerPhone, d.DealValue, d.CurrencyCode, d.DisclosedCommissionNote,
         d.Status, d.StatusReason, d.ResponsibleEmployeeUserId, d.ResponsibleEmployeeDisplayName,
         d.ReservedAtUtc, d.ContractedAtUtc, d.ClosedAtUtc, d.LastNotePreview, d.LastActivityAtUtc, d.CreatedAtUtc, d.RowVersion);
-
-    private bool TryGetCompanyCaller(out Guid tenantId, out Guid userId, out CompanyType companyType)
-    {
-        if (tenantContext.TenantId is { } tid && tenantContext.UserId is { } uid
-            && tenantContext.CompanyType is CompanyType.Developer or CompanyType.Brokerage)
-        {
-            tenantId = tid;
-            userId = uid;
-            companyType = tenantContext.CompanyType;
-            return true;
-        }
-        tenantId = Guid.Empty;
-        userId = Guid.Empty;
-        companyType = CompanyType.Platform;
-        return false;
-    }
 }

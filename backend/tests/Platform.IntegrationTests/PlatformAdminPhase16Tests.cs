@@ -63,6 +63,8 @@ public sealed class PlatformAdminPhase16Tests(FoundationWebApplicationFactory fa
         var (_, brokClient) = await CreateApprovedCompanyAsync(CompanyType.Brokerage, $"BoostBrok-{tag}", isVip: false);
         (await brokClient.PostAsync($"/api/v1/marketplace/follows/{devAId}", null)).EnsureSuccessStatusCode();
 
+        await factory.GrantPlanAsync(devAId, "DEV_GROWTH");
+
         // Create 4 projects on Approved Developer A: Public, Draft, MyVipPartnersOnly, active PlatformVipEarlyAccess
         var pubProj = await CreateProjectAsync(devAClient, $"Skyline Launch {tag}", publish: true);
         var draftProj = await CreateProjectAsync(devAClient, $"Draft Project {tag}", publish: false);

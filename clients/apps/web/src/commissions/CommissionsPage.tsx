@@ -111,9 +111,7 @@ export function CommissionsPage() {
     enabled: isDeveloper && tab === 'plans' && activePlanId !== null,
   });
 
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: COMMISSIONS_KEY });
-  };
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: COMMISSIONS_KEY });
 
   // Status transition mutation
   const [cancelReason, setCancelReason] = useState('');
@@ -123,13 +121,14 @@ export function CommissionsPage() {
     onSuccess: (updated) => {
       setCancelOpen(false);
       setCancelReason('');
-      invalidate();
       toast(
         locale === 'ar'
           ? `تم تحديث حالة العمولة إلى: ${t.statuses[updated.status]}`
           : `Commission updated to: ${t.statuses[updated.status]}`,
         'success',
       );
+      // Still pending until the page has the new version, or the next step would be refused as a conflict.
+      return invalidate();
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
@@ -157,8 +156,8 @@ export function CommissionsPage() {
       setPayRef('');
       setPaySharedNote('');
       setPayInternalNote('');
-      invalidate();
       toast(locale === 'ar' ? 'تم تسجيل دفعة العمولة بنجاح.' : 'Commission payout recorded.', 'success');
+      return invalidate();
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
   });
@@ -167,7 +166,7 @@ export function CommissionsPage() {
     mutationFn: (id: string) => commissionsApi.deletePlan(id),
     onSuccess: () => {
       setSelectedPlanId(null);
-      invalidate();
+      void invalidate();
       toast(locale === 'ar' ? 'تم حذف الخطة.' : 'Commission plan deleted.', 'success');
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
@@ -176,7 +175,7 @@ export function CommissionsPage() {
   const deleteRuleMutation = useMutation({
     mutationFn: (id: string) => commissionsApi.deleteRule(id),
     onSuccess: () => {
-      invalidate();
+      void invalidate();
       toast(locale === 'ar' ? 'تم حذف القاعدة.' : 'Commission rule deleted.', 'success');
     },
     onError: (err) => toast(errorMessage(err, locale), 'danger'),
@@ -744,7 +743,7 @@ export function CommissionsPage() {
             onCreated={(id) => {
               setSelectedRecordId(id);
               setTab('records');
-              invalidate();
+              void invalidate();
             }}
           />
           <CreateCommissionPlanModal
@@ -753,7 +752,7 @@ export function CommissionsPage() {
             onCreated={(id) => {
               setSelectedPlanId(id);
               setTab('plans');
-              invalidate();
+              void invalidate();
             }}
           />
           {activePlanId && (

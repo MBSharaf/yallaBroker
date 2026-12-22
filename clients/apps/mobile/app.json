@@ -11,7 +11,7 @@
     "android": { "package": "com.yallabroker.app" },
     "web": { "bundler": "metro", "output": "single" },
     "extra": { "supportsRTL": true },
-    "plugins": ["expo-router", "expo-secure-store", "expo-localization", "expo-font"],
+    "plugins": ["expo-router", "expo-secure-store", "expo-localization", "expo-font", ["expo-notifications", { "defaultChannel": "default" }]],
     "experiments": { "typedRoutes": false }
   }
 }

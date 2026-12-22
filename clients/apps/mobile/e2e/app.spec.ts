@@ -1,24 +1,19 @@
-import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../e2e/test';
+import { ADMIN_EMAIL, adminPassword, TEST_API } from '../../../e2e/test-api';
 
-/** Against the running API and its real database. Skipped, never counted as passed, without it. */
-const API = 'http://localhost:5080';
+/** Against the real API and database that `e2e/test-api.ts` starts. */
 const PASSWORD = 'Str0ng!Passw0rd';
-const env = readFileSync(join(__dirname, '../../../../.env'), { encoding: 'utf8', flag: 'a+' });
-const setting = (name: string) => new RegExp(`^${name}=(.*)$`, 'm').exec(env)?.[1]?.trim() ?? '';
 
 const tag = Date.now().toString(36);
 const owner = `mobile.${tag}@example.com`;
 const company = `Mobile Homes ${tag}`;
 
 test.describe.configure({ mode: 'serial' });
-test.beforeEach(async ({ page, request }) => {
-  const up = await request.get(`${API}/health/ready`).then((r) => r.ok(), () => false);
-  test.skip(!up, 'The API is not running');
+test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    await route.fulfill({ response: await route.fetch({ url: `${API}${url.pathname}${url.search}` }) });
+    await route.fulfill({ response: await route.fetch({ url: `${TEST_API}${url.pathname}${url.search}` }) });
   });
   await page.goto('/');
 });
@@ -61,7 +56,7 @@ test('a developer applies from the phone and uploads real files', async ({ page 
 });
 
 test('an administrator approves the company from the phone', async ({ page }) => {
-  await signIn(page, setting('PLATFORM_ADMIN_EMAIL'), setting('PLATFORM_ADMIN_PASSWORD'));
+  await signIn(page, ADMIN_EMAIL, adminPassword());
   await page.getByRole('button', { name: `Review: ${company}` }).click();
   await expect(page.getByText('482-911').filter({ visible: true })).toBeVisible();
   await shot(page, 'company');
@@ -143,6 +138,6 @@ test('the owner manages the team, in Arabic too', async ({ page }) => {
   await page.getByRole('tab', { name: /CILs/ }).click();
   await page.getByRole('button', { name: 'توثيق CIL' }).click();
   await expect(page.getByText('تم توثيق العميل').filter({ visible: true })).toBeVisible();
-  await page.waitForTimeout(500);
+  await expect(page.getByText('تم توثيق العميل').filter({ visible: true })).toBeInViewport({ ratio: 1 });
   await shot(page, 'cil-ar');
 });

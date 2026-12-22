@@ -41,16 +41,15 @@ export default function MobileCommissionDetailScreen() {
     enabled: id !== '',
   });
 
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['mobile', 'commissions'] });
-  };
+  // Each step waits for this, so that the next one carries the new version of the record.
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['mobile', 'commissions'] });
 
   const statusMutation = useMutation({
     mutationFn: ({ target, rowVersion }: { target: typeof CommissionStatus[keyof typeof CommissionStatus]; rowVersion: string }) =>
       commissionsApi.transitionStatus(id, { targetStatus: target, rowVersion }),
     onSuccess: () => {
       setErrorText(null);
-      invalidate();
+      return invalidate();
     },
     onError: (err) => setErrorText(errorMessage(err, locale)),
   });
@@ -69,7 +68,7 @@ export default function MobileCommissionDetailScreen() {
       setReferenceNumber('');
       setSharedNote('');
       setErrorText(null);
-      invalidate();
+      return invalidate();
     },
     onError: (err) => setErrorText(errorMessage(err, locale)),
   });

@@ -90,7 +90,7 @@ export function CommunitiesPage() {
                     >
                       {post.developerName}
                     </Link>
-                    <h3 className="mt-1 text-lg font-extrabold wrap-anywhere">{post.title}</h3>
+                    <h2 className="mt-1 text-lg font-extrabold wrap-anywhere">{post.title}</h2>
                     {post.projectId && post.projectName && (
                       <Link
                         to={`/portal/marketplace/projects/${post.projectId}`}

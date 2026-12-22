@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   adminBoostPush,
   formatDate,
+  paidCampaignExtras,
   platformAdminApi,
   SponsoredCampaignStatus,
 } from '@yallabroker/core';
@@ -138,6 +139,7 @@ export default function AdminBoostTabScreen() {
                     (c.totalImpressions > 0
                       ? Math.round((c.totalClicks * 10000) / c.totalImpressions) / 100
                       : 0);
+                  const paidExtras = paidCampaignExtras(c, pt.campaigns);
                   return (
                     <Card key={c.id}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -161,6 +163,11 @@ export default function AdminBoostTabScreen() {
                           {pt.campaigns.ctr}: {ctr.toFixed(2)}%
                         </Txt>
                       </View>
+                      {paidExtras !== '' && (
+                        <Txt look="small" color={colors.slate600}>
+                          {pt.campaigns.paidByCustomer}: {paidExtras}
+                        </Txt>
+                      )}
 
                       {can('platform.campaigns.activate_stop') &&
                         c.status !== SponsoredCampaignStatus.Ended && (

@@ -11,7 +11,8 @@ public sealed class GeoIpOptions
     [
         PlatformHeaderNames.CloudflareCountry,
         "CloudFront-Viewer-Country",
-        "X-Vercel-IP-Country"
+        "X-Vercel-IP-Country",
+        "X-Country-Code"
     ];
 
     /// <summary>Enables external Geo-IP HTTP lookup when CDN headers are absent.</summary>

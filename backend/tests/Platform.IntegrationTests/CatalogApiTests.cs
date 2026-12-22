@@ -371,7 +371,22 @@ public sealed class CatalogApiTests(FoundationWebApplicationFactory factory)
         attachResp.StatusCode.ShouldBe(HttpStatusCode.Created);
         var asset = (await attachResp.Content.ReadFromJsonAsync<CatalogAssetDto>())!;
         (await owner.GetFromJsonAsync<List<CatalogAssetDto>>($"{Dev}/assets?ownerKind=2&ownerId={project.Id}"))!.Single().Id.ShouldBe(asset.Id);
+        // A brochure is not a picture, so the project has no cover until an image is uploaded.
+        (await owner.GetFromJsonAsync<ProjectDto>($"{Dev}/projects/{project.Id}"))!.CoverImageUrl.ShouldBeNull();
         (await owner.DeleteAsync($"{Dev}/assets/{asset.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00];
+        var presignCover = await owner.PostAsJsonAsync($"{Dev}/assets/presign", new PresignAssetRequest(CatalogAssetOwnerKind.Project, project.Id, CatalogAssetRole.Cover, "cover.png", "image/png", png.Length));
+        var coverUpload = (await presignCover.Content.ReadFromJsonAsync<PresignAssetResponse>())!;
+        using (var image = new ByteArrayContent(png))
+        {
+            image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            (await owner.PutAsync(coverUpload.UploadUrl, image)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        (await owner.PostAsJsonAsync($"{Dev}/assets", new AttachAssetRequest(CatalogAssetOwnerKind.Project, project.Id, CatalogAssetRole.Cover, "cover.png", coverUpload.StorageKey, "image/png", png.Length))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var listed = (await owner.GetFromJsonAsync<List<ProjectDto>>($"{Dev}/projects"))!.Single(p => p.Id == project.Id);
+        (await owner.GetByteArrayAsync(listed.CoverImageUrl)).ShouldBe(png);
     }
 
     [Fact]

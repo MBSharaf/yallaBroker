@@ -8,7 +8,7 @@ import {
   marketplace,
   type ConversationStateValue,
 } from '@yallabroker/core';
-import { chatCopy } from '@yallabroker/core/copy';
+import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { Bot, MessageSquare, Plus, Search, UserCheck } from 'lucide-react';
 import { useState } from 'react';
@@ -201,9 +201,11 @@ export function ChatInboxPage() {
                             </StatusPill>
                           </div>
                           {item.lastMessagePreview && (
-                            <p className="line-clamp-1 text-[11px] text-ink-soft">{item.lastMessagePreview}</p>
+                            <p className="line-clamp-1 text-[11px] text-ink-soft">
+                              <bdi>{systemNoticeText(item.lastMessagePreview, locale)}</bdi>
+                            </p>
                           )}
-                          <span className="text-[10px] text-ink-soft/80">
+                          <span className="text-[10px] text-ink-soft">
                             {formatDate(item.lastMessageAtUtc, locale)}
                           </span>
                         </button>

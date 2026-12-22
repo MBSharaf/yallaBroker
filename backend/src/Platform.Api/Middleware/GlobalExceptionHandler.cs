@@ -14,6 +14,13 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // The caller left before the answer. That is not a server error and must not look like one in the logs.
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
+
         var tenantContext = httpContext.RequestServices.GetService<ITenantContext>();
         var correlationId = tenantContext?.CorrelationId ?? httpContext.TraceIdentifier;
 
@@ -29,6 +36,12 @@ public sealed class GlobalExceptionHandler(
                 "Access forbidden",
                 "ACCESS_FORBIDDEN",
                 "You do not have permission to perform this action."),
+            // A body, query value or file the API could not read. The message may quote input, so it stays in the log.
+            BadHttpRequestException bad => (
+                bad.StatusCode,
+                "Invalid request",
+                "INVALID_REQUEST",
+                "The request could not be read. Check its fields and their types."),
             ArgumentException argEx => (
                 StatusCodes.Status400BadRequest,
                 "Invalid request",

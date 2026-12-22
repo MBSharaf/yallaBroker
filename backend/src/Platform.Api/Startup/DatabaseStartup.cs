@@ -1,6 +1,8 @@
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Persistence;
+using Platform.Modules.Billing.Application;
+using Platform.Modules.Billing.Persistence;
 using Platform.Modules.Brokerage.Persistence;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Persistence;
@@ -52,6 +54,9 @@ internal static class DatabaseStartup
             var adminDb = services.GetRequiredService<PlatformAdminDbContext>();
             await adminDb.Database.MigrateAsync();
             await PlatformAdminSeeder.SeedDefaultRolesAsync(adminDb);
+            var billingDb = services.GetRequiredService<BillingDbContext>();
+            await billingDb.Database.MigrateAsync();
+            await BillingCatalogSeeder.SeedAsync(billingDb);
         }
 
         if (services.GetService<IObjectStorage>() is { } storage)
@@ -76,6 +81,10 @@ internal static class DatabaseStartup
             recurring.AddOrUpdate<ISponsoredSlotService>(
                 "marketplace-expire-sponsored-campaigns",
                 svc => svc.ExpireDueCampaignsAsync(CancellationToken.None),
+                Cron.Minutely);
+            recurring.AddOrUpdate<IBillingFulfillmentService>(
+                "billing-maintenance",
+                svc => svc.RunMaintenanceAsync(CancellationToken.None),
                 Cron.Minutely);
             recurring.AddOrUpdate<IOutboundWebhookDispatcher>(
                 "chat-process-webhook-retries",

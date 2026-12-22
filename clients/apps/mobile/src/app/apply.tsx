@@ -6,7 +6,7 @@ import {
   type CompanyRole,
   type ErrorKey,
 } from '@yallabroker/core';
-import { onboardingCopy } from '@yallabroker/core/copy';
+import { onboardingCopy, publicPagesCopy, type PolicyId } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -18,6 +18,7 @@ import { Card } from '../ui/Card';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Pill';
 import { LocaleButton, Screen } from '../ui/Screen';
+import { colors } from '../ui/theme';
 import { Txt } from '../ui/Txt';
 
 type FieldName = Exclude<keyof ApplicationForm, 'role' | 'hasGoeic'>;
@@ -94,8 +95,31 @@ export default function ApplyScreen() {
         {brokerage && field('goeicRegistryNo')}
       </Card>
       {register.error && <Notice tone="danger">{register.error}</Notice>}
+      <Consent />
       <Button label={t.next} busy={register.busy} onPress={submit} />
       <Button variant="glass" label={t.back} onPress={() => router.back()} />
     </Screen>
+  );
+}
+
+function Consent() {
+  const { locale } = useLocale();
+  const { consent: t, links } = publicPagesCopy[locale];
+  const policyLink = (id: PolicyId, label: string) => (
+    <Txt
+      look="small"
+      bold
+      color={colors.emeraldDeep}
+      accessibilityRole="link"
+      onPress={() => router.push({ pathname: '/policy/[id]', params: { id } })}
+    >
+      {label}
+    </Txt>
+  );
+  return (
+    <Txt look="small" color={colors.slate600}>
+      {t.before} {policyLink('terms', links.policy.terms)} {t.and} {policyLink('privacy', links.privacyPolicy)}
+      {t.after}
+    </Txt>
   );
 }

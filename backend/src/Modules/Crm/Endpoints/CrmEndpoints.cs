@@ -33,7 +33,7 @@ public static class CrmEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Developer ? P.Leads.Create : P.Pipeline.LeadsCreate;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -117,7 +117,7 @@ public static class CrmEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Developer ? P.Leads.Edit : P.Pipeline.LeadsNotesAdd;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -212,7 +212,7 @@ public static class CrmEndpoints
             CancellationToken ct) =>
         {
             var required = tenant.CompanyType == CompanyType.Developer ? P.Deals.Edit : P.Pipeline.LeadsNotesAdd;
-            if (!await HasPermissionAsync(permissions, tenant, required, ct))
+            if (!await permissions.HasPermissionAsync(tenant, required, ct))
             {
                 return Error.Forbidden("ACCESS_FORBIDDEN", $"Missing required permission '{required}'.").ToProblemResult(http);
             }
@@ -264,17 +264,5 @@ public static class CrmEndpoints
         });
 
         return v1Group;
-    }
-
-    private static async Task<bool> HasPermissionAsync(
-        IPermissionEvaluator evaluator,
-        ITenantContext tenant,
-        string permissionKey,
-        CancellationToken ct)
-    {
-        if (!tenant.UserId.HasValue) return false;
-        var effective = await evaluator.GetEffectivePermissionsAsync(
-            tenant.UserId.Value, tenant.TenantId, tenant.ActorType, tenant.CompanyType, ct);
-        return effective is not null && effective.Permissions.Contains(permissionKey);
     }
 }

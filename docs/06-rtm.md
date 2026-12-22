@@ -61,6 +61,8 @@
 | `SC-13` | **`Dual VIP Model`:** عزل `My VIP Partners` + `Platform VIP Early Access (24/48h)` -> Priority Push -> تحوّل تلقائي لـ`Public` | قرار #11 | `FR-10`, `15`, `18`, `22` | `Phase 8`–`10` | Web + Mobile + SQL RLS E2E |
 | `SC-14` | **`WhatsApp Broadcaster` & `Launch Boost`:** مشاركة تحديث -> Deep Link (مسجل/غير مسجل) + حملة مدفوعة + **`Anti-Spam` (1/يوم)** + انتهاء تلقائي + `Impressions/Clicks` | قرار #10 و#12 | `FR-11`, `13`, `14`, `18`, `30` | `Phase 9`, `10`, `16` | Web + Mobile E2E |
 
+> **نتيجة Phase 17 (22 ديسمبر 2026):** `SC-01` إلى `SC-11` نجحت على الويب والسيرفر. على تطبيق الموبايل: `SC-02` و`SC-09` جزئي، والباقي نجح (`SC-10` اختبار سيرفر). التفاصيل في `docs/16-test-reports.md`.
+
 ---
 
 ## 3. تقرير تدقيق اكتمال المرحلة (`Phase 2 RTM Quality Audit`)

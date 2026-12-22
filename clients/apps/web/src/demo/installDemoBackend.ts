@@ -10,6 +10,7 @@ import {
   UnitStatus,
   VisibilityMode,
   type PriceSheetImport,
+  type Project,
   type Unit,
 } from '@yallabroker/core';
 import {
@@ -20,6 +21,7 @@ import {
   type DemoPersona,
   type DemoState,
 } from './demoData';
+import { handleDemoBilling, resetDemoBilling } from './demoBilling';
 import { handleDemoBrokerage } from './demoBrokerage';
 import { handleDemoChat, resetDemoChat } from './demoChat';
 import { getDemoCrmMetrics, handleDemoCrm, resetDemoCrm } from './demoCrm';
@@ -29,6 +31,7 @@ import {
   resetDemoKnowledgeAndReports,
 } from './demoKnowledgeAndReports';
 import { handleDemoMarketplace } from './demoMarketplace';
+import { resolveProjectPhoto, resolveUnitPhoto } from '../spatial/demoMedia';
 import { handleDemoNotifications } from './demoNotifications';
 import { handleDemoPlatformAdmin, resetDemoPlatformAdmin } from './demoPlatformAdmin';
 
@@ -70,6 +73,7 @@ export function resetDemoState() {
   resetDemoCommissions();
   resetDemoKnowledgeAndReports();
   resetDemoPlatformAdmin();
+  resetDemoBilling();
   listeners.forEach((fn) => fn());
 }
 
@@ -386,7 +390,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     state.profile = { ...state.profile, about: (body.about as string) ?? null, website: (body.website as string) ?? null, phone: (body.phone as string) ?? null, email: (body.email as string) ?? null };
     return json(state.profile);
   }
-  if (path === '/developer/projects' && method === 'GET') return json(state.projects);
+  if (path === '/developer/projects' && method === 'GET') return json(state.projects.map(withDemoCover));
   if (path === '/developer/projects' && method === 'POST') {
     const body = await parseBody(init);
     const p = {
@@ -394,7 +398,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       description: (body.description as string) ?? null, facilities: (body.facilities as string) ?? null,
       deliveryDate: (body.deliveryDate as string) ?? null, downPaymentPercent: (body.downPaymentPercent as number) ?? null,
       installmentYears: (body.installmentYears as number) ?? null, status: ProjectStatus.Draft,
-      visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, unitCount: 0, availableCount: 0, fromPrice: null, rowVersion: uid('rv'),
+      visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, unitCount: 0, availableCount: 0, fromPrice: null, rowVersion: uid('rv'), coverImageUrl: null,
     };
     state.projects.unshift(p);
     return json(p, 201);
@@ -403,7 +407,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
   if (projMatch) {
     const p = state.projects.find((item) => item.id === projMatch[1]);
     if (!p) return problem(404, 'PROJECT_NOT_FOUND', 'Not found');
-    if (method === 'GET') return json(p);
+    if (method === 'GET') return json(withDemoCover(p));
     if (method === 'PUT') {
       const body = await parseBody(init);
       Object.assign(p, {
@@ -456,7 +460,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
         state.units.push({
           id: uid('u'), projectId: batch.projectId, projectName: proj?.name ?? '', code: row.code, type: 1, areaSqm: area,
           bedrooms: 3, bathrooms: 2, floor: null, view: null, finishing: null, price, downPayment: null, description: null,
-          status: UnitStatus.Available, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: uid('uv'),
+          status: UnitStatus.Available, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null,
         });
       } else if (row.kind === ImportRowKind.Changed && row.code) {
         const targetCode = row.code.toLowerCase();
@@ -490,7 +494,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
         && (!statusParam || u.status === Number(statusParam))
         && (!search || u.code.toLowerCase().includes(search)),
     );
-    return json({ items: filtered, page: 1, pageSize: 25, totalCount: filtered.length });
+    return json({ items: filtered.map((u) => ({ ...u, coverImageUrl: resolveUnitPhoto(u.id, u.projectId) })), page: 1, pageSize: 25, totalCount: filtered.length });
   }
   if (path === '/developer/units' && method === 'POST') {
     const body = await parseBody(init);
@@ -501,7 +505,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       bathrooms: (body.bathrooms as number) ?? null, floor: (body.floor as string) ?? null, view: (body.view as string) ?? null,
       finishing: (body.finishing as string) ?? null, price: Number(body.price), downPayment: (body.downPayment as number) ?? null,
       description: (body.description as string) ?? null, status: UnitStatus.Available, visibilityMode: VisibilityMode.Public,
-      earlyAccessEndsAtUtc: null, rowVersion: uid('uv'),
+      earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null,
     };
     state.units.unshift(unit);
     recalcProject(unit.projectId);
@@ -772,6 +776,11 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     });
   }
 
+  if (path.startsWith('/billing')) {
+    const handled = handleDemoBilling(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
+  }
+
   if (path.startsWith('/chat')) {
     const handled = handleDemoChat(method, path, urlObj, state, await parseBody(init));
     if (handled) return handled;
@@ -829,6 +838,8 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
 
   return problem(404, 'NOT_FOUND', `Demo endpoint not mapped: ${method} ${path}`);
 }
+
+const withDemoCover = (project: Project): Project => ({ ...project, coverImageUrl: resolveProjectPhoto(project.id, project.type) });
 
 /** Installs an in-browser demo API handler strictly when VITE_GITHUB_DEMO=true. */
 export function installDemoBackend() {

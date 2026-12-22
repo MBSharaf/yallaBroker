@@ -24,29 +24,26 @@ public sealed class CatalogAdminBridge(
 
         var projects = await db.Projects.AsNoTracking().IgnoreQueryFilters()
             .Where(p => !p.IsDeleted)
-            .Select(p => p.Status)
-            .ToListAsync(cancellationToken);
+            .GroupBy(p => p.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
-        var publishedProjectIds = await db.Projects.AsNoTracking().IgnoreQueryFilters()
-            .Where(p => !p.IsDeleted && p.Status == ProjectStatus.Published)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
-
-        var unitStatuses = await db.Units.AsNoTracking().IgnoreQueryFilters()
-            .Where(u => !u.IsDeleted && publishedProjectIds.Contains(u.ProjectId))
-            .Select(u => u.Status)
-            .ToListAsync(cancellationToken);
+        var units = await db.Units.AsNoTracking().IgnoreQueryFilters()
+            .Where(u => !u.IsDeleted && !u.Project!.IsDeleted && u.Project.Status == ProjectStatus.Published)
+            .GroupBy(u => u.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
         var publishedPosts = await db.Posts.AsNoTracking().IgnoreQueryFilters()
             .CountAsync(p => !p.IsDeleted && p.Status == PostStatus.Published, cancellationToken);
 
         return new CatalogPlatformMetrics(
-            PublishedProjects: projects.Count(s => s == ProjectStatus.Published),
-            DraftProjects: projects.Count(s => s == ProjectStatus.Draft),
-            PublishedUnits: unitStatuses.Count,
-            AvailableUnits: unitStatuses.Count(s => s == UnitStatus.Available),
-            ReservedUnits: unitStatuses.Count(s => s == UnitStatus.Reserved),
-            SoldUnits: unitStatuses.Count(s => s == UnitStatus.Sold),
+            PublishedProjects: projects.GetValueOrDefault(ProjectStatus.Published),
+            DraftProjects: projects.GetValueOrDefault(ProjectStatus.Draft),
+            PublishedUnits: units.Values.Sum(),
+            AvailableUnits: units.GetValueOrDefault(UnitStatus.Available),
+            ReservedUnits: units.GetValueOrDefault(UnitStatus.Reserved),
+            SoldUnits: units.GetValueOrDefault(UnitStatus.Sold),
             PublishedPosts: publishedPosts);
     }
 

@@ -8,6 +8,7 @@ const PORT = 4174;
  */
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: '../../e2e/test-api.ts',
   reporter: 'list',
   // The first page waits for the bundler.
   timeout: 90_000,
@@ -18,6 +19,8 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     actionTimeout: 10_000,
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
   },
   webServer: {
     command: `npx expo start --web --port ${PORT}`,

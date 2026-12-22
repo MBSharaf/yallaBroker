@@ -1,18 +1,20 @@
-import type { CompanyRole } from '@yallabroker/core';
 import { cn, GlassCard } from '@yallabroker/ui';
+import type { PricingTab } from './useRegionalPricing';
 
-export const AUDIENCE_GRID_CLASS: Record<CompanyRole, string> = {
+export const AUDIENCE_GRID_CLASS: Record<PricingTab, string> = {
   developer: 'grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3',
   brokerage: 'grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4',
+  addons: 'grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3',
 };
 
-const SKELETON_IDS: Record<CompanyRole, readonly string[]> = {
+const SKELETON_IDS: Record<PricingTab, readonly string[]> = {
   developer: ['dev-plan-1', 'dev-plan-2', 'dev-plan-3'],
   brokerage: ['brok-plan-1', 'brok-plan-2', 'brok-plan-3', 'brok-plan-4'],
+  addons: ['addon-1', 'addon-2', 'addon-3'],
 };
 
 interface PricingSkeletonGridProps {
-  audience: CompanyRole;
+  audience: PricingTab;
   label: string;
 }
 

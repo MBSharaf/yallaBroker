@@ -46,6 +46,8 @@ const en = {
     chatDashboard: { title: 'Live Chat Monitor', subtitle: 'Active AI chats, escalations and webhook health' },
     chatAgentSettings: { title: 'AI Agent & Webhooks', subtitle: 'HMAC-SHA256 credentials, sandbox and delivery log' },
     notifications: { title: 'Notifications', subtitle: 'Real-time alerts, VIP launches and preferences' },
+    billing: { title: 'Billing & Plans', subtitle: '4-region KYC-locked SaaS plans, add-ons and Paymob Unified Checkout (0% commission)' },
+    billingReturn: { title: 'Payment Verification', subtitle: 'Server-verified Paymob transaction settlement status' },
     security: { title: 'Account Security', subtitle: 'Two-step sign-in, devices and activity' },
   },
 };
@@ -98,6 +100,8 @@ const ar: typeof en = {
     chatDashboard: { title: 'لوحة الشات الحي', subtitle: 'محادثات الذكاء الاصطناعي وطلبات التدخل وصحة الـ Webhooks' },
     chatAgentSettings: { title: 'إعدادات المساعد والـ Webhooks', subtitle: 'مفاتيح HMAC-SHA256 والمساعد التجريبي وسجل التسليم' },
     notifications: { title: 'الإشعارات', subtitle: 'تنبيهات لحظية، إطلاقات VIP والتفضيلات' },
+    billing: { title: 'الاشتراكات والدفع', subtitle: 'باقات الـ 4 مناطق وإضافات Paymob الموحدة (0% عمولة على المبيعات)' },
+    billingReturn: { title: 'التحقق من الدفع', subtitle: 'حالة تسوية معاملة Paymob الموثّقة من الخادم' },
     security: { title: 'أمان الحساب', subtitle: 'الدخول بخطوتين والأجهزة والنشاط' },
   },
 };

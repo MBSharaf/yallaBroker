@@ -1,12 +1,16 @@
-import { cn } from '@yallabroker/ui';
+import { catalogCopy } from '@yallabroker/core/copy';
+import { cn, useLocale } from '@yallabroker/ui';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PropertyPhoto } from './PropertyPhoto';
 
-export type StageViewId = 'floor1' | 'floor2' | 'terrace';
+export type StageViewId = string;
+export type StageSlides = readonly [SpatialPhotoSlide, ...SpatialPhotoSlide[]];
 
 export interface SpatialPhotoSlide {
   id: StageViewId;
-  imageUrl: string;
+  /** Left out when the company uploaded no picture; the stage then shows a neutral placeholder. */
+  imageUrl?: string | null;
   alt: string;
   caption: string;
   badge?: string;
@@ -24,7 +28,7 @@ export interface SpatialHotspotItem {
 }
 
 export interface ArchitecturalStageShowcaseProps {
-  slides: readonly [SpatialPhotoSlide, SpatialPhotoSlide, SpatialPhotoSlide];
+  slides: StageSlides;
   activeView: StageViewId;
   onChangeView: (view: StageViewId) => void;
   hotspots: [SpatialHotspotItem, SpatialHotspotItem, SpatialHotspotItem];
@@ -76,6 +80,7 @@ export function ArchitecturalStageShowcase({
   nextLabel,
   heightClass = 'h-[370px] sm:h-[450px] xl:h-[520px]',
 }: ArchitecturalStageShowcaseProps) {
+  const { locale } = useLocale();
   const activeIdx = Math.max(
     0,
     slides.findIndex((s) => s.id === activeView),
@@ -100,14 +105,13 @@ export function ArchitecturalStageShowcase({
       {slides.map((slide) => {
         const isCurrent = slide.id === currentSlide.id;
         return (
-          <img
+          <PropertyPhoto
             key={slide.id}
             src={slide.imageUrl}
             alt={slide.alt}
-            referrerPolicy="no-referrer"
             loading={isCurrent ? 'eager' : 'lazy'}
             className={cn(
-              'absolute inset-0 size-full object-cover transition-all duration-700 ease-out motion-reduce:transition-none',
+              'absolute inset-0 size-full transition-all duration-700 ease-out motion-reduce:transition-none',
               isCurrent ? 'scale-100 opacity-100' : 'pointer-events-none scale-[1.03] opacity-0',
             )}
           />
@@ -182,7 +186,7 @@ export function ArchitecturalStageShowcase({
               type="button"
               onClick={() => onSelectHotspot(null)}
               className="grid size-6 cursor-pointer place-items-center rounded-full text-xs font-bold text-ink-soft hover:bg-surface-muted hover:text-ink"
-              aria-label="Close"
+              aria-label={catalogCopy[locale].close}
             >
               ×
             </button>

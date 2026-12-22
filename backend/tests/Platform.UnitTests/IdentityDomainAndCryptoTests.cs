@@ -1,3 +1,4 @@
+using Platform.Shared.Contracts;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Platform.Modules.Identity.Domain;
@@ -156,5 +157,5 @@ public sealed class IdentityDomainAndCryptoTests
     [InlineData("MZ executable", "application/pdf", false)]
     [InlineData("%PDF-1.7", "image/png", false)]
     public void DocumentContent_ShouldMatchItsDeclaredType(string head, string contentType, bool expected)
-        => VerificationDocumentFiles.MatchesContentType(System.Text.Encoding.ASCII.GetBytes(head), contentType).ShouldBe(expected);
+        => AllowedFileRules.MatchesMagicBytes(System.Text.Encoding.ASCII.GetBytes(head), contentType).ShouldBe(expected);
 }

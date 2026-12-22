@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Platform.Infrastructure.Persistence;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Identity.Security;
@@ -72,13 +73,22 @@ public sealed class AuthService(
     private const string TotpIssuer = "RealEstateB2B";
     private readonly AuthOptions _options = authOptions.Value;
 
-    public async Task<Result<AuthServiceResult>> LoginAsync(
+    public Task<Result<AuthServiceResult>> LoginAsync(
         LoginRequest request,
         string clientPlatform,
         string? deviceIdentifier,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken = default)
+        => db.RetryOnConflictAsync(() => TryLoginAsync(request, clientPlatform, deviceIdentifier, ipAddress, userAgent, cancellationToken), cancellationToken);
+
+    private async Task<Result<AuthServiceResult>> TryLoginAsync(
+        LoginRequest request,
+        string clientPlatform,
+        string? deviceIdentifier,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken)
     {
         var utcNow = clock.UtcNow;
         var platform = UserDevice.NormalizePlatform(clientPlatform);
@@ -163,11 +173,18 @@ public sealed class AuthService(
         return Result<AuthServiceResult>.Success(new AuthServiceResult(false, null, null, platform, payload));
     }
 
-    public async Task<Result<AuthServiceResult>> CompleteMfaChallengeAsync(
+    public Task<Result<AuthServiceResult>> CompleteMfaChallengeAsync(
         MfaChallengeRequest request,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken = default)
+        => db.RetryOnConflictAsync(() => TryCompleteMfaChallengeAsync(request, ipAddress, userAgent, cancellationToken), cancellationToken);
+
+    private async Task<Result<AuthServiceResult>> TryCompleteMfaChallengeAsync(
+        MfaChallengeRequest request,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken)
     {
         var utcNow = clock.UtcNow;
         var parsed = jwtService.ValidateMfaChallengeToken(request.MfaChallengeToken);
@@ -226,11 +243,18 @@ public sealed class AuthService(
             : Error.Unauthorized("MFA_INVALID_CODE", "Invalid authenticator verification code."));
     }
 
-    public async Task<Result<AuthTokensPayload>> RefreshAsync(
+    public Task<Result<AuthTokensPayload>> RefreshAsync(
         string rawRefreshToken,
         string clientPlatform,
         string? ipAddress,
         CancellationToken cancellationToken = default)
+        => db.RetryOnConflictAsync(() => TryRefreshAsync(rawRefreshToken, clientPlatform, ipAddress, cancellationToken), cancellationToken);
+
+    private async Task<Result<AuthTokensPayload>> TryRefreshAsync(
+        string rawRefreshToken,
+        string clientPlatform,
+        string? ipAddress,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(rawRefreshToken))
         {

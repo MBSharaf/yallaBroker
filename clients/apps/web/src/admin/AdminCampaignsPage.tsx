@@ -3,6 +3,7 @@ import {
   adminBoostPush,
   adminCommunities,
   formatDate,
+  paidCampaignExtras,
   platformAdminApi,
   SponsoredCampaignStatus,
   SponsoredTargetType,
@@ -366,10 +367,10 @@ export function AdminCampaignsPage() {
       {/* Optional Launch Boost Push Confirmation Card */}
       {pushTarget && (
         <GlassCard className="border-emerald-deep/30">
-          <h3 className="mb-2 flex items-center gap-2 text-base font-extrabold text-ink">
+          <h2 className="mb-2 flex items-center gap-2 text-base font-extrabold text-ink">
             <Megaphone aria-hidden className="size-4 text-emerald-deep" />
             {t.sendPush}: {pushTarget.projectName ?? pushTarget.targetId.slice(0, 8)}
-          </h3>
+          </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <TextField
               label={t.pushHeadlineEn}
@@ -415,6 +416,7 @@ export function AdminCampaignsPage() {
                       (c.totalImpressions > 0
                         ? Math.round((c.totalClicks * 10000) / c.totalImpressions) / 100
                         : 0);
+                    const paidExtras = paidCampaignExtras(c, t);
                     return (
                       <GlassCard key={c.id} className="flex flex-col gap-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -434,6 +436,11 @@ export function AdminCampaignsPage() {
                               {c.developerName ?? c.developerTenantId.slice(0, 8)} ·{' '}
                               {formatDate(c.startsAtUtc, locale)} → {formatDate(c.endsAtUtc, locale)}
                             </p>
+                            {paidExtras && (
+                              <p className="mt-1 text-xs font-medium text-ink-soft">
+                                {`${t.paidByCustomer}: ${paidExtras}`}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-4 text-center">
@@ -540,7 +547,7 @@ export function AdminCampaignsPage() {
           {selectedForAnalytics && (
             <GlassCard>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-base font-extrabold text-ink">{t.analyticsTitle}</h3>
+                <h2 className="text-base font-extrabold text-ink">{t.analyticsTitle}</h2>
                 <a
                   href={platformAdminApi.campaignAnalyticsCsvUrl(selectedForAnalytics)}
                   download
@@ -557,11 +564,11 @@ export function AdminCampaignsPage() {
                       {ar ? 'لا توجد مشاهدات مسجلة بعد لهذه الحملة.' : 'No daily impressions recorded yet.'}
                     </p>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <div role="region" aria-label={t.analyticsTitle} tabIndex={0} className="overflow-x-auto">
                       <table className="w-full text-start text-xs">
                         <thead>
                           <tr className="border-b border-hairline text-ink-muted">
-                            <th className="py-2 text-start font-bold">Date (UTC)</th>
+                            <th className="py-2 text-start font-bold">{t.dateUtc}</th>
                             <th className="py-2 text-start font-bold">{t.impressions}</th>
                             <th className="py-2 text-start font-bold">{t.clicks}</th>
                             <th className="py-2 text-start font-bold">{t.ctr}</th>

@@ -1,5 +1,6 @@
-import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
-import { api, query, resolveUrl } from './client';
+import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
+import { api, query } from './client';
+import { createHubConnection } from './hub';
 import type { Page } from './admin';
 
 export const ConversationState = {
@@ -395,16 +396,7 @@ export function connectChatHub(options: ChatHubOptions): () => void {
   let connection: HubConnection | null = null;
 
   try {
-    const hubUrl = resolveUrl('/hubs/chat');
-    connection = new HubConnectionBuilder()
-      .withUrl(hubUrl, {
-        ...(options.accessTokenFactory
-          ? { accessTokenFactory: options.accessTokenFactory, withCredentials: false }
-          : { withCredentials: true }),
-      })
-      .withAutomaticReconnect([0, 2000, 5000, 15000, 30000])
-      .configureLogging(LogLevel.None)
-      .build();
+    connection = createHubConnection('/hubs/chat', options.accessTokenFactory);
 
     if (options.onMessage) connection.on('MessageReceived', options.onMessage);
     if (options.onTyping) connection.on('TypingChanged', options.onTyping);

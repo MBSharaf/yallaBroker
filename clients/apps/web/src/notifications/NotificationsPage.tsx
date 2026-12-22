@@ -209,9 +209,9 @@ function NotificationCard({ item }: { item: NotificationItem }) {
           <span className="text-xs text-ink-soft">{formatDate(item.createdAtUtc, locale)}</span>
         </div>
 
-        <h3 className="text-base font-extrabold wrap-anywhere">
+        <h2 className="text-base font-extrabold wrap-anywhere">
           {locale === 'ar' ? item.titleAr : item.titleEn}
-        </h3>
+        </h2>
         <p className="text-sm text-ink-soft wrap-anywhere">
           {locale === 'ar' ? item.bodyAr : item.bodyEn}
         </p>
@@ -258,7 +258,7 @@ function FollowedDeveloperCard({
   return (
     <GlassCard className="flex flex-col gap-3">
       <div>
-        <h3 className="text-base font-extrabold wrap-anywhere">{developerName}</h3>
+        <h2 className="text-base font-extrabold wrap-anywhere">{developerName}</h2>
         <p className="mt-0.5 text-xs text-ink-soft">{formatDate(followedAtUtc, locale)}</p>
       </div>
       <div className="mt-auto flex items-center gap-2">
@@ -341,7 +341,7 @@ function NotificationPreferencesEditor({ items }: { items: NotificationPreferenc
       {save.error && <Notice tone="danger">{save.error}</Notice>}
       {Array.from(grouped.entries()).map(([category, groupItems]) => (
         <GlassCard key={category} className="flex flex-col gap-3">
-          <h3 className="text-base font-extrabold">{t.categories[category] ?? category}</h3>
+          <h2 className="text-base font-extrabold">{t.categories[category] ?? category}</h2>
           <div className="divide-y divide-hairline">
             {groupItems.map((item) => {
               const state = draft[item.notificationType] ?? item;

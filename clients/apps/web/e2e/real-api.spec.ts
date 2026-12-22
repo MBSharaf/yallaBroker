@@ -1,21 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
-import { API, checkPages, PASSWORD, signIn, signInAdmin } from './api';
+import { emailFolder } from '../../../e2e/test-api';
+import { expect, test } from '../../../e2e/test';
+import { checkPages, expectCompanyHome, PASSWORD, openSection, signIn, signInAdmin } from './api';
 import { LOCALES } from './viewports';
 
-/**
- * Phases 6 and 7 against the running API and its real database. Start it with
- * infra/scripts/run-api.ps1. Without it these tests are skipped, never counted as passed.
- */
-const EMAILS = join(import.meta.dirname, '../../../../backend/src/Platform.Api/App_Data/emails');
-
+/** Phases 6 and 7 against the real API and database that `e2e/test-api.ts` starts. */
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
-test.beforeAll(async ({ request }) => {
-  const up = await request.get(`${API}/health/ready`).then((r) => r.ok(), () => false);
-  test.skip(!up, 'The API is not running');
-});
 
 const tag = Date.now().toString(36);
 const owner = `owner.${tag}@example.com`;
@@ -29,9 +22,9 @@ async function emailedLink(address: string, page: string) {
   await expect
     .poll(
       () => {
-        const html = readdirSync(EMAILS)
+        const html = readdirSync(emailFolder())
           .filter((file) => file.endsWith(suffix))
-          .map((file) => readFileSync(join(EMAILS, file), 'utf8'))
+          .map((file) => readFileSync(join(emailFolder(), file), 'utf8'))
           .findLast((body) => body.includes(`/${page}?`));
         link = html ? (new RegExp(`/${page}\\?token=[^"]+`).exec(html)?.[0] ?? '') : '';
         return link;
@@ -86,7 +79,7 @@ test('an administrator rejects, the owner corrects, the administrator approves',
   const admin = await (await browser.newContext()).newPage();
   await signInAdmin(admin);
   await expect(admin.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
-  await admin.getByRole('link', { name: 'Companies', exact: true }).click();
+  await openSection(admin, 'Companies');
   await admin.getByLabel('Search by name').fill(company);
   await admin.getByRole('button', { name: 'Search' }).click();
   await admin.getByRole('link', { name: `Review: ${company}` }).click();
@@ -122,25 +115,27 @@ test('an administrator rejects, the owner corrects, the administrator approves',
   await expect(admin.getByText('VIP', { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Team & Seats' })).toBeVisible();
+  await expectCompanyHome(page);
 });
 
-test('the owner builds a role, a team, and invites an employee who joins with it', async ({ browser }) => {
+test('the owner builds a role, a team, and invites an employee who joins with it', async ({ browser, allowConsoleErrors }) => {
+  // At the end the employee is deactivated, which ends the session.
+  allowConsoleErrors(/401 .*auth\/(me|refresh)/);
   const page = await (await browser.newContext()).newPage();
   await signIn(page, owner);
 
-  await page.getByRole('link', { name: 'Roles & Permissions' }).click();
+  await openSection(page, 'Roles & Permissions');
   await page.getByRole('button', { name: 'New Role' }).click();
   await page.getByLabel('Role name').fill('Coordinator');
   await page.getByRole('group', { name: 'Team' }).getByLabel('View Team Members').check();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: /Coordinator/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Team & Seats' }).click();
+  await openSection(page, 'Team & Seats');
   await page.getByRole('tab', { name: 'Teams' }).click();
   await page.getByRole('button', { name: 'New Team' }).click();
   await page.getByLabel('Name', { exact: true }).fill('North Coast');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'North Coast' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Invite Employee' }).click();
@@ -162,7 +157,7 @@ test('the owner builds a role, a team, and invites an employee who joins with it
   await signIn(joiner, employee);
   await expect(joiner.getByRole('heading', { name: 'Team & Seats' })).toBeVisible();
   await expect(joiner.getByRole('button', { name: 'Invite Employee' })).toHaveCount(0);
-  await expect(joiner.getByRole('link', { name: 'Roles & Permissions' })).toHaveCount(0);
+  await expect(joiner.getByRole('button', { name: 'Roles & Permissions' })).toHaveCount(0);
   await joiner.goto('/portal/roles');
   await expect(joiner.getByRole('heading', { name: 'You Do Not Have Access' })).toBeVisible();
   await joiner.goto('/admin');
@@ -193,7 +188,7 @@ for (const locale of LOCALES) {
     const open = async (login: (page: Page) => Promise<void>, paths: string[]) => {
       const page = await (await browser.newContext()).newPage();
       await login(page);
-      await expect(page.getByRole('navigation')).toBeVisible();
+      await expect(page).toHaveURL(/\/(admin|portal\/brokerage)$/);
       await checkPages(page, paths, locale, (name) => info.outputPath(name));
     };
     await Promise.all([
@@ -203,7 +198,9 @@ for (const locale of LOCALES) {
   });
 }
 
-test('password reset, then two-step sign-in', async ({ page }) => {
+test('password reset, then two-step sign-in', async ({ page, allowConsoleErrors }) => {
+  // The old password is refused, and turning two-step sign-in on ends every session.
+  allowConsoleErrors(/401 .*auth\/(login|logout)$/);
   await page.goto('/forgot-password');
   await page.getByLabel('Email').fill(owner);
   await page.getByRole('button', { name: 'Send Link' }).click();
@@ -211,13 +208,13 @@ test('password reset, then two-step sign-in', async ({ page }) => {
   const newPassword = 'An0ther!Passw0rd';
   await page.goto(await emailedLink(owner, 'reset-password'));
   await page.getByLabel('New password').fill(newPassword);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Your password changed.')).toBeVisible();
 
   await signIn(page, owner, PASSWORD);
   await expect(page.getByRole('alert')).toContainText('not correct');
   await signIn(page, owner, newPassword);
-  await page.getByRole('link', { name: 'Account Security' }).click();
+  await openSection(page, 'Account Security');
   await page.getByRole('button', { name: 'Turn On' }).click();
   const secret = (await page.locator('bdi.font-mono').innerText()).trim();
   await page.getByLabel('6-digit code').fill(totp(secret));
@@ -227,10 +224,11 @@ test('password reset, then two-step sign-in', async ({ page }) => {
   await signIn(page, owner, newPassword);
   await page.getByLabel('6-digit code').fill(totp(secret));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('heading', { name: 'Team & Seats' })).toBeVisible();
+  await expectCompanyHome(page);
 });
 
-test('an expired access cookie renews without interrupting the user', async ({ page, context }) => {
+test('an expired access cookie renews without interrupting the user', async ({ page, context, allowConsoleErrors }) => {
+  allowConsoleErrors(/401 /);
   await signInAdmin(page);
   await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
   await context.clearCookies({ name: 'app_auth' });
