@@ -109,6 +109,8 @@ function createInitialChatStore(): SampleChatStore {
 
 const chatStore: SampleChatStore = createInitialChatStore();
 
+export const waitingChats = () => chatStore.conversations.filter((c) => c.state === ConversationState.WaitingForHuman).length;
+
 export function handleSampleChat(
   method: string,
   path: string,

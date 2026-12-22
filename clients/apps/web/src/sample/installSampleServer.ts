@@ -23,7 +23,7 @@ import {
 } from './data';
 import { handleSampleBilling } from './billing';
 import { handleSampleBrokerage } from './brokerage';
-import { handleSampleChat } from './chat';
+import { handleSampleChat, waitingChats } from './chat';
 import { getSampleCrmMetrics, handleSampleCrm, startSampleCrm } from './crm';
 import { handleSampleCommissions, startSampleCommissions } from './commissions';
 import { handleSampleKnowledgeAndReports } from './knowledgeAndReports';
@@ -353,6 +353,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       vipPartners: state.partners.length,
       recentChanges,
       ...getSampleCrmMetrics(),
+      waitingForHumanConversations: waitingChats(),
     });
   }
   if (path === '/developer/profile' && method === 'GET') return json(state.profile);
