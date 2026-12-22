@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.Billing.Application;
+using Platform.Modules.Billing.Domain;
+using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 
 namespace Platform.Modules.Billing.Endpoints;
@@ -33,6 +35,11 @@ internal static class BillingEndpoints
             => (await svc.GetMySubscriptionAsync(ct)).ToHttpResult(http))
             .RequireAuthorization("ApprovedCompanyOnly")
             .WithName("GetMySubscription");
+
+        billing.MapGet("/usage", async (CompanyEntitlementService svc, ITenantContext caller, CancellationToken ct)
+            => Results.Ok(await svc.GetUsageAsync(caller.TenantId!.Value, ct)))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .WithName("GetMyUsage");
 
         billing.MapGet("/transactions", async (int? page, int? pageSize, IPaymobCheckoutService svc, HttpContext http, CancellationToken ct)
             => (await svc.ListMyTransactionsAsync(page ?? 1, pageSize ?? 25, ct)).ToHttpResult(http))
@@ -80,6 +87,14 @@ internal static class BillingEndpoints
             (await svc.SimulateSandboxSuccessAsync(transactionId, ct)).ToHttpResult(http))
             .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
             .WithName("SimulatePaymobSandboxComplete");
+
+        var admin = v1.MapGroup("/admin/billing")
+            .RequireAuthorization("PlatformAdminOnly", PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.BillingView))
+            .WithTags("Platform Admin — Billing");
+        admin.MapGet("/summary", async (IAdminBillingService svc, CancellationToken ct)
+            => Results.Ok(await svc.GetSummaryAsync(ct)));
+        admin.MapGet("/subscriptions", async (SubscriptionStatus? status, int? page, int? pageSize, IAdminBillingService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListSubscriptionsAsync(status, page ?? 1, pageSize ?? 25, ct)));
 
         return v1;
     }

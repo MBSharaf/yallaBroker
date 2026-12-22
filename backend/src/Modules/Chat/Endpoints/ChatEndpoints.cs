@@ -143,6 +143,16 @@ public static class ChatEndpoints
             .ValidateRequest<EscalateConversationRequest>()
             .RequireAuthorization(P.PolicyNameFor(P.BrokerChat.Send));
 
+        chat.MapPut("/conversations/{conversationId:guid}/rating", async (
+            Guid conversationId,
+            RateConversationRequest request,
+            IChatConversationService svc,
+            HttpContext http,
+            CancellationToken ct) =>
+            (await svc.RateConversationAsync(conversationId, request, ct)).ToHttpResult(http))
+            .ValidateRequest<RateConversationRequest>()
+            .RequireAuthorization(P.PolicyNameFor(P.BrokerChat.Send));
+
         // Developer Human Takeover / Handback / Close / Archive
         chat.MapPost("/conversations/{conversationId:guid}/takeover", async (
             Guid conversationId,

@@ -194,6 +194,34 @@ public sealed class PlatformAdminSqlServerTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task SupportTickets_ShouldStayInsideTheirCompany_EvenWithoutFiltersAndWithRawSql()
+    {
+        var (owner, stranger) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        var user = Guid.CreateVersion7();
+        var ticket = SupportTicket.Open(owner, "Owner Co", (byte)CompanyType.Developer, user, "Owner", "Question", "other", "Secret text", DateTime.UtcNow);
+        await using (var db = OpenPlatformAdmin(Developer(owner, user)))
+        {
+            db.SupportTickets.Add(ticket);
+            await db.SaveChangesAsync();
+        }
+
+        await using var other = OpenPlatformAdmin(Developer(stranger, Guid.CreateVersion7()));
+        (await other.SupportTickets.IgnoreQueryFilters().CountAsync()).ShouldBe(0);
+        (await other.SupportMessages.IgnoreQueryFilters().CountAsync()).ShouldBe(0);
+        (await other.Database.ExecuteSqlRawAsync("UPDATE [adm].[SupportMessages] SET [Body] = N'changed'")).ShouldBe(0);
+        await Should.ThrowAsync<SqlException>(() => other.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO [adm].[SupportMessages] ([Id],[TenantId],[TicketId],[IsFromPlatform],[AuthorUserId],[AuthorName],[Body],[CreatedAtUtc])
+            VALUES (NEWID(), @p0, @p1, 1, NEWID(), N'Support', N'forged', SYSUTCDATETIME())
+            """,
+            new SqlParameter("@p0", owner),
+            new SqlParameter("@p1", ticket.Id)));
+
+        await using var verify = OpenPlatformAdmin(Developer(owner, user));
+        (await verify.SupportMessages.SingleAsync()).Body.ShouldBe("Secret text");
+    }
+
     private PlatformAdminDbContext OpenPlatformAdmin(ITenantContext ctx) => new(BuildOptions<PlatformAdminDbContext>(ctx), ctx);
     private CatalogDbContext OpenCatalog(ITenantContext ctx) => new(BuildOptions<CatalogDbContext>(ctx), ctx);
     private CrmDbContext OpenCrm(ITenantContext ctx) => new(BuildOptions<CrmDbContext>(ctx), ctx);

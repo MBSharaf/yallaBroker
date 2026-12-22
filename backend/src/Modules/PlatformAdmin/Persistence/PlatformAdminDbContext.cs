@@ -15,6 +15,8 @@ public sealed class PlatformAdminDbContext(
     public DbSet<PlatformAdminRolePermission> PlatformAdminRolePermissions => Set<PlatformAdminRolePermission>();
     public DbSet<PlatformAnnouncement> PlatformAnnouncements => Set<PlatformAnnouncement>();
     public DbSet<PostModerationRecord> PostModerationRecords => Set<PostModerationRecord>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -90,6 +92,45 @@ public sealed class PlatformAdminDbContext(
 
             entity.HasIndex(x => x.PostId).HasDatabaseName("IX_PostModerationRecords_PostId");
             entity.HasIndex(x => x.ModeratedAtUtc).HasDatabaseName("IX_PostModerationRecords_ModeratedAtUtc");
+        });
+
+        modelBuilder.Entity<SupportTicket>(entity =>
+        {
+            entity.ToTable("SupportTickets", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OpenedByName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.CompanyName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Reference).HasMaxLength(6).IsRequired();
+            entity.Property(x => x.Subject).HasMaxLength(SupportTicket.MaxSubjectLength).IsRequired();
+            entity.Property(x => x.Topic).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.LastMessageAtUtc).HasColumnType(dt);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+
+            if (sql) entity.Property(x => x.RowVersion).IsRowVersion().IsConcurrencyToken();
+            else entity.Property(x => x.RowVersion).IsConcurrencyToken().HasDefaultValue(new byte[] { 1 });
+
+            entity.HasIndex(x => new { x.TenantId, x.OpenedByUserId, x.LastMessageAtUtc })
+                .HasDatabaseName("IX_SupportTickets_Tenant_User_LastMessage");
+            entity.HasIndex(x => new { x.Status, x.LastMessageAtUtc })
+                .HasDatabaseName("IX_SupportTickets_Status_LastMessage");
+        });
+
+        modelBuilder.Entity<SupportMessage>(entity =>
+        {
+            entity.ToTable("SupportMessages", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AuthorName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Body).HasMaxLength(SupportTicket.MaxBodyLength).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+
+            entity.HasOne<SupportTicket>()
+                .WithMany(t => t.Messages)
+                .HasForeignKey(x => x.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => new { x.TicketId, x.CreatedAtUtc })
+                .HasDatabaseName("IX_SupportMessages_Ticket_CreatedAt");
         });
 
         ApplyGlobalFilters(modelBuilder);

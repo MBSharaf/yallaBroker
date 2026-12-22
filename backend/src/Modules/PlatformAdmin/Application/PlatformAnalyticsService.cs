@@ -21,6 +21,7 @@ public sealed class PlatformAnalyticsService(
     IChatAdminBridge chatMetrics,
     ICrmPlatformMetricsReader crmMetrics,
     PlatformDbContext platformDb,
+    ISupportQueueService support,
     IDateTimeProvider clock) : IPlatformAnalyticsService
 {
     public async Task<PlatformAnalyticsOverviewDto> GetOverviewAsync(CancellationToken ct = default)
@@ -98,6 +99,7 @@ public sealed class PlatformAnalyticsService(
             PendingOutboxCount: outboxPending,
             FailedOutboxCount: outboxFailed,
             Last7DaysActivity: series,
-            GeneratedAtUtc: now);
+            GeneratedAtUtc: now,
+            OpenSupportTickets: await support.CountOpenAsync(ct));
     }
 }

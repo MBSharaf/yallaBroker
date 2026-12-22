@@ -13,6 +13,9 @@ public interface ICompanyDirectory
 {
     Task<string?> GetNameAsync(Guid companyId, CancellationToken cancellationToken = default);
 
+    /// <summary>Names of any companies, approved or not, for the platform team's lists.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default);
+
     Task<string?> GetCountryCodeAsync(Guid companyId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CompanyListing>> GetBrokeragesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);

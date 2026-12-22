@@ -12,6 +12,7 @@ using Platform.Modules.Billing.Persistence;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Persistence;
+using Platform.Modules.Marketplace.Application;
 using Platform.Modules.Marketplace.Domain;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Teams.Application;
@@ -97,8 +98,36 @@ public sealed partial class BillingAndPaymobApiTests
         campaign.IncludedPushes.ShouldBe(1);
         (campaign.EndsAtUtc - campaign.StartsAtUtc).ShouldBe(TimeSpan.FromDays(7));
 
+        var mine = (await developer.GetFromJsonAsync<List<DeveloperCampaignDto>>("/api/v1/developer/campaigns"))!.ShouldHaveSingleItem();
+        mine.ProjectId.ShouldBe(project.Id);
+        mine.PaymentTransactionId.ShouldBe(payment.TransactionId);
+        (await otherDeveloper.GetFromJsonAsync<List<DeveloperCampaignDto>>("/api/v1/developer/campaigns"))!.ShouldBeEmpty();
+
         await SendWebhookAsync(payment, refunded: true, refundedCents: payment.AmountCents);
         (await CampaignsAsync(payment.TransactionId)).ShouldHaveSingleItem().Status.ShouldBe(SponsoredCampaignStatus.Ended);
+    }
+
+    [Fact]
+    public async Task AdminBilling_ShouldListSubscriptionsWithTheirCompany_AndCountTheMoney()
+    {
+        var tag = NewTag();
+        var (companyId, broker) = await RegisterApproveAndLoginAsync(CompanyType.Brokerage, "EG", tag);
+        await factory.EnsurePlatformAdminAsync("billing-viewer@platform.eg", StrongPass, "Super Admin");
+        var admin = await LoginAsync("billing-viewer@platform.eg", tag);
+        var before = (await admin.GetFromJsonAsync<AdminBillingSummaryDto>("/api/v1/admin/billing/summary"))!;
+
+        var payment = await BuyAsync(broker, new CreatePaymobCheckoutRequest("BRK_PRO"));
+
+        var after = (await admin.GetFromJsonAsync<AdminBillingSummaryDto>("/api/v1/admin/billing/summary"))!;
+        after.ActiveSubscriptions.ShouldBe(before.ActiveSubscriptions + 1);
+        (Egypt(after) - Egypt(before)).ShouldBe(payment.AmountCents / 100m);
+        var list = (await admin.GetFromJsonAsync<Platform.Shared.Primitives.PagedResult<AdminSubscriptionDto>>("/api/v1/admin/billing/subscriptions?pageSize=100"))!;
+        var row = list.Items.Single(s => s.CompanyId == companyId);
+        row.PlanCode.ShouldBe("BRK_PRO");
+        row.CompanyName.ShouldNotBeNullOrEmpty();
+        (await broker.GetAsync("/api/v1/admin/billing/summary")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        static decimal Egypt(AdminBillingSummaryDto summary) => summary.Revenue.Where(r => r.CurrencyCode == "EGP").Sum(r => r.Amount);
     }
 
     [Fact]
@@ -135,6 +164,10 @@ public sealed partial class BillingAndPaymobApiTests
     {
         var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
         (await ConsumeAiMessageAsync(companyId)).ShouldBeTrue();
+        var shown = (await developer.GetFromJsonAsync<CompanyUsageDto>("/api/v1/billing/usage"))!;
+        shown.AiMessagesUsedThisMonth.ShouldBe(1);
+        shown.HasPaidPlan.ShouldBeFalse();
+        shown.MonthlyAiMessages!.Value.ShouldBeGreaterThan(3);
         await UseUpAllowanceExceptAsync(companyId, remaining: 3);
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => ConsumeAiMessageAsync(companyId)));

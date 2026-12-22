@@ -95,3 +95,5 @@ public sealed record SponsoredPushQuotaDto(
     IReadOnlyList<SponsoredPushDispatchLogItem> RecentDispatches);
 
 public sealed record UpdateAntiSpamLimitRequest(int DailyLimit);
+
+public sealed record DeveloperReachDto(int FollowingCompanies, int FollowingBrokers, int ReachableBrokers);

@@ -563,7 +563,7 @@ public sealed class SponsoredSlotService(
         }
     }
 
-    private static decimal ComputeCtr(long impressions, long clicks)
+    internal static decimal ComputeCtr(long impressions, long clicks)
         => impressions <= 0 ? 0m : Math.Round((decimal)clicks * 100m / impressions, 2, MidpointRounding.AwayFromZero);
 
     private static string EscapeCsv(string value)

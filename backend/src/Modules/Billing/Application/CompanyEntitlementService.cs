@@ -43,6 +43,26 @@ public sealed class CompanyEntitlementService(
         return new CompanyEntitlements(planCode, paidPlanCode is not null, maxSeats, plan.IncludedProjects, plan.IncludedAiMessages);
     }
 
+    /// <summary>The caller's limits and how much of the monthly messages is gone.</summary>
+    public async Task<CompanyUsageDto> GetUsageAsync(Guid companyId, CancellationToken cancellationToken = default)
+    {
+        var limits = await GetAsync(companyId, cancellationToken);
+        var month = TenantAiUsage.MonthKeyOf(clock.UtcNow);
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        var messages = await db.TenantAiUsages.AsNoTracking().IgnoreQueryFilters()
+            .Where(u => u.TenantId == companyId)
+            .Select(u => new { u.MonthKey, u.UsedThisMonth, u.PurchasedBalance })
+            .FirstOrDefaultAsync(cancellationToken);
+        return new CompanyUsageDto(
+            limits.PlanCode,
+            limits.HasPaidPlan,
+            limits.MaxSeats,
+            limits.MaxProjects,
+            limits.MonthlyAiMessages,
+            messages?.MonthKey == month ? messages.UsedThisMonth : 0,
+            messages?.PurchasedBalance ?? 0);
+    }
+
     /// <summary>A seat add-on lasts one month from its payment.</summary>
     public async Task<int> CountExtraSeatsAsync(Guid companyId, DateTime now, CancellationToken cancellationToken)
     {

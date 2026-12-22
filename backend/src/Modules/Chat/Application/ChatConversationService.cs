@@ -24,6 +24,7 @@ public interface IChatConversationService
     Task<Result> MarkReadAsync(Guid conversationId, CancellationToken ct = default);
     Task<Result> BroadcastTypingAsync(Guid conversationId, bool isTyping, CancellationToken ct = default);
     Task<Result<ConversationSummaryDto>> RequestHumanEscalationAsync(Guid conversationId, EscalateConversationRequest request, CancellationToken ct = default);
+    Task<Result<ConversationSummaryDto>> RateConversationAsync(Guid conversationId, RateConversationRequest request, CancellationToken ct = default);
     Task<Result<ConversationSummaryDto>> TakeoverConversationAsync(Guid conversationId, TakeoverConversationRequest request, CancellationToken ct = default);
     Task<Result<ConversationSummaryDto>> HandbackToAiAsync(Guid conversationId, HandbackConversationRequest request, CancellationToken ct = default);
     Task<Result<ConversationSummaryDto>> CloseConversationAsync(Guid conversationId, CancellationToken ct = default);
@@ -683,6 +684,35 @@ public sealed class ChatConversationService(
         return Result.Success();
     }
 
+    public Task<Result<ConversationSummaryDto>> RateConversationAsync(
+        Guid conversationId,
+        RateConversationRequest request,
+        CancellationToken ct = default)
+        => db.RetryOnConflictAsync(() => SaveRatingAsync(conversationId, request.Stars, ct), ct);
+
+    /// <summary>Only the broker of the conversation rates it, not their manager.</summary>
+    private async Task<Result<ConversationSummaryDto>> SaveRatingAsync(Guid conversationId, byte stars, CancellationToken ct)
+    {
+        if (!tenantContext.TryGetCompanyCaller(out _, out var userId, out var companyType) || companyType != CompanyType.Brokerage)
+        {
+            return Error.Forbidden("BROKERAGE_ONLY", "Only the broker of a conversation can rate it.");
+        }
+
+        var conversation = await db.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId && c.BrokerUserId == userId, ct);
+        if (conversation is null)
+        {
+            return Error.NotFound("CONVERSATION_NOT_FOUND", "Conversation not found.");
+        }
+
+        conversation.Rate(stars, clock.UtcNow);
+        await db.SaveChangesAsync(ct);
+        var config = await agentConfigService.EnsureDeveloperConfigAsync(conversation.DeveloperTenantId, ct);
+        return ToSummaryDto(conversation, companyType, new Dictionary<Guid, (string En, string Ar)>
+        {
+            [conversation.DeveloperTenantId] = (config.AssistantDisplayNameEn, config.AssistantDisplayNameAr)
+        });
+    }
+
     public Task<Result<ConversationSummaryDto>> RequestHumanEscalationAsync(
         Guid conversationId,
         EscalateConversationRequest request,
@@ -953,6 +983,12 @@ public sealed class ChatConversationService(
         var deadLetter = await db.WebhookDeliveries.AsNoTracking()
             .CountAsync(d => d.Status == WebhookDeliveryStatus.DeadLetter, ct);
 
+        var ratings = await db.Conversations.AsNoTracking()
+            .Where(c => c.BrokerRating != null)
+            .GroupBy(_ => 1)
+            .Select(g => new { Average = g.Average(c => (double)c.BrokerRating!.Value), Count = g.Count() })
+            .FirstOrDefaultAsync(ct);
+
         var attentionRows = await db.Conversations.AsNoTracking()
             .Where(c => c.State == ConversationState.WaitingForHuman || c.State == ConversationState.HumanActive || c.DeveloperUnreadCount > 0)
             .OrderByDescending(c => c.State == ConversationState.WaitingForHuman)
@@ -974,7 +1010,9 @@ public sealed class ChatConversationService(
             succeeded24h,
             retrying,
             deadLetter,
-            attentionRows.Select(c => ToSummaryDto(c, CompanyType.Developer, names)).ToList()));
+            attentionRows.Select(c => ToSummaryDto(c, CompanyType.Developer, names)).ToList(),
+            ratings?.Average,
+            ratings?.Count ?? 0));
     }
 
     private async Task<Result<ConversationSummaryDto>> TransitionTerminalStateAsync(Guid conversationId, bool archive, CancellationToken ct)
@@ -1201,7 +1239,8 @@ public sealed class ChatConversationService(
             c.ActiveHumanEmployeeId, c.ActiveHumanDisplayName, c.TakeoverStartedAtUtc,
             c.TakeoverEndedAtUtc, c.EscalationReason, c.LastMessagePreview, c.LastMessageAtUtc,
             UnreadCount: viewerType == CompanyType.Developer ? c.DeveloperUnreadCount : c.BrokerUnreadCount,
-            c.RowVersion);
+            c.RowVersion,
+            c.BrokerRating);
     }
 
     private static ChatMessageType ResolveMessageType(ChatMessageType requested, IReadOnlyList<ChatMessageAttachment> attachments)

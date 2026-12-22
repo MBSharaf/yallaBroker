@@ -107,3 +107,13 @@ public static class BillingErrors
     public static readonly Error BoostProjectIneligible = Error.Conflict("BOOST_PROJECT_INELIGIBLE", "Only a published project that every brokerage can see can be boosted.");
     public static readonly Error SandboxDisabled = Error.Forbidden("SANDBOX_DISABLED", "Sandbox completion is only enabled in Development or Sandbox mode.");
 }
+
+/// <summary>A null limit means unlimited.</summary>
+public sealed record CompanyUsageDto(
+    string PlanCode,
+    bool HasPaidPlan,
+    int? MaxSeats,
+    int? MaxProjects,
+    int? MonthlyAiMessages,
+    int AiMessagesUsedThisMonth,
+    int PurchasedAiMessages);

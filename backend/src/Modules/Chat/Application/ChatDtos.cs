@@ -41,7 +41,8 @@ public sealed record ConversationSummaryDto(
     string? LastMessagePreview,
     DateTime LastMessageAtUtc,
     int UnreadCount,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    byte? BrokerRating);
 
 public sealed record TakeoverLogDto(
     Guid Id,
@@ -127,6 +128,8 @@ public sealed record TakeoverConversationRequest(byte[]? RowVersion = null);
 
 public sealed record HandbackConversationRequest(string? Reason = null);
 
+public sealed record RateConversationRequest(byte Stars);
+
 public sealed record SendTypingRequest(bool IsTyping);
 
 public sealed record DeveloperChatDashboardDto(
@@ -138,7 +141,9 @@ public sealed record DeveloperChatDashboardDto(
     int WebhookSucceededLast24h,
     int WebhookRetryingCount,
     int WebhookDeadLetterCount,
-    IReadOnlyList<ConversationSummaryDto> AttentionQueue);
+    IReadOnlyList<ConversationSummaryDto> AttentionQueue,
+    double? AverageRating,
+    int RatingsCount);
 
 public sealed record AiAgentConfigDto(
     Guid Id,

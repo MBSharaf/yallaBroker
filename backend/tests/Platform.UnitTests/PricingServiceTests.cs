@@ -282,6 +282,9 @@ public sealed class PricingServiceTests : IAsyncDisposable
 
     private sealed class FakeCompanyDirectory : ICompanyDirectory
     {
+        public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
         public Dictionary<Guid, string> Countries { get; } = [];
         public Task<string?> GetNameAsync(Guid companyId, CancellationToken cancellationToken = default)
             => Task.FromResult<string?>("Test Company");

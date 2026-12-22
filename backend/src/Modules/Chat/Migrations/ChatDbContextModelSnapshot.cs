@@ -479,6 +479,9 @@ namespace Platform.Modules.Chat.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("nvarchar(160)");
 
+                    b.Property<byte?>("BrokerRating")
+                        .HasColumnType("tinyint");
+
                     b.Property<int>("BrokerUnreadCount")
                         .HasColumnType("int");
 

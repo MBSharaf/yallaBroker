@@ -29,6 +29,8 @@ public sealed class Conversation : BaseEntity, IBilateralTenantOwned
     public DateTime LastMessageAtUtc { get; private set; }
     public int BrokerUnreadCount { get; private set; }
     public int DeveloperUnreadCount { get; private set; }
+    /// <summary>One to five stars from the broker. A later rating replaces the earlier one.</summary>
+    public byte? BrokerRating { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
 
     public List<ChatMessage> Messages { get; } = [];
@@ -98,6 +100,13 @@ public sealed class Conversation : BaseEntity, IBilateralTenantOwned
         {
             BrokerUnreadCount++;
         }
+    }
+
+    public void Rate(byte stars, DateTime utcNow)
+    {
+        if (stars is < 1 or > 5) throw new ArgumentOutOfRangeException(nameof(stars));
+        BrokerRating = stars;
+        UpdatedAtUtc = utcNow;
     }
 
     public void MarkReadByBroker() => BrokerUnreadCount = 0;

@@ -167,7 +167,7 @@ public static class DefaultRoleTemplates
         [
             P.PlatformAdmin.CompaniesView, P.PlatformAdmin.CommunitiesView, P.PlatformAdmin.PostsView,
             P.PlatformAdmin.CampaignsView, P.PlatformAdmin.AnalyticsView, P.PlatformAdmin.WebhooksDlqManage,
-            P.PlatformAdmin.JobsView, P.PlatformAdmin.LogsView, P.PlatformAdmin.AuditView
+            P.PlatformAdmin.JobsView, P.PlatformAdmin.LogsView, P.PlatformAdmin.AuditView, P.PlatformAdmin.SupportManage
         ])
     ];
 

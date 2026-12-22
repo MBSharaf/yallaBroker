@@ -44,7 +44,7 @@ public static class PlatformAdminSeeder
         new("Support Admin", "Monitors system health, background jobs, logs, and replays failed webhooks.", false,
         [
             P.CompaniesView, P.CommunitiesView, P.PostsView, P.CampaignsView, P.AnalyticsView,
-            P.WebhooksDlqManage, P.JobsView, P.LogsView, P.AuditView
+            P.WebhooksDlqManage, P.JobsView, P.LogsView, P.AuditView, P.SupportManage
         ])
     ];
 

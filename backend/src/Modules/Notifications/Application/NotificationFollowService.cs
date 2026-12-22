@@ -15,13 +15,15 @@ public interface INotificationFollowService
     Task<FollowStatusResponse> GetFollowStatusAsync(IReadOnlyCollection<Guid> developerIds, CancellationToken ct = default);
     Task<Result> FollowAsync(Guid developerId, CancellationToken ct = default);
     Task<Result> UnfollowAsync(Guid developerId, CancellationToken ct = default);
+    /// <summary>How many companies and brokers follow the calling developer, and how many brokers an advert can reach. Never who.</summary>
+    Task<DeveloperReachDto> GetMyReachAsync(CancellationToken ct = default);
 }
 
 public sealed class NotificationFollowService(
     NotificationsDbContext db,
     INotificationAudienceDirectory audienceDirectory,
     ICompanyDirectory companyDirectory,
-    ITenantContext tenantContext,
+    TenantContext tenantContext,
     IDateTimeProvider clock) : INotificationFollowService
 {
     public async Task<IReadOnlyList<FollowedDeveloperDto>> ListFollowedAsync(CancellationToken ct = default)
@@ -49,6 +51,24 @@ public sealed class NotificationFollowService(
         }
 
         return items;
+    }
+
+    public async Task<DeveloperReachDto> GetMyReachAsync(CancellationToken ct = default)
+    {
+        if (tenantContext is not { TenantId: { } developerId, CompanyType: CompanyType.Developer })
+        {
+            return new DeveloperReachDto(0, 0, 0);
+        }
+
+        var brokers = await audienceDirectory.GetAllApprovedBrokerageUsersAsync(vipOnly: false, ct);
+        // Follows belong to the brokers who made them, so the count needs a bypass and returns numbers only.
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        var followers = await db.DeveloperFollows.AsNoTracking()
+            .Where(f => f.DeveloperTenantId == developerId)
+            .GroupBy(_ => 1)
+            .Select(g => new { Brokers = g.Count(), Companies = g.Select(f => f.TenantId).Distinct().Count() })
+            .FirstOrDefaultAsync(ct);
+        return new DeveloperReachDto(followers?.Companies ?? 0, followers?.Brokers ?? 0, brokers.Count);
     }
 
     public async Task<FollowStatusResponse> GetFollowStatusAsync(IReadOnlyCollection<Guid> developerIds, CancellationToken ct = default)

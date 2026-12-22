@@ -23,7 +23,8 @@ public enum NotificationType : byte
     NewActivity = 16,
     NewInvitation = 17,
     CompanyApproval = 18,
-    PlatformAnnouncement = 19
+    PlatformAnnouncement = 19,
+    SupportReply = 20
 }
 
 public enum NotificationPriority : byte

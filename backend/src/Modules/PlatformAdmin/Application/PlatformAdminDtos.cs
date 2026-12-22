@@ -51,7 +51,8 @@ public sealed record PlatformAnalyticsOverviewDto(
     int PendingOutboxCount,
     int FailedOutboxCount,
     IReadOnlyList<DailyActivityPointDto> Last7DaysActivity,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc,
+    int OpenSupportTickets);
 
 // -----------------------------------------------------------------------------
 // Content Moderation & Platform Announcements

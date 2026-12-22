@@ -1,4 +1,5 @@
 using Platform.Shared.Abstractions;
+using Platform.Shared.Auditing;
 using Platform.Shared.Primitives;
 
 namespace Platform.Shared.Contracts;
@@ -228,4 +229,18 @@ public interface IAnnouncementBroadcastBridge
         string bodyAr,
         byte audience,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>The platform team answered a support ticket. Notifications tells the employee who opened it.</summary>
+public sealed record SupportReplyDomainEvent(
+    Guid EventId,
+    DateTime OccurredAtUtc,
+    Guid TicketId,
+    Guid TenantId,
+    Guid RecipientUserId,
+    string Subject) : IDomainEvent
+{
+    public const string Type = "platform.support.replied";
+
+    public string EventType => Type;
 }

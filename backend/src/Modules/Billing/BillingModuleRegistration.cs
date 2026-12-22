@@ -76,6 +76,7 @@ public static class BillingModuleRegistration
         services.AddScoped<IGeoRegionResolver, GeoRegionResolver>();
         services.AddScoped<IBillingPricingService, BillingPricingService>();
         services.AddScoped<IPaymobCheckoutService, PaymobCheckoutService>();
+        services.AddScoped<IAdminBillingService, AdminBillingService>();
         services.AddScoped<IBillingFulfillmentService, BillingFulfillmentService>();
         services.AddScoped<CompanyEntitlementService>();
         services.AddScoped<ICompanyEntitlementReader>(sp => sp.GetRequiredService<CompanyEntitlementService>());

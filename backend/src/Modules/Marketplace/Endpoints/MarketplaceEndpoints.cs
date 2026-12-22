@@ -98,6 +98,9 @@ internal static class MarketplaceEndpoints
             => (await svc.AssignPostCommunitiesAsync(postId, request, ct)).ToHttpResult(http))
             .WithTags("Developer Workspace").ValidateRequest<AssignPostCommunitiesRequest>().Needs(P.Posts.Publish);
 
+        v1.MapGet("/developer/campaigns", async (IDeveloperCampaignService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListMineAsync(ct))).WithTags("Developer Workspace").Needs(P.Projects.View);
+
         // Platform Admin: Communities CRUD & Pinning
         var adminCommunities = v1.MapGroup("/admin/communities").WithTags("Platform Admin — Communities");
         adminCommunities.MapGet("/", async (IMarketplaceCommunityService svc, CancellationToken ct)

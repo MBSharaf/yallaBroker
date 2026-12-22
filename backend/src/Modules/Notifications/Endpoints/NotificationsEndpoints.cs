@@ -99,6 +99,11 @@ public static class NotificationsEndpoints
             => (await svc.UnfollowAsync(developerId, ct)).ToHttpResult(http))
             .RequireAuthorization(P.PolicyNameFor(P.Marketplace.FollowManage));
 
+        v1.MapGet("/developer/reach", async (INotificationFollowService svc, CancellationToken ct)
+            => Results.Ok(await svc.GetMyReachAsync(ct)))
+            .WithTags("Developer Workspace")
+            .RequireAuthorization(P.PolicyNameFor(P.Projects.View));
+
         // 3. Platform Admin: Sponsored Launch Boost Push + Anti-Spam Daily Limit
         var adminCampaigns = v1.MapGroup("/admin/sponsored-campaigns")
             .WithTags("Platform Admin - Launch Boost")

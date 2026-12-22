@@ -70,6 +70,7 @@ public static class ChatModuleRegistration
         services.AddScoped<IValidator<SendChatMessageRequest>, SendChatMessageRequestValidator>();
         services.AddScoped<IValidator<PrepareChatAttachmentRequest>, PrepareChatAttachmentRequestValidator>();
         services.AddScoped<IValidator<UpdateAiAgentConfigRequest>, UpdateAiAgentConfigRequestValidator>();
+        services.AddScoped<IValidator<RateConversationRequest>, RateConversationRequestValidator>();
         services.AddScoped<IValidator<EscalateConversationRequest>, EscalateConversationRequestValidator>();
         services.AddScoped<IValidator<HandbackConversationRequest>, HandbackConversationRequestValidator>();
 

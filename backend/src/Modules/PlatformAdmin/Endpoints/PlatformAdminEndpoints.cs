@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.PlatformAdmin.Application;
+using Platform.Modules.PlatformAdmin.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
@@ -29,8 +30,37 @@ internal static class PlatformAdminEndpoints
             .WithTags("Public")
             .WithName("SendContactMessage");
 
+        var tickets = v1.MapGroup("/support/tickets")
+            .RequireAuthorization("ApprovedCompanyOnly")
+            .WithTags("Support");
+        tickets.MapGet("/", async (ISupportTicketService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ListMineAsync(ct)).ToHttpResult(http));
+        tickets.MapGet("/{ticketId:guid}", async (Guid ticketId, ISupportTicketService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetMineAsync(ticketId, ct)).ToHttpResult(http));
+        tickets.MapPost("/", async (OpenSupportTicketRequest request, ISupportTicketService svc, HttpContext http, CancellationToken ct)
+            => (await svc.OpenAsync(request, ct)).ToHttpResult(http, created: true))
+            .ValidateRequest<OpenSupportTicketRequest>();
+        tickets.MapPost("/{ticketId:guid}/messages", async (Guid ticketId, SendSupportMessageRequest request, ISupportTicketService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SendAsync(ticketId, request, ct)).ToHttpResult(http))
+            .ValidateRequest<SendSupportMessageRequest>();
+
         var admin = v1.MapGroup("/admin")
             .RequireAuthorization("PlatformAdminOnly");
+
+        var support = admin.MapGroup("/support/tickets").WithTags("Platform Admin — Support");
+        support.MapGet("/", async (SupportTicketStatus? status, int? page, int? pageSize, ISupportQueueService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListAsync(status, page ?? 1, pageSize ?? 50, ct)))
+            .Needs(P.PlatformAdmin.SupportManage);
+        support.MapGet("/{ticketId:guid}", async (Guid ticketId, ISupportQueueService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetAsync(ticketId, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.SupportManage);
+        support.MapPost("/{ticketId:guid}/messages", async (Guid ticketId, SendSupportMessageRequest request, ISupportQueueService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ReplyAsync(ticketId, request, ct)).ToHttpResult(http))
+            .ValidateRequest<SendSupportMessageRequest>()
+            .Needs(P.PlatformAdmin.SupportManage);
+        support.MapPost("/{ticketId:guid}/solve", async (Guid ticketId, ISupportQueueService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SolveAsync(ticketId, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.SupportManage);
 
         // 1. Live Platform Analytics (Zero Mock Data)
         admin.MapGet("/analytics/overview", async (IPlatformAnalyticsService svc, CancellationToken ct)

@@ -83,3 +83,8 @@ public sealed class HandbackConversationRequestValidator : AbstractValidator<Han
         RuleFor(x => x.Reason).MaximumLength(400);
     }
 }
+
+public sealed class RateConversationRequestValidator : AbstractValidator<RateConversationRequest>
+{
+    public RateConversationRequestValidator() => RuleFor(x => x.Stars).InclusiveBetween((byte)1, (byte)5);
+}
