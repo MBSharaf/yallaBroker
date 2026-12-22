@@ -1,9 +1,11 @@
 import { auth, isStrongPassword, team } from '@yallabroker/core';
-import { buttonClass, GlassButton, Notice, TextField, useLocale } from '@yallabroker/ui';
+import { useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { Field } from '../public/Field';
+import { ButtonLink, buttonLook } from '../public/parts';
 import { useAction } from '../session/useAction';
-import { AuthCard } from './AuthCard';
+import { AuthCard, FormError } from './AuthCard';
 import { accountCopy } from '@yallabroker/core/copy';
 import { onFields } from './onFields';
 
@@ -33,26 +35,26 @@ export function NewPasswordPage({ purpose }: NewPasswordPageProps) {
       title={joining ? t.inviteTitle : t.resetTitle}
       text={joining && !finished ? t.inviteText : undefined}
     >
-      {!token && <Notice tone="danger">{t.missingToken}</Notice>}
+      {!token && <FormError>{t.missingToken}</FormError>}
       {finished && (
-        <div className="flex flex-col gap-5">
-          <Notice tone="success">{joining ? t.joined : t.resetDone}</Notice>
-          <Link to="/sign-in" className={buttonClass()}>
-            {t.signIn}
-          </Link>
-        </div>
+        <>
+          <p role="status" className="pub-note is-good">
+            {joining ? t.joined : t.resetDone}
+          </p>
+          <ButtonLink to="/sign-in">{t.signIn}</ButtonLink>
+        </>
       )}
       {token && !finished && (
         <form
-          className="flex flex-col gap-5"
+          className="pub-form is-one"
           onSubmit={onFields<'password'>(({ password }) => {
             const strong = isStrongPassword(password);
             setWeak(!strong);
             if (strong) save.run(password);
           })}
         >
-          {save.error && <Notice tone="danger">{save.error}</Notice>}
-          <TextField
+          <FormError>{save.error}</FormError>
+          <Field
             name="password"
             type="password"
             dir="ltr"
@@ -62,9 +64,9 @@ export function NewPasswordPage({ purpose }: NewPasswordPageProps) {
             autoComplete="new-password"
             required
           />
-          <GlassButton type="submit" disabled={save.busy}>
+          <button type="submit" disabled={save.busy} className={buttonLook()}>
             {joining ? t.join : t.save}
-          </GlassButton>
+          </button>
         </form>
       )}
     </AuthCard>

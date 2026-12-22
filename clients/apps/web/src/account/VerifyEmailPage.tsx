@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { auth, errorMessage } from '@yallabroker/core';
-import { buttonClass, Notice, useLocale } from '@yallabroker/ui';
-import { Link, useSearchParams } from 'react-router';
-import { AuthCard } from './AuthCard';
+import { useLocale } from '@yallabroker/ui';
+import { useSearchParams } from 'react-router';
+import { ButtonLink } from '../public/parts';
+import { AuthCard, FormError } from './AuthCard';
 import { accountCopy } from '@yallabroker/core/copy';
 
 export function VerifyEmailPage() {
@@ -21,17 +22,19 @@ export function VerifyEmailPage() {
 
   return (
     <AuthCard title={t.verifyTitle}>
-      <div className="flex flex-col gap-5">
-        {!token && <Notice tone="danger">{t.missingToken}</Notice>}
-        {token && verification.isPending && <Notice tone="gold">{t.verifying}</Notice>}
-        {verification.isError && (
-          <Notice tone="danger">{errorMessage(verification.error, locale)}</Notice>
-        )}
-        {verification.isSuccess && <Notice tone="success">{t.verifyDone}</Notice>}
-        <Link to="/sign-in" className={buttonClass({ variant: 'glass' })}>
-          {t.continue}
-        </Link>
-      </div>
+      {!token && <FormError>{t.missingToken}</FormError>}
+      {token && verification.isPending && (
+        <p role="status" className="pub-note">
+          {t.verifying}
+        </p>
+      )}
+      {verification.isError && <FormError>{errorMessage(verification.error, locale)}</FormError>}
+      {verification.isSuccess && (
+        <p role="status" className="pub-note is-good">
+          {t.verifyDone}
+        </p>
+      )}
+      <ButtonLink to="/sign-in">{t.continue}</ButtonLink>
     </AuthCard>
   );
 }

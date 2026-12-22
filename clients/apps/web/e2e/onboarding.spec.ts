@@ -157,7 +157,7 @@ test('brokerages must give GOEIC details, developers may', async ({ page }) => {
   await expect(toggle).toBeDisabled();
   await expect(page.getByText('GOEIC Certificate')).toBeVisible();
 
-  await page.getByRole('radio', { name: 'Real Estate Developer' }).click();
+  await page.getByRole('radio', { name: 'I am a developer' }).click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await page.getByLabel('GOEIC Registry No.').fill('G-77');

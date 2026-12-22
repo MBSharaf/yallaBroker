@@ -1,267 +1,171 @@
-import { Tabs } from '@base-ui/react/tabs';
-import {
-  BillingAudienceType,
-  errorMessage,
-  formatBillingRegionLabel,
-  formatCurrency,
-  type RegionalPlanItem,
-} from '@yallabroker/core';
+import { errorMessage, type BillingRegionalCatalog, type BillingRegionCode, type RegionalPlanItem } from '@yallabroker/core';
 import { planFeatureText } from '@yallabroker/core/copy';
-import {
-  buttonClass,
-  cn,
-  EmeraldHeroCard,
-  GlassButton,
-  GlassCard,
-  Notice,
-  Reveal,
-  SegmentedTabs,
-  StatusPill,
-  useLocale,
-} from '@yallabroker/ui';
-import { Check, Crown, Globe, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router';
-import type { LandingCopy } from './copy';
-import { AUDIENCE_GRID_CLASS, PricingSkeletonGrid } from './PricingSkeletonGrid';
-import { useRegionalPricing, type PricingTab } from './useRegionalPricing';
+import { cn, useLocale } from '@yallabroker/ui';
+import { PAGES } from '../public/pages';
+import { ButtonLink, buttonLook, Checks } from '../public/parts';
+import { pricesCopy, type PricesCopy } from './pricesCopy';
+import { useSitePrices, type SitePrices } from './useSitePrices';
 
-const TABS: PricingTab[] = ['developer', 'brokerage', 'addons'];
+const REGIONS: BillingRegionCode[] = ['EG', 'SA', 'AE', 'INTL'];
+/** The one plan of each row that stands out. */
+const BEST_PLANS = new Set(['DEV_GROWTH', 'BRK_BUSINESS']);
 
-interface PricingProps {
-  copy: LandingCopy['pricing'];
-  audience: PricingTab;
-  onAudience: (audience: PricingTab) => void;
+const amount = new Intl.NumberFormat('en-US');
+const discountOf = (plan: RegionalPlanItem) => plan.marketingDiscountBadge?.replace(/^-/, '');
+
+/** The offer, the two switches and the plan cards. */
+export function Pricing() {
+  return <PricingView prices={useSitePrices()} />;
 }
 
-export function Pricing({ copy, audience, onAudience }: PricingProps) {
+export function PricingView({ prices }: { prices: SitePrices }) {
   const { locale } = useLocale();
-  const ar = locale === 'ar';
-  const {
-    plans,
-    addOns,
-    launchBoosts,
-    resolvedRegion,
-    currencyCode,
-    isGeoLocked,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useRegionalPricing(audience);
+  const t = pricesCopy[locale];
+  const { query, catalog, audience, region, refused, choose } = prices;
 
-  const regionSummary =
-    resolvedRegion && currencyCode
-      ? formatBillingRegionLabel(resolvedRegion, currencyCode, locale)
-      : undefined;
+  if (!catalog) return <PricesPending query={query} audience={audience} copy={t} />;
 
-  const tabOptions = [
-    { value: 'developer', label: copy.developer },
-    { value: 'brokerage', label: copy.brokerage },
-    { value: 'addons', label: ar ? 'الإضافات والإعلانات' : 'Add-Ons & Launch Boost' },
-  ];
-
+  const plans = audience === 'developer' ? catalog.developerPlans : catalog.brokeragePlans;
   return (
-    <section id="pricing" className="scroll-mt-28">
-      <Tabs.Root value={audience} onValueChange={(value) => onAudience(value as PricingTab)}>
-        <div className="flex flex-col items-center gap-4 text-center">
-          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            {copy.title}
-          </h2>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <StatusPill tone="gold">{copy.offer}</StatusPill>
-            <StatusPill tone="success">
-              <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
-              {ar ? '0% عمولة على المبيعات' : '0% Sales Commission'}
-            </StatusPill>
-            {regionSummary && (
-              <StatusPill tone="neutral">
-                <Globe aria-hidden className="size-3.5 shrink-0" />
-                {regionSummary}
-                {isGeoLocked ? (ar ? ' · مقفول بدولة الشركة' : ' · KYC Locked') : ''}
-              </StatusPill>
-            )}
-          </div>
-          <SegmentedTabs label={copy.audienceLabel} options={tabOptions} />
+    <>
+      <Offer catalog={catalog} copy={t.offer} />
+      <div className="pub-switches">
+        <div role="group" aria-label={t.audience} className="pub-switch">
+          {(['developer', 'brokerage'] as const).map((option) => (
+            <button key={option} type="button" aria-pressed={option === audience} onClick={() => choose({ audience: option })}>
+              {t[option]}
+            </button>
+          ))}
         </div>
-
-        {TABS.map((option) => (
-          <Tabs.Panel key={option} value={option} className="mt-10">
-            {isLoading ? (
-              <PricingSkeletonGrid audience={option} label={copy.loading} />
-            ) : isError ? (
-              <Notice
-                tone="danger"
-                action={
-                  <GlassButton variant="glass" size="sm" onClick={() => void refetch()}>
-                    {copy.retry}
-                  </GlassButton>
-                }
-              >
-                {errorMessage(error, locale)}
-              </Notice>
-            ) : plans.length === 0 ? (
-              <GlassCard className="mx-auto flex max-w-lg flex-col items-center gap-4 py-10 text-center">
-                <h3 className="text-lg font-bold text-ink">{copy.emptyTitle}</h3>
-                <p className="text-sm text-ink-soft">{copy.emptyText}</p>
-                <Link
-                  to={`/apply?role=${option === 'brokerage' ? 'brokerage' : 'developer'}`}
-                  className={buttonClass()}
-                >
-                  {copy.emptyCta}
-                </Link>
-              </GlassCard>
-            ) : option === 'addons' ? (
-              <div className="flex flex-col gap-10">
-                <div>
-                  <h3 className="mb-4 text-start text-lg font-bold text-ink">
-                    {ar ? 'إضافات المقاعد والذكاء الاصطناعي' : 'Seat & AI Agent Add-Ons'}
-                  </h3>
-                  <Reveal className={AUDIENCE_GRID_CLASS.addons}>
-                    {addOns.map((plan) => (
-                      <PlanCard key={plan.planCode} plan={plan} copy={copy} />
-                    ))}
-                  </Reveal>
-                </div>
-                <div>
-                  <h3 className="mb-4 text-start text-lg font-bold text-ink">
-                    {ar ? 'إعلانات المطورين المدفوعة (Launch Boost)' : 'Developer Launch Boost Campaigns'}
-                  </h3>
-                  <Reveal className={AUDIENCE_GRID_CLASS.addons}>
-                    {launchBoosts.map((plan) => (
-                      <PlanCard key={plan.planCode} plan={plan} copy={copy} />
-                    ))}
-                  </Reveal>
-                </div>
-              </div>
-            ) : (
-              <Reveal className={AUDIENCE_GRID_CLASS[option]}>
-                {plans.map((plan) => (
-                  <PlanCard key={plan.planCode} plan={plan} copy={copy} />
-                ))}
-              </Reveal>
-            )}
-          </Tabs.Panel>
-        ))}
-      </Tabs.Root>
-    </section>
+        <div role="group" aria-label={t.country} className="pub-switch is-country">
+          {REGIONS.map((option) => (
+            <button key={option} type="button" aria-pressed={option === region} onClick={() => choose({ region: option })}>
+              {t.regions[option]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {refused && region && (
+        <p role="status" className="pub-note mt-4">
+          {t.regionFixed(t.regions[region])}
+        </p>
+      )}
+      {plans.length === 0 ? (
+        <div className="pub-box mt-6 text-center">
+          <p>{t.empty}</p>
+          <div className="pub-actions justify-center">
+            <ButtonLink to={PAGES.call.path}>{t.call}</ButtonLink>
+          </div>
+        </div>
+      ) : (
+        <div className={cn('pub-plans', plans.length === 4 && 'is-4')} aria-busy={query.isPlaceholderData}>
+          {plans.map((plan) => (
+            <PlanCard key={plan.planCode} plan={plan} isDeveloper={audience === 'developer'} copy={t} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-interface PlanCardProps {
-  plan: RegionalPlanItem;
-  copy: LandingCopy['pricing'];
+function PricesPending({ query, audience, copy }: Pick<SitePrices, 'query' | 'audience'> & { copy: PricesCopy }) {
+  const { locale } = useLocale();
+  if (query.isError) {
+    return (
+      <div role="alert" className="pub-note is-bad mt-9 flex flex-wrap items-center justify-between gap-4">
+        {errorMessage(query.error, locale)}
+        <button type="button" className={buttonLook('dark', true)} onClick={() => void query.refetch()}>
+          {copy.retry}
+        </button>
+      </div>
+    );
+  }
+  const cards = audience === 'developer' ? ['a', 'b', 'c'] : ['a', 'b', 'c', 'd'];
+  return (
+    <div role="status" className={cn('pub-plans', cards.length === 4 && 'is-4')}>
+      <span className="sr-only">{copy.loading}</span>
+      {cards.map((card) => (
+        <div key={card} className="pub-plan is-waiting" />
+      ))}
+    </div>
+  );
 }
 
-function PlanCard({ plan, copy }: PlanCardProps) {
+/** Shown only while the price list really has a discount in it. */
+function Offer({ catalog, copy }: { catalog: BillingRegionalCatalog; copy: PricesCopy['offer'] }) {
+  const size = [...catalog.developerPlans, ...catalog.brokeragePlans].map(discountOf).find(Boolean);
+  if (!size) return null;
+  return (
+    <div className="pub-offer">
+      <div className="pub-offer-size pub-num">
+        <span className="pub-ltr">{size}</span>
+        <small>{copy.off}</small>
+      </div>
+      <div>
+        <b>{copy.title}</b>
+        <p>{copy.text}</p>
+      </div>
+      <span className="pub-tag">{copy.period}</span>
+    </div>
+  );
+}
+
+function PlanCard({ plan, isDeveloper, copy: t }: { plan: RegionalPlanItem; isDeveloper: boolean; copy: PricesCopy }) {
   const { locale } = useLocale();
   const ar = locale === 'ar';
   const name = ar ? plan.nameAr : plan.nameEn;
-  const description = ar ? plan.descriptionAr : plan.descriptionEn;
-  const isMonthly =
-    plan.audienceType === BillingAudienceType.Developer ||
-    plan.audienceType === BillingAudienceType.Brokerage ||
-    plan.planCode.startsWith('ADDON_SEAT_');
-
-  const Card = plan.isHighlighted ? EmeraldHeroCard : GlassCard;
-  const softText = plan.isHighlighted ? 'text-[#BEF9E3]/85' : 'text-ink-soft';
-
-  // Marketing Anchor Rule: actualAmount is ALREADY the final post-discount price!
-  const formattedPrice = formatCurrency(plan.actualAmount, plan.currencyCode, locale, {
-    startsAt: plan.startsAt,
-  });
-  const formattedOriginal =
-    plan.displayOriginalAmount !== null
-      ? formatCurrency(plan.displayOriginalAmount, plan.currencyCode, locale, {
-          startsAt: plan.startsAt,
-        })
-      : null;
-
-  const targetRole =
-    plan.audienceType === BillingAudienceType.Brokerage || plan.planCode === 'ADDON_SEAT_BRK'
-      ? 'brokerage'
-      : 'developer';
-  const ctaLabel =
-    plan.actualAmount === 0
-      ? ar
-        ? 'ابدأ مجانًا'
-        : 'Start Free'
-      : ar
-        ? `اختر ${name}`
-        : `Choose ${name}`;
+  const text = t.plans[plan.planCode];
+  const isBest = BEST_PLANS.has(plan.planCode);
+  const isFree = plan.actualAmount === 0;
+  const currency = t.currencies[plan.currencyCode] ?? plan.currencyCode;
+  const regular = plan.displayOriginalAmount;
+  const discount = discountOf(plan);
+  const limits = [
+    { value: text?.projects, unit: t.units.projects },
+    { value: plan.includedSeats === null ? t.noLimit : String(plan.includedSeats), unit: t.units.staff },
+    { value: text?.messages, unit: t.units.messages },
+  ].filter(({ value }) => value !== undefined);
 
   return (
-    <Card className="flex flex-col text-start">
-      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          {plan.grantsPlatformVip && (
-            <Crown
-              aria-hidden
-              className={cn('size-4 shrink-0', plan.isHighlighted ? 'text-[#65FAC3]' : 'text-ink')}
-            />
-          )}
-          <h3 className="text-lg font-bold">{name}</h3>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {plan.marketingDiscountBadge && (
-            <StatusPill tone="gold">{plan.marketingDiscountBadge}</StatusPill>
-          )}
-          {plan.grantsPlatformVip && (
-            <StatusPill tone="success">{ar ? 'إطلاق مبكر 48 ساعة' : '48h Early Access'}</StatusPill>
-          )}
-        </div>
+    <article className={cn('pub-plan', isBest && 'is-best')}>
+      {isBest && <span className="pub-plan-best">{t.best}</span>}
+      <div className="pub-plan-head">
+        <h3>{name}</h3>
+        {(isFree || discount) && (
+          <span className={cn('pub-plan-off', isFree && 'is-free')}>{isFree ? t.free : discount && t.discount(discount)}</span>
+        )}
       </div>
-
-      <p className={cn('mt-2 text-xs leading-relaxed', softText)}>{description}</p>
-
-      <p className="mt-4 flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-        <bdi className="text-3xl font-extrabold sm:text-4xl">{formattedPrice}</bdi>
-        {isMonthly && <span className={cn('text-sm', softText)}>{copy.perMonth}</span>}
-      </p>
-
-      <p className={cn('mt-1 min-h-5 text-sm tabular-nums', softText)}>
-        {formattedOriginal && (
+      <p className="pub-plan-who">{text?.who ?? (ar ? plan.descriptionAr : plan.descriptionEn)}</p>
+      <div className="pub-plan-price pub-num">
+        {plan.startsAt && <span className="pub-plan-from">{t.from}</span>}
+        {regular !== null && (
           <>
-            <span className="sr-only">{copy.was} </span>
-            <s>
-              <bdi>{formattedOriginal}</bdi>
-            </s>
+            <span className="sr-only">{t.was} </span>
+            <s>{amount.format(regular)}</s>
           </>
         )}
-      </p>
-
-      {plan.includedSeats !== null && (
-        <p className={cn('mt-1 text-xs font-semibold tabular-nums', softText)}>
-          {ar
-            ? `يشمل حتى ${plan.includedSeats} مقعد موظف`
-            : `Includes up to ${plan.includedSeats} seats`}
-        </p>
-      )}
-
-      <ul className="mt-5 mb-8 flex flex-col gap-2.5 text-[14px]">
-        {plan.features.map((feature) => (
-          <li key={feature} className="flex items-start gap-2.5">
-            <Check
-              aria-hidden
-              strokeWidth={2.5}
-              className={cn(
-                'mt-0.5 size-4 shrink-0',
-                plan.isHighlighted ? 'text-[#65FAC3]' : 'text-ink',
-              )}
-            />
-            <span>{planFeatureText(feature, locale)}</span>
+        <b>{amount.format(plan.actualAmount)}</b>
+        <small>
+          {currency} {t.perMonth}
+        </small>
+        {(isFree || regular !== null) && (
+          <span className="pub-plan-save">
+            {regular === null ? t.noCard : t.save(`${amount.format(regular - plan.actualAmount)} ${currency}`)}
+          </span>
+        )}
+      </div>
+      <ButtonLink to={isDeveloper ? PAGES.call.path : '/apply?role=brokerage'} look={isBest ? 'main' : 'plain'}>
+        {isFree ? t.start : t.choose(name)}
+      </ButtonLink>
+      <ul className="pub-plan-limits pub-num">
+        {limits.map(({ value, unit }) => (
+          <li key={unit}>
+            <b>{value}</b>
+            <small>{unit}</small>
           </li>
         ))}
       </ul>
-
-      <Link
-        to={`/apply?role=${targetRole}`}
-        className={cn(
-          buttonClass({ variant: plan.isHighlighted ? 'mint' : 'glass' }),
-          'mt-auto w-full',
-        )}
-      >
-        {ctaLabel}
-      </Link>
-    </Card>
+      <Checks items={[...(text?.features ?? plan.features.map((feature) => planFeatureText(feature, locale))), t.noCommission]} />
+    </article>
   );
 }

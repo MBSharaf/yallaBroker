@@ -73,13 +73,12 @@ export function useOnboardingWizard(headingRef: RefObject<HTMLHeadingElement | n
     defaultValues: { ...EMPTY_FORM, role },
   });
 
-  // Move keyboard and screen-reader users to the new step, but not on first load.
+  // Everyone moves to the start of the new step, but not on first load.
   const shownStep = useRef(step);
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    window.scrollTo({ top: 0 });
-    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.focus();
   }, [headingRef, step]);
 
   const handleChooseRole = (next: CompanyRole) => {

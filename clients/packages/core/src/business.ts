@@ -21,6 +21,6 @@ export const businessDetails: BusinessDetails = {
   taxCardNo: null,
   address: null,
   email: null,
-  phone: null,
-  whatsapp: null,
+  phone: '+20 102 454 9574',
+  whatsapp: '+20 102 454 9574',
 };

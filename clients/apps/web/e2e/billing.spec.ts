@@ -19,10 +19,9 @@ for (const { country, price, elsewhere, width } of REGIONS) {
   test(`a visitor from ${country} sees the prices of that region`, async ({ browser, allowConsoleErrors }) => {
     allowConsoleErrors(/401 .*auth\/me/); // no session
     const page = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'X-Test-Country': country } })).newPage();
-    await page.goto('/');
-    await page.locator('#pricing').scrollIntoViewIfNeeded();
-    await page.locator('#pricing').getByRole('tab', { name: /Brokerages/ }).click();
-    await expect(page.locator('#pricing').getByText(price).first()).toBeVisible();
+    await page.goto('/prices');
+    await page.getByRole('button', { name: 'Brokerages' }).click();
+    await expect(page.getByRole('article').filter({ hasText: 'Choose Pro' }).filter({ hasText: price })).toBeVisible();
   });
 
   test(`a company from ${country} pays the price of its own country at ${width}px and gets the plan`, async ({ request, browser }) => {

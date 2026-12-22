@@ -4,7 +4,7 @@ import { FormField, type ApplicationFormApi } from './FormField';
 export function AccountStep({ copy, form }: { copy: OnboardingCopy; form: ApplicationFormApi }) {
   const field = { copy, form };
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
+    <div className="pub-form">
       <FormField {...field} name="ownerFullName" autoComplete="name" />
       <FormField
         {...field}
@@ -27,7 +27,7 @@ export function AccountStep({ copy, form }: { copy: OnboardingCopy; form: Applic
         {...field}
         name="address"
         autoComplete="street-address"
-        className="sm:col-span-2"
+        className="is-wide"
       />
     </div>
   );

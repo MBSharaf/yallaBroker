@@ -169,39 +169,70 @@ for (const locale of LOCALES) {
   }
 }
 
-test('pricing switches between developers and brokerages', async ({ page }) => {
+test('prices switch between developers and brokerages', async ({ page }) => {
   await stubPricingApi(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Brokerages' }).click();
+  await page.getByRole('button', { name: 'Brokerages' }).click();
   await expect(page.getByRole('heading', { name: 'VIP' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Growth' })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Choose VIP' }).click();
   await expect(page).toHaveURL('/apply?role=brokerage');
-  await expect(page.getByRole('radio', { name: 'Brokerage Company' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'I am a brokerage' })).toBeChecked();
 });
 
-test('the Brokerages nav link opens brokerage prices', async ({ page }) => {
-  await stubPricingApi(page);
-  await page.setViewportSize(VIEWPORTS.desktop);
-  await page.goto('/');
-  await page.getByRole('navigation').getByRole('link', { name: 'Brokerages' }).click();
-  await expect(page.getByRole('tab', { name: 'Brokerages' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#pricing')).toBeInViewport();
+test('the prices page shows the prices of the country that the visitor picks', async ({ page }) => {
+  // The real API: the seeded prices.
+  await page.goto('/prices');
+  await page.getByRole('button', { name: 'Egypt' }).click();
+  await expect(page.getByText('11,400', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Saudi' }).click();
+  await expect(page.getByText('2,500', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Quick alert 2,500 SAR/ })).toBeVisible();
 });
 
-test('plans reveal on scroll and end fully visible', async ({ page }) => {
+test('the side menu opens every page and Escape closes it', async ({ page }) => {
   await stubPricingApi(page);
-  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.setViewportSize(VIEWPORTS.mobile);
   await page.goto('/');
-  const card = page.getByRole('heading', { name: 'Growth' }).locator('../../..');
-  await expect(card).toBeAttached();
-  expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
-  await card.scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 400);
-  await expect.poll(() => card.evaluate((el) => el.style.opacity + el.style.transform)).toBe('');
-  expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  const button = page.locator('summary[aria-label=Menu]');
+  const inMenu = page.getByRole('navigation', { name: 'Company', exact: true }).getByRole('link', { name: 'About us' });
+  await button.click();
+  await expect(inMenu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(inMenu).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await inMenu.click();
+  await expect(page).toHaveURL('/about');
+  await expect(inMenu).toBeHidden();
+});
+
+test('language and look change in place and stay after a reload', async ({ page }) => {
+  await stubPricingApi(page);
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('button', { name: 'Switch between light and dark' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'التحويل للعربي' }).click();
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('مكان واحد');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+  }
+});
+
+test('the short form carries the name and number to the call page', async ({ page }) => {
+  await stubPricingApi(page);
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Salma Adel');
+  await page.getByLabel('Mobile number').fill('01001234567');
+  await page.getByRole('button', { name: 'Request a call' }).click();
+  // Nothing personal in the address.
+  await expect(page).toHaveURL('/call');
+  await expect(page.getByLabel('Your name')).toHaveValue('Salma Adel');
+  await expect(page.getByLabel('Mobile number')).toHaveValue('01001234567');
 });
 
 test('an unknown address shows the not-found page', async ({ page }) => {

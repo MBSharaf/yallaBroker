@@ -1,20 +1,25 @@
-import { errorMessage } from '@yallabroker/core';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
+import { errorMessage, type CompanyRole } from '@yallabroker/core';
 import { onboardingCopy } from '@yallabroker/core/copy';
-import { GlassButton, GlassCard, Notice, RoleCards, useLocale } from '@yallabroker/ui';
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2 } from '@yallabroker/ui/icons';
+import { cn, Stepper, useLocale } from '@yallabroker/ui';
+import { Building2, Handshake } from '@yallabroker/ui/icons';
 import { useRef } from 'react';
+import { ClosedNote } from '../public/contacts';
+import { isClosed } from '../public/pages';
+import { buttonLook } from '../public/parts';
+import { PageHead, SiteFrame } from '../public/SiteFrame';
 import { AccountStep } from './AccountStep';
-import { SiteFooter } from '../company/SiteFooter';
 import { ActivationStep } from './ActivationStep';
 import { ApplicationConsent } from './ApplicationConsent';
-import { BenefitsCard } from './BenefitsCard';
+import { applyCopy } from './applyCopy';
 import { CompanyStep } from './CompanyStep';
-import { OnboardingHeader } from './OnboardingHeader';
 import { ONBOARDING_STEPS, useOnboardingWizard } from './useOnboardingWizard';
 
 export function OnboardingPage() {
   const { locale } = useLocale();
   const t = onboardingCopy[locale];
+  const site = applyCopy[locale];
   const headingRef = useRef<HTMLHeadingElement>(null);
   const {
     step,
@@ -37,33 +42,22 @@ export function OnboardingPage() {
   const isActivationStep = step === ONBOARDING_STEPS.ACTIVATION;
 
   return (
-    <div className="mx-auto flex max-w-[1500px] flex-col gap-8 p-4 lg:p-8">
-      <title>{`${t.pageTitle} · YallaBroker`}</title>
-      <OnboardingHeader copy={t} step={step} />
-      <main className="mx-auto grid w-full max-w-[1200px] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <SiteFrame title={site.title}>
+      <PageHead title={site.title} lead={site.lead} view="entrance" />
+      <section className="pub-wrap pub-section max-w-[980px] pt-2.5">
+        <div className="mb-6 flex justify-center">
+          <Stepper label={t.stepsLabel} steps={t.steps} current={step} />
+        </div>
         {registration && isActivationStep ? (
           <ActivationStep copy={t} headingRef={headingRef} {...registration} />
         ) : (
-          <GlassCard className="sm:p-8">
-            <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">
-              {isAccountStep ? t.accountHeading : t.companyHeading}
-            </h1>
-            <p className="mt-2 text-ink-soft">{t.subtitle}</p>
-
-            <form noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-8">
-              <section className="flex flex-col gap-3">
-                <h2 className="text-base font-semibold">{t.role}</h2>
-                <RoleCards
-                  label={t.role}
-                  value={role}
-                  onValueChange={handleChooseRole}
-                  options={[
-                    { value: 'developer', icon: Building2, ...t.roles.developer },
-                    { value: 'brokerage', icon: BriefcaseBusiness, ...t.roles.brokerage },
-                  ]}
-                />
-              </section>
-
+          <>
+            <RoleChoice label={t.role} role={role} onChoose={handleChooseRole} />
+            <form noValidate onSubmit={handleSubmit} className="pub-box flex flex-col gap-7">
+              {isClosed && <ClosedNote />}
+              <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 text-[25px] outline-none">
+                {isAccountStep ? t.accountHeading : t.companyHeading}
+              </h2>
               {isAccountStep ? (
                 <AccountStep copy={t} form={form} />
               ) : (
@@ -76,29 +70,57 @@ export function OnboardingPage() {
                   onDocument={handleDocumentSelect}
                 />
               )}
-
               {isCompanyStep && <ApplicationConsent />}
-              {submitError && <Notice tone="danger">{errorMessage(submitError, locale)}</Notice>}
-
+              {submitError && (
+                <p role="alert" className="pub-note is-bad">
+                  {errorMessage(submitError, locale)}
+                </p>
+              )}
               <div className="flex flex-wrap-reverse items-center justify-between gap-3 max-sm:*:grow">
-                <GlassButton variant="glass" disabled={isSubmitting} onClick={handleBack}>
-                  <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+                <button type="button" disabled={isSubmitting} onClick={handleBack} className={buttonLook('plain')}>
                   {t.back}
-                </GlassButton>
-                <GlassButton
+                </button>
+                <button
                   type="submit"
-                  disabled={isSubmitting || (isCompanyStep && !requirements.data)}
+                  disabled={isSubmitting || (isCompanyStep && (isClosed || !requirements.data))}
+                  className={buttonLook()}
                 >
                   {isSubmitting ? t.submitting : isAccountStep ? t.next : t.submit}
-                  <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
-                </GlassButton>
+                </button>
               </div>
             </form>
-          </GlassCard>
+          </>
         )}
-        <BenefitsCard copy={t.benefits} />
-      </main>
-      <SiteFooter />
-    </div>
+      </section>
+    </SiteFrame>
+  );
+}
+
+const ROLES = [
+  { value: 'brokerage', icon: Handshake, lavender: true },
+  { value: 'developer', icon: Building2, lavender: false },
+] as const;
+
+interface RoleChoiceProps {
+  label: string;
+  role: CompanyRole;
+  onChoose: (role: CompanyRole) => void;
+}
+
+function RoleChoice({ label, role, onChoose }: RoleChoiceProps) {
+  const { locale } = useLocale();
+  const names = applyCopy[locale].roles;
+  return (
+    <RadioGroup aria-label={label} value={role} onValueChange={(value: CompanyRole) => onChoose(value)} className="pub-row is-2 mt-0 mb-[22px]">
+      {ROLES.map(({ value, icon: Icon, lavender }) => (
+        <Radio.Root key={value} value={value} aria-label={names[value].title} className="pub-box pub-choice">
+          <span className={cn('pub-badge', lavender && 'is-lavender')}>
+            <Icon aria-hidden className="pub-icon" />
+          </span>
+          <span className="block text-[21px] font-bold">{names[value].title}</span>
+          <span className="block text-ink-soft">{names[value].text}</span>
+        </Radio.Root>
+      ))}
+    </RadioGroup>
   );
 }

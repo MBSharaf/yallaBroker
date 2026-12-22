@@ -1,7 +1,6 @@
-import { buttonClass, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
+import { StatusPill, useLocale } from '@yallabroker/ui';
 import { CircleCheck, FileText, RotateCw, TriangleAlert, UploadCloud } from '@yallabroker/ui/icons';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { Link } from 'react-router';
 import {
   auth,
   type DocumentRequirement,
@@ -9,6 +8,7 @@ import {
   toUploadFile,
 } from '@yallabroker/core';
 import type { OnboardingCopy } from '@yallabroker/core/copy';
+import { ButtonLink, buttonLook } from '../public/parts';
 
 export interface PendingUpload {
   requirement: DocumentRequirement;
@@ -94,7 +94,7 @@ export function ActivationStep({
   const Icon = ICON[overall];
 
   return (
-    <GlassCard className="sm:p-8">
+    <div className="pub-box">
       <div className="flex items-start gap-4">
         <span
           className={
@@ -106,10 +106,10 @@ export function ActivationStep({
           <Icon aria-hidden className="size-6" />
         </span>
         <div role="status">
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">
+          <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 text-[28px] outline-none">
             {t[overall]}
-          </h1>
-          <p className="mt-2 max-w-prose text-ink-soft">
+          </h2>
+          <p className="mt-2 max-w-prose">
             {{ uploading: t.uploadingText, failed: t.failedText, done: t.doneText }[overall]}
           </p>
         </div>
@@ -138,17 +138,15 @@ export function ActivationStep({
 
       <div className="mt-6">
         {overall === 'failed' && (
-          <GlassButton onClick={() => void send(failed)}>
+          <button type="button" className={buttonLook()} onClick={() => void send(failed)}>
             <RotateCw aria-hidden className="size-4" />
             {t.retry}
-          </GlassButton>
+          </button>
         )}
         {overall === 'done' && (
-          <Link to="/application" className={buttonClass()}>
-            {t.follow}
-          </Link>
+          <ButtonLink to="/application">{t.follow}</ButtonLink>
         )}
       </div>
-    </GlassCard>
+    </div>
   );
 }

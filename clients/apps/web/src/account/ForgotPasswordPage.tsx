@@ -1,47 +1,48 @@
 import { auth } from '@yallabroker/core';
-import { GlassButton, Notice, TextField, useLocale } from '@yallabroker/ui';
+import { accountCopy } from '@yallabroker/core/copy';
+import { useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ClosedNote } from '../public/contacts';
+import { Field } from '../public/Field';
+import { isClosed } from '../public/pages';
+import { buttonLook } from '../public/parts';
 import { useAction } from '../session/useAction';
-import { AuthCard, linkClass } from './AuthCard';
-import { accountCopy } from '@yallabroker/core/copy';
+import { AuthCard, FormError } from './AuthCard';
 import { onFields } from './onFields';
+import { signedOutCopy } from './signedOutCopy';
 
 export function ForgotPasswordPage() {
   const { locale } = useLocale();
   const t = accountCopy[locale];
+  const site = signedOutCopy[locale];
   const [sent, setSent] = useState(false);
   const send = useAction(auth.forgotPassword, { onDone: () => setSent(true) });
 
   return (
     <AuthCard
-      title={t.forgotTitle}
-      text={t.forgotText}
+      title={site.forgotTitle}
+      tone="lavender"
+      text={site.forgotText}
+      view="entrance"
       footer={
-        <Link to="/sign-in" className={linkClass}>
-          {t.backToSignIn}
+        <Link to="/sign-in" className="pub-link">
+          {site.back}
         </Link>
       }
     >
       {sent ? (
-        <Notice tone="success">{t.linkSent}</Notice>
+        <p role="status" className="pub-note is-good">
+          {t.linkSent}
+        </p>
       ) : (
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={onFields<'email'>(({ email }) => send.run(email))}
-        >
-          {send.error && <Notice tone="danger">{send.error}</Notice>}
-          <TextField
-            name="email"
-            type="email"
-            dir="ltr"
-            label={t.email}
-            autoComplete="username"
-            required
-          />
-          <GlassButton type="submit" disabled={send.busy}>
+        <form className="pub-form is-one" onSubmit={onFields<'email'>(({ email }) => send.run(email))}>
+          {isClosed && <ClosedNote />}
+          <FormError>{send.error}</FormError>
+          <Field name="email" type="email" dir="ltr" label={t.email} autoComplete="username" placeholder="name@company.com" required />
+          <button type="submit" disabled={send.busy || isClosed} className={buttonLook()}>
             {t.sendLink}
-          </GlassButton>
+          </button>
         </form>
       )}
     </AuthCard>

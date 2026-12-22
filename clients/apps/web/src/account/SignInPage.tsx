@@ -1,20 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { auth, type LoginOutcomeResponse } from '@yallabroker/core';
-import { cn, GlassButton, Notice, TextField, useLocale } from '@yallabroker/ui';
+import { useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Field } from '../public/Field';
+import { buttonLook } from '../public/parts';
 import { currentUserQuery, destinationFor } from '../session/session';
 import { useAction } from '../session/useAction';
-import { AuthCard, linkClass } from './AuthCard';
+import { AuthCard, FormError } from './AuthCard';
 import { CodeField } from './CodeField';
 import { accountCopy } from '@yallabroker/core/copy';
 import { onFields } from './onFields';
+import { signedOutCopy } from './signedOutCopy';
 
 const DEVICE_NAME = 'Web browser';
 
 export function SignInPage() {
   const { locale } = useLocale();
   const t = accountCopy[locale];
+  const site = signedOutCopy[locale];
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -47,7 +51,7 @@ export function SignInPage() {
         footer={
           <button
             type="button"
-            className={cn('cursor-pointer', linkClass)}
+            className="pub-link"
             onClick={() => {
               setChallenge(undefined);
               verify.reset();
@@ -57,15 +61,12 @@ export function SignInPage() {
           </button>
         }
       >
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={onFields<'code'>(({ code }) => verify.run(code))}
-        >
-          {verify.error && <Notice tone="danger">{verify.error}</Notice>}
+        <form className="pub-form is-one" onSubmit={onFields<'code'>(({ code }) => verify.run(code))}>
+          <FormError>{verify.error}</FormError>
           <CodeField label={t.code} />
-          <GlassButton type="submit" disabled={verify.busy}>
+          <button type="submit" disabled={verify.busy} className={buttonLook()}>
             {t.verify}
-          </GlassButton>
+          </button>
         </form>
       </AuthCard>
     );
@@ -73,41 +74,26 @@ export function SignInPage() {
 
   return (
     <AuthCard
-      title={t.signIn}
-      text={t.signInText}
+      title={site.signInTitle}
+      text={site.signInText}
       footer={
         <>
-          {t.noAccount}{' '}
-          <Link to="/apply" className={linkClass}>
-            {t.apply}
+          <Link to="/forgot-password" className="pub-link">
+            {site.forgot}
+          </Link>
+          <Link to="/apply" className="pub-link">
+            {site.register}
           </Link>
         </>
       }
     >
-      <form className="flex flex-col gap-5" onSubmit={onFields<'email' | 'password'>(signIn.run)}>
-        {signIn.error && <Notice tone="danger">{signIn.error}</Notice>}
-        <TextField
-          name="email"
-          type="email"
-          dir="ltr"
-          label={t.email}
-          autoComplete="username"
-          required
-        />
-        <TextField
-          name="password"
-          type="password"
-          dir="ltr"
-          label={t.password}
-          autoComplete="current-password"
-          required
-        />
-        <GlassButton type="submit" disabled={signIn.busy}>
-          {t.signIn}
-        </GlassButton>
-        <Link to="/forgot-password" className={cn('text-center text-sm', linkClass)}>
-          {t.forgot}
-        </Link>
+      <form className="pub-form is-one" onSubmit={onFields<'email' | 'password'>(signIn.run)}>
+        <FormError>{signIn.error}</FormError>
+        <Field name="email" type="email" dir="ltr" label={t.email} autoComplete="username" placeholder="name@company.com" required />
+        <Field name="password" type="password" dir="ltr" label={t.password} autoComplete="current-password" required />
+        <button type="submit" disabled={signIn.busy} className={buttonLook()}>
+          {site.signIn}
+        </button>
       </form>
     </AuthCard>
   );

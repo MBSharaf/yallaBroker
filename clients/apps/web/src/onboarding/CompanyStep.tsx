@@ -59,7 +59,7 @@ export function CompanyStep({
 
   return (
     <>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="pub-form">
         <FormField {...field} name="legalName" autoComplete="organization" />
         <FormField {...field} name="commercialRegisterNo" dir="ltr" autoComplete="off" />
         <FormField {...field} name="taxCardNo" dir="ltr" autoComplete="off" />
@@ -74,7 +74,7 @@ export function CompanyStep({
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">{copy.documents}</h2>
+        <h3>{copy.documents}</h3>
         {requirements.isPending && (
           <div role="status" className="grid gap-5 sm:grid-cols-2">
             <span className="sr-only">{copy.documentsLoading}</span>
@@ -102,13 +102,13 @@ export function CompanyStep({
         )}
       </section>
 
-      <section className="rounded-panel border border-ink/15 bg-ink/[0.02] p-4">
+      <section className="rounded-[22px] bg-surface-muted p-5">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 id="goeic-label" className="text-sm font-semibold">
+            <h3 id="goeic-label" className="mb-0">
               {copy.goeic}
-            </h2>
-            <p className="mt-1 text-sm text-ink-soft">
+            </h3>
+            <p className="text-[15px]">
               {goeicRequired ? copy.goeicRequired : copy.goeicOptional}
             </p>
           </div>
@@ -120,7 +120,7 @@ export function CompanyStep({
           />
         </div>
         {goeicIncluded && (
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <div className="pub-form mt-4">
             <FormField {...field} name="goeicRegistryNo" dir="ltr" autoComplete="off" />
             {goeicDocument && renderDocument(goeicDocument)}
           </div>

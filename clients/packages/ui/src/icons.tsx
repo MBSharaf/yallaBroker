@@ -11,12 +11,15 @@ import {
   ArrowRight01Icon as ArrowRight01Shape,
   ArrowRight02Icon as ArrowRight02Shape,
   ArrowUpRight01Icon as ArrowUpRight01Shape,
+  ArrowUp02Icon as ArrowUp02Shape,
   Attachment01Icon as Attachment01Shape,
+  BalanceScaleIcon as BalanceScaleShape,
   BookOpen01Icon as BookOpen01Shape,
   Bookmark02Icon as Bookmark02Shape,
   Briefcase01Icon as Briefcase01Shape,
   Briefcase02Icon as Briefcase02Shape,
   BubbleChatIcon as BubbleChatShape,
+  BubbleChatSparkIcon as BubbleChatSparkShape,
   Building03Icon as Building03Shape,
   Building06Icon as Building06Shape,
   CalculatorIcon as CalculatorShape,
@@ -56,6 +59,7 @@ import {
   Globe02Icon as Globe02Shape,
   GridViewIcon as GridViewShape,
   HandPrayerIcon as HandPrayerShape,
+  HelpCircleIcon as HelpCircleShape,
   Home03Icon as Home03Shape,
   Image01Icon as Image01Shape,
   InboxIcon as InboxShape,
@@ -66,6 +70,7 @@ import {
   LinkSquare02Icon as LinkSquare02Shape,
   Loading03Icon as Loading03Shape,
   Location01Icon as Location01Shape,
+  Login03Icon as Login03Shape,
   Logout03Icon as Logout03Shape,
   Mail01Icon as Mail01Shape,
   Megaphone01Icon as Megaphone01Shape,
@@ -104,6 +109,7 @@ import {
   SquareIcon as SquareShape,
   SquareLock02Icon as SquareLock02Shape,
   SquareUnlock02Icon as SquareUnlock02Shape,
+  Tag01Icon as Tag01Shape,
   StarIcon as StarShape,
   StopCircleIcon as StopCircleShape,
   Sun03Icon as Sun03Shape,
@@ -120,6 +126,7 @@ import {
   ViewOffSlashIcon as ViewOffSlashShape,
   Wallet01Icon as Wallet01Shape,
   WebhookIcon as WebhookShape,
+  WhatsappIcon as WhatsappShape,
   WorkHistoryIcon as WorkHistoryShape,
   Xls02Icon as Xls02Shape,
   ZapIcon as ZapShape,
@@ -164,6 +171,7 @@ export const Archive = makeIcon('Archive', Archive01Shape as IconShape);
 export const ArrowLeft = makeIcon('ArrowLeft', ArrowLeft02Shape as IconShape);
 export const ArrowRight = makeIcon('ArrowRight', ArrowRight02Shape as IconShape);
 export const ArrowRightCircle = makeIcon('ArrowRightCircle', CircleArrowRight02Shape as IconShape);
+export const ArrowUp = makeIcon('ArrowUp', ArrowUp02Shape as IconShape);
 export const ArrowUpRight = makeIcon('ArrowUpRight', ArrowUpRight01Shape as IconShape);
 export const BadgeCheck = makeIcon('BadgeCheck', CheckmarkBadge01Shape as IconShape);
 export const Banknote = makeIcon('Banknote', Cash01Shape as IconShape);
@@ -175,6 +183,7 @@ export const BellRing = makeIcon('BellRing', Notification01Shape as IconShape);
 export const BookOpen = makeIcon('BookOpen', BookOpen01Shape as IconShape);
 export const Bookmark = makeIcon('Bookmark', Bookmark02Shape as IconShape);
 export const Bot = makeIcon('Bot', ChatBotShape as IconShape);
+export const BotChat = makeIcon('BotChat', BubbleChatSparkShape as IconShape);
 export const Briefcase = makeIcon('Briefcase', Briefcase01Shape as IconShape);
 export const BriefcaseBusiness = makeIcon('BriefcaseBusiness', Briefcase02Shape as IconShape);
 export const Building2 = makeIcon('Building2', Building03Shape as IconShape);
@@ -213,6 +222,7 @@ export const Hand = makeIcon('Hand', HandPrayerShape as IconShape);
 export const Handshake = makeIcon('Handshake', Agreement02Shape as IconShape);
 export const Headset = makeIcon('Headset', CustomerSupportShape as IconShape);
 export const Heart = makeIcon('Heart', FavouriteShape as IconShape);
+export const HelpCircle = makeIcon('HelpCircle', HelpCircleShape as IconShape);
 export const History = makeIcon('History', WorkHistoryShape as IconShape);
 export const House = makeIcon('House', Home03Shape as IconShape);
 export const Image = makeIcon('Image', Image01Shape as IconShape);
@@ -226,6 +236,7 @@ export const ListChecks = makeIcon('ListChecks', CheckListShape as IconShape);
 export const ListFilter = makeIcon('ListFilter', FilterHorizontalShape as IconShape);
 export const Loader2 = makeIcon('Loader2', Loading03Shape as IconShape);
 export const Lock = makeIcon('Lock', SquareLock02Shape as IconShape);
+export const LogIn = makeIcon('LogIn', Login03Shape as IconShape);
 export const LogOut = makeIcon('LogOut', Logout03Shape as IconShape);
 export const Mail = makeIcon('Mail', Mail01Shape as IconShape);
 export const MapPin = makeIcon('MapPin', Location01Shape as IconShape);
@@ -252,6 +263,7 @@ export const Rocket = makeIcon('Rocket', Rocket01Shape as IconShape);
 export const RotateCcw = makeIcon('RotateCcw', RotateLeft01Shape as IconShape);
 export const RotateCw = makeIcon('RotateCw', RotateRight01Shape as IconShape);
 export const Save = makeIcon('Save', FloppyDiskShape as IconShape);
+export const Scale = makeIcon('Scale', BalanceScaleShape as IconShape);
 export const ScrollText = makeIcon('ScrollText', LicenseShape as IconShape);
 export const Search = makeIcon('Search', Search01Shape as IconShape);
 export const Send = makeIcon('Send', SentShape as IconShape);
@@ -270,6 +282,7 @@ export const Square = makeIcon('Square', SquareShape as IconShape);
 export const Star = makeIcon('Star', StarShape as IconShape);
 export const StopCircle = makeIcon('StopCircle', StopCircleShape as IconShape);
 export const Sun = makeIcon('Sun', Sun03Shape as IconShape);
+export const Tag = makeIcon('Tag', Tag01Shape as IconShape);
 export const Ticket = makeIcon('Ticket', Ticket02Shape as IconShape);
 export const Trash2 = makeIcon('Trash2', Delete02Shape as IconShape);
 export const TrendingUp = makeIcon('TrendingUp', ChartUpShape as IconShape);
@@ -283,6 +296,7 @@ export const UserPlus = makeIcon('UserPlus', UserAdd01Shape as IconShape);
 export const Users = makeIcon('Users', UserGroupShape as IconShape);
 export const Wallet = makeIcon('Wallet', Wallet01Shape as IconShape);
 export const Webhook = makeIcon('Webhook', WebhookShape as IconShape);
+export const WhatsApp = makeIcon('WhatsApp', WhatsappShape as IconShape);
 export const X = makeIcon('X', Cancel01Shape as IconShape);
 export const XCircle = makeIcon('XCircle', CancelCircleShape as IconShape);
 export const Zap = makeIcon('Zap', ZapShape as IconShape);

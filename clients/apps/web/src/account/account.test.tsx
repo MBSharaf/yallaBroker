@@ -14,7 +14,7 @@ const signedIn = { requiresMfa: false, mfaChallengeToken: null, accessToken: nul
 async function submitSignIn(email = 'salma@example.com') {
   await userEvent.type(screen.getByLabelText('Email'), email);
   await userEvent.type(screen.getByLabelText('Password'), 'Str0ng!Passw0rd');
-  await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
 describe('SignInPage', () => {
@@ -48,7 +48,7 @@ describe('SignInPage', () => {
 
     expect(await screen.findByText('The email or password is not correct.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveValue('salma@example.com');
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
   it('asks for the code of an account with two-step sign-in before it opens anything', async () => {

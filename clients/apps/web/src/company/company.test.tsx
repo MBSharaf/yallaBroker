@@ -6,7 +6,7 @@ import type { BusinessDetails } from '@yallabroker/core';
 import { policies, POLICY_IDS } from '@yallabroker/core/copy';
 import { renderApp } from '../test/renderApp';
 import { apiPath, problem, startApiServer } from '../test/server';
-import { BusinessDetailsCard } from './BusinessDetailsCard';
+import { ContactList } from '../public/contacts';
 import { ContactPage } from './ContactPage';
 import { PolicyPage } from './PolicyPage';
 
@@ -16,7 +16,7 @@ const SEND = apiPath('/public/contact');
 function fill(values: Record<string, string>) {
   for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
-const send = () => userEvent.click(screen.getByRole('button', { name: 'Send Message' }));
+const send = () => userEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
 it('sends the message and shows its reference number', async () => {
   const sent: unknown[] = [];
@@ -27,7 +27,7 @@ it('sends the message and shows its reference number', async () => {
     }),
   );
   renderApp(<ContactPage />, { path: '/contact', at: '/contact?topic=billing' });
-  fill({ 'Your Name': ' Salma Adel ', 'Your Email': 'salma@example.com', 'Your Message': 'We paid twice for one month.' });
+  fill({ 'Your name': ' Salma Adel ', 'Email': 'salma@example.com', 'Your message': 'We paid twice for one month.' });
   await send();
 
   expect(await screen.findByText('YB-1A2B3C4D')).toBeVisible();
@@ -38,7 +38,7 @@ it('sends the message and shows its reference number', async () => {
 
 it('explains what is missing and sends nothing', async () => {
   renderApp(<ContactPage />, { path: '/contact' });
-  fill({ 'Your Email': 'salma', 'Your Message': 'hi' });
+  fill({ 'Email': 'salma', 'Your message': 'hi' });
   await send();
 
   expect(await screen.findByText('This field is required.')).toBeVisible();
@@ -49,25 +49,24 @@ it('explains what is missing and sends nothing', async () => {
 it('keeps what was written when sending fails', async () => {
   server.use(http.post(SEND, () => problem(429, 'RATE_LIMITED')));
   renderApp(<ContactPage />, { path: '/contact' });
-  fill({ 'Your Name': 'Salma Adel', 'Your Email': 'salma@example.com', 'Your Message': 'A long enough message.' });
+  fill({ 'Your name': 'Salma Adel', 'Email': 'salma@example.com', 'Your message': 'A long enough message.' });
   await send();
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts');
-  expect(screen.getByLabelText('Your Message')).toHaveValue('A long enough message.');
+  expect(screen.getByLabelText('Your message')).toHaveValue('A long enough message.');
 });
 
 it('shows only the business details that are filled in', () => {
   const none: BusinessDetails = {
     legalName: null, commercialRegisterNo: null, taxCardNo: null, address: null, email: null, phone: null, whatsapp: null,
   };
-  const { unmount } = renderApp(<BusinessDetailsCard details={none} />);
-  expect(screen.queryByText('Contact Details')).toBeNull();
+  const { unmount } = renderApp(<ContactList details={none} />);
+  expect(screen.queryByRole('link')).toBeNull();
   unmount();
 
-  renderApp(<BusinessDetailsCard details={{ ...none, email: 'hello@example.com', whatsapp: '+20 100 554 2191' }} />);
-  expect(screen.getByRole('link', { name: 'hello@example.com' })).toHaveAttribute('href', 'mailto:hello@example.com');
-  expect(screen.getByRole('link', { name: '+20 100 554 2191' })).toHaveAttribute('href', 'https://wa.me/201005542191');
-  expect(screen.queryByText('Address')).toBeNull();
+  renderApp(<ContactList details={{ ...none, email: 'hello@example.com', whatsapp: '+20 100 554 2191' }} />);
+  expect(screen.getByRole('link', { name: /hello@example.com/ })).toHaveAttribute('href', 'mailto:hello@example.com');
+  expect(screen.getByRole('link', { name: /WhatsApp.*2191/ })).toHaveAttribute('href', 'https://wa.me/201005542191');
 });
 
 it('puts a list below the sentence that introduces it', () => {

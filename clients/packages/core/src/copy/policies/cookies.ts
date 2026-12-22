@@ -25,7 +25,6 @@ export const cookiePolicy: PolicyCopy = {
         heading: 'Services from other companies',
         items: [
           'The payment page belongs to Paymob and has its own cookies and policy.',
-          'Some photos on the home page load from an outside image service. That service can see your IP address, as any website you visit can.',
         ],
       },
       {
@@ -64,7 +63,6 @@ export const cookiePolicy: PolicyCopy = {
         heading: 'خدمات من شركات أخرى',
         items: [
           'صفحة الدفع تابعة لشركة Paymob، ولها ملفاتها وسياستها الخاصة.',
-          'بعض صور الصفحة الرئيسية تُحمّل من خدمة صور خارجية، ويمكن لهذه الخدمة أن ترى عنوان IP الخاص بك مثل أي موقع تزوره.',
         ],
       },
       {

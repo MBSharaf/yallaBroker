@@ -177,7 +177,7 @@ test('the owner builds a role, a team, and invites an employee who joins with it
   await page.getByRole('dialog', { name: 'Deactivate: Karim Adel' }).getByRole('button', { name: 'Deactivate' }).click();
   await expect(page.getByText('Deactivated', { exact: true })).toBeVisible();
   await joiner.reload();
-  await expect(joiner.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+  await expect(joiner.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
 const ADMIN_PAGES = ['/admin', '/admin/verification', '/admin/companies', '/admin/settings', '/account/security'];
@@ -221,7 +221,7 @@ test('password reset, then two-step sign-in', async ({ page, allowConsoleErrors 
   await page.getByLabel('6-digit code').fill(totp(secret));
   await page.getByRole('button', { name: 'Verify' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await signIn(page, owner, newPassword);
   await page.getByLabel('6-digit code').fill(totp(secret));
   await page.getByRole('button', { name: 'Verify' }).click();

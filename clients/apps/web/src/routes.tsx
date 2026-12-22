@@ -56,6 +56,30 @@ const visitorRoutes: RouteObject[] = [
     lazy: async () => ({ Component: (await import('./landing/LandingPage')).LandingPage }),
   },
   {
+    path: '/developers',
+    lazy: async () => ({ Component: (await import('./landing/DevelopersPage')).DevelopersPage }),
+  },
+  {
+    path: '/brokerages',
+    lazy: async () => ({ Component: (await import('./landing/BrokeragesPage')).BrokeragesPage }),
+  },
+  {
+    path: '/prices',
+    lazy: async () => ({ Component: (await import('./landing/PricesPage')).PricesPage }),
+  },
+  {
+    path: '/faqs',
+    lazy: async () => ({ Component: (await import('./company/FaqsPage')).FaqsPage }),
+  },
+  {
+    path: '/call',
+    lazy: async () => ({ Component: (await import('./company/CallPage')).CallPage }),
+  },
+  {
+    path: '/project-example',
+    lazy: async () => ({ Component: (await import('./public/ProjectTeaserPage')).ExampleProjectPage }),
+  },
+  {
     path: '/about',
     lazy: async () => ({ Component: (await import('./company/AboutPage')).AboutPage }),
   },

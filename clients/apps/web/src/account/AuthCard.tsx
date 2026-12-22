@@ -1,41 +1,36 @@
-import { BrandLockup, GlassCard, LocaleToggle, useLocale } from '@yallabroker/ui';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
-import { brand } from '../brand';
-import { SiteFooter } from '../company/SiteFooter';
+import { PageHead, SiteFrame } from '../public/SiteFrame';
+import type { StageName } from '../public/stage/views';
 
 interface AuthCardProps {
+  /** May have marked words, as in `Headline`. */
   title: string;
+  tone?: 'mint' | 'lavender';
   text?: string;
+  view?: StageName;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-/** Frame of the signed-out account pages, in the style of the onboarding card. */
-export function AuthCard({ title, text, footer, children }: AuthCardProps) {
-  const { locale } = useLocale();
+/** The signed-out account pages: the form on one side and the building on the other. */
+export function AuthCard({ title, tone, text, view = 'front', footer, children }: AuthCardProps) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1280px] flex-col gap-8 p-4 lg:p-8">
-      <title>{`${title} · ${brand[locale].name}`}</title>
-      <header className="yb-glass-card flex items-center justify-between gap-4 px-5 py-4">
-        <Link to="/">
-          <BrandLockup {...brand[locale]} />
-        </Link>
-        <LocaleToggle />
-      </header>
-      <main className="grid flex-1 place-items-center">
-        <GlassCard className="w-full max-w-md sm:p-8">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          {text && <p className="mt-2 text-ink-soft">{text}</p>}
-          <div className="mt-6">{children}</div>
-          {footer && (
-            <div className="mt-6 border-t border-ink/10 pt-5 text-sm text-ink-soft">{footer}</div>
-          )}
-        </GlassCard>
-      </main>
-      <SiteFooter />
-    </div>
+    <SiteFrame title={title}>
+      <PageHead title={title} tone={tone} lead={text} view={view}>
+        <div className="pub-box pub-form is-one">
+          {children}
+          {footer && <div className="flex flex-wrap justify-between gap-x-3">{footer}</div>}
+        </div>
+      </PageHead>
+    </SiteFrame>
   );
 }
 
-export const linkClass = 'font-semibold text-emerald-deep hover:underline';
+export function FormError({ children }: { children?: string }) {
+  if (!children) return null;
+  return (
+    <p role="alert" className="pub-note is-bad">
+      {children}
+    </p>
+  );
+}

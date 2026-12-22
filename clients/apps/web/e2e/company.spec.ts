@@ -5,12 +5,16 @@ import { expect, test } from '../../../e2e/test';
 import { expectSoundLayout, setLocale } from './checks';
 import { LOCALES, VIEWPORTS } from './viewports';
 
-/** The about, contact and policy pages. The contact form writes to the real API. */
-const PAGES = ['about', 'contact', 'privacy', 'terms', 'refunds', 'cookies', 'acceptable-use', 'data-deletion'];
+/** Every public page except the home page. Prices and messages go through the real API. */
+const PAGES = [
+  'developers', 'brokerages', 'prices', 'faqs', 'about', 'contact', 'call', 'project-example', 'sign-in', 'forgot-password',
+  'privacy', 'terms', 'refunds', 'cookies', 'acceptable-use', 'data-deletion',
+];
 
 for (const locale of LOCALES) {
   for (const [name, viewport] of Object.entries(VIEWPORTS)) {
-    test(`company pages ${locale} ${name}: sound layout`, async ({ page }, info) => {
+    test(`public pages ${locale} ${name}: sound layout`, async ({ page }, info) => {
+      test.setTimeout(120_000);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await setLocale(page, locale);
@@ -31,23 +35,15 @@ test('footer links open each page at its top', async ({ page }) => {
   for (const [link, heading] of [
     ['Privacy', 'Privacy Policy'],
     ['Refunds', 'Refund and Cancellation Policy'],
-    ['About Us', 'About Us'],
+    ['About us', 'One place for both sides'],
   ] as const) {
     await footer.getByRole('link', { name: link, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeInViewport();
   }
 });
 
-test('a visitor writes to the platform and the email arrives', async ({ page }) => {
-  const text = `We paid twice for one month ${Date.now().toString(36)}`;
-  await page.goto('/contact?topic=billing');
-  await expect(page.getByLabel('Subject')).toHaveValue('billing');
-  await page.getByLabel('Your Name').fill('Salma Adel');
-  await page.getByLabel('Your Email').fill('salma@example.com');
-  await page.getByLabel('Your Message').fill(text);
-  await page.getByRole('button', { name: 'Send Message' }).click();
-  await expect(page.getByRole('heading', { name: 'We Have Your Message' })).toBeVisible();
-
+/** The email that the platform team receives for a message. */
+async function expectEmail(text: string) {
   const suffix = `_${ADMIN_EMAIL.replace(/[^a-z0-9]/gi, '_')}.html`;
   await expect
     .poll(
@@ -59,4 +55,31 @@ test('a visitor writes to the platform and the email arrives', async ({ page }) 
       { timeout: 20_000 },
     )
     .toBe(true);
+}
+
+test('a visitor writes to the platform and the email arrives', async ({ page }) => {
+  const text = `We paid twice for one month ${Date.now().toString(36)}`;
+  await page.goto('/contact?topic=billing');
+  await expect(page.getByLabel('Subject')).toHaveValue('billing');
+  await page.getByLabel('Your name').fill('Salma Adel');
+  await page.getByLabel('Email').fill('salma@example.com');
+  await page.getByLabel('Your message').fill(text);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByRole('heading', { name: 'We got your request' })).toBeVisible();
+  await expectEmail(text);
+});
+
+test('a visitor asks for a call and the number arrives', async ({ page }) => {
+  const phone = `0100${String(Date.now()).slice(-7)}`;
+  await page.goto('/call');
+  await page.getByLabel('Your name').fill('Salma Adel');
+  await page.getByLabel('Email').fill('salma@example.com');
+  await page.getByLabel('When should we call?').selectOption({ label: 'Morning' });
+  await page.getByRole('button', { name: 'Request a call' }).click();
+  await expect(page.getByText('This field is required.')).toBeVisible();
+
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByRole('button', { name: 'Request a call' }).click();
+  await expect(page.getByRole('heading', { name: 'We got your request' })).toBeVisible();
+  await expectEmail(phone);
 });

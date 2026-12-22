@@ -17,14 +17,14 @@ it('shows a visitor the project and the way to register', async () => {
   server.use(visitor, http.get(apiPath('/public/projects/pr-1'), () => HttpResponse.json(PROJECT)));
   open();
   expect(await screen.findByRole('heading', { name: 'Palm Crest' })).toBeInTheDocument();
-  expect(screen.getByText('EGP 4,500,000')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Register Your Company' })).toHaveAttribute('href', '/apply?role=brokerage');
+  expect(screen.getByText('EGP').parentElement).toHaveTextContent('EGP 4,500,000');
+  expect(screen.getByRole('link', { name: 'Register your company for free' })).toHaveAttribute('href', '/apply?role=brokerage');
 });
 
 it('says that a removed project is not available', async () => {
   server.use(visitor, http.get(apiPath('/public/projects/pr-1'), () => problem(404, 'PROJECT_NOT_FOUND')));
   open();
-  expect(await screen.findByRole('heading', { name: 'This Project Is Not Available' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'This project is not available' })).toBeInTheDocument();
 });
 
 it('offers another try when the server fails', async () => {

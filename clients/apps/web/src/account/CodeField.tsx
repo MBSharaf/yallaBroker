@@ -1,8 +1,8 @@
-import { TextField } from '@yallabroker/ui';
+import { Field } from '../public/Field';
 
 export function CodeField({ label }: { label: string }) {
   return (
-    <TextField
+    <Field
       name="code"
       label={label}
       dir="ltr"
