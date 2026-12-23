@@ -32,7 +32,7 @@ export function ModerationProjects() {
                 <li key={project.projectId} className="flex flex-wrap items-center gap-3 py-3">
                   <Avatar name={project.developerName} />
                   <div className="min-w-0 flex-1 basis-52">
-                    <h3 className="font-medium wrap-anywhere"><bdi>{project.name}</bdi></h3>
+                    <h2 className="font-medium wrap-anywhere"><bdi>{project.name}</bdi></h2>
                     <p className="s-sub"><bdi>{project.developerName}</bdi> · {project.city}</p>
                     {project.hiddenReason && <p className="mt-1 text-sm wrap-anywhere">{project.hiddenReason}</p>}
                   </div>

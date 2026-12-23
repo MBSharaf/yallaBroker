@@ -168,7 +168,9 @@ public sealed partial class EndpointAttackSweepTests(FoundationWebApplicationFac
     private async Task<Dictionary<string, string>> ReadEverythingAsync(HttpClient client)
     {
         var pages = new Dictionary<string, string>();
-        foreach (var target in Targets().Where(t => t.Method == "GET" && t.Route.StartsWith("/api/", StringComparison.Ordinal) && !t.Route.Contains('{', StringComparison.Ordinal)))
+        // Downloading a file is written in the company log, so a download here would look like a change. CompanyControlApiTests covers whose rows a file holds.
+        foreach (var target in Targets().Where(t => t.Method == "GET" && t.Route.StartsWith("/api/", StringComparison.Ordinal)
+            && !t.Route.Contains('{', StringComparison.Ordinal) && !t.Route.EndsWith("/export", StringComparison.Ordinal)))
         {
             using var response = await client.GetAsync(target.Route);
             // Reports carry the moment they were made, which is not data.

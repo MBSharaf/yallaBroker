@@ -164,7 +164,7 @@ export function AdminModerationPage() {
                     <li key={post.postId} className="flex flex-wrap items-start gap-3 py-4">
                       <Avatar name={post.developerName} />
                       <div className="min-w-0 flex-1 basis-56">
-                        <h3 className="font-medium wrap-anywhere">{post.title}</h3>
+                        <h2 className="font-medium wrap-anywhere">{post.title}</h2>
                         <p className="s-sub">
                           <bdi>{post.developerName}</bdi>
                           {post.projectName && <> · <bdi>{post.projectName}</bdi></>} · {formatDate(post.publishedAtUtc, locale)}

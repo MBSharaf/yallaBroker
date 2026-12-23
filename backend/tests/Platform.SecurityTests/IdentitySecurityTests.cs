@@ -43,6 +43,8 @@ public sealed class SecurityApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", "SecurityTest_Deterministic_JwtKey_AtLeast64CharactersLong_2026!!");
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
+        // The admins here have no authenticator app. AdminProtectionApiTests covers the rule itself.
+        builder.UseSetting("Auth:RequireAdminMfa", "false");
         builder.UseSetting("Auth:LocalStorageFolder", Path.Combine(Path.GetTempPath(), "yb-security-tests"));
         builder.UseSetting("RateLimiting:DefaultPerMinute", "10000");
         builder.UseSetting("RateLimiting:CredentialsPerMinute", "10000");

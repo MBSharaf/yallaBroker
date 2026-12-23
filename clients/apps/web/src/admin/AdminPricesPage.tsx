@@ -77,7 +77,7 @@ export function AdminPricesPage() {
 function EditButton({ plan, onEdit }: { plan: RegionalPlanItem; onEdit: (plan: RegionalPlanItem) => void }) {
   const { locale } = useLocale();
   const t = controlCopy[locale];
-  return <GlassButton size="sm" variant="glass" aria-label={t.editPrice(locale === 'ar' ? plan.nameAr : plan.nameEn)} onClick={() => onEdit(plan)}>{t.edit}</GlassButton>;
+  return <GlassButton size="sm" variant="glass" aria-label={`${t.edit}: ${locale === 'ar' ? plan.nameAr : plan.nameEn}`} onClick={() => onEdit(plan)}>{t.edit}</GlassButton>;
 }
 
 function PriceDialog({ plan, region, onClose }: { plan: RegionalPlanItem; region: BillingRegionCode; onClose: () => void }) {

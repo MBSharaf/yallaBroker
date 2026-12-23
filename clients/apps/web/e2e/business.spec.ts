@@ -227,13 +227,14 @@ for (const locale of LOCALES) {
       open((page) => signIn(page, developerOwner), /overview$/, [
         '/portal/commissions', '/portal/knowledge', '/portal/reports', '/portal/billing', '/notifications', '/account/security',
         '/billing/success', '/billing/failed',
+        '/portal/holds', '/portal/targets', '/portal/log', '/portal/price-approvals', '/portal/commissions/statement',
       ]),
       open((page) => signIn(page, brokerOwner), /brokerage$/, [
         '/portal/brokerage', '/portal/brokerage/profile', '/portal/marketplace', `/portal/marketplace/units/${unitId}`, '/portal/marketplace/projects', '/portal/marketplace/developers', '/portal/marketplace/offers', `/portal/marketplace/projects/${projectId}`,
         `/portal/marketplace/developers/${developerId}`, '/portal/communities', '/portal/saved', '/portal/chat', '/portal/pipeline',
-        '/portal/commissions', '/portal/reports', '/portal/billing',
+        '/portal/commissions', '/portal/reports', '/portal/billing', '/portal/holds', '/portal/targets', '/portal/log', '/portal/commissions/statement', `/portal/marketplace/units/${unitId}/offer`,
       ]),
-      open(signInAdmin, /admin$/, [`/admin/companies/${developerId}`, '/admin/communities', '/admin/campaigns', '/admin/moderation', '/admin/staff', '/admin/system', '/admin/support', '/admin/subscriptions', '/admin/prices']),
+      open(signInAdmin, /admin$/, [`/admin/companies/${developerId}`, '/admin/communities', '/admin/campaigns', '/admin/moderation', '/admin/staff', '/admin/system', '/admin/support', '/admin/subscriptions', '/admin/prices', '/admin/discounts']),
     ]);
   });
 }

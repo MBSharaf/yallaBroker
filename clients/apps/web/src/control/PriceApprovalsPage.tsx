@@ -79,7 +79,7 @@ function ApprovalCard({ item }: { item: PriceApproval }) {
         <StatusPill>{t.approvalDrop(Math.round((1 - item.newPrice / item.currentPrice) * 100))}</StatusPill>
       </div>
       <div>
-        <h3 className="s-h2"><bdi dir="ltr">{item.unitCode}</bdi></h3>
+        <h2 className="s-h2"><bdi dir="ltr">{item.unitCode}</bdi></h2>
         <p className="s-sub"><bdi>{item.projectName}</bdi></p>
       </div>
       <Pairs items={[{ label: t.logBefore, value: formatMoney(item.currentPrice, locale) }, { label: t.logAfter, value: formatMoney(item.newPrice, locale) }]} />
