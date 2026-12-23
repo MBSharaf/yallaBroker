@@ -182,3 +182,23 @@
 | `PUT` | `/api/v1/chat/conversations/{id}/rating` | `broker_chat.send` | البروكر صاحب المحادثة بيقيّم الردود من 1 لـ5 |
 | `GET` | `/api/v1/developer/campaigns` | `projects.view` | إعلانات المطور ومشاهداتها يوم بيوم |
 | `GET` | `/api/v1/developer/reach` | `projects.view` | عدد المتابعين، وعدد البروكرز اللي ممكن يشوفوا إعلان |
+
+### 2.10 خطة التحكم (المستند 20)
+
+| Method | المسار | الصلاحية | ملاحظات |
+| :--- | :--- | :--- | :--- |
+| `GET/PUT` | `/crm/client-rules` | `leads.rules.manage` للتعديل | 90 يوم و48 ساعة افتراضيًا |
+| `POST` | `/crm/clients/move` | `pipeline.clients.move` | بينقل العملاء والصفقات والتذكيرات |
+| `GET/POST` | `/crm/leads/{id}/follow-ups`، `/crm/unit-holds` | حسب الشركة | تذكيرات وطلبات حجز |
+| `GET` | `/crm/leads/export` | `reports.export` | Excel، وبيتسجل في السجل |
+| `GET/PUT/DELETE` | `/crm/targets` | `reports.view` / `team.edit` | بيحسب الصفقات المباعة في الشهر |
+| `GET/POST` | `/commissions/records/{id}/objections` | `pipeline.commissions.view` | `409 OBJECTION_ALREADY_OPEN` |
+| `POST` | `/commissions/objections/{id}/answer` | `commissions.approve` | مابيغيرش المبلغ |
+| `GET` | `/team/company-log` | `audit.company.view` | من غير سجلات الدخول |
+| `GET` | `/developer/units/export` | `units.export` | Excel |
+| `GET/PUT` | `/developer/price-rule` | `units.view` / `units.price.approve` | `null` يعني من غير حد |
+| `POST` | `/developer/units/{id}/price-approvals` | `units.price.edit` | بعد `409 PRICE_NEEDS_APPROVAL` |
+| `POST` | `/developer/price-approvals/{id}/decision` | `units.price.approve` | الرفض لازم له سبب |
+| — | `/admin/billing/*`، `/admin/companies/{id}/users`، `/admin/companies/{id}/notes`، `/admin/moderation/projects` | `platform.*` | تحكم الأدمن |
+
+كل المسارات قبلها `/api/v1`. حد الخصم بيتطبق على تعديل السعر، والتعديل الجماعي، ورفع الشيت، والعروض، وبيتحسب من أعلى سعر في آخر 30 يوم.

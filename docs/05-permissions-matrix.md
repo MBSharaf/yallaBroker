@@ -36,7 +36,7 @@
 | **مشترك للشركات** | `audit` | `audit.company.view` |
 | **مشترك للشركات** | `billing` | `billing.manage` (الدفع وسجل المدفوعات؛ المالك معاه الصلاحية دايمًا) |
 | **المطور (`Developer`)** | `projects` | `projects.view`, `projects.create`, `projects.edit`, `projects.delete`, `projects.publish` |
-| **المطور (`Developer`)** | `units` | `units.view`, `units.create`, `units.edit`, `units.delete`, `units.price.edit`, `units.status.edit`, `units.offers.manage`, `units.import_ai`, `units.export` |
+| **المطور (`Developer`)** | `units` | `units.view`, `units.create`, `units.edit`, `units.delete`, `units.price.edit`, `units.price.approve`, `units.status.edit`, `units.offers.manage`, `units.import_ai`, `units.export` |
 | **المطور (`Developer`)** | `visibility` | `visibility.manage_mode`, `visibility.vip_partners.manage`, `visibility.early_access.toggle` |
 | **المطور (`Developer`)** | `posts` | `posts.view`, `posts.create`, `posts.edit`, `posts.delete`, `posts.publish`, `posts.whatsapp_broadcast` |
 | **المطور (`Developer`)** | `leads` | `leads.view` (`Own/Team/Company`), `leads.create`, `leads.edit`, `leads.delete`, `leads.approve`, `leads.reject`, `leads.request_update`, `leads.assign`, `leads.internal_notes.manage` |
@@ -56,6 +56,16 @@
 | **إدارة المنصة (`Platform`)** | `platform.support`, `platform.billing` | `platform.support.manage` (الرد على تذاكر الدعم)، `platform.billing.view` (متابعة الاشتراكات والأسعار) |
 
 ---
+
+### صلاحيات خطة التحكم (المستند 20)
+
+| الصلاحية | لمين | بتعمل إيه |
+| :--- | :--- | :--- |
+| `leads.rules.manage` | المطور | مدة حماية العميل ومهلة الرد |
+| `units.price.approve` | المطور | الموافقة على تخفيض أكبر من الحد، وتحديد الحد |
+| `pipeline.clients.move` | شركة التسويق | نقل عملاء موظف لموظف |
+| `platform.billing.manage` | إدارة المنصة | الأسعار والباقات وأكواد الخصم |
+| `platform.projects.hide` | إدارة المنصة | إخفاء مشروع مخالف. مابتغيرش سعر ولا وحدة ولا عمولة |
 
 ## 3. مصفوفة الأدوار الابتدائية لشركة التطوير العقاري (`Developer Company` — 9 أدوار قابلة للتخصيص)
 

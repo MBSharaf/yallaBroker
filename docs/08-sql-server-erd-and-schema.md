@@ -229,6 +229,17 @@ erDiagram
 
 ---
 
+### جداول خطة التحكم (المستند 20)
+
+| الجدول | الغرض | العزل |
+| :--- | :--- | :--- |
+| `crm.ClientProtections`، `crm.ClientRules` | حماية العميل ومهلة الرد. فهرس فريد يمنع حجز نفس التليفون مرتين على نفس المشروع | RLS |
+| `crm.LeadFollowUps`، `crm.UnitHolds` | التذكيرات وطلبات حجز الوحدات | RLS |
+| `crm.SalesTargets` | هدف شهري لموظف أو شركة تسويق | RLS لشركة واحدة |
+| `com.CommissionObjections` | اعتراض ورد. اعتراض واحد مفتوح لكل عمولة | RLS للطرفين |
+| `cat.PriceRules`، `cat.PriceApprovals` | حد الخصم وطلبات الموافقة. طلب واحد منتظر لكل وحدة | RLS للمطور |
+| `adm.CompanyNotes` | ملاحظات فريق المنصة | للمنصة بس |
+
 ## 3. تصميم سياسات `SQL Server Row-Level Security (RLS)` وإدارة `SESSION_CONTEXT`
 
 ### 3.1 متغيرات الجلسة المحقونة تلقائياً عبر `TenantSessionContextInterceptor`

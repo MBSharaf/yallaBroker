@@ -68,6 +68,10 @@
 
 ---
 
+### اختبارات خطة التحكم (المستند 20)
+
+`ClientControlApiTests`، `AdminProtectionApiTests`، `AdminControlApiTests`، `CompanyControlApiTests` بيغطوا الحماية، والحجز، والموافقات، والاعتراض، وعزل كل شركة عن التانية.
+
 ## 4. خط الأنابيب التلقائي (CI/CD Quality Gate)
 
 تم تجهيز ملف [.github/workflows/backend-ci.yml](../.github/workflows/backend-ci.yml) ليعمل تلقائياً عند كل `Push` أو `Pull Request` على `main` و`develop` على خادم `ubuntu-latest` (المجهز بـDocker مسبقاً) وينفّذ بالترتيب:
