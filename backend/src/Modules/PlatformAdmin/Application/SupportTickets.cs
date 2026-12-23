@@ -6,6 +6,7 @@ using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
 using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.PlatformAdmin.Application;
 
@@ -129,6 +130,7 @@ public sealed class SupportTicketService(
             request.Message,
             clock.UtcNow);
         db.SupportTickets.Add(ticket);
+        AlertTeam(ticket, "New support ticket", "تذكرة دعم جديدة");
         await db.SaveChangesAsync(ct);
         return ticket.ToDetail(showPlatformNames: false);
     }
@@ -142,9 +144,15 @@ public sealed class SupportTicketService(
         }
 
         db.SupportMessages.Add(ticket.AddCustomerMessage(ticket.OpenedByUserId, ticket.OpenedByName, request.Message, clock.UtcNow));
+        AlertTeam(ticket, "New message on a support ticket", "رسالة جديدة على تذكرة دعم");
         await db.SaveChangesAsync(ct);
         return ticket.ToDetail(showPlatformNames: false);
     }
+
+    private void AlertTeam(SupportTicket ticket, string titleEn, string titleAr)
+        => db.AddOutboxEvent(new PlatformTeamAlertDomainEvent(
+            Guid.CreateVersion7(), clock.UtcNow, PlatformPermissions.PlatformAdmin.SupportManage, titleEn, titleAr,
+            $"{ticket.CompanyName}: {ticket.Subject}", $"/admin/support/{ticket.Id}", nameof(SupportTicket), ticket.Id));
 
     private async Task<SupportTicket?> FindMineAsync(Guid ticketId, CancellationToken ct)
         => caller.TryGetCompanyCaller(out _, out var userId, out _)

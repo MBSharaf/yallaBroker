@@ -6,7 +6,7 @@ import {
   type CilReceipt,
   type RegisterLeadPayload,
 } from '@yallabroker/core';
-import { crmCopy } from '@yallabroker/core/copy';
+import { clientControlCopy, crmCopy } from '@yallabroker/core/copy';
 import { GlassButton, Modal, Notice, StatusPill, useLocale, useToast } from '@yallabroker/ui';
 import { Check, CheckCircle2, Copy, ShieldCheck } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
@@ -141,6 +141,7 @@ export function RegisterCilModal({
 
             <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
               <ReceiptRow label={t.receipt.timestamp} value={formatDate(receipt.submittedAtUtc, locale)} />
+              {receipt.protectedUntilUtc && <ReceiptRow label={clientControlCopy[locale].protection} value={formatDate(receipt.protectedUntilUtc, locale)} />}
               <ReceiptRow label={t.receipt.customer} value={receipt.customerFullName} />
               <ReceiptRow label={t.receipt.developer} value={receipt.developerName} />
               <ReceiptRow label={t.receipt.project} value={receipt.projectName} />

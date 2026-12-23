@@ -1,3 +1,4 @@
+using Platform.Shared.Security;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -353,6 +354,11 @@ public sealed class OnboardingService(
             new AuditEntry("COMPANY_VERIFICATION_DOCUMENT_UPLOADED", "CompanyVerificationDocument", doc.Id.ToString(), null, AuditJson.Serialize(new { documentCode = doc.DocumentCode }), AuditOperationResult.Success, ipAddress, company.Id, ActorType.CompanyEmployee),
             callerUserId);
 
+        if (await CompletesApplicationAsync(company, requirement, cancellationToken))
+        {
+            AlertTeam(company, "A company is ready for review", "شركة جديدة جاهزة للمراجعة");
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<UploadedDocumentDto>.Success(new UploadedDocumentDto(
@@ -433,11 +439,31 @@ public sealed class OnboardingService(
         db.AddOutboxEvent(
             new CompanyStatusChangedDomainEvent(Guid.CreateVersion7(), company.Id, company.Name, prevStatus, CompanyStatus.Pending, null, false, clock.UtcNow),
             company.Id);
+        AlertTeam(company, "A company sent its application again", "شركة بعتت طلبها تاني بعد التعديل");
 
         await db.SaveChangesAsync(cancellationToken);
 
         return Result<OnboardingStatusResponse>.Success(await BuildOnboardingStatusAsync(company, cancellationToken));
     }
+
+    /// <summary>Only the last missing document makes an application ready, so a replaced one does not alert the team again.</summary>
+    private async Task<bool> CompletesApplicationAsync(Company company, VerificationDocumentRequirement added, CancellationToken cancellationToken)
+    {
+        var uploaded = await db.CompanyVerificationDocuments.AsNoTracking()
+            .Where(d => d.CompanyId == company.Id)
+            .Select(d => d.DocumentCode)
+            .ToListAsync(cancellationToken);
+        var missing = await db.VerificationDocumentRequirements.AsNoTracking()
+            .Where(r => r.CountryCode == company.CountryCode && r.CompanyType == company.CompanyType && r.IsActive && r.IsRequired && !uploaded.Contains(r.DocumentCode))
+            .Select(r => r.DocumentCode)
+            .ToListAsync(cancellationToken);
+        return missing.Count == 1 && missing[0] == added.DocumentCode;
+    }
+
+    private void AlertTeam(Company company, string titleEn, string titleAr)
+        => db.AddOutboxEvent(new PlatformTeamAlertDomainEvent(
+            Guid.CreateVersion7(), clock.UtcNow, PlatformPermissions.PlatformAdmin.CompaniesVerify, titleEn, titleAr,
+            company.Name, "/admin/verification", nameof(Company), company.Id));
 
     private async Task<OnboardingStatusResponse> BuildOnboardingStatusAsync(Company company, CancellationToken cancellationToken)
     {

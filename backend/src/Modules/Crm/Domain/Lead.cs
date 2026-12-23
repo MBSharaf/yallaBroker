@@ -33,6 +33,15 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
     public DateTime SubmittedAtUtc { get; private set; }
 
     public LeadStatus Status { get; private set; } = LeadStatus.Pending;
+
+    /// <summary>Until then no other company can register this client on this project. Null when there is no end date or no hold.</summary>
+    public DateTime? ProtectedUntilUtc { get; private set; }
+
+    /// <summary>When the developer should have answered. Null once they did.</summary>
+    public DateTime? ResponseDueAtUtc { get; private set; }
+
+    /// <summary>When the developer gets a reminder about a client that still waits. Null once it was sent.</summary>
+    public DateTime? RemindDeveloperAtUtc { get; private set; }
     public string? RejectionReason { get; private set; }
     public string? UpdateRequestMessage { get; private set; }
     public Guid? AssignedEmployeeUserId { get; private set; }
@@ -91,6 +100,31 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
             LastActivityAtUtc = submittedAtUtc,
             CreatedAtUtc = submittedAtUtc
         };
+    }
+
+    public void Protect(DateTime? untilUtc) => ProtectedUntilUtc = untilUtc;
+
+    /// <summary>The reminder goes out when a quarter of the time is left.</summary>
+    public void ExpectAnswerWithin(int hours, DateTime utcNow)
+    {
+        ResponseDueAtUtc = utcNow.AddHours(hours);
+        RemindDeveloperAtUtc = utcNow.AddHours(hours * 0.75);
+    }
+
+    public void MarkDeveloperReminded() => RemindDeveloperAtUtc = null;
+
+    private void StopWaitingForAnswer()
+    {
+        ResponseDueAtUtc = null;
+        RemindDeveloperAtUtc = null;
+    }
+
+    public void MoveToBroker(Guid userId, string displayName, DateTime utcNow)
+    {
+        BrokerUserId = userId;
+        BrokerDisplayName = TrimTo(displayName, 160);
+        LastActivityAtUtc = utcNow;
+        UpdatedAtUtc = utcNow;
     }
 
     public bool CanBrokerEditCoreFields() => Status is LeadStatus.Pending or LeadStatus.UpdateRequested;
@@ -162,6 +196,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void Accept(DateTime utcNow)
     {
+        StopWaitingForAnswer();
         Status = LeadStatus.Accepted;
         RejectionReason = null;
         UpdateRequestMessage = null;
@@ -171,6 +206,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void Reject(string reason, DateTime utcNow)
     {
+        StopWaitingForAnswer();
         Status = LeadStatus.Rejected;
         RejectionReason = TrimTo(reason, 500);
         UpdateRequestMessage = null;
@@ -180,6 +216,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void RequestUpdate(string message, DateTime utcNow)
     {
+        StopWaitingForAnswer();
         Status = LeadStatus.UpdateRequested;
         UpdateRequestMessage = TrimTo(message, 500);
         LastActivityAtUtc = utcNow;
@@ -196,6 +233,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void MarkConverted(Guid dealId, DateTime utcNow)
     {
+        StopWaitingForAnswer();
         ConvertedDealId = dealId;
         Status = LeadStatus.Converted;
         LastActivityAtUtc = utcNow;
@@ -204,6 +242,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void Archive(DateTime utcNow)
     {
+        StopWaitingForAnswer();
         Status = LeadStatus.Archived;
         LastActivityAtUtc = utcNow;
         UpdatedAtUtc = utcNow;

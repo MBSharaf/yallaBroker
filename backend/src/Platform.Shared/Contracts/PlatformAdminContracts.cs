@@ -56,6 +56,9 @@ public interface IPlatformAdminStaffBridge
         string plainPassword,
         CancellationToken cancellationToken = default);
 
+    /// <summary>For an admin who lost their phone: they sign in with the password and set two-step sign-in up again.</summary>
+    Task<Result<PlatformAdminStaffItem>> ResetPlatformAdminMfaAsync(Guid userId, CancellationToken cancellationToken = default);
+
     Task<Result<PlatformAdminStaffItem>> UpdatePlatformAdminRoleAsync(
         Guid userId,
         string platformRole,
@@ -241,6 +244,23 @@ public sealed record SupportReplyDomainEvent(
     string Subject) : IDomainEvent
 {
     public const string Type = "platform.support.replied";
+
+    public string EventType => Type;
+}
+
+/// <summary>Something waits for the platform team. Notifications tells the admins whose role has the permission.</summary>
+public sealed record PlatformTeamAlertDomainEvent(
+    Guid EventId,
+    DateTime OccurredAtUtc,
+    string Permission,
+    string TitleEn,
+    string TitleAr,
+    string Body,
+    string DeepLink,
+    string EntityType,
+    Guid EntityId) : IDomainEvent
+{
+    public const string Type = "platform.team.alert";
 
     public string EventType => Type;
 }

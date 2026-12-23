@@ -124,3 +124,49 @@ public sealed class PrepareDealDocumentRequestValidator : AbstractValidator<Prep
         RuleFor(x => x.Category).IsInEnum();
     }
 }
+
+public sealed class ClientRulesValidator : AbstractValidator<ClientRulesDto>
+{
+    public ClientRulesValidator()
+    {
+        RuleFor(x => x.ProtectionDays).InclusiveBetween(7, 365);
+        RuleFor(x => x.ResponseHours).InclusiveBetween(1, 336);
+    }
+}
+
+public sealed class MoveClientsRequestValidator : AbstractValidator<MoveClientsRequest>
+{
+    public MoveClientsRequestValidator()
+    {
+        RuleFor(x => x.FromUserId).NotEmpty();
+        RuleFor(x => x.ToUserId).NotEmpty().NotEqual(x => x.FromUserId);
+        RuleFor(x => x.LeadIds).Must(ids => ids is null || ids.Count <= 500);
+    }
+}
+
+public sealed class PlanFollowUpRequestValidator : AbstractValidator<PlanFollowUpRequest>
+{
+    public PlanFollowUpRequestValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.DueAtUtc).NotEmpty();
+    }
+}
+
+public sealed class RequestUnitHoldValidator : AbstractValidator<RequestUnitHoldRequest>
+{
+    public RequestUnitHoldValidator()
+    {
+        RuleFor(x => x.UnitId).NotEmpty();
+        RuleFor(x => x.Hours).InclusiveBetween(1, UnitHold.MaxHours);
+        RuleFor(x => x.Note).MaximumLength(300);
+    }
+}
+
+public sealed class DecideUnitHoldValidator : AbstractValidator<DecideUnitHoldRequest>
+{
+    public DecideUnitHoldValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().MaximumLength(300).When(x => !x.Approve);
+    }
+}

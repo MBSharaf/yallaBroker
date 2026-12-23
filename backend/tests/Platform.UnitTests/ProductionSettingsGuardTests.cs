@@ -33,6 +33,7 @@ public sealed class ProductionSettingsGuardTests
     [InlineData("WEB_APP_BASE_URL", "http://example.com")]
     [InlineData("CONTACT_EMAIL", null)]
     [InlineData("Auth:RequireHttpsCookies", "false")]
+    [InlineData("Auth:RequireAdminMfa", "false")]
     [InlineData("Testing:UseSqlite", "true")]
     public void EnsureSafe_WhenSettingIsUnsafe_RefusesAndNamesItWithoutItsValue(string name, string? value)
     {

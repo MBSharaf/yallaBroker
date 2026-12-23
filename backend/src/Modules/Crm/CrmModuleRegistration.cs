@@ -45,6 +45,18 @@ public static class CrmModuleRegistration
         services.AddScoped<ICrmReportReader, CrmReportReader>();
         services.AddScoped<ICrmPlatformMetricsReader, CrmPlatformMetricsReader>();
         services.AddScoped<ICrmDealCommissionReader, CrmDealCommissionReader>();
+        services.AddScoped<ClientProtectionService>();
+        services.AddScoped<BrokerScope>();
+        services.AddScoped<UnitHoldLocks>();
+        services.AddScoped<IClientControlService, ClientControlService>();
+        services.AddScoped<IFollowUpService, FollowUpService>();
+        services.AddScoped<IUnitHoldService, UnitHoldService>();
+        services.AddScoped<CrmReminders>();
+        if (configuration.GetValue("ClientReminders:WorkerEnabled", defaultValue: true))
+        {
+            services.AddHostedService<CrmRemindersWorker>();
+        }
+
         services.AddScoped<LeadService>();
         services.AddScoped<ILeadService>(sp => sp.GetRequiredService<LeadService>());
         services.AddScoped<IDealService, DealService>();
@@ -62,12 +74,19 @@ public static class CrmModuleRegistration
         services.AddScoped<IValidator<TransitionDealStatusRequest>, TransitionDealStatusRequestValidator>();
         services.AddScoped<IValidator<PrepareDealDocumentRequest>, PrepareDealDocumentRequestValidator>();
 
+        services.AddScoped<IValidator<ClientRulesDto>, ClientRulesValidator>();
+        services.AddScoped<IValidator<MoveClientsRequest>, MoveClientsRequestValidator>();
+        services.AddScoped<IValidator<PlanFollowUpRequest>, PlanFollowUpRequestValidator>();
+        services.AddScoped<IValidator<RequestUnitHoldRequest>, RequestUnitHoldValidator>();
+        services.AddScoped<IValidator<DecideUnitHoldRequest>, DecideUnitHoldValidator>();
+
         return services;
     }
 
     public static RouteGroupBuilder MapCrmEndpoints(this RouteGroupBuilder v1Group)
     {
         v1Group.MapCrmModuleEndpoints();
+        v1Group.MapClientControlEndpoints();
         return v1Group;
     }
 }

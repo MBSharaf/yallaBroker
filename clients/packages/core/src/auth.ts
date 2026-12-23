@@ -26,6 +26,8 @@ export interface CurrentUser {
   platformRole: string | null;
   emailConfirmed: boolean;
   mfaEnabled: boolean;
+  /** A platform admin who still has to turn on two-step sign-in. Nothing else opens until then. */
+  mustSetUpMfa?: boolean;
 }
 
 export interface LoginOutcomeResponse {

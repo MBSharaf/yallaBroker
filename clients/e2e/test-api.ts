@@ -88,6 +88,7 @@ export default async function startTestApi() {
     env: {
       ...process.env,
       ASPNETCORE_ENVIRONMENT: 'Development',
+      Auth__RequireAdminMfa: 'false',
       ASPNETCORE_URLS: TEST_API,
       SQL_SERVER_CONNECTION_STRING: `Server=${sql.address};Database=${DATABASE};User Id=sa;Password=${sqlPassword};TrustServerCertificate=True`,
       REDIS_CONNECTION_STRING: '',

@@ -196,6 +196,63 @@ namespace Platform.Modules.Crm.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Platform.Modules.Crm.Domain.ClientProtection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BrokerageTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeveloperTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("EndsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PhoneKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("IX_ClientProtections_LeadId");
+
+                    b.HasIndex("DeveloperTenantId", "ProjectId", "PhoneKey")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ClientProtections_Developer_Project_Phone");
+
+                    b.ToTable("ClientProtections", "crm");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Crm.Domain.ClientRules", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ProtectionDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResponseHours")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("ClientRules", "crm");
+                });
+
             modelBuilder.Entity("Platform.Modules.Crm.Domain.Deal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -660,6 +717,9 @@ namespace Platform.Modules.Crm.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("ProtectedUntilUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<string>("ReferenceCode")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -668,6 +728,12 @@ namespace Platform.Modules.Crm.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RemindDeveloperAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("ResponseDueAtUtc")
+                        .HasColumnType("datetime2(3)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -704,6 +770,10 @@ namespace Platform.Modules.Crm.Migrations
                         .IsUnique()
                         .HasDatabaseName("UQ_Leads_ReferenceCode");
 
+                    b.HasIndex("RemindDeveloperAtUtc")
+                        .HasDatabaseName("IX_Leads_RemindDeveloperAt")
+                        .HasFilter("[RemindDeveloperAtUtc] IS NOT NULL");
+
                     b.HasIndex("BrokerageTenantId", "BrokerUserId", "Status")
                         .HasDatabaseName("IX_Leads_Brok_Broker_Status");
 
@@ -711,6 +781,83 @@ namespace Platform.Modules.Crm.Migrations
                         .HasDatabaseName("IX_Leads_Dev_Status_SubmittedAt");
 
                     b.ToTable("Leads", "crm");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Crm.Domain.LeadFollowUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AssignedDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("AssignedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CustomerFullName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DoneAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("DueAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LeadReferenceCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("RemindedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("IX_LeadFollowUps_LeadId");
+
+                    b.HasIndex("TenantId", "AssignedUserId", "DueAtUtc")
+                        .HasDatabaseName("IX_LeadFollowUps_Tenant_User_Due");
+
+                    b.ToTable("LeadFollowUps", "crm");
                 });
 
             modelBuilder.Entity("Platform.Modules.Crm.Domain.LeadHistory", b =>
@@ -848,6 +995,126 @@ namespace Platform.Modules.Crm.Migrations
                         .HasDatabaseName("IX_LeadNotes_LeadId_IsInternal");
 
                     b.ToTable("LeadNotes", "crm");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Crm.Domain.UnitHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BrokerageName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("BrokerageTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CustomerFullName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeveloperName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("DeveloperTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("EndsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<int>("Hours")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProjectName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BrokerageTenantId", "Status")
+                        .HasDatabaseName("IX_UnitHolds_Brokerage_Status");
+
+                    b.HasIndex("DeveloperTenantId", "Status")
+                        .HasDatabaseName("IX_UnitHolds_Developer_Status");
+
+                    b.HasIndex("UnitId", "BrokerageTenantId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_UnitHolds_OpenPerUnitAndBrokerage")
+                        .HasFilter("[Status] IN (1, 2)");
+
+                    b.ToTable("UnitHolds", "crm");
                 });
 
             modelBuilder.Entity("Platform.Modules.Crm.Domain.DealDocument", b =>

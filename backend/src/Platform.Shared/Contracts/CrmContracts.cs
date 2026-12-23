@@ -61,7 +61,7 @@ public interface ICatalogUnitLifecycleWriter
         CancellationToken ct = default);
 
     /// <summary>
-    /// Atomically locks a unit to Reserved (2) or Sold (3). Fails with 409 UNIT_ALREADY_LOCKED
+    /// Atomically locks a unit to Reserved (2) or Sold (3), or frees a reserved unit (1) when a hold ends. Fails with 409 UNIT_ALREADY_LOCKED
     /// if another deal reserved/sold the unit concurrently, or UNIT_ROWVERSION_CONFLICT if stale.
     /// </summary>
     Task<Result> SyncUnitStatusForDealAsync(

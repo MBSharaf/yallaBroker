@@ -103,6 +103,8 @@ export interface CilReceipt {
   brokerDisplayName: string;
   customerFullName: string;
   status: LeadStatusValue;
+  protectedUntilUtc?: string | null;
+  responseDueAtUtc?: string | null;
 }
 
 export interface LeadSummary {
@@ -135,6 +137,10 @@ export interface LeadSummary {
   lastNotePreview: string | null;
   lastActivityAtUtc: string;
   rowVersion: string;
+  /** Null when the hold has no end date or there is none. */
+  protectedUntilUtc?: string | null;
+  /** Null once the developer answered. */
+  responseDueAtUtc?: string | null;
 }
 
 export interface CrmNote {

@@ -147,7 +147,8 @@ public sealed record CurrentUserDto(
     bool IsPlatformVip,
     string? PlatformRole,
     bool EmailConfirmed,
-    bool MfaEnabled);
+    bool MfaEnabled,
+    bool MustSetUpMfa = false);
 
 public sealed record AuthTokensPayload(
     string AccessToken,

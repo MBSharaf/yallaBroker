@@ -15,6 +15,7 @@ export function SecurityPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {user.mustSetUpMfa && <Notice tone="gold">{t.mfaRequired}</Notice>}
       {!user.emailConfirmed && (
         <Notice
           tone="gold"

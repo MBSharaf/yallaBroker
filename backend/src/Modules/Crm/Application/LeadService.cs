@@ -41,6 +41,7 @@ public sealed class LeadService(
     ICatalogUnitLifecycleWriter catalogWriter,
     ICrmAudienceReader crmAudience,
     IPermissionEvaluator permissionEvaluator,
+    ClientProtectionService protection,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : ILeadService
 {
@@ -153,6 +154,11 @@ public sealed class LeadService(
             request.LeadSource,
             submittedAtUtc: now);
 
+        var (protectionDays, responseHours) = await protection.GetRulesAsync(developerTenantId, ct);
+        var taken = await protection.TakeAsync(lead, protectionDays, ct);
+        if (taken.IsFailure) return taken.Error;
+        lead.ExpectAnswerWithin(responseHours, now);
+
         db.Leads.Add(lead);
         db.LeadHistory.Add(LeadHistory.Create(
             lead.Id, developerTenantId, brokerageTenantId, callerUserId, callerName, companyType,
@@ -192,12 +198,19 @@ public sealed class LeadService(
                 EntityType: nameof(Lead), EntityId: lead.Id)), developerTenantId);
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ClientProtectionService.IsAlreadyProtected(ex))
+        {
+            return ClientProtectionService.RefusedByRace;
+        }
 
         return Result<CilReceiptDto>.Success(new CilReceiptDto(
             lead.Id, lead.ReferenceCode, lead.SubmittedAtUtc, lead.DeveloperName,
             lead.ProjectName, lead.UnitCode, lead.BrokerageName, lead.BrokerDisplayName,
-            lead.CustomerFullName, lead.Status));
+            lead.CustomerFullName, lead.Status, lead.ProtectedUntilUtc, lead.ResponseDueAtUtc));
     }
 
     public async Task<Result<PagedResult<LeadSummaryDto>>> ListLeadsAsync(LeadFilter filter, CancellationToken ct = default)
@@ -284,6 +297,10 @@ public sealed class LeadService(
         var actorName = actorNameRaw ?? "Broker";
 
         lead.UpdateCoreByBroker(request.CustomerFullName, request.CustomerPhone, request.CustomerEmail, request.CustomerBudget, request.LeadSource, now);
+        var (protectionDays, responseHours) = await protection.GetRulesAsync(lead.DeveloperTenantId, ct);
+        var taken = await protection.TakeAsync(lead, protectionDays, ct);
+        if (taken.IsFailure) return taken.Error;
+        if (prevStatus == LeadStatus.UpdateRequested) lead.ExpectAnswerWithin(responseHours, now);
         db.LeadHistory.Add(LeadHistory.Create(
             lead.Id, lead.DeveloperTenantId, lead.BrokerageTenantId, userId, actorName, CompanyType.Brokerage,
             "LEAD_UPDATED_BY_BROKER", prevStatus, lead.Status,
@@ -337,6 +354,13 @@ public sealed class LeadService(
         var actorName = actorNameRaw ?? "Developer";
 
         lead.UpdateByDeveloper(request.CustomerFullName, request.CustomerPhone, request.CustomerEmail, request.CustomerBudget, request.LeadSource, unitId, unitCode, now);
+        if (lead.Status is not (LeadStatus.Rejected or LeadStatus.Archived))
+        {
+            var (protectionDays, _) = await protection.GetRulesAsync(tenantId, ct);
+            var taken = await protection.TakeAsync(lead, protectionDays, ct);
+            if (taken.IsFailure) return taken.Error;
+        }
+
         db.LeadHistory.Add(LeadHistory.Create(
             lead.Id, lead.DeveloperTenantId, lead.BrokerageTenantId, userId, actorName, CompanyType.Developer,
             "LEAD_UPDATED_BY_DEVELOPER", lead.Status, lead.Status,
@@ -386,6 +410,10 @@ public sealed class LeadService(
         switch (request.Decision)
         {
             case LeadReviewDecision.Accept:
+                // A client who was refused before may belong to another company by now.
+                var (protectionDays, _) = await protection.GetRulesAsync(tenantId, ct);
+                var taken = await protection.TakeAsync(lead, protectionDays, ct);
+                if (taken.IsFailure) return taken.Error;
                 lead.Accept(now);
                 notifKind = CrmNotificationKind.LeadAccepted;
                 titleEn = $"Lead {lead.ReferenceCode} accepted by {lead.DeveloperName}";
@@ -395,6 +423,7 @@ public sealed class LeadService(
                 summary = $"{actorName} accepted CIL {lead.ReferenceCode}.";
                 break;
             case LeadReviewDecision.Reject:
+                await protection.ReleaseAsync(lead, ct);
                 lead.Reject(request.ReasonOrMessage!, now);
                 notifKind = CrmNotificationKind.LeadRejected;
                 titleEn = $"Lead {lead.ReferenceCode} rejected by {lead.DeveloperName}";
@@ -559,6 +588,7 @@ public sealed class LeadService(
         var now = clock.UtcNow;
         var prev = lead.Status;
         var (_, actorNameRaw) = await crmAudience.GetActiveCompanyEmployeeAsync(tenantId, userId, ct);
+        await protection.ReleaseAsync(lead, ct);
         lead.Archive(now);
         db.LeadHistory.Add(LeadHistory.Create(
             lead.Id, lead.DeveloperTenantId, lead.BrokerageTenantId, userId, actorNameRaw ?? "Developer",
@@ -668,7 +698,7 @@ public sealed class LeadService(
         l.SubmittedAtUtc, l.Status, l.CanBrokerEditCoreFields(),
         l.RejectionReason, l.UpdateRequestMessage,
         l.AssignedEmployeeUserId, l.AssignedEmployeeDisplayName, l.ConvertedDealId,
-        l.LastNotePreview, l.LastActivityAtUtc, l.RowVersion);
+        l.LastNotePreview, l.LastActivityAtUtc, l.RowVersion, l.ProtectedUntilUtc, l.ResponseDueAtUtc);
 
     internal static string GenerateReference(string prefix, DateTime utcNow)
     {

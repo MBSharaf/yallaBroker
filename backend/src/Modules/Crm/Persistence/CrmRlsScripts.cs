@@ -73,6 +73,20 @@ public static class CrmRlsScripts
         """
     ];
 
+    /// <summary>The tables that came later have a policy of their own, so the first one stays as it was applied.</summary>
+    public static readonly string ControlTablesUp = $"""
+        CREATE SECURITY POLICY [sec].[CrmControlIsolationPolicy]
+        {string.Join(",\n", new[] { "ClientProtections", "UnitHolds" }.SelectMany(t => Predicates(t, "[sec].[fn_CrmBilateralPredicate]([DeveloperTenantId], [BrokerageTenantId])"))
+            .Concat(new[] { "ClientRules", "LeadFollowUps" }.SelectMany(t => Predicates(t, "[sec].[fn_SingleTenantPredicate]([TenantId])"))))}
+        WITH (STATE = ON, SCHEMABINDING = ON);
+        """;
+
+    public const string ControlTablesDown = "DROP SECURITY POLICY IF EXISTS [sec].[CrmControlIsolationPolicy];";
+
+    private static IEnumerable<string> Predicates(string table, string predicate)
+        => BlockMoments.Select(moment => $"ADD BLOCK PREDICATE {predicate} ON [crm].[{table}] {moment}")
+            .Prepend($"ADD FILTER PREDICATE {predicate} ON [crm].[{table}]");
+
     public static readonly string[] Down =
     [
         "DROP SECURITY POLICY IF EXISTS [sec].[CrmIsolationPolicy];",

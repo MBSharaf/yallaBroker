@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Platform.Modules.Catalog.Application;
+using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Teams.Application;
 using Platform.Shared.Abstractions;
@@ -49,6 +51,35 @@ public abstract class CompanyApiTests(FoundationWebApplicationFactory factory)
 
     protected static async Task<RoleDetailDto> RoleAsync(HttpClient owner, string name)
         => (await owner.GetFromJsonAsync<List<RoleDetailDto>>("/api/v1/team/roles"))!.Single(r => r.Name == name);
+
+    protected async Task<(Guid UserId, HttpClient Client)> AddEmployeeAsync(HttpClient owner, string roleName, string name)
+    {
+        var email = NewEmail();
+        var role = await RoleAsync(owner, roleName);
+        (await owner.PostAsJsonAsync("/api/v1/team/invitations", new SendInvitationRequest(email, name, "Sales", role.Id))).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await Factory.DeliverOutboxAsync();
+        var token = Factory.Emails.TokenFor(email, "accept-invitation");
+        var accepted = await Factory.CreateClient().PostAsJsonAsync("/api/v1/team/invitations/accept", new AcceptInvitationRequest(token, Password));
+        accepted.StatusCode.ShouldBe(HttpStatusCode.Created);
+        return ((await accepted.Content.ReadFromJsonAsync<AcceptInvitationResponse>())!.UserId, await LoginAsync(email));
+    }
+
+    protected static async Task<(ProjectDto Project, UnitDto Unit)> PublishProjectAsync(HttpClient developer, string name, string unitCode = "A-101")
+    {
+        var project = await ReadAsync<ProjectDto>(await developer.PostAsJsonAsync("/api/v1/developer/projects", new SaveProjectRequest(
+            name, ProjectType.Residential, "Cairo", "New Cairo", "Compound", "Club", new DateOnly(2028, 12, 1), 10m, 8)));
+        (await developer.PostAsJsonAsync($"/api/v1/developer/projects/{project.Id}/status", new SetProjectStatusRequest(ProjectStatus.Published))).EnsureSuccessStatusCode();
+        var unit = await ReadAsync<UnitDto>(await developer.PostAsJsonAsync("/api/v1/developer/units", new CreateUnitRequest(
+            project.Id, unitCode, UnitType.Apartment, 170m, 5_000_000m, Bedrooms: 3, Bathrooms: 2, Floor: "4", View: "Pool")));
+        return (project, unit);
+    }
+
+    protected static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        response.IsSuccessStatusCode.ShouldBeTrue(body);
+        return JsonSerializer.Deserialize<T>(body, JsonSerializerOptions.Web)!;
+    }
 
     protected async Task<HttpClient> AdminAsync(string role)
     {

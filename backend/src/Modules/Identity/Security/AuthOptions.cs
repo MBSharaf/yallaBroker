@@ -13,6 +13,8 @@ public sealed class AuthOptions
     public int MobileRefreshTokenDays { get; set; } = 30;
     public int MaxFailedLoginAttempts { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 15;
+    /// <summary>A platform admin without two-step sign-in can only set it up. Turning this off is for automated tests.</summary>
+    public bool RequireAdminMfa { get; set; } = true;
     public int EmailVerificationHours { get; set; } = 24;
     public int PasswordResetMinutes { get; set; } = 30;
     public int PresignedUrlMinutes { get; set; } = 10;

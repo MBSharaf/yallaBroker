@@ -52,14 +52,19 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
 
     protected virtual int CredentialsPerMinute => 10_000;
 
+    /// <summary>Off, so that a test about something else signs in as an admin with one step.</summary>
+    protected virtual bool RequireAdminMfa => false;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
+        builder.UseSetting("ClientReminders:WorkerEnabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", TestSigningKey);
         builder.UseSetting("Auth:RequireHttpsCookies", "false");
+        builder.UseSetting("Auth:RequireAdminMfa", RequireAdminMfa ? "true" : "false");
         builder.UseSetting("Auth:LocalStorageFolder", _storageFolder);
         builder.UseSetting("CONTACT_EMAIL", ContactInbox);
         builder.UseSetting("RateLimiting:DefaultPerMinute", "10000");

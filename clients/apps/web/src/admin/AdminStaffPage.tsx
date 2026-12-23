@@ -6,6 +6,7 @@ import { Plus, Trash2 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
+import { useUser } from '../session/session';
 import { useAction } from '../session/useAction';
 import { adminHomeCopy } from './copy';
 import {
@@ -23,6 +24,7 @@ export function AdminStaffPage() {
   const ar = locale === 'ar';
   const t = platformAdminCopy[locale].staff;
   const own = adminHomeCopy[locale];
+  const me = useUser();
   const { can } = usePermissions();
 
   const [tab, setTab] = useState<Tab>('staff');
@@ -94,6 +96,8 @@ export function AdminStaffPage() {
     },
   );
 
+  const resetMfa = useAction((userId: string) => platformAdminApi.resetStaffMfa(userId), { done: own.mfaResetDone, refresh: [ADMIN_STAFF_KEY] });
+
   const deleteRole = useAction((roleId: string) => platformAdminApi.deleteRole(roleId), {
     refresh: [ADMIN_ROLES_KEY],
   });
@@ -120,7 +124,7 @@ export function AdminStaffPage() {
 
   const manageUsers = can('platform.users.manage');
   const manageRoles = can('platform.roles.manage');
-  const error = updateStaffRole.error ?? toggleStaffStatus.error ?? deleteRole.error;
+  const error = updateStaffRole.error ?? toggleStaffStatus.error ?? resetMfa.error ?? deleteRole.error;
   const nameOf = (key: string) => {
     const item = catalogQuery.data?.find((entry) => entry.key === key);
     return item ? (ar ? item.displayNameAr : item.displayNameEn) : key;
@@ -178,6 +182,18 @@ export function AdminStaffPage() {
                           </select>
                         ) : (
                           member.platformRole
+                        ),
+                    },
+                    {
+                      key: 'mfa',
+                      header: own.mfa,
+                      cell: (member) =>
+                        member.mfaEnabled && manageUsers && member.id !== me.userId ? (
+                          <GlassButton size="sm" variant="glass" disabled={resetMfa.busy} aria-label={own.mfaReset(member.fullName)} onClick={() => resetMfa.run(member.id)}>
+                            {own.mfaResetShort}
+                          </GlassButton>
+                        ) : (
+                          <StatusPill tone={member.mfaEnabled ? 'success' : 'danger'}>{member.mfaEnabled ? own.mfaOn : own.mfaOff}</StatusPill>
                         ),
                     },
                     {

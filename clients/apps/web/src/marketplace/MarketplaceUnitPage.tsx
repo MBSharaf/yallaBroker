@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDay, formatMoney, SavedTargetKind, UnitStatus } from '@yallabroker/core';
-import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { catalogCopy, clientControlCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { HoldRequestDialog } from '../control/HoldRequestDialog';
 import { RegisterCilModal } from '../crm/RegisterCilModal';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -27,6 +28,7 @@ export function MarketplaceUnitPage() {
   const [photoId, setPhotoId] = useState<string>();
   const [sharing, setSharing] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [holding, setHolding] = useState(false);
 
   return (
     <QueryView query={detail}>
@@ -90,6 +92,9 @@ export function MarketplaceUnitPage() {
                 <InstallmentCard key={unit.id} price={unit.price} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />
                 <section className="s-card s-chips">
                   {can('pipeline.leads.create') && <GlassButton onClick={() => setRegistering(true)}>{t.register}</GlassButton>}
+                  {can('pipeline.leads.create') && unit.status === UnitStatus.Available && (
+                    <GlassButton variant="glass" onClick={() => setHolding(true)}>{clientControlCopy[locale].holdAsk}</GlassButton>
+                  )}
                   <AskButton about={{ developerTenantId: unit.developerId, projectId: unit.projectId, unitId: unit.id }} />
                   {can('marketplace.share_card') && <GlassButton variant="glass" onClick={() => setSharing(true)}>{t.send}</GlassButton>}
                   <Link to={`/portal/marketplace/projects/${unit.projectId}`} className={buttonClass({ variant: 'glass' })}>{t.building}</Link>
@@ -97,6 +102,7 @@ export function MarketplaceUnitPage() {
               </div>
             </div>
             {sharing && <UnitShareCardModal unitId={unit.id} onClose={() => setSharing(false)} />}
+            {holding && <HoldRequestDialog unit={unit} onClose={() => setHolding(false)} />}
             {registering && (
               <RegisterCilModal
                 open

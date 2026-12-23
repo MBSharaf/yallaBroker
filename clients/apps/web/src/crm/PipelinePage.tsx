@@ -33,6 +33,9 @@ import {
 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
+import { ClientTiming } from '../control/ClientTiming';
+import { LeadFollowUps, MyFollowUps } from '../control/FollowUps';
+import { MoveClientsButton } from '../control/MoveClientsButton';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { dealStatusTone, leadStatusTone } from './crmStyles';
@@ -56,6 +59,13 @@ export function PipelinePage() {
   const [leadStatus, setLeadStatus] = useState('');
   const [dealStatus, setDealStatus] = useState('');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(initialLeadId);
+  // A reminder links to its client on this same page, so the address can change while the page stays.
+  const [openedLeadId, setOpenedLeadId] = useState(initialLeadId);
+  if (initialLeadId !== openedLeadId) {
+    setOpenedLeadId(initialLeadId);
+    setSelectedLeadId(initialLeadId);
+    setTab('leads');
+  }
   const [selectedDealId, setSelectedDealId] = useState<string | null>(initialDealId);
   const [registerOpen, setRegisterOpen] = useState(false);
 
@@ -145,6 +155,8 @@ export function PipelinePage() {
               ]}
             />
 
+            <MyFollowUps linkTo={(leadId) => `/portal/pipeline?leadId=${leadId}`} />
+
             <GlassCard className="flex flex-wrap items-center justify-between gap-3">
               <Tabs.Root
                 value={tab}
@@ -169,6 +181,7 @@ export function PipelinePage() {
                     {t.pipeline.registerCta}
                   </GlassButton>
                 )}
+                {can('pipeline.clients.move') && can('team.view') && <MoveClientsButton leads={data.leads.items} />}
                 <div className="relative min-w-52">
                   <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-soft" />
                   <input
@@ -280,6 +293,7 @@ export function PipelinePage() {
                               <b>{formatDate(s.submittedAtUtc, locale)}</b>
                               <bdi dir="ltr">{s.referenceCode}</bdi>
                             </div>
+                            <ClientTiming lead={s} />
 
                             {s.rejectionReason && (
                               <Notice tone="danger">
@@ -365,6 +379,8 @@ export function PipelinePage() {
                                 )}
                               </div>
                             )}
+
+                            <LeadFollowUps key={s.id} leadId={s.id} />
 
                             <section className="flex flex-col gap-3">
                               <h3 className="text-sm font-semibold">{t.notes.title}</h3>

@@ -16,6 +16,10 @@ public sealed class CrmDbContext(
     public DbSet<DealNote> DealNotes => Set<DealNote>();
     public DbSet<DealHistory> DealHistory => Set<DealHistory>();
     public DbSet<DealDocument> DealDocuments => Set<DealDocument>();
+    public DbSet<ClientProtection> ClientProtections => Set<ClientProtection>();
+    public DbSet<ClientRules> ClientRules => Set<ClientRules>();
+    public DbSet<LeadFollowUp> FollowUps => Set<LeadFollowUp>();
+    public DbSet<UnitHold> UnitHolds => Set<UnitHold>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +52,9 @@ public sealed class CrmDbContext(
             entity.Property(x => x.AssignedEmployeeDisplayName).HasMaxLength(160);
             entity.Property(x => x.LastNotePreview).HasMaxLength(240);
             entity.Property(x => x.SubmittedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.ProtectedUntilUtc).HasColumnType(dt);
+            entity.Property(x => x.ResponseDueAtUtc).HasColumnType(dt);
+            entity.Property(x => x.RemindDeveloperAtUtc).HasColumnType(dt);
             entity.Property(x => x.LastActivityAtUtc).HasColumnType(dt);
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
@@ -61,6 +68,9 @@ public sealed class CrmDbContext(
                 .HasDatabaseName("IX_Leads_Dev_Status_SubmittedAt");
             entity.HasIndex(x => new { x.BrokerageTenantId, x.BrokerUserId, x.Status })
                 .HasDatabaseName("IX_Leads_Brok_Broker_Status");
+            entity.HasIndex(x => x.RemindDeveloperAtUtc)
+                .HasDatabaseName("IX_Leads_RemindDeveloperAt")
+                .HasFilter(sql ? "[RemindDeveloperAtUtc] IS NOT NULL" : "\"RemindDeveloperAtUtc\" IS NOT NULL");
         });
 
         modelBuilder.Entity<LeadNote>(entity =>
@@ -199,6 +209,71 @@ public sealed class CrmDbContext(
 
             entity.HasIndex(x => new { x.DealId, x.IsInternal })
                 .HasDatabaseName("IX_DealDocuments_DealId_IsInternal");
+        });
+
+        modelBuilder.Entity<ClientProtection>(entity =>
+        {
+            entity.ToTable("ClientProtections", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.PhoneKey).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.EndsAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.DeveloperTenantId, x.ProjectId, x.PhoneKey }).IsUnique()
+                .HasDatabaseName("UQ_ClientProtections_Developer_Project_Phone");
+            entity.HasIndex(x => x.LeadId).HasDatabaseName("IX_ClientProtections_LeadId");
+        });
+
+        modelBuilder.Entity<ClientRules>(entity =>
+        {
+            entity.ToTable("ClientRules", schema);
+            entity.HasKey(x => x.TenantId);
+            entity.Property(x => x.TenantId).ValueGeneratedNever();
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+        });
+
+        modelBuilder.Entity<LeadFollowUp>(entity =>
+        {
+            entity.ToTable("LeadFollowUps", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.LeadReferenceCode).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.CustomerFullName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.AssignedDisplayName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.DueAtUtc).HasColumnType(dt);
+            entity.Property(x => x.RemindedAtUtc).HasColumnType(dt).IsConcurrencyToken();
+            entity.Property(x => x.DoneAtUtc).HasColumnType(dt);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.TenantId, x.AssignedUserId, x.DueAtUtc }).HasDatabaseName("IX_LeadFollowUps_Tenant_User_Due");
+            entity.HasIndex(x => x.LeadId).HasDatabaseName("IX_LeadFollowUps_LeadId");
+        });
+
+        modelBuilder.Entity<UnitHold>(entity =>
+        {
+            entity.ToTable("UnitHolds", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DeveloperName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.BrokerageName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.RequestedByName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.ProjectName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.UnitCode).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.CustomerFullName).HasMaxLength(160);
+            entity.Property(x => x.Note).HasMaxLength(300);
+            entity.Property(x => x.DecisionReason).HasMaxLength(300);
+            entity.Property(x => x.DecidedByName).HasMaxLength(160);
+            entity.Property(x => x.DecidedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.EndsAtUtc).HasColumnType(dt);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            if (sql) entity.Property(x => x.RowVersion).IsRowVersion().IsConcurrencyToken();
+            else entity.Property(x => x.RowVersion).IsConcurrencyToken().HasDefaultValue(new byte[] { 1 });
+
+            entity.HasIndex(x => new { x.DeveloperTenantId, x.Status }).HasDatabaseName("IX_UnitHolds_Developer_Status");
+            entity.HasIndex(x => new { x.BrokerageTenantId, x.Status }).HasDatabaseName("IX_UnitHolds_Brokerage_Status");
+            entity.HasIndex(x => new { x.UnitId, x.BrokerageTenantId }).IsUnique()
+                .HasDatabaseName("UQ_UnitHolds_OpenPerUnitAndBrokerage")
+                .HasFilter(sql ? "[Status] IN (1, 2)" : "\"Status\" IN (1, 2)");
         });
 
         ApplyGlobalFilters(modelBuilder);

@@ -397,6 +397,11 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./chat/ChatInboxPage')).ChatInboxPage,
       }),
       pageRoute({
+        path: 'holds',
+        page: 'holds',
+        load: async () => (await import('./control/HoldsPage')).HoldsPage,
+      }),
+      pageRoute({
         path: 'crm/leads',
         page: 'crmLeads',
         permission: 'leads.view',

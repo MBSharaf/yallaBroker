@@ -113,6 +113,22 @@ public sealed class PlatformAdminStaffBridge(
             user.CreatedAtUtc));
     }
 
+    public async Task<Result<PlatformAdminStaffItem>> ResetPlatformAdminMfaAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        using var bypass = tenantContext.BeginTemporarySystemBypass();
+        var user = await db.Users.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => !u.IsDeleted && u.IsPlatformUser && u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Error.NotFound("PLATFORM_ADMIN_NOT_FOUND", "Platform administrator account was not found.");
+        }
+
+        // This also changes the security stamp, which ends every session of the account.
+        user.DisableMfa();
+        await db.SaveChangesAsync(cancellationToken);
+        return (await GetPlatformAdminByIdAsync(userId, cancellationToken))!;
+    }
+
     public async Task<Result<PlatformAdminStaffItem>> UpdatePlatformAdminRoleAsync(
         Guid userId,
         string platformRole,

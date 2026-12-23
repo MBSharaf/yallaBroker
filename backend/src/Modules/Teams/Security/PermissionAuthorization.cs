@@ -36,6 +36,10 @@ public sealed class PermissionAuthorizationHandler(
                 return;
             }
         }
+        else if (context.User.HasClaim(claim => claim.Type == PlatformClaimTypes.AdminMfaMissing))
+        {
+            return;
+        }
 
         var cancellationToken = context.Resource is HttpContext httpContext
             ? httpContext.RequestAborted

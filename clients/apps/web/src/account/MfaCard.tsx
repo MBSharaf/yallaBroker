@@ -1,4 +1,4 @@
-import { auth } from '@yallabroker/core';
+import { ActorType, auth } from '@yallabroker/core';
 import { accountCopy } from '@yallabroker/core/copy';
 import { GlassButton, GlassCard, Notice, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { QRCodeSVG } from 'qrcode.react';
@@ -11,7 +11,7 @@ import { onFields } from './onFields';
 export function MfaCard() {
   const { locale } = useLocale();
   const t = accountCopy[locale];
-  const { mfaEnabled } = useUser();
+  const { mfaEnabled, actorType } = useUser();
   const signOut = useSignOut();
   const [stopping, setStopping] = useState(false);
   const [setup, setSetup] = useState<{ manualEntryKey: string; provisioningUri: string }>();
@@ -65,7 +65,7 @@ export function MfaCard() {
           </GlassButton>
         </form>
       )}
-      {mfaEnabled && !stopping && (
+      {mfaEnabled && !stopping && actorType !== ActorType.PlatformAdmin && (
         <GlassButton variant="glass" className="self-start" onClick={() => setStopping(true)}>
           {t.security.mfaStop}
         </GlassButton>

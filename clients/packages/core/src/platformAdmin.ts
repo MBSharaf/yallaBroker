@@ -357,6 +357,7 @@ export const platformAdminApi = {
     api.post<PlatformAdminStaffMember>('/admin/staff', body),
   updateStaffRole: (userId: string, platformRole: string) =>
     api.patch<PlatformAdminStaffMember>(`/admin/staff/${userId}/role`, { platformRole }),
+  resetStaffMfa: (userId: string) => api.post<PlatformAdminStaffMember>(`/admin/staff/${userId}/reset-mfa`),
   setStaffStatus: (userId: string, isActive: boolean, reason?: string) =>
     api.patch<PlatformAdminStaffMember>(`/admin/staff/${userId}/status`, { isActive, reason }),
   roles: () => api.get<PlatformAdminRole[]>('/admin/roles'),

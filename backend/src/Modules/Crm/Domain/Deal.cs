@@ -103,6 +103,13 @@ public sealed class Deal : BaseEntity, IBilateralTenantOwned
         return deal;
     }
 
+    public void MoveToBroker(Guid userId, string displayName, DateTime utcNow)
+    {
+        BrokerUserId = userId;
+        BrokerDisplayName = TrimTo(displayName, 160);
+        UpdatedAtUtc = utcNow;
+    }
+
     public void TransitionStatus(DealStatus nextStatus, string? reason, DateTime utcNow)
     {
         Status = nextStatus;

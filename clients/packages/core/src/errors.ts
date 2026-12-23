@@ -35,6 +35,42 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'We could not find this ticket.',
     ar: 'مش لاقيين التذكرة دي.',
   },
+  CLIENT_ALREADY_PROTECTED: {
+    en: 'Another company already registered this client on this project, and their protection period has not ended. Try another project, or try again later.',
+    ar: 'شركة تانية سجلت العميل ده على المشروع قبلك، ومدة حمايته لسه ماخلصتش. جرّب مشروع تاني، أو حاول بعدين.',
+  },
+  CLIENT_ALREADY_IN_YOUR_COMPANY: {
+    en: 'Your company already registered this client on this project. Look for them in Clients.',
+    ar: 'شركتك مسجلة العميل ده على المشروع قبل كده. دوّر عليه في صفحة العملاء.',
+  },
+  CLIENT_HELD_ON_PROJECT: {
+    en: 'This client already has another open registration on this project.',
+    ar: 'العميل ده عنده تسجيل تاني مفتوح على نفس المشروع.',
+  },
+  NO_CLIENTS_TO_MOVE: {
+    en: 'This employee has no clients to move.',
+    ar: 'الموظف ده معندوش عملاء يتنقلوا.',
+  },
+  FOLLOW_UP_NOT_FOUND: {
+    en: 'We could not find this reminder.',
+    ar: 'مش لاقيين التذكير ده.',
+  },
+  UNIT_HOLD_NOT_FOUND: {
+    en: 'We could not find this hold request.',
+    ar: 'مش لاقيين طلب الحجز ده.',
+  },
+  UNIT_HOLD_CLOSED: {
+    en: 'This hold request was already answered or ended.',
+    ar: 'طلب الحجز ده اترد عليه أو خلص.',
+  },
+  UNIT_HOLD_ALREADY_OPEN: {
+    en: 'Your company already has an open request on this unit.',
+    ar: 'شركتك عندها طلب مفتوح على الوحدة دي.',
+  },
+  MFA_REQUIRED_FOR_ADMINS: {
+    en: 'Two-step sign-in is required for platform admins and cannot be turned off.',
+    ar: 'التحقق بخطوتين إجباري لمسؤولي المنصة، ومينفعش يتقفل.',
+  },
   INVALID_CREDENTIALS: {
     en: 'The email or password is not correct.',
     ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',

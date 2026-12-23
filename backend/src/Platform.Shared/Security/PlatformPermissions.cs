@@ -124,6 +124,7 @@ public static class PlatformPermissions
         public const string RequestUpdate = "leads.request_update";
         public const string Assign = "leads.assign";
         public const string InternalNotesManage = "leads.internal_notes.manage";
+        public const string RulesManage = "leads.rules.manage";
     }
 
     public static class Deals
@@ -186,6 +187,7 @@ public static class PlatformPermissions
         public const string LeadsCreate = "pipeline.leads.create";
         public const string LeadsEditAllowed = "pipeline.leads.edit_allowed";
         public const string LeadsNotesAdd = "pipeline.leads.notes.add";
+        public const string ClientsMove = "pipeline.clients.move";
         public const string DealsView = "pipeline.deals.view";
         public const string CommissionsView = "pipeline.commissions.view";
     }
@@ -291,6 +293,7 @@ public static class PlatformPermissions
         new(Leads.RequestUpdate, "leads", "edit", PermissionScope.Developer, false, "Request Lead Update", "طلب تحديث بيانات عميل"),
         new(Leads.Assign, "leads", "manage", PermissionScope.Developer, false, "Assign Lead Employee", "تعيين موظف مسؤول"),
         new(Leads.InternalNotesManage, "leads", "manage", PermissionScope.Developer, false, "Manage Internal Lead Notes", "إدارة الملاحظات الداخلية"),
+        new(Leads.RulesManage, "leads", "manage", PermissionScope.Developer, false, "Set Client Protection & Answer Time", "تحديد مدة حماية العميل ومهلة الرد"),
 
         new(Deals.View, "deals", "view", PermissionScope.Developer, true, "View Deals", "عرض الصفقات"),
         new(Deals.Create, "deals", "create", PermissionScope.Developer, false, "Create Deals", "إنشاء الصفقات"),
@@ -330,6 +333,7 @@ public static class PlatformPermissions
         new(Pipeline.LeadsCreate, "pipeline", "create", PermissionScope.Brokerage, false, "Register Lead (CIL)", "تسجيل عميل جديد"),
         new(Pipeline.LeadsEditAllowed, "pipeline", "edit", PermissionScope.Brokerage, false, "Edit Lead When Allowed", "تعديل بيانات العميل في الحالات المسموحة"),
         new(Pipeline.LeadsNotesAdd, "pipeline", "create", PermissionScope.Brokerage, false, "Add Notes to Lead/Deal", "إضافة ملاحظات للعملاء والصفقات"),
+        new(Pipeline.ClientsMove, "pipeline", "manage", PermissionScope.Brokerage, true, "Move Clients Between Employees", "نقل العملاء بين الموظفين"),
         new(Pipeline.DealsView, "pipeline", "view", PermissionScope.Brokerage, true, "View Pipeline Deals", "عرض الصفقات"),
         new(Pipeline.CommissionsView, "pipeline", "view", PermissionScope.Brokerage, true, "View Disclosed Commissions", "عرض العمولات المعلنة"),
 

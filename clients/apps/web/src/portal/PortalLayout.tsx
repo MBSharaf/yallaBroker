@@ -1,18 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { admin, CompanyStatus, CompanyType, homeAreaOf } from '@yallabroker/core';
 import { useLocale } from '@yallabroker/ui';
-import { Link, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { ApplicationLayout } from '../application/ApplicationLayout';
 import { brand } from '../brand';
 import { overviewQuery } from '../developer/queries';
 import { useNotificationsRealtime } from '../notifications/queries';
 import { useUser } from '../session/session';
+import { AnnouncementBar } from './AnnouncementBar';
 import { portalCopy, type PageId } from './copy';
 import { MobileMenu } from './MobileMenu';
 import { ADMIN_NAV, BROKERAGE_NAV, DEVELOPER_NAV, findPlace } from './navigation';
 import { usePermissions } from './permissions';
 import { SideMenu, type NavBadges } from './SideMenu';
 import { TopBar } from './TopBar';
+
+const SECURITY_PATH = '/account/security';
 
 const HOME_PAGES: (PageId | undefined)[] = ['developerHome', 'brokerageHome', 'overview'];
 
@@ -26,7 +29,10 @@ export const pendingCountQuery = {
 
 /** Chooses the frame for the signed-in user and keeps it mounted while pages change. */
 export function AreaLayout() {
-  return homeAreaOf(useUser()) === 'application' ? <ApplicationLayout /> : <PortalLayout />;
+  const user = useUser();
+  const { pathname } = useLocation();
+  if (user.mustSetUpMfa && pathname !== SECURITY_PATH) return <Navigate to={SECURITY_PATH} replace />;
+  return homeAreaOf(user) === 'application' ? <ApplicationLayout /> : <PortalLayout />;
 }
 
 function PortalLayout() {
@@ -42,13 +48,13 @@ function PortalLayout() {
   const isAdmin = homeAreaOf(user) === 'admin';
   const isDeveloper = !isAdmin && user.companyType === CompanyType.Developer;
   const groups = (isAdmin ? ADMIN_NAV : isDeveloper ? DEVELOPER_NAV : BROKERAGE_NAV)
-    .map((group) => ({ ...group, pages: group.pages.filter(({ permission }) => !permission || can(permission)) }))
+    .map((group) => ({ ...group, pages: group.pages.filter(({ permission }) => !permission || (!user.mustSetUpMfa && can(permission))) }))
     .filter((group) => group.pages.length > 0);
   const place = findPlace(groups, pathname);
   const area = isAdmin ? t.areas.admin : isDeveloper ? t.areas.developer : t.areas.brokerage;
 
   useNotificationsRealtime(import.meta.env.VITE_SAMPLE_DATA !== 'true');
-  const pending = useQuery({ ...pendingCountQuery, enabled: isAdmin && can('platform.companies.verify') }).data;
+  const pending = useQuery({ ...pendingCountQuery, enabled: isAdmin && !user.mustSetUpMfa && can('platform.companies.verify') }).data;
   const overview = useQuery({ ...overviewQuery, enabled: isDeveloper && can('projects.view') }).data;
   const badges: NavBadges = isAdmin
     ? { companies: pending }
@@ -82,6 +88,7 @@ function PortalLayout() {
             ))}
           </nav>
         )}
+        {!isAdmin && <AnnouncementBar />}
         <main id="yb-content" tabIndex={-1} className="s-main outline-none">
           <Outlet context={user} />
         </main>

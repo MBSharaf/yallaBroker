@@ -73,3 +73,21 @@ public sealed class CrmDomainTests
         deal.ClosedAtUtc.ShouldBe(t0.AddHours(3));
     }
 }
+
+public sealed class ClientPhoneTests
+{
+    [Theory]
+    [InlineData("01012345678")]
+    [InlineData("+20 101 234 5678")]
+    [InlineData("00201012345678")]
+    [InlineData("+20 (0)10-1234-5678")]
+    [InlineData("٠١٠١٢٣٤٥٦٧٨")]
+    public void KeyOf_ShouldBeTheSame_ForEveryWayToWriteOneNumber(string phone)
+        => ClientPhone.KeyOf(phone).ShouldBe("201012345678");
+
+    [Theory]
+    [InlineData("+966 50 123 4567", "966501234567")]
+    [InlineData("+971501234567", "971501234567")]
+    [InlineData("0225551234", "0225551234")]
+    public void KeyOf_ShouldKeepOtherNumbers(string phone, string expected) => ClientPhone.KeyOf(phone).ShouldBe(expected);
+}

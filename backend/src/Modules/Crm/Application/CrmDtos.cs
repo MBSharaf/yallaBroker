@@ -76,7 +76,9 @@ public sealed record CilReceiptDto(
     string BrokerageName,
     string BrokerDisplayName,
     string CustomerFullName,
-    LeadStatus Status);
+    LeadStatus Status,
+    DateTime? ProtectedUntilUtc = null,
+    DateTime? ResponseDueAtUtc = null);
 
 public sealed record LeadSummaryDto(
     Guid Id,
@@ -107,7 +109,9 @@ public sealed record LeadSummaryDto(
     Guid? ConvertedDealId,
     string? LastNotePreview,
     DateTime LastActivityAtUtc,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    DateTime? ProtectedUntilUtc = null,
+    DateTime? ResponseDueAtUtc = null);
 
 public sealed record CrmNoteDto(
     Guid Id,

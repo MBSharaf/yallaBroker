@@ -6,6 +6,7 @@ export * from './brokerage';
 export * from './business';
 export * from './catalog';
 export * from './chat';
+export * from './clientControl';
 export * from './commissions';
 export * from './contact';
 export * from './crm';

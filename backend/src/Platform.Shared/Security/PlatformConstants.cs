@@ -53,4 +53,7 @@ public static class PlatformClaimTypes
     public const string DeviceId = "device_id";
     public const string IsCompanyOwner = "is_company_owner";
     public const string Permission = "perm";
+
+    /// <summary>Set from the database on every request of a platform admin who still has to turn on two-step sign-in.</summary>
+    public const string AdminMfaMissing = "admin_mfa_missing";
 }

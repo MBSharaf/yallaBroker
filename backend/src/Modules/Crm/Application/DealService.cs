@@ -38,6 +38,8 @@ public sealed class DealService(
     ICrmAudienceReader crmAudience,
     IObjectStorage storage,
     IPermissionEvaluator permissionEvaluator,
+    ClientProtectionService protection,
+    UnitHoldLocks holds,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IDealService
 {
@@ -97,7 +99,7 @@ public sealed class DealService(
         {
             var targetUnitStatus = request.InitialStatus == DealStatus.Sold ? CatalogUnitStatusSold : CatalogUnitStatusReserved;
             var lockRes = await catalogWriter.SyncUnitStatusForDealAsync(
-                tenantId, unitId.Value, targetUnitStatus, allowFromReserved: false, request.UnitRowVersion, dealRef, ct);
+                tenantId, unitId.Value, targetUnitStatus, await holds.TurnIntoDealAsync(unitId.Value, lead.BrokerageTenantId, ct), request.UnitRowVersion, dealRef, ct);
             if (lockRes.IsFailure) return lockRes.Error;
         }
 
@@ -118,6 +120,7 @@ public sealed class DealService(
 
         db.Deals.Add(deal);
         lead.MarkConverted(deal.Id, now);
+        await protection.KeepOpenAsync(lead, ct);
 
         db.LeadHistory.Add(LeadHistory.Create(
             lead.Id, lead.DeveloperTenantId, lead.BrokerageTenantId, userId, actorName, CompanyType.Developer,
@@ -198,7 +201,7 @@ public sealed class DealService(
         {
             var targetUnitStatus = request.InitialStatus == DealStatus.Sold ? CatalogUnitStatusSold : CatalogUnitStatusReserved;
             var lockRes = await catalogWriter.SyncUnitStatusForDealAsync(
-                tenantId, request.UnitId.Value, targetUnitStatus, allowFromReserved: false, request.UnitRowVersion, dealRef, ct);
+                tenantId, request.UnitId.Value, targetUnitStatus, await holds.TurnIntoDealAsync(request.UnitId.Value, request.BrokerageTenantId, ct), request.UnitRowVersion, dealRef, ct);
             if (lockRes.IsFailure) return lockRes.Error;
         }
 
@@ -360,7 +363,8 @@ public sealed class DealService(
         if (deal.UnitId.HasValue && request.TargetStatus is DealStatus.Reserved or DealStatus.Sold)
         {
             var targetUnitStatus = request.TargetStatus == DealStatus.Sold ? CatalogUnitStatusSold : CatalogUnitStatusReserved;
-            var allowFromReserved = prevStatus is DealStatus.Reserved or DealStatus.Contracted;
+            var allowFromReserved = prevStatus is DealStatus.Reserved or DealStatus.Contracted
+                || await holds.TurnIntoDealAsync(deal.UnitId.Value, deal.BrokerageTenantId, ct);
             var syncRes = await catalogWriter.SyncUnitStatusForDealAsync(
                 tenantId, deal.UnitId.Value, targetUnitStatus, allowFromReserved, request.UnitRowVersion, deal.DealReference, ct);
             if (syncRes.IsFailure) return syncRes.Error;
@@ -371,6 +375,12 @@ public sealed class DealService(
         var actorName = actorNameRaw ?? "Developer";
 
         deal.TransitionStatus(request.TargetStatus, request.Reason, now);
+        if (deal.Status is DealStatus.Lost or DealStatus.Rejected && deal.LeadId is { } leadId
+            && await db.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct) is { } lead)
+        {
+            await protection.ReleaseAsync(lead, ct);
+        }
+
         db.DealHistory.Add(DealHistory.Create(
             deal.Id, deal.DeveloperTenantId, deal.BrokerageTenantId, userId, actorName, CompanyType.Developer,
             "DEAL_STATUS_CHANGED", prevStatus, deal.Status,

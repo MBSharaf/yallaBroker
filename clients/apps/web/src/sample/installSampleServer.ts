@@ -24,6 +24,7 @@ import {
 import { handleSampleBilling } from './billing';
 import { handleSampleBrokerage } from './brokerage';
 import { handleSampleChat, waitingChats } from './chat';
+import { handleSampleClientControl, startSampleClientControl } from './clientControl';
 import { getSampleCrmMetrics, handleSampleCrm, startSampleCrm } from './crm';
 import { handleSampleCommissions, startSampleCommissions } from './commissions';
 import { handleSampleKnowledgeAndReports } from './knowledgeAndReports';
@@ -42,6 +43,7 @@ const SAMPLE_PASSWORD = 'YallaBroker@2026';
 
 const state: SampleState = createInitialSampleState();
 startSampleCrm(state.units);
+startSampleClientControl(state);
 startSampleCommissions();
 /** Files that are made when somebody opens them. */
 const PDF = '#pdf';
@@ -721,7 +723,8 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
   }
 
   if (path.startsWith('/crm')) {
-    const handled = handleSampleCrm(method, path, urlObj, state, await parseBody(init));
+    const body = await parseBody(init);
+    const handled = handleSampleClientControl(method, path, urlObj, state, body) ?? handleSampleCrm(method, path, urlObj, state, body);
     if (handled) return handled;
   }
 

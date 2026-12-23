@@ -36,6 +36,9 @@ import {
 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { ClientRulesButton } from '../control/ClientRulesButton';
+import { ClientTiming } from '../control/ClientTiming';
+import { LeadFollowUps, MyFollowUps } from '../control/FollowUps';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { membersQuery } from '../team/queries';
@@ -188,7 +191,10 @@ export function CrmLeadsPage() {
             </option>
           ))}
         </select>
+        {can('leads.rules.manage') && <ClientRulesButton />}
       </GlassCard>
+
+      <MyFollowUps linkTo={(leadId) => `/portal/crm/leads/${leadId}`} />
 
       <div className="s-row s-g53">
         <GlassCard className="self-start p-3!">
@@ -244,6 +250,7 @@ export function CrmLeadsPage() {
                       <b>{formatDate(summary.submittedAtUtc, locale)}</b>
                       <bdi dir="ltr">{summary.referenceCode}</bdi>
                     </div>
+                    <ClientTiming lead={summary} isDeveloper />
 
                     <dl className="grid grid-cols-2 gap-3 rounded-panel bg-surface-muted p-3.5 text-sm sm:grid-cols-3">
                       <MetaField label={t.fields.brokerage} value={summary.brokerageName} />
@@ -427,6 +434,8 @@ export function CrmLeadsPage() {
                         </GlassButton>
                       </div>
                     )}
+
+                    <LeadFollowUps key={summary.id} leadId={summary.id} />
 
                     <section className="flex flex-col gap-3">
                       <h3 className="text-sm font-semibold">{t.notes.title}</h3>

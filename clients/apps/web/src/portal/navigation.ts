@@ -62,6 +62,7 @@ export const DEVELOPER_NAV: NavGroup[] = [
     pages: [
       { id: 'crmLeads', path: '/portal/crm/leads', permission: 'leads.view' },
       { id: 'crmDeals', path: '/portal/crm/deals', permission: 'deals.view' },
+      { id: 'holds', path: '/portal/holds', permission: 'units.view' },
       { id: 'commissions', path: '/portal/commissions', permission: 'commissions.view' },
     ],
   },
@@ -134,7 +135,14 @@ export const BROKERAGE_NAV: NavGroup[] = [
       { id: 'knowledge', path: '/portal/knowledge', permission: 'marketplace.view' },
     ],
   },
-  { id: 'clients', icon: Users, pages: [{ id: 'pipeline', path: '/portal/pipeline', permission: 'pipeline.leads.view' }] },
+  {
+    id: 'clients',
+    icon: Users,
+    pages: [
+      { id: 'pipeline', path: '/portal/pipeline', permission: 'pipeline.leads.view' },
+      { id: 'holds', path: '/portal/holds', permission: 'pipeline.leads.view' },
+    ],
+  },
   {
     id: 'commissions',
     icon: Wallet,

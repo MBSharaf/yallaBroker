@@ -210,6 +210,12 @@ public static class IdentityModuleRegistration
                             return;
                         }
 
+                        var options = context.HttpContext.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value;
+                        if (options.RequireAdminMfa && user is { IsPlatformUser: true, MfaEnabled: false })
+                        {
+                            (principal.Identity as ClaimsIdentity)?.AddClaim(new Claim(PlatformClaimTypes.AdminMfaMissing, "true"));
+                        }
+
                         // Refresh live company status and Platform VIP claims from DB so approvals/VIP toggles apply immediately
                         if (principal.Identity is ClaimsIdentity identity && user.Company is not null)
                         {
@@ -237,7 +243,8 @@ public static class IdentityModuleRegistration
         services.AddAuthorizationBuilder()
             .AddPolicy(IdentityAuthPolicies.PlatformAdminOnly, policy => policy
                 .RequireAuthenticatedUser()
-                .RequireClaim(PlatformClaimTypes.ActorType, nameof(ActorType.PlatformAdmin)))
+                .RequireClaim(PlatformClaimTypes.ActorType, nameof(ActorType.PlatformAdmin))
+                .RequireAssertion(context => !context.User.HasClaim(claim => claim.Type == PlatformClaimTypes.AdminMfaMissing)))
             .AddPolicy(IdentityAuthPolicies.CompanyUserOnly, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireClaim(PlatformClaimTypes.ActorType, nameof(ActorType.CompanyEmployee)))

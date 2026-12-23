@@ -37,7 +37,7 @@ public static class DefaultRoleTemplates
             P.Units.View, P.Units.Create, P.Units.Edit, P.Units.Delete, P.Units.PriceEdit, P.Units.StatusEdit, P.Units.OffersManage, P.Units.ImportAi, P.Units.Export,
             P.Visibility.ManageMode, P.Visibility.VipPartnersManage, P.Visibility.EarlyAccessToggle,
             P.Posts.View, P.Posts.Create, P.Posts.Edit, P.Posts.Delete, P.Posts.Publish, P.Posts.WhatsappBroadcast,
-            P.Leads.View, P.Leads.Create, P.Leads.Edit, P.Leads.Delete, P.Leads.Approve, P.Leads.Reject, P.Leads.RequestUpdate, P.Leads.Assign, P.Leads.InternalNotesManage,
+            P.Leads.View, P.Leads.Create, P.Leads.Edit, P.Leads.Delete, P.Leads.Approve, P.Leads.Reject, P.Leads.RequestUpdate, P.Leads.Assign, P.Leads.InternalNotesManage, P.Leads.RulesManage,
             P.Deals.View, P.Deals.Create, P.Deals.Edit, P.Deals.Delete, P.Deals.StatusManage, P.Deals.DocumentsManage,
             P.Commissions.View,
             P.Chat.View, P.Chat.Takeover, P.Chat.Reply, P.Chat.Handback, P.Chat.Close, P.Chat.AgentSettingsManage,
@@ -108,7 +108,7 @@ public static class DefaultRoleTemplates
             P.Company.ProfileView, P.Team.View, P.Team.ActivityView,
             P.Marketplace.View, P.Marketplace.FollowManage, P.Marketplace.SavedManage, P.Marketplace.ShareCard,
             P.BrokerChat.View, P.BrokerChat.Send,
-            P.Pipeline.LeadsView, P.Pipeline.LeadsCreate, P.Pipeline.LeadsEditAllowed, P.Pipeline.LeadsNotesAdd, P.Pipeline.DealsView, P.Pipeline.CommissionsView,
+            P.Pipeline.LeadsView, P.Pipeline.LeadsCreate, P.Pipeline.LeadsEditAllowed, P.Pipeline.LeadsNotesAdd, P.Pipeline.ClientsMove, P.Pipeline.DealsView, P.Pipeline.CommissionsView,
             P.Reports.View, P.Reports.Export
         ]),
         new("Team Leader", "Leads a brokerage sales team with Team-scoped visibility and activity tracking.", false, DataScope.Team,
@@ -116,7 +116,7 @@ public static class DefaultRoleTemplates
             P.Company.ProfileView, P.Team.View, P.Team.ActivityView,
             P.Marketplace.View, P.Marketplace.FollowManage, P.Marketplace.SavedManage, P.Marketplace.ShareCard,
             P.BrokerChat.View, P.BrokerChat.Send,
-            P.Pipeline.LeadsView, P.Pipeline.LeadsCreate, P.Pipeline.LeadsEditAllowed, P.Pipeline.LeadsNotesAdd, P.Pipeline.DealsView, P.Pipeline.CommissionsView,
+            P.Pipeline.LeadsView, P.Pipeline.LeadsCreate, P.Pipeline.LeadsEditAllowed, P.Pipeline.LeadsNotesAdd, P.Pipeline.ClientsMove, P.Pipeline.DealsView, P.Pipeline.CommissionsView,
             P.Reports.View
         ]),
         new("Senior Broker", "Explores marketplace, chats with developers/AI, registers CIL leads, and tracks personal deals.", false, DataScope.Own,

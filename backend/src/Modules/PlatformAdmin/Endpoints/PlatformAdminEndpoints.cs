@@ -115,6 +115,10 @@ internal static class PlatformAdminEndpoints
             => (await svc.SetStaffActiveStatusAsync(userId, request, ct)).ToHttpResult(http))
             .Needs(P.PlatformAdmin.UsersManage);
 
+        staff.MapPost("/{userId:guid}/reset-mfa", async (Guid userId, IPlatformStaffService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ResetStaffMfaAsync(userId, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.UsersManage);
+
         var roles = admin.MapGroup("/roles").WithTags("Platform Admin — Staff & Roles");
         roles.MapGet("/", async (IPlatformAdminRoleService svc, CancellationToken ct)
             => Results.Ok(await svc.ListRolesAsync(ct)))

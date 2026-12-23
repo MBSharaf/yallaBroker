@@ -13,6 +13,7 @@ public interface IPlatformStaffService
     Task<PagedResult<PlatformAdminStaffItem>> ListStaffAsync(string? search, int page, int pageSize, CancellationToken ct = default);
     Task<Result<PlatformAdminStaffItem>> CreateStaffAsync(CreatePlatformAdminRequest request, CancellationToken ct = default);
     Task<Result<PlatformAdminStaffItem>> UpdateStaffRoleAsync(Guid userId, UpdatePlatformAdminRoleRequest request, CancellationToken ct = default);
+    Task<Result<PlatformAdminStaffItem>> ResetStaffMfaAsync(Guid userId, CancellationToken ct = default);
     Task<Result<PlatformAdminStaffItem>> SetStaffActiveStatusAsync(Guid userId, SetPlatformAdminStatusRequest request, CancellationToken ct = default);
 }
 
@@ -108,6 +109,35 @@ public sealed class PlatformStaffService(
             PreviousValuesJson: AuditJson.Serialize(new { existing.PlatformRole }),
             NewValuesJson: AuditJson.Serialize(new { updated.Value.PlatformRole })));
         await db.SaveChangesAsync(ct);
+
+        return updated;
+    }
+
+    public async Task<Result<PlatformAdminStaffItem>> ResetStaffMfaAsync(Guid userId, CancellationToken ct = default)
+    {
+        var existing = await staffBridge.GetPlatformAdminByIdAsync(userId, ct);
+        if (existing is null)
+        {
+            return Error.NotFound("PLATFORM_ADMIN_NOT_FOUND", "Platform administrator account was not found.");
+        }
+
+        // Nobody weakens their own account, or the account of somebody with more rights.
+        if (tenantContext.UserId == userId || await roleService.FindByNameAsync(existing.PlatformRole, ct) is not { } role)
+        {
+            return PlatformAdminErrors.PrivilegeEscalationBlocked;
+        }
+
+        if (await EnsureCallerCanAssignRoleAsync(role, ct) is { } escalationError)
+        {
+            return escalationError;
+        }
+
+        var updated = await staffBridge.ResetPlatformAdminMfaAsync(userId, ct);
+        if (updated.IsSuccess)
+        {
+            db.AddAuditEntry(clock, new AuditEntry("PlatformAdminUser.MfaReset", "PlatformAdminUser", userId.ToString()));
+            await db.SaveChangesAsync(ct);
+        }
 
         return updated;
     }

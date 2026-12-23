@@ -68,7 +68,7 @@ public sealed class CatalogUnitLifecycleWriter(
         CancellationToken ct = default)
     {
         var target = (UnitStatus)targetUnitStatus;
-        if (target is not (UnitStatus.Reserved or UnitStatus.Sold))
+        if (target is not (UnitStatus.Available or UnitStatus.Reserved or UnitStatus.Sold))
         {
             return Result.Success();
         }
@@ -86,6 +86,17 @@ public sealed class CatalogUnitLifecycleWriter(
         if (expectedRowVersion is { Length: > 0 } && !unit.RowVersion.AsSpan().SequenceEqual(expectedRowVersion))
         {
             return Result.Failure(CatalogErrors.UnitChanged);
+        }
+
+        // A hold that ends frees the unit only if nobody sold or stopped it in the meantime.
+        if (target == UnitStatus.Available && unit.Status != UnitStatus.Reserved)
+        {
+            return Result.Success();
+        }
+
+        if (target == UnitStatus.Reserved && unit.Status == UnitStatus.Reserved && allowFromReserved)
+        {
+            return Result.Success();
         }
 
         if (target == UnitStatus.Reserved && unit.Status != UnitStatus.Available)

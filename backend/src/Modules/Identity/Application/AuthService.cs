@@ -432,6 +432,11 @@ public sealed class AuthService(
             return Result.Failure(Error.NotFound("USER_NOT_FOUND", "User not found."));
         }
 
+        if (user.IsPlatformUser && _options.RequireAdminMfa)
+        {
+            return Result.Failure(Error.Conflict("MFA_REQUIRED_FOR_ADMINS", "Two-step sign-in is required for platform admins and cannot be turned off."));
+        }
+
         if (!passwordHasher.VerifyPassword(request.CurrentPassword, user.PasswordHash))
         {
             return Result.Failure(Error.Unauthorized("INVALID_CREDENTIALS", "Current password is incorrect."));
@@ -656,7 +661,8 @@ public sealed class AuthService(
                 !u.IsPlatformUser && u.Company != null && u.Company.CompanyType == CompanyType.Brokerage && u.Company.IsPlatformVip,
                 u.PlatformRole,
                 u.EmailConfirmed,
-                u.MfaEnabled))
+                u.MfaEnabled,
+                _options.RequireAdminMfa && u.IsPlatformUser && !u.MfaEnabled))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (currentUser is null)

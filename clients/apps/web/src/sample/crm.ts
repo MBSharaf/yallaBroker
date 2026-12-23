@@ -12,6 +12,7 @@ import {
   type MyBusinessPipeline,
   type Unit,
 } from '@yallabroker/core';
+import { holderOf, timingOfNewLead } from './clientControl';
 import { SAMPLE_USERS, type SampleState } from './data';
 import { done, json, pageOf, pdfUrl, problem } from './respond';
 import { seedCrm } from './seed';
@@ -85,6 +86,8 @@ export function handleSampleCrm(
   if (path === '/crm/leads' && method === 'POST') {
     const project = state.projects.find((p) => p.id === body.projectId) ?? state.projects[0];
     const unit = body.unitId ? state.units.find((u) => u.id === body.unitId) : undefined;
+    const holder = holderOf(project?.id ?? '', String(body.customerPhone ?? ''));
+    if (holder) return problem(409, isMine(holder) ? 'CLIENT_ALREADY_IN_YOUR_COMPANY' : 'CLIENT_ALREADY_PROTECTED');
     const id = `lead-${Date.now().toString(36)}`;
     const ref = `CIL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
     const summary: LeadSummary = {
@@ -117,6 +120,7 @@ export function handleSampleCrm(
       lastNotePreview: (body.initialNote as string) ?? null,
       lastActivityAtUtc: now,
       rowVersion: `lv-${Date.now()}`,
+      ...timingOfNewLead(Date.now()),
     };
     const initialNote = typeof body.initialNote === 'string' && body.initialNote.trim() ? body.initialNote.trim() : null;
     store.leads.unshift({
@@ -160,6 +164,8 @@ export function handleSampleCrm(
       brokerDisplayName: summary.brokerDisplayName,
       customerFullName: summary.customerFullName,
       status: LeadStatus.Pending,
+      protectedUntilUtc: summary.protectedUntilUtc,
+      responseDueAtUtc: summary.responseDueAtUtc,
     };
     return json(receipt, 201);
   }

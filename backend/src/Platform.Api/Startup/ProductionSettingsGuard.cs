@@ -71,6 +71,11 @@ public static class ProductionSettingsGuard
             yield return "Auth:RequireHttpsCookies must stay on";
         }
 
+        if (!configuration.GetValue("Auth:RequireAdminMfa", defaultValue: true))
+        {
+            yield return "Auth:RequireAdminMfa must stay on";
+        }
+
         if (configuration.GetValue<bool>("Testing:UseSqlite"))
         {
             yield return "Testing:UseSqlite is only for tests";
