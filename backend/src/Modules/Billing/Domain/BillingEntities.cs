@@ -185,6 +185,8 @@ public sealed class RegionalPlanPrice : IHasRowVersion
     public bool IsActive { get; private set; } = true;
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
+    /// <summary>Set when an admin changed the price. The price list in the code then leaves this row alone.</summary>
+    public DateTime? ChangedByAdminAtUtc { get; private set; }
     public byte[] RowVersion { get; set; } = [];
 
     private RegionalPlanPrice() { }
@@ -235,6 +237,19 @@ public sealed class RegionalPlanPrice : IHasRowVersion
         UpdatedAtUtc = utcNow;
     }
 
+    /// <summary>New payments use the new price. Running subscriptions keep the price they were bought at.</summary>
+    public void ChangeByAdmin(decimal actualAmount, decimal? displayOriginalAmount, DateTime utcNow)
+    {
+        ValidateAmounts(actualAmount, displayOriginalAmount);
+        ActualAmount = actualAmount;
+        DisplayOriginalAmount = displayOriginalAmount;
+        MarketingDiscountBadge = displayOriginalAmount is { } original
+            ? $"-{Math.Round((1 - (actualAmount / original)) * 100m)}%"
+            : null;
+        ChangedByAdminAtUtc = utcNow;
+        UpdatedAtUtc = utcNow;
+    }
+
     public long ToMinorUnits(int quantity = 1)
     {
         if (quantity < 1) throw new ArgumentOutOfRangeException(nameof(quantity));
@@ -274,6 +289,8 @@ public sealed class PaymentTransaction : BaseEntity, ITenantOwned, IHasRowVersio
     public string? FailureReason { get; private set; }
     public string? RawWebhookPayloadJson { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
+    /// <summary>The code that lowered this payment. The expected amount already has the discount.</summary>
+    public string? DiscountCode { get; private set; }
     /// <summary>The project a Launch Boost promotes.</summary>
     public Guid? TargetProjectId { get; private set; }
     /// <summary>Set when the campaign of a paid Launch Boost exists. The maintenance job retries while it is null.</summary>
@@ -292,7 +309,8 @@ public sealed class PaymentTransaction : BaseEntity, ITenantOwned, IHasRowVersio
         long expectedAmountCents,
         string idempotencyKey,
         DateTime utcNow,
-        Guid? targetProjectId = null)
+        Guid? targetProjectId = null,
+        string? discountCode = null)
     {
         if (expectedAmountCents <= 0)
         {
@@ -311,6 +329,7 @@ public sealed class PaymentTransaction : BaseEntity, ITenantOwned, IHasRowVersio
             Status = PaymentTransactionStatus.Pending,
             IdempotencyKey = idempotencyKey.Trim(),
             TargetProjectId = targetProjectId,
+            DiscountCode = discountCode,
             CreatedAtUtc = utcNow
         };
     }

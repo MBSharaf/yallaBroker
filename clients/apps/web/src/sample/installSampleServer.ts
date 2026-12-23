@@ -24,6 +24,7 @@ import {
 import { handleSampleBilling } from './billing';
 import { handleSampleBrokerage } from './brokerage';
 import { handleSampleChat, waitingChats } from './chat';
+import { handleSampleAdminControl } from './adminControl';
 import { handleSampleClientControl, startSampleClientControl } from './clientControl';
 import { getSampleCrmMetrics, handleSampleCrm, startSampleCrm } from './crm';
 import { handleSampleCommissions, startSampleCommissions } from './commissions';
@@ -292,6 +293,10 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
   }
 
   // Platform Admin
+  if (path.startsWith('/admin/')) {
+    const handled = handleSampleAdminControl(method, path, urlObj, state, await parseBody(init));
+    if (handled) return handled;
+  }
   if (path === '/admin/companies' && method === 'GET') {
     const statusParam = urlObj.searchParams.get('status');
     const search = (urlObj.searchParams.get('search') ?? '').toLowerCase();

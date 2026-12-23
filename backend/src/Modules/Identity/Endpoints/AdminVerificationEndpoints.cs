@@ -120,6 +120,15 @@ internal static class AdminVerificationEndpoints
         .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesSuspend))
         .WithName("AdminReactivateCompany");
 
+        admin.MapGet("/companies/{companyId:guid}/users", async (Guid companyId, ICompanyUsersAdminService users, CancellationToken ct)
+            => Results.Ok(await users.ListAsync(companyId, ct)))
+            .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesView));
+        admin.MapPost("/companies/{companyId:guid}/users/{userId:guid}/block", async (
+            Guid companyId, Guid userId, BlockUserRequest request, ICompanyUsersAdminService users, HttpContext http, CancellationToken ct)
+            => (await users.SetBlockedAsync(companyId, userId, request, http.GetClientIp(), ct)).ToHttpResult(http))
+            .ValidateRequest<BlockUserRequest>()
+            .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.CompaniesSuspend));
+
         admin.MapPatch("/companies/{companyId:guid}/platform-vip", async (
             Guid companyId,
             SetPlatformVipRequest request,

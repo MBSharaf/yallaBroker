@@ -86,12 +86,15 @@ public sealed class BillingPricingService(
     IGeoRegionResolver regionResolver,
     IMemoryCache cache) : IBillingPricingService
 {
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
+    /// <summary>Short, because other servers show a changed price only after it.</summary>
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(2);
+
+    internal static string CacheKeyOf(string regionCode) => $"pricing:v1:{regionCode}";
 
     public async Task<BillingRegionalCatalogDto> GetRegionalCatalogAsync(string? previewRegion = null, CancellationToken ct = default)
     {
         var resolved = await regionResolver.ResolveForPricingDisplayAsync(previewRegion, ct);
-        var cacheKey = $"pricing:v1:{resolved.RegionCode}";
+        var cacheKey = CacheKeyOf(resolved.RegionCode);
 
         var items = await cache.GetOrCreateAsync(cacheKey, async entry =>
         {

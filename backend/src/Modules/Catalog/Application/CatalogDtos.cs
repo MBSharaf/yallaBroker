@@ -30,7 +30,7 @@ public sealed record ProjectDto(
     Guid Id, string Name, ProjectType Type, string City, string District, string? Description, string? Facilities,
     DateOnly? DeliveryDate, decimal? DownPaymentPercent, int? InstallmentYears, ProjectStatus Status,
     VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, int UnitCount, int AvailableCount, decimal? FromPrice, byte[] RowVersion,
-    string? CoverImageUrl);
+    string? CoverImageUrl, string? HiddenReason = null);
 
 public sealed record SaveProjectRequest(
     string Name, ProjectType Type, string City, string District, string? Description, string? Facilities,

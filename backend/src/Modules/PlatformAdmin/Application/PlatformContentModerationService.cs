@@ -182,7 +182,11 @@ public sealed class PlatformContentModerationService(
         db.PlatformAnnouncements.Add(announcement);
 
         var notifiedCount = 0;
-        if (request.NotifyAudience && request.IsActive)
+        if (request.NotifyAudience && request.IsActive && request.StartsAtUtc > clock.UtcNow)
+        {
+            announcement.NotifyLater();
+        }
+        else if (request.NotifyAudience && request.IsActive)
         {
             notifiedCount = await announcementBroadcast.BroadcastPlatformAnnouncementAsync(
                 announcement.Id,
@@ -236,7 +240,11 @@ public sealed class PlatformContentModerationService(
             request.EndsAtUtc,
             request.IsActive);
 
-        if (request.NotifyAudience && request.IsActive)
+        if (request.NotifyAudience && request.IsActive && request.StartsAtUtc > clock.UtcNow)
+        {
+            announcement.NotifyLater();
+        }
+        else if (request.NotifyAudience && request.IsActive)
         {
             var count = await announcementBroadcast.BroadcastPlatformAnnouncementAsync(
                 announcement.Id,

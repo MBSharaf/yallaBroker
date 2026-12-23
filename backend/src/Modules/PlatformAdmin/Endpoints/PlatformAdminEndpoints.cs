@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.PlatformAdmin.Application;
 using Platform.Modules.PlatformAdmin.Domain;
+using Platform.Shared.Contracts;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
@@ -81,6 +82,25 @@ internal static class PlatformAdminEndpoints
         mod.MapGet("/history", async (int? page, int? pageSize, IPlatformContentModerationService svc, CancellationToken ct)
             => Results.Ok(await svc.ListModerationHistoryAsync(page ?? 1, pageSize ?? 25, ct)))
             .Needs(P.PlatformAdmin.PostsView);
+
+        mod.MapGet("/projects", async (string? search, int? page, int? pageSize, ICatalogAdminBridge catalog, CancellationToken ct)
+            => Results.Ok(await catalog.ListModeratableProjectsAsync(search, page ?? 1, pageSize ?? 25, ct)))
+            .Needs(P.PlatformAdmin.PostsView);
+        mod.MapPost("/projects/{projectId:guid}/hide", async (Guid projectId, ModerateRemovePostRequest request, ICatalogAdminBridge catalog, HttpContext http, CancellationToken ct)
+            => (await catalog.HideProjectAsync(projectId, request.Reason, ct)).ToHttpResult(http))
+            .ValidateRequest<ModerateRemovePostRequest>()
+            .Needs(P.PlatformAdmin.ProjectsHide);
+        mod.MapPost("/projects/{projectId:guid}/show", async (Guid projectId, ICatalogAdminBridge catalog, HttpContext http, CancellationToken ct)
+            => (await catalog.ShowProjectAsync(projectId, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.ProjectsHide);
+
+        var notes = admin.MapGroup("/companies/{companyId:guid}/notes").WithTags("Platform Admin — Company Notes");
+        notes.MapGet("/", async (Guid companyId, ICompanyNoteService svc, CancellationToken ct) => Results.Ok(await svc.ListAsync(companyId, ct)))
+            .Needs(P.PlatformAdmin.CompaniesView);
+        notes.MapPost("/", async (Guid companyId, WriteCompanyNoteRequest request, ICompanyNoteService svc, HttpContext http, CancellationToken ct)
+            => (await svc.WriteAsync(companyId, request, ct)).ToHttpResult(http, created: true))
+            .ValidateRequest<WriteCompanyNoteRequest>()
+            .Needs(P.PlatformAdmin.CompaniesView);
 
         var announcements = admin.MapGroup("/announcements").WithTags("Platform Admin — Announcements");
         announcements.MapGet("/", async (IPlatformContentModerationService svc, CancellationToken ct)

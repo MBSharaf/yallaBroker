@@ -189,6 +189,7 @@ export const ADMIN_NAV: NavGroup[] = [
     pages: [
       { id: 'adminSubscriptions', path: '/admin/subscriptions', permission: 'platform.billing.view' },
       { id: 'adminPrices', path: '/admin/prices', permission: 'platform.billing.view' },
+      { id: 'adminDiscounts', path: '/admin/discounts', permission: 'platform.billing.view' },
     ],
   },
   {

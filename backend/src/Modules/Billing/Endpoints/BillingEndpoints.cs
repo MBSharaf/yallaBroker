@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
+using Platform.Infrastructure.Spreadsheets;
 using Platform.Modules.Billing.Application;
 using Platform.Modules.Billing.Domain;
 using Platform.Shared.Abstractions;
@@ -63,6 +64,12 @@ internal static class BillingEndpoints
             .ValidateRequest<CreatePaymobCheckoutRequest>()
             .WithName("CreatePaymobCheckout");
 
+        billing.MapPost("/discount-codes/check", async (CheckDiscountRequest request, IDiscountCodeService svc, HttpContext http, CancellationToken ct)
+            => (await svc.CheckAsync(request, ct)).ToHttpResult(http))
+            .RequireAuthorization("ApprovedCompanyOnly", ManageBilling)
+            .RequireRateLimiting(RateLimitPolicies.Credentials)
+            .ValidateRequest<CheckDiscountRequest>();
+
         // 4. Paymob Webhook Callback (Public, Strict Constant-Time HMAC-SHA512 Verification)
         billing.MapPost("/paymob/webhook", async (
             string? hmac,
@@ -95,6 +102,24 @@ internal static class BillingEndpoints
             => Results.Ok(await svc.GetSummaryAsync(ct)));
         admin.MapGet("/subscriptions", async (SubscriptionStatus? status, int? page, int? pageSize, IAdminBillingService svc, CancellationToken ct)
             => Results.Ok(await svc.ListSubscriptionsAsync(status, page ?? 1, pageSize ?? 25, ct)));
+
+        admin.MapGet("/companies/{companyId:guid}", async (Guid companyId, IAdminCompanyBillingService svc, CancellationToken ct)
+            => Results.Ok(await svc.GetAsync(companyId, ct)));
+        admin.MapGet("/revenue/export", async (string? lang, IAdminCompanyBillingService svc, CancellationToken ct)
+            => Results.File(await svc.ExportRevenueAsync(lang != "en", ct), Workbook.ContentType, "yallabroker-revenue.xlsx"));
+        admin.MapGet("/discount-codes", async (IDiscountCodeService svc, CancellationToken ct) => Results.Ok(await svc.ListAsync(ct)));
+
+        var manage = PlatformPermissions.PolicyNameFor(PlatformPermissions.PlatformAdmin.BillingManage);
+        admin.MapPost("/companies/{companyId:guid}/plan", async (Guid companyId, GrantPlanRequest request, IAdminCompanyBillingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GrantPlanAsync(companyId, request, ct)).ToHttpResult(http)).ValidateRequest<GrantPlanRequest>().RequireAuthorization(manage);
+        admin.MapPost("/companies/{companyId:guid}/ai-messages", async (Guid companyId, GrantAiMessagesRequest request, IAdminCompanyBillingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GrantAiMessagesAsync(companyId, request, ct)).ToHttpResult(http)).ValidateRequest<GrantAiMessagesRequest>().RequireAuthorization(manage);
+        admin.MapPut("/prices/{planCode}/{regionCode}", async (string planCode, string regionCode, SavePriceRequest request, IAdminCompanyBillingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SavePriceAsync(planCode, regionCode, request, ct)).ToHttpResult(http)).ValidateRequest<SavePriceRequest>().RequireAuthorization(manage);
+        admin.MapPost("/discount-codes", async (SaveDiscountCodeRequest request, IDiscountCodeService svc, HttpContext http, CancellationToken ct)
+            => (await svc.CreateAsync(request, ct)).ToHttpResult(http, created: true)).ValidateRequest<SaveDiscountCodeRequest>().RequireAuthorization(manage);
+        admin.MapPost("/discount-codes/{id:guid}/stop", async (Guid id, IDiscountCodeService svc, HttpContext http, CancellationToken ct)
+            => (await svc.StopAsync(id, ct)).ToHttpResult(http)).RequireAuthorization(manage);
 
         return v1;
     }

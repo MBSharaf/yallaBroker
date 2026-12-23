@@ -102,6 +102,8 @@ public static class IdentityModuleRegistration
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IVerificationAdminService, VerificationAdminService>();
+        services.AddScoped<ICompanyUsersAdminService, CompanyUsersAdminService>();
+        services.AddScoped<IValidator<BlockUserRequest>, BlockUserRequestValidator>();
         services.AddScoped<IUserAccountBridge, UserAccountBridge>();
         services.AddScoped<ICompanyDirectory, CompanyDirectory>();
         services.AddScoped<ICompanyBillingProfileReader, CompanyBillingProfileReader>();

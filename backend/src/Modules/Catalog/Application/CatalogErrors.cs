@@ -31,6 +31,7 @@ internal static class CatalogErrors
     public static readonly Error FileContentMismatch = Error.Validation("FILE_CONTENT_MISMATCH", "The uploaded file content does not match its declared type.");
     public static readonly Error InvalidStorageKey = Error.Forbidden("INVALID_STORAGE_KEY", "Storage key does not belong to this company.");
     public static readonly Error InvalidSchedule = Error.Validation("INVALID_SCHEDULE", "Scheduled posts require a future date and time.");
+    public static readonly Error ProjectHiddenByPlatform = Error.Conflict("PROJECT_HIDDEN_BY_PLATFORM", "The platform team hid this project. Contact support to publish it again.");
     public static readonly Error SoldUnitBlocked = Error.Conflict("SOLD_UNIT_REOPEN_BLOCKED", "One or more selected units are Sold. Pass allowReopenSold to change them.");
     public static readonly Error InvalidBulkUpdate = Error.Validation("INVALID_BULK_UPDATE", "Provide at least one change and do not combine percent and fixed price deltas.");
 }

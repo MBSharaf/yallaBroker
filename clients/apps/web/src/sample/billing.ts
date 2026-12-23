@@ -9,6 +9,7 @@ import {
   type TenantSubscription,
 } from '@yallabroker/core';
 import type { SampleState } from './data';
+import { sampleDiscountCodes } from './adminControl';
 import { json, problem } from './respond';
 
 interface SeedPlan {
@@ -393,6 +394,11 @@ function buildCatalog(region: BillingRegionCode, isGeoLocked: boolean, source: s
 export const planOf = (planCode: string) => MASTER_CATALOG.find((plan) => plan.planCode === planCode);
 export const subscriptionOf = (persona: 'developer' | 'brokerage') => sampleSubscriptions[persona];
 
+export function changeSamplePrice(planCode: string, region: string, actual: number, orig: number | null) {
+  const price = planOf(planCode)?.prices[region as BillingRegionCode];
+  if (price) Object.assign(price, { actual, orig, badge: orig ? `-${Math.round((1 - actual / orig) * 100)}%` : null });
+}
+
 export function handleSampleBilling(
   method: string,
   path: string,
@@ -417,6 +423,11 @@ export function handleSampleBilling(
     return json({ items: own, totalCount: own.length, page: 1, pageSize: 20, hasNextPage: false });
   }
 
+  if (path === '/billing/discount-codes/check') {
+    const found = sampleDiscountCodes.find(({ code, isOpen }) => isOpen && code === String(body.code).trim().toUpperCase());
+    return found ? json({ code: found.code, percentOff: found.percentOff, planCode: found.planCode }) : problem(409, 'DISCOUNT_CODE_NOT_USABLE');
+  }
+
   const txMatch = /^\/billing\/transactions\/([^/]+)$/.exec(path);
   if (method === 'GET' && txMatch) {
     const found = own.find((t) => t.id === txMatch[1]);
@@ -437,7 +448,8 @@ export function handleSampleBilling(
     const region: BillingRegionCode = 'EG';
     const rp = plan.prices[region];
     if (rp.actual <= 0) return problem(400, 'FREE_PLAN_NO_CHECKOUT');
-    const amountCents = Math.round(rp.actual * quantity * 100);
+    const discount = body.discountCode ? sampleDiscountCodes.find(({ code, isOpen }) => isOpen && code === String(body.discountCode).toUpperCase()) : undefined;
+    const amountCents = Math.round(rp.actual * quantity * (100 - (discount?.percentOff ?? 0)));
     const id = `tx-${Date.now().toString(36)}`;
     const now = new Date().toISOString();
     const tx: PaymentTransaction = {

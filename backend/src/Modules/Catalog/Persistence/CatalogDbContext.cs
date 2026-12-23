@@ -51,6 +51,7 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.District).HasMaxLength(100);
             entity.Property(x => x.Description).HasMaxLength(4000);
             entity.Property(x => x.Facilities).HasMaxLength(1000);
+            entity.Property(x => x.HiddenReason).HasMaxLength(500);
             entity.Property(x => x.DownPaymentPercent).HasPrecision(5, 2);
             entity.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter(notDeleted);
             entity.HasIndex(x => new { x.Status, x.VisibilityMode });

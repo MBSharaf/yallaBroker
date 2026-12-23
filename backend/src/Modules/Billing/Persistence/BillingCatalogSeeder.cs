@@ -242,7 +242,7 @@ public static class BillingCatalogSeeder
                         plan.Id, pSpec.Region, pSpec.Currency, pSpec.DisplayOriginal,
                         pSpec.Actual, pSpec.Badge, pSpec.IntegrationKey, now));
                 }
-                else
+                else if (rp.ChangedByAdminAtUtc is null)
                 {
                     rp.Update(pSpec.Currency, pSpec.DisplayOriginal, pSpec.Actual, pSpec.Badge, pSpec.IntegrationKey, true, now);
                 }

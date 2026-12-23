@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { admin, formatDate, type CompanyDetail } from '@yallabroker/core';
+import { admin, CompanyStatus, formatDate, type CompanyDetail } from '@yallabroker/core';
 import { adminCopy, STATUS_TONE } from '@yallabroker/core/copy';
 import { Avatar, GlassCard, Notice, StatusPill, useLocale } from '@yallabroker/ui';
 import { useParams } from 'react-router';
 import { QueryView } from '../session/QueryView';
+import { CompanyBillingCard } from './CompanyBillingCard';
 import { CompanyDecisionCard } from './CompanyDecisionCard';
 import { CompanyDocumentsCard } from './CompanyDocumentsCard';
+import { CompanyNotesCard, CompanyUsersCard } from './CompanyPeople';
 
 const COMPANY_FIELDS = [
   'legalName',
@@ -56,9 +58,14 @@ function CompanyFile({ company }: { company: CompanyDetail }) {
         {reason && <div className="mt-4"><Notice tone="danger">{t.detail.reason}: {reason}</Notice></div>}
       </GlassCard>
       <div className="s-row s-g53">
-        <CompanyDocumentsCard company={company} />
+        <div className="s-stack">
+          <CompanyDocumentsCard company={company} />
+          {company.status !== CompanyStatus.Pending && <CompanyBillingCard company={company} />}
+          <CompanyUsersCard companyId={company.id} />
+        </div>
         <div className="s-stack">
           <CompanyDecisionCard company={company} />
+          <CompanyNotesCard companyId={company.id} />
           <GlassCard>
             <h3 className="s-h2 mb-3">{t.detail.details}</h3>
             <dl className="grid gap-3 text-sm">

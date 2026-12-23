@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Auditing;
 using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 using SharedPaged = Platform.Shared.Primitives;
@@ -219,6 +220,81 @@ public sealed class CatalogAdminBridge(
 
         return new SharedPaged.PagedResult<ModeratablePostItem>(items, total, page, pageSize);
     }
+
+    public async Task<SharedPaged.PagedResult<ModeratableProjectItem>> ListModeratableProjectsAsync(
+        string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        using var bypass = mutableTenantContext.BeginTemporarySystemBypass();
+        var query = db.Projects.AsNoTracking().Where(p => p.Status == ProjectStatus.Published || p.HiddenReason != null);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(p => p.Name.Contains(term) || p.City.Contains(term));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query.OrderBy(p => p.HiddenReason == null).ThenByDescending(p => p.CreatedAtUtc)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var names = await companies.GetNamesAsync(rows.Select(p => p.TenantId).Distinct().ToArray(), cancellationToken);
+        return new SharedPaged.PagedResult<ModeratableProjectItem>(
+            rows.Select(p => ToItem(p, names.GetValueOrDefault(p.TenantId) ?? "-")).ToList(), total, page, pageSize);
+    }
+
+    public Task<Result<ModeratableProjectItem>> HideProjectAsync(Guid projectId, string reason, CancellationToken cancellationToken = default)
+        => ChangeProjectAsync(projectId, project =>
+        {
+            if (project.Status != ProjectStatus.Published)
+            {
+                return false;
+            }
+
+            project.HideByPlatform(reason, clock.UtcNow);
+            Tell(project, "Your project was hidden", "مشروعك اتخفى من السوق", $"{project.Name}: {reason}", $"{project.Name}: {reason}");
+            return true;
+        }, cancellationToken);
+
+    public Task<Result<ModeratableProjectItem>> ShowProjectAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => ChangeProjectAsync(projectId, project =>
+        {
+            if (project.HiddenReason is null)
+            {
+                return false;
+            }
+
+            project.ShowAgain();
+            Tell(project, "Your project is on the market again", "مشروعك رجع للسوق", project.Name, project.Name);
+            return true;
+        }, cancellationToken);
+
+    private async Task<Result<ModeratableProjectItem>> ChangeProjectAsync(Guid projectId, Func<Project, bool> change, CancellationToken cancellationToken)
+    {
+        using var bypass = mutableTenantContext.BeginTemporarySystemBypass();
+        var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+        if (project is null)
+        {
+            return CatalogErrors.ProjectNotFound;
+        }
+
+        if (!change(project))
+        {
+            return Error.Conflict("PROJECT_STATE_CHANGED", "This project is not in the expected state any more. Reload the page.");
+        }
+
+        db.AddAuditEntry(clock, new AuditEntry(
+            project.HiddenReason is null ? "ContentModeration.ProjectShown" : "ContentModeration.ProjectHidden", nameof(Project), project.Id.ToString(),
+            NewValuesJson: AuditJson.Serialize(new { project.Name, project.HiddenReason })));
+        await db.SaveChangesAsync(cancellationToken);
+        return ToItem(project, await companies.GetNameAsync(project.TenantId, cancellationToken) ?? "-");
+    }
+
+    private void Tell(Project project, string titleEn, string titleAr, string bodyEn, string bodyAr)
+        => db.AddOutboxEvent(new CompanyOwnerNoticeDomainEvent(
+            Guid.CreateVersion7(), clock.UtcNow, project.TenantId, titleEn, titleAr, bodyEn, bodyAr, $"/portal/projects/{project.Id}"), project.TenantId);
+
+    private static ModeratableProjectItem ToItem(Project p, string developerName)
+        => new(p.Id, p.TenantId, developerName, p.Name, p.City, p.HiddenReason, p.HiddenAtUtc);
 
     public async Task<Result<ModeratedPostResult>> ArchiveViolatingPostAsync(
         Guid postId,

@@ -80,6 +80,8 @@ export interface Project extends ProjectInput, Visibility {
   rowVersion: string;
   /** The uploaded cover, or null when the company uploaded no picture. */
   coverImageUrl: string | null;
+  /** Why the platform team took the project off the market. */
+  hiddenReason?: string | null;
 }
 
 export interface UnitInput {

@@ -6,7 +6,10 @@ public enum UserStatus : byte
 {
     Active = 1,
     Deactivated = 2,
-    Deleted = 3
+    Deleted = 3,
+
+    /// <summary>Stopped by the platform team. The company cannot undo it.</summary>
+    Blocked = 4
 }
 
 public sealed class User : BaseEntity, IHasRowVersion
@@ -207,13 +210,34 @@ public sealed class User : BaseEntity, IHasRowVersion
 
     public void Deactivate()
     {
-        Status = UserStatus.Deactivated;
+        if (Status != UserStatus.Blocked)
+        {
+            Status = UserStatus.Deactivated;
+        }
+
         RotateSecurityStamp();
     }
 
     public void Reactivate()
     {
-        Status = UserStatus.Active;
+        if (Status != UserStatus.Blocked)
+        {
+            Status = UserStatus.Active;
+        }
+    }
+
+    public void Block()
+    {
+        Status = UserStatus.Blocked;
+        RotateSecurityStamp();
+    }
+
+    public void Unblock()
+    {
+        if (Status == UserStatus.Blocked)
+        {
+            Status = UserStatus.Active;
+        }
     }
 
     public void MarkDeleted(DateTime utcNow, Guid? deletedByUserId)

@@ -10,9 +10,13 @@ import { platformAdminCopy } from '@yallabroker/core/copy';
 import { Avatar, CheckboxField, GlassButton, GlassCard, Modal, Notice, SelectField, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { useState, type FormEvent } from 'react';
 import { usePermissions } from '../portal/permissions';
+import { toLocalInput } from '../session/localInput';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { useNow } from '../session/useNow';
+import { controlCopy } from './controlCopy';
 import { adminHomeCopy } from './copy';
+import { ModerationProjects } from './ModerationProjects';
 import {
   ADMIN_ANALYTICS_KEY,
   ADMIN_ANNOUNCEMENTS_KEY,
@@ -21,7 +25,9 @@ import {
   adminAnnouncementsQuery,
 } from './platformAdminQueries';
 
-type Tab = 'posts' | 'history' | 'announcements';
+type Tab = 'posts' | 'projects' | 'history' | 'announcements';
+
+const TWO_WEEKS = 14 * 24 * 3_600_000;
 
 export function AdminModerationPage() {
   const { locale } = useLocale();
@@ -41,6 +47,10 @@ export function AdminModerationPage() {
   const [bodyEn, setBodyEn] = useState('');
   const [bodyAr, setBodyAr] = useState('');
   const [audience, setAudience] = useState<number>(AnnouncementAudience.All);
+  const control = controlCopy[locale];
+  const now = useNow();
+  const [startsAt, setStartsAt] = useState(() => toLocalInput(now));
+  const [endsAt, setEndsAt] = useState(() => toLocalInput(now + TWO_WEEKS));
   const [severity, setSeverity] = useState<number>(AnnouncementSeverity.Info);
   const [notifyAudience, setNotifyAudience] = useState(true);
 
@@ -83,8 +93,8 @@ export function AdminModerationPage() {
         bodyAr,
         audience,
         severity,
-        startsAtUtc: new Date().toISOString(),
-        endsAtUtc: new Date(Date.now() + 14 * 24 * 3_600_000).toISOString(),
+        startsAtUtc: new Date(startsAt).toISOString(),
+        endsAtUtc: new Date(endsAt).toISOString(),
         isActive: true,
         notifyAudience,
       }),
@@ -122,6 +132,7 @@ export function AdminModerationPage() {
         {(
           [
             ['posts', t.postsTab],
+            ['projects', control.projectsTab],
             ['history', t.historyTab],
             ['announcements', t.announcementsTab],
           ] as const
@@ -137,6 +148,8 @@ export function AdminModerationPage() {
           {createAnnouncement.error || deleteAnnouncement.error}
         </Notice>
       )}
+
+      {tab === 'projects' && <ModerationProjects />}
 
       {tab === 'posts' && (
         <GlassCard>
@@ -241,6 +254,10 @@ export function AdminModerationPage() {
                     { value: '3', label: t.severities[3] ?? 'Maintenance' },
                   ]}
                 />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField label={control.startAt} type="datetime-local" dir="ltr" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+                  <TextField label={control.endAt} type="datetime-local" dir="ltr" required min={startsAt} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+                </div>
                 <CheckboxField label={t.notifyNow} checked={notifyAudience} onChange={(e) => setNotifyAudience(e.target.checked)} />
                 <GlassButton type="submit" className="self-start" disabled={createAnnouncement.busy}>
                   {t.publishBtn}
@@ -268,6 +285,8 @@ export function AdminModerationPage() {
                             {t.severities[a.severity]}
                           </StatusPill>
                           <StatusPill tone="neutral">{t.audiences[a.audience]}</StatusPill>
+                          {Date.parse(a.startsAtUtc) > now && <StatusPill tone="lime">{control.scheduled}</StatusPill>}
+                          {a.endsAtUtc && Date.parse(a.endsAtUtc) <= now && <StatusPill>{control.finished}</StatusPill>}
                         </div>
                         {can('platform.announcements.manage') && (
                           <GlassButton
@@ -282,7 +301,7 @@ export function AdminModerationPage() {
                       </div>
                       <p className="text-sm">{ar ? a.bodyAr : a.bodyEn}</p>
                       <p className="s-sub">
-                        {formatDate(a.startsAtUtc, locale)}
+                        {formatDate(a.startsAtUtc, locale)}{a.endsAtUtc && ` – ${formatDate(a.endsAtUtc, locale)}`}
                         {a.broadcastRecipientCount > 0 && (
                           <> · {own.reachedCount(a.broadcastRecipientCount)}</>
                         )}

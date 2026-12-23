@@ -195,6 +195,18 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/AdminStaffPage')).AdminStaffPage,
       }),
       pageRoute({
+        path: 'companies/:companyId/receipts/:paymentId',
+        page: 'receipt',
+        permission: 'platform.billing.view',
+        load: async () => (await import('./documents/ReceiptPage')).AdminReceiptPage,
+      }),
+      pageRoute({
+        path: 'discounts',
+        page: 'adminDiscounts',
+        permission: 'platform.billing.view',
+        load: async () => (await import('./admin/AdminDiscountsPage')).AdminDiscountsPage,
+      }),
+      pageRoute({
         path: 'system',
         page: 'adminSystem',
         permission: 'platform.audit.view',
@@ -395,6 +407,23 @@ const signedInRoutes: RouteObject[] = [
         path: 'chat/:conversationId',
         page: 'chatInbox',
         load: async () => (await import('./chat/ChatInboxPage')).ChatInboxPage,
+      }),
+      pageRoute({
+        path: 'receipts/:paymentId',
+        page: 'receipt',
+        permission: 'billing.manage',
+        load: async () => (await import('./documents/ReceiptPage')).ReceiptPage,
+      }),
+      pageRoute({
+        path: 'commissions/statement',
+        page: 'statement',
+        load: async () => (await import('./documents/StatementPage')).StatementPage,
+      }),
+      pageRoute({
+        path: 'marketplace/units/:unitId/offer',
+        page: 'priceOffer',
+        permission: 'marketplace.view',
+        load: async () => (await import('./documents/OfferPage')).OfferPage,
       }),
       pageRoute({
         path: 'holds',

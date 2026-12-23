@@ -53,6 +53,14 @@ public static class PlatformAdminModuleRegistration
         services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddScoped<ISupportQueueService, SupportQueueService>();
         services.AddScoped<IContactMessageService, ContactMessageService>();
+        services.AddScoped<ICompanyNoteService, CompanyNoteService>();
+        services.AddScoped<IValidator<WriteCompanyNoteRequest>, WriteCompanyNoteValidator>();
+        services.AddScoped<AnnouncementSender>();
+        if (configuration.GetValue("Announcements:WorkerEnabled", defaultValue: true))
+        {
+            services.AddHostedService<AnnouncementWorker>();
+        }
+
         services.AddScoped<IOutboxEventHandler, ContactMessageEmailHandler>();
 
         // Explicit FluentValidation registrations (zero reflection scanning overhead)

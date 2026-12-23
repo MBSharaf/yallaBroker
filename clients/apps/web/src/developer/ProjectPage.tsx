@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { CatalogAssetOwnerKind, CatalogAssetRole, type Project } from '@yallabroker/core';
-import { useLocale } from '@yallabroker/ui';
+import { Notice, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryView } from '../session/QueryView';
+import { developerCopy } from './copy';
 import { MediaSection } from './MediaSection';
 import { ProjectHeader } from './ProjectHeader';
 import { ProjectStage } from './ProjectStage';
@@ -46,6 +47,7 @@ function ProjectView({ project }: { project: Project }) {
   return (
     <>
       <ProjectHeader project={project} />
+      {project.hiddenReason && <Notice tone="danger">{developerCopy[locale].hiddenByPlatform(project.hiddenReason)}</Notice>}
       <QueryView query={units}>
         {(items) => (
           <div className="s-row s-proj" aria-label={projectStageCopy[locale].stageLabel}>

@@ -134,7 +134,8 @@ public sealed class InventoryService(
             db.Units.Count(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available),
             db.Units.Where(u => u.ProjectId == p.Id && u.Status == UnitStatus.Available).Min(u => (decimal?)u.Price),
             p.RowVersion,
-            null));
+            null,
+            p.HiddenReason));
 
     public async Task<Result<ProjectDto>> CreateProjectAsync(SaveProjectRequest request, CancellationToken ct)
     {
@@ -176,6 +177,11 @@ public sealed class InventoryService(
         if (project is null)
         {
             return CatalogErrors.ProjectNotFound;
+        }
+
+        if (project.HiddenReason is not null && status == ProjectStatus.Published)
+        {
+            return CatalogErrors.ProjectHiddenByPlatform;
         }
 
         if (project.Status != status)

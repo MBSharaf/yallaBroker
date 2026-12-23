@@ -19,14 +19,14 @@ const SUBSCRIBERS: [companyId: string, companyName: string, planCode: string, re
 
 const INCOME = [38_000, 52_200, 61_600, 74_800, 92_300, 110_200];
 
-const subscriptions = (): AdminSubscription[] =>
+export const adminSubscriptions = (): AdminSubscription[] =>
   SUBSCRIBERS.map(([companyId, companyName, planCode, regionCode, currencyCode, monthlyAmount, endsIn]) => ({
     id: `sub-${companyId}`, companyId, companyName, planCode, planNameEn: planOf(planCode)?.nameEn ?? planCode, planNameAr: planOf(planCode)?.nameAr ?? planCode, regionCode, currencyCode, monthlyAmount,
     status: endsIn > 0 ? SubscriptionStatus.Active : SubscriptionStatus.Expired, currentPeriodEndUtc: ahead(endsIn),
   }));
 
 function summary(): AdminBillingSummary {
-  const all = subscriptions();
+  const all = adminSubscriptions();
   const active = all.filter((item) => item.status === SubscriptionStatus.Active);
   const week = ahead(7 * 24);
   return {
@@ -74,7 +74,7 @@ export function handleSampleExtra(method: string, path: string, url: URL, state:
     if (path === '/admin/billing/summary') return json(summary());
     if (path === '/admin/billing/subscriptions') {
       const status = url.searchParams.get('status');
-      return json(pageOf(subscriptions().filter((item) => !status || item.status === Number(status)), url, 50));
+      return json(pageOf(adminSubscriptions().filter((item) => !status || item.status === Number(status)), url, 50));
     }
     if (path === '/developer/campaigns') return json(campaigns());
     if (path === '/developer/reach') return json({ followingCompanies: 3, followingBrokers: 27, reachableBrokers: 64 });

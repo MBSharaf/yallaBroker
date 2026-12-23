@@ -71,6 +71,34 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'Two-step sign-in is required for platform admins and cannot be turned off.',
     ar: 'التحقق بخطوتين إجباري لمسؤولي المنصة، ومينفعش يتقفل.',
   },
+  DISCOUNT_CODE_NOT_USABLE: {
+    en: 'This discount code is not valid for this plan, or it ended.',
+    ar: 'كود الخصم ده مش شغال على الباقة دي، أو خلص.',
+  },
+  DISCOUNT_CODE_ALREADY_USED: {
+    en: 'Your company already used this discount code.',
+    ar: 'شركتك استخدمت كود الخصم ده قبل كده.',
+  },
+  DISCOUNT_CODE_EXISTS: {
+    en: 'This discount code already exists.',
+    ar: 'كود الخصم ده موجود بالفعل.',
+  },
+  DISCOUNT_CODE_NOT_FOUND: {
+    en: 'We could not find this discount code.',
+    ar: 'مش لاقيين كود الخصم ده.',
+  },
+  PLAN_FREE_STATE_LOCKED: {
+    en: 'A free plan stays free, and a paid plan stays paid.',
+    ar: 'الباقة المجانية بتفضل مجانية، والمدفوعة بتفضل مدفوعة.',
+  },
+  PROJECT_HIDDEN_BY_PLATFORM: {
+    en: 'The platform team hid this project. Contact support to publish it again.',
+    ar: 'إدارة المنصة أخفت المشروع ده. كلم الدعم عشان يرجع يتنشر.',
+  },
+  PROJECT_STATE_CHANGED: {
+    en: 'This project changed in the meantime. Reload the page.',
+    ar: 'المشروع حالته اتغيرت. حدّث الصفحة.',
+  },
   INVALID_CREDENTIALS: {
     en: 'The email or password is not correct.',
     ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',

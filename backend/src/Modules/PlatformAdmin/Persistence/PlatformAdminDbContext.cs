@@ -17,6 +17,7 @@ public sealed class PlatformAdminDbContext(
     public DbSet<PostModerationRecord> PostModerationRecords => Set<PostModerationRecord>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<CompanyNote> CompanyNotes => Set<CompanyNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,6 +132,16 @@ public sealed class PlatformAdminDbContext(
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(x => new { x.TicketId, x.CreatedAtUtc })
                 .HasDatabaseName("IX_SupportMessages_Ticket_CreatedAt");
+        });
+
+        modelBuilder.Entity<CompanyNote>(entity =>
+        {
+            entity.ToTable("CompanyNotes", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AuthorName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Body).HasMaxLength(CompanyNote.MaxLength).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.CompanyId, x.CreatedAtUtc }).HasDatabaseName("IX_CompanyNotes_Company_CreatedAt");
         });
 
         ApplyGlobalFilters(modelBuilder);

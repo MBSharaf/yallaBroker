@@ -84,6 +84,7 @@ public static class NotificationsModuleRegistration
         services.AddScoped<IOutboxEventHandler, CommissionNotificationOutboxHandler>();
         services.AddScoped<IOutboxEventHandler, SupportReplyNotificationHandler>();
         services.AddScoped<IOutboxEventHandler, PlatformTeamAlertHandler>();
+        services.AddScoped<IOutboxEventHandler, CompanyOwnerNoticeHandler>();
 
         // Explicit FluentValidation registrations (zero reflection overhead)
         services.AddScoped<IValidator<RegisterPushDeviceRequest>, RegisterPushDeviceRequestValidator>();

@@ -196,6 +196,39 @@ namespace Platform.Modules.PlatformAdmin.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Platform.Modules.PlatformAdmin.Domain.CompanyNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_CompanyNotes_Company_CreatedAt");
+
+                    b.ToTable("CompanyNotes", "adm");
+                });
+
             modelBuilder.Entity("Platform.Modules.PlatformAdmin.Domain.PlatformAdminRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -318,6 +351,9 @@ namespace Platform.Modules.PlatformAdmin.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("NotifyWhenStarted")
                         .HasColumnType("bit");
 
                     b.Property<byte[]>("RowVersion")

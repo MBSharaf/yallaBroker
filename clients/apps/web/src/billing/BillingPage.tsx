@@ -5,21 +5,25 @@ import {
   formatBillingRegionLabel,
   formatCurrency,
   formatDay,
+  PaymentTransactionStatus,
   SubscriptionStatus,
   type CompanyUsage,
   type PaymentTransaction,
   type RegionalPlanItem,
 } from '@yallabroker/core';
 import { planFeatureText, publicPagesCopy } from '@yallabroker/core/copy';
-import { cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { Check, Minus, Plus } from '@yallabroker/ui/icons';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { onFields } from '../account/onFields';
 import { projectsQuery } from '../developer/queries';
+import { documentCopy } from '../documents/copy';
 import { usePermissions } from '../portal/permissions';
 import { planCatalogQuery, subscriptionQuery } from '../portal/SideMenu';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
+import { useAction } from '../session/useAction';
 import { membersQuery } from '../team/queries';
 import { billingCopy } from './copy';
 import { useCheckout } from './useCheckout';
@@ -29,6 +33,12 @@ const DAY = 86_400_000;
 const NEAR_LIMIT = 85;
 const MAX_QUANTITY = 20;
 const PAYMENT_TONE = { 1: 'gold', 2: 'success', 3: 'danger', 4: 'neutral' } as const;
+
+interface Discount {
+  code: string;
+  percentOff: number;
+  planCode: string | null;
+}
 
 const usageQuery = { queryKey: ['billing', 'usage'] as const, queryFn: billingApi.getUsage };
 
@@ -40,6 +50,8 @@ export function BillingPage() {
   const catalog = useQuery(planCatalogQuery);
   const saved = useQuery(subscriptionQuery).data;
   const checkout = useCheckout();
+  const [discount, setDiscount] = useState<Discount>();
+  const check = useAction(billingApi.checkDiscount, { onDone: setDiscount });
   const now = useNow();
 
   return (
@@ -96,15 +108,26 @@ export function BillingPage() {
                 <StatusPill tone="vip">{t.offer}</StatusPill>
                 <StatusPill tone="success">{t.noCommission}</StatusPill>
               </p>
+              <form className="flex flex-wrap items-end gap-2 px-1.5" onSubmit={onFields<'code'>(({ code }) => check.run(code))}>
+                <TextField name="code" dir="ltr" maxLength={30} required label={t.discountCode} />
+                <GlassButton type="submit" variant="glass" disabled={check.busy}>{t.discountApply}</GlassButton>
+                {discount && <StatusPill tone="lime">{t.discountOn(discount.code, discount.percentOff)}</StatusPill>}
+              </form>
+              {check.error && <Notice tone="danger">{check.error}</Notice>}
               <div className={cn('s-row', plans.length > 3 ? 's-g4' : 's-g3')}>
                 {plans.map((plan) => (
                   <PlanOption
                     key={plan.planCode}
                     plan={plan}
+                    percentOff={discount && (discount.planCode ?? plan.planCode) === plan.planCode ? discount.percentOff : 0}
                     isCurrent={active ? active.planCode === plan.planCode : plan.actualAmount === 0}
                     opening={checkout.busyPlan === plan.planCode}
                     disabled={checkout.busy}
-                    onPay={() => checkout.pay({ planCode: plan.planCode, quantity: 1 })}
+                    onPay={() => checkout.pay({
+                      planCode: plan.planCode,
+                      quantity: 1,
+                      discountCode: discount && (discount.planCode ?? plan.planCode) === plan.planCode ? discount.code : undefined,
+                    })}
                   />
                 ))}
               </div>
@@ -227,6 +250,12 @@ function Payments({ nameOf }: { nameOf: (code: string) => string }) {
                 },
                 { key: 'amount', header: t.amount, cell: (payment) => formatCurrency(payment.expectedAmountCents / 100, payment.currencyCode, locale) },
                 { key: 'status', header: t.status, cell: (payment) => <StatusPill tone={PAYMENT_TONE[payment.status]}>{t.statuses[payment.status]}</StatusPill> },
+                {
+                  key: 'receipt',
+                  header: documentCopy[locale].openReceipt,
+                  headerHidden: true,
+                  cell: (payment) => payment.status === PaymentTransactionStatus.Succeeded && <Link to={`/portal/receipts/${payment.id}`} className="s-link">{documentCopy[locale].openReceipt}</Link>,
+                },
               ]}
             />
           )
@@ -240,9 +269,10 @@ function Payments({ nameOf }: { nameOf: (code: string) => string }) {
   );
 }
 
-function PlanOption({ plan, isCurrent, opening, disabled, onPay }: { plan: RegionalPlanItem; isCurrent: boolean; opening: boolean; disabled: boolean; onPay: () => void }) {
+function PlanOption({ plan, percentOff, isCurrent, opening, disabled, onPay }: { plan: RegionalPlanItem; percentOff: number; isCurrent: boolean; opening: boolean; disabled: boolean; onPay: () => void }) {
   const { locale } = useLocale();
   const t = billingCopy[locale];
+  const showsDiscount = percentOff > 0 && plan.actualAmount > 0 && !isCurrent;
   const price = (amount: number) => formatCurrency(amount, plan.currencyCode, locale, { startsAt: plan.startsAt });
   return (
     <article className={cn('s-card flex flex-col gap-3', isCurrent && 'outline-2 outline-[#1fa97b]')}>
@@ -251,10 +281,10 @@ function PlanOption({ plan, isCurrent, opening, disabled, onPay }: { plan: Regio
         {isCurrent ? <StatusPill tone="success">{t.current}</StatusPill> : plan.marketingDiscountBadge && <StatusPill tone="vip"><bdi dir="ltr">{plan.marketingDiscountBadge}</bdi></StatusPill>}
       </div>
       <div>
-        <p className="s-big">{plan.actualAmount === 0 ? t.included : price(plan.actualAmount)}</p>
+        <p className="s-big">{plan.actualAmount === 0 ? t.included : price(showsDiscount ? (plan.actualAmount * (100 - percentOff)) / 100 : plan.actualAmount)}</p>
         <p className="s-sub">
           {plan.displayOriginalAmount !== null && <><s>{price(plan.displayOriginalAmount)}</s>{' '}</>}
-          {plan.actualAmount > 0 && t.perMonth}
+          {plan.actualAmount > 0 && (showsDiscount ? t.firstPayment(price(plan.actualAmount)) : t.perMonth)}
         </p>
       </div>
       <ul className="grid gap-1.5 text-sm">

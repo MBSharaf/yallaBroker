@@ -44,6 +44,9 @@ public sealed class Project : BaseEntity, ITenantOwned, IHasRowVersion, IVisible
     public ProjectStatus Status { get; private set; } = ProjectStatus.Draft;
     public VisibilityMode VisibilityMode { get; private set; } = VisibilityMode.Public;
     public DateTime? EarlyAccessEndsAtUtc { get; private set; }
+    /// <summary>Set by the platform team. The developer cannot publish the project while it is there.</summary>
+    public string? HiddenReason { get; private set; }
+    public DateTime? HiddenAtUtc { get; private set; }
     public byte[] RowVersion { get; set; } = [];
 
     private Project() { }
@@ -69,6 +72,21 @@ public sealed class Project : BaseEntity, ITenantOwned, IHasRowVersion, IVisible
     }
 
     public void SetStatus(ProjectStatus status) => Status = status;
+
+    /// <summary>Archived projects are off the market everywhere, in the queries and in the database rules.</summary>
+    public void HideByPlatform(string reason, DateTime utcNow)
+    {
+        HiddenReason = reason.Trim();
+        HiddenAtUtc = utcNow;
+        Status = ProjectStatus.Archived;
+    }
+
+    public void ShowAgain()
+    {
+        HiddenReason = null;
+        HiddenAtUtc = null;
+        Status = ProjectStatus.Published;
+    }
 
     public void SetVisibility(VisibilityMode mode, DateTime? earlyAccessEndsAtUtc)
     {

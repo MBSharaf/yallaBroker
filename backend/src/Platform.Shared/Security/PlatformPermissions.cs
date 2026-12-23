@@ -233,6 +233,8 @@ public static class PlatformPermissions
 
         public const string SupportManage = "platform.support.manage";
         public const string BillingView = "platform.billing.view";
+        public const string BillingManage = "platform.billing.manage";
+        public const string ProjectsHide = "platform.projects.hide";
     }
 
     public static readonly IReadOnlyList<PermissionCatalogItem> All =
@@ -374,7 +376,9 @@ public static class PlatformPermissions
         new(PlatformAdmin.LogsView, "platform.system", "view", PermissionScope.Platform, false, "View System Logs", "عرض سجلات النظام"),
         new(PlatformAdmin.AuditView, "platform.system", "view", PermissionScope.Platform, false, "View Admin Audit Logs", "عرض سجل التدقيق الإداري"),
         new(PlatformAdmin.SupportManage, "platform.support", "manage", PermissionScope.Platform, false, "Answer Support Tickets", "الرد على تذاكر الدعم"),
-        new(PlatformAdmin.BillingView, "platform.billing", "view", PermissionScope.Platform, false, "View Subscriptions & Revenue", "عرض الاشتراكات والدخل")
+        new(PlatformAdmin.BillingView, "platform.billing", "view", PermissionScope.Platform, false, "View Subscriptions & Revenue", "عرض الاشتراكات والدخل"),
+        new(PlatformAdmin.BillingManage, "platform.billing", "manage", PermissionScope.Platform, false, "Change Prices, Plans & Discount Codes", "تعديل الأسعار والاشتراكات وأكواد الخصم"),
+        new(PlatformAdmin.ProjectsHide, "platform.content", "manage", PermissionScope.Platform, false, "Hide Violating Projects", "إخفاء المشروعات المخالفة")
     ];
 
     public static readonly IReadOnlyDictionary<string, PermissionCatalogItem> ByKey =

@@ -24,6 +24,7 @@ export interface CompanyListItem {
 }
 
 export interface CompanyDetail extends CompanyListItem {
+  countryCode?: string;
   taxCardNo: string;
   phoneNumber: string;
   address: string;
@@ -46,7 +47,33 @@ export interface CompanyFilter {
 
 const company = (id: string) => `/admin/companies/${id}`;
 
+export const AdminUserStatus = { Active: 1, Deactivated: 2, Deleted: 3, Blocked: 4 } as const;
+
+export interface AdminCompanyUser {
+  id: string;
+  fullName: string;
+  email: string;
+  isCompanyOwner: boolean;
+  status: (typeof AdminUserStatus)[keyof typeof AdminUserStatus];
+  emailConfirmed: boolean;
+  mfaEnabled: boolean;
+  lastLoginAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface CompanyNote {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAtUtc: string;
+}
+
 export const admin = {
+  users: (companyId: string) => api.get<AdminCompanyUser[]>(`${company(companyId)}/users`),
+  setUserBlocked: (companyId: string, userId: string, blocked: boolean, reason?: string) =>
+    api.post<AdminCompanyUser>(`${company(companyId)}/users/${userId}/block`, { blocked, reason }),
+  notes: (companyId: string) => api.get<CompanyNote[]>(`${company(companyId)}/notes`),
+  writeNote: (companyId: string, body: string) => api.post<CompanyNote>(`${company(companyId)}/notes`, { body }),
   companies: (filter: CompanyFilter) =>
     api.get<Page<CompanyListItem>>(`/admin/companies${query({ ...filter })}`),
   company: (id: string) => api.get<CompanyDetail>(company(id)),

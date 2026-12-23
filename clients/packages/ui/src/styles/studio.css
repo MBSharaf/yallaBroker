@@ -874,3 +874,46 @@ html.dark {
     font-size: 16px !important;
   }
 }
+
+/* A document on paper: receipts, statements and price offers. */
+.s-sheet {
+  max-width: 820px;
+  margin-inline: auto;
+  width: 100%;
+  padding: 32px;
+  border-radius: 20px;
+  background: #fff;
+  color: #0b1220;
+  border: 1px solid #e5e7eb;
+  font-size: 0.875rem;
+}
+.s-sheet header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #0b1220;
+}
+.s-sheet h2 { font-size: 1.25rem; font-weight: 600; }
+.s-sheet dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 24px; margin-block: 20px; }
+.s-sheet dt { color: #5b6472; font-size: 0.75rem; }
+.s-sheet dd { font-weight: 500; overflow-wrap: anywhere; }
+.s-sheet table { width: 100%; border-collapse: collapse; margin-block: 8px; }
+.s-sheet th { text-align: start; font-weight: 600; font-size: 0.75rem; color: #5b6472; }
+.s-sheet th, .s-sheet td { padding: 9px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+.s-sheet .totals dd { font-size: 1.125rem; font-weight: 600; }
+.s-sheet footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #5b6472; font-size: 0.75rem; }
+@media (max-width: 640px) {
+  .s-sheet { padding: 20px 16px; }
+  .s-sheet thead { display: none; }
+  .s-sheet tr { display: grid; padding-block: 8px; border-bottom: 1px solid #e5e7eb; }
+  .s-sheet td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; }
+  .s-sheet td::before { content: attr(data-label); color: #5b6472; font-size: 0.75rem; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body:has(.s-sheet) { background: #fff !important; }
+  body:has(.s-sheet) * { visibility: hidden; }
+  body .s-sheet, body .s-sheet * { visibility: visible; }
+  .s-sheet { position: absolute; inset: 0; max-width: none; padding: 0; border: 0; border-radius: 0; }
+}

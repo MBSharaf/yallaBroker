@@ -161,7 +161,7 @@ public static class DefaultRoleTemplates
         new("Content Moderator", "Reviews and moderates violating posts and manages platform announcements.", false, DataScope.Company,
         [
             P.PlatformAdmin.CompaniesView, P.PlatformAdmin.CommunitiesView, P.PlatformAdmin.CommunitiesPin,
-            P.PlatformAdmin.PostsView, P.PlatformAdmin.PostsModerateDelete, P.PlatformAdmin.AnnouncementsManage
+            P.PlatformAdmin.PostsView, P.PlatformAdmin.PostsModerateDelete, P.PlatformAdmin.AnnouncementsManage, P.PlatformAdmin.ProjectsHide
         ]),
         new("Support Admin", "Monitors system health, background jobs, logs, and replays failed webhooks.", false, DataScope.Company,
         [

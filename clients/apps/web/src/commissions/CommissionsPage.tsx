@@ -36,6 +36,7 @@ import {
   Calculator,
   CheckCircle2,
   Download,
+  FileText,
   Lock,
   Plus,
   Search,
@@ -44,8 +45,9 @@ import {
   XCircle,
 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { crmDealsQuery } from '../crm/queries';
+import { documentCopy } from '../documents/copy';
 import { projectsQuery } from '../developer/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -197,6 +199,10 @@ export function CommissionsPage() {
                 {t.actions.newPlan}
               </GlassButton>
             )}
+            <Link to="/portal/commissions/statement" className={buttonClass({ variant: 'glass' })}>
+              <FileText aria-hidden className="size-4" />
+              {documentCopy[locale].openStatement}
+            </Link>
             {isDeveloper && can('commissions.export') && (
               <a
                 href={commissionsApi.exportCsvUrl({

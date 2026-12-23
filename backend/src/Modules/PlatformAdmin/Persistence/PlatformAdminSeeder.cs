@@ -33,7 +33,7 @@ public static class PlatformAdminSeeder
         ]),
         new("Content Moderator", "Reviews and moderates violating posts and manages platform announcements.", false,
         [
-            P.CompaniesView, P.CommunitiesView, P.CommunitiesPin, P.PostsView, P.PostsModerateDelete, P.AnnouncementsManage
+            P.CompaniesView, P.CommunitiesView, P.CommunitiesPin, P.PostsView, P.PostsModerateDelete, P.AnnouncementsManage, P.ProjectsHide
         ]),
         new("Campaign Manager", "Creates, schedules, activates, and monitors Sponsored Launch Boost campaigns & Anti-Spam limits.", false,
         [

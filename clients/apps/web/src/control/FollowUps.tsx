@@ -5,14 +5,12 @@ import { GlassButton, GlassCard, Notice, StatusPill, TextField, useLocale } from
 import { Check, Trash2 } from '@yallabroker/ui/icons';
 import { Link } from 'react-router';
 import { onFields } from '../account/onFields';
+import { toLocalInput } from '../session/localInput';
 import { useAction } from '../session/useAction';
 import { useNow } from '../session/useNow';
 import { FOLLOW_UPS_KEY, followUpsQuery } from './queries';
 
 const DAY = 86_400_000;
-
-/** `datetime-local` works in the time of the device, without a zone. */
-const toInput = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /** The reminders of one client, with a short form to add one. */
 export function LeadFollowUps({ leadId }: { leadId: string }) {
@@ -31,7 +29,7 @@ export function LeadFollowUps({ leadId }: { leadId: string }) {
         onSubmit={onFields<'title' | 'due'>(({ title, due }) => plan.run({ title, dueAtUtc: new Date(due).toISOString() }))}
       >
         <TextField name="title" className="col-span-2" label={t.followUpWhat} maxLength={200} required />
-        <TextField name="due" type="datetime-local" dir="ltr" label={t.followUpWhen} min={toInput(now)} defaultValue={toInput(now + DAY)} required />
+        <TextField name="due" type="datetime-local" dir="ltr" label={t.followUpWhen} min={toLocalInput(now)} defaultValue={toLocalInput(now + DAY)} required />
         <GlassButton type="submit" variant="glass" disabled={plan.busy}>{t.followUpAdd}</GlassButton>
       </form>
       {items.length === 0 ? <p className="text-xs text-ink-soft">{t.followUpsEmpty}</p> : <FollowUpList items={items} />}

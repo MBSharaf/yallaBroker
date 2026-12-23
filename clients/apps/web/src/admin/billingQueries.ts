@@ -1,6 +1,7 @@
 import { adminBillingApi, billingApi, type BillingRegionCode, type SubscriptionStatusValue } from '@yallabroker/core';
 
-const KEY = ['admin', 'billing'] as const;
+export const ADMIN_BILLING_KEY = ['admin', 'billing'] as const;
+const KEY = ADMIN_BILLING_KEY;
 
 export const adminBillingSummaryQuery = { queryKey: [...KEY, 'summary'] as const, queryFn: adminBillingApi.summary };
 export const adminSubscriptionsQuery = (status?: SubscriptionStatusValue) => ({
@@ -11,3 +12,8 @@ export const regionPricesQuery = (region: BillingRegionCode) => ({
   queryKey: [...KEY, 'prices', region] as const,
   queryFn: () => billingApi.getPricing({ previewRegion: region }),
 });
+export const companyBillingQuery = (companyId: string) => ({
+  queryKey: [...KEY, 'company', companyId] as const,
+  queryFn: () => adminBillingApi.company(companyId),
+});
+export const discountCodesQuery = { queryKey: [...KEY, 'discount-codes'] as const, queryFn: adminBillingApi.discountCodes };

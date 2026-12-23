@@ -140,6 +140,13 @@ public interface ICatalogAdminBridge
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    Task<PagedResult<ModeratableProjectItem>> ListModeratableProjectsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes a project off the market until the platform team shows it again. It changes nothing in its prices or units.</summary>
+    Task<Result<ModeratableProjectItem>> HideProjectAsync(Guid projectId, string reason, CancellationToken cancellationToken = default);
+
+    Task<Result<ModeratableProjectItem>> ShowProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
+
     Task<Result<ModeratedPostResult>> ArchiveViolatingPostAsync(
         Guid postId,
         CancellationToken cancellationToken = default);
@@ -261,6 +268,19 @@ public sealed record PlatformTeamAlertDomainEvent(
     Guid EntityId) : IDomainEvent
 {
     public const string Type = "platform.team.alert";
+
+    public string EventType => Type;
+}
+
+/// <param name="HiddenReason">Null while the project is on the market.</param>
+public sealed record ModeratableProjectItem(
+    Guid ProjectId, Guid DeveloperTenantId, string DeveloperName, string Name, string City, string? HiddenReason, DateTime? HiddenAtUtc);
+
+/// <summary>The platform team changed something of a company. Notifications tells its owners.</summary>
+public sealed record CompanyOwnerNoticeDomainEvent(
+    Guid EventId, DateTime OccurredAtUtc, Guid CompanyId, string TitleEn, string TitleAr, string BodyEn, string BodyAr, string DeepLink) : IDomainEvent
+{
+    public const string Type = "platform.company.owner_notice";
 
     public string EventType => Type;
 }

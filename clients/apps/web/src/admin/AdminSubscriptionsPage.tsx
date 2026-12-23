@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatCurrency, formatDay, SubscriptionStatus, type SubscriptionStatusValue } from '@yallabroker/core';
-import { DataTable, GlassCard, Kpis, StatusPill, useLocale, Who } from '@yallabroker/ui';
+import { adminBillingApi, formatCurrency, formatDay, SubscriptionStatus, type SubscriptionStatusValue } from '@yallabroker/core';
+import { DataTable, GlassButton, GlassCard, Kpis, Notice, StatusPill, useLocale, Who } from '@yallabroker/ui';
+import { Download } from '@yallabroker/ui/icons';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { QueryView } from '../session/QueryView';
+import { useDownload } from '../session/useDownload';
 import { adminBillingSummaryQuery, adminSubscriptionsQuery } from './billingQueries';
+import { controlCopy } from './controlCopy';
 import { adminHomeCopy } from './copy';
 
 const TONE = { 1: 'success', 2: 'gold', 3: 'neutral', 4: 'neutral' } as const;
@@ -14,8 +18,13 @@ export function AdminSubscriptionsPage() {
   const [status, setStatus] = useState<SubscriptionStatusValue>();
   const summary = useQuery(adminBillingSummaryQuery);
   const subscriptions = useQuery(adminSubscriptionsQuery(status));
+  const save = useDownload(() => adminBillingApi.exportRevenue(locale), 'yallabroker-revenue');
   return (
     <div className="s-row">
+      <div className="s-chips">
+        <GlassButton variant="glass" disabled={save.busy} onClick={() => save.run()}><Download aria-hidden className="size-4" />{controlCopy[locale].export}</GlassButton>
+      </div>
+      {save.error && <Notice tone="danger">{save.error}</Notice>}
       <QueryView query={summary}>
         {(data) => (
           <Kpis
@@ -46,7 +55,7 @@ export function AdminSubscriptionsPage() {
                 rows={items}
                 rowKey={(row) => row.id}
                 columns={[
-                  { key: 'company', header: t.company, cell: (row) => <Who name={row.companyName ?? '—'} /> },
+                  { key: 'company', header: t.company, cell: (row) => <Link to={`/admin/companies/${row.companyId}`}><Who name={row.companyName ?? '—'} /></Link> },
                   { key: 'plan', header: t.plan, cell: (row) => (locale === 'ar' ? row.planNameAr : row.planNameEn) ?? row.planCode },
                   { key: 'pays', header: t.pays, cell: (row) => formatCurrency(row.monthlyAmount, row.currencyCode, locale) },
                   { key: 'until', header: t.until, cell: (row) => formatDay(row.currentPeriodEndUtc, locale) },

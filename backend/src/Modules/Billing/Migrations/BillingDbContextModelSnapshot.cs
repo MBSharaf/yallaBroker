@@ -196,6 +196,66 @@ namespace Platform.Modules.Billing.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Platform.Modules.Billing.Domain.DiscountCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStopped")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PercentOff")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("StartsAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_DiscountCodes_Code");
+
+                    b.ToTable("DiscountCodes", "bil");
+                });
+
             modelBuilder.Entity("Platform.Modules.Billing.Domain.PaymentTransaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -228,6 +288,10 @@ namespace Platform.Modules.Billing.Migrations
 
                     b.Property<Guid?>("DeletedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DiscountCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<long>("ExpectedAmountCents")
                         .HasColumnType("bigint");
@@ -300,6 +364,10 @@ namespace Platform.Modules.Billing.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DiscountCode")
+                        .HasDatabaseName("IX_PaymentTransactions_DiscountCode")
+                        .HasFilter("[DiscountCode] IS NOT NULL");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
@@ -418,6 +486,9 @@ namespace Platform.Modules.Billing.Migrations
                     b.Property<decimal>("ActualAmount")
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<DateTime?>("ChangedByAdminAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
@@ -495,6 +566,7 @@ namespace Platform.Modules.Billing.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PurchasedBalance")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<Guid>("TenantId")

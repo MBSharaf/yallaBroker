@@ -17,6 +17,7 @@ public sealed class BillingDbContext(
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantAiUsage> TenantAiUsages => Set<TenantAiUsage>();
+    public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +67,7 @@ public sealed class BillingDbContext(
             entity.Property(x => x.ActualAmount).HasColumnType(money);
             entity.Property(x => x.MarketingDiscountBadge).HasMaxLength(40);
             entity.Property(x => x.PaymobIntegrationKey).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ChangedByAdminAtUtc).HasColumnType(dt);
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
 
@@ -80,6 +82,20 @@ public sealed class BillingDbContext(
             entity.HasIndex(x => new { x.PricingPlanId, x.RegionCode })
                 .IsUnique()
                 .HasDatabaseName("UQ_RegionalPlanPrices_Plan_Region");
+        });
+
+        modelBuilder.Entity<DiscountCode>(entity =>
+        {
+            entity.ToTable("DiscountCodes", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Code).HasMaxLength(30).IsRequired();
+            entity.Property(x => x.PlanCode).HasMaxLength(40);
+            entity.Property(x => x.StartsAtUtc).HasColumnType(dt);
+            entity.Property(x => x.EndsAtUtc).HasColumnType(dt);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UQ_DiscountCodes_Code");
         });
 
         modelBuilder.Entity<PaymentTransaction>(entity =>
@@ -101,6 +117,9 @@ public sealed class BillingDbContext(
             entity.Property(x => x.CheckoutUrl).HasMaxLength(1000);
             entity.Property(x => x.IdempotencyKey).HasMaxLength(120).IsRequired();
             entity.Property(x => x.FailureReason).HasMaxLength(500);
+            entity.Property(x => x.DiscountCode).HasMaxLength(30);
+            entity.HasIndex(x => x.DiscountCode).HasDatabaseName("IX_PaymentTransactions_DiscountCode")
+                .HasFilter(sql ? "[DiscountCode] IS NOT NULL" : "\"DiscountCode\" IS NOT NULL");
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);

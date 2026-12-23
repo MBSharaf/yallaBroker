@@ -72,6 +72,7 @@ export interface CreatePaymobCheckoutRequest {
   idempotencyKey?: string;
   /** Required for a Launch Boost: the project it promotes. */
   targetProjectId?: string;
+  discountCode?: string;
 }
 
 export interface PaymobCheckoutResponse {
@@ -99,6 +100,7 @@ export interface PaymentTransaction {
   failureReason: string | null;
   createdAtUtc: string;
   completedAtUtc: string | null;
+  discountCode?: string | null;
 }
 
 export interface TenantSubscription {
@@ -182,7 +184,40 @@ export interface AdminBillingSummary {
   revenue: { month: string; currencyCode: string; amount: number }[];
 }
 
+export interface AdminCompanyBilling {
+  usage: CompanyUsage;
+  subscription: AdminSubscription | null;
+  payments: PaymentTransaction[];
+}
+
+export interface DiscountCode {
+  id: string;
+  code: string;
+  percentOff: number;
+  planCode: string | null;
+  maxUses: number | null;
+  uses: number;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  isStopped: boolean;
+  isOpen: boolean;
+}
+
+export type DiscountCodeInput = Pick<DiscountCode, 'code' | 'percentOff' | 'planCode' | 'maxUses' | 'startsAtUtc' | 'endsAtUtc'>;
+
 export const adminBillingApi = {
+  company: (companyId: string) => api.get<AdminCompanyBilling>(`/admin/billing/companies/${companyId}`),
+  /** The same plan adds months. Another plan starts now, and the unused time is carried over by its value. */
+  grantPlan: (companyId: string, body: { planCode: string; months: number; reason: string }) =>
+    api.post<AdminCompanyBilling>(`/admin/billing/companies/${companyId}/plan`, body),
+  grantAiMessages: (companyId: string, body: { messages: number; reason: string }) =>
+    api.post<AdminCompanyBilling>(`/admin/billing/companies/${companyId}/ai-messages`, body),
+  savePrice: (planCode: string, region: string, body: { actualAmount: number; originalAmount: number | null }) =>
+    api.put(`/admin/billing/prices/${planCode}/${region}`, body),
+  discountCodes: () => api.get<DiscountCode[]>('/admin/billing/discount-codes'),
+  createDiscountCode: (body: DiscountCodeInput) => api.post<DiscountCode>('/admin/billing/discount-codes', body),
+  stopDiscountCode: (id: string) => api.post(`/admin/billing/discount-codes/${id}/stop`),
+  exportRevenue: (lang: string) => api.file(`/admin/billing/revenue/export?lang=${lang}`),
   summary: () => api.get<AdminBillingSummary>('/admin/billing/summary'),
   subscriptions: (params: { status?: SubscriptionStatusValue; page?: number; pageSize?: number } = {}) =>
     api.get<Page<AdminSubscription>>(`/admin/billing/subscriptions${query({ ...params })}`),
@@ -218,8 +253,14 @@ export const billingApi = {
       quantity: request.quantity ?? 1,
       idempotencyKey: request.idempotencyKey ?? generateBillingIdempotencyKey(request.planCode),
       targetProjectId: request.targetProjectId,
+      discountCode: request.discountCode,
     };
     return api.post<PaymobCheckoutResponse>('/billing/paymob/checkout', safePayload);
+  },
+
+  /** Null `planCode` means every plan. */
+  checkDiscount(code: string) {
+    return api.post<{ code: string; percentOff: number; planCode: string | null }>('/billing/discount-codes/check', { code });
   },
 
   sandboxComplete(transactionId: string) {

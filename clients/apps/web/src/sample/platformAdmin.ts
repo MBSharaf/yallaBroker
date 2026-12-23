@@ -62,6 +62,8 @@ const PLATFORM_PERMISSIONS_CATALOG: PlatformPermissionCatalogItem[] = [
   { key: 'platform.logs.view', module: 'platform.system', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'View System Logs', displayNameAr: 'عرض سجلات النظام' },
   { key: 'platform.support.manage', module: 'platform.support', action: 'manage', scope: 0, supportsDataScope: false, displayNameEn: 'Answer support tickets', displayNameAr: 'الرد على تذاكر الدعم' },
   { key: 'platform.billing.view', module: 'platform.billing', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'See subscriptions and prices', displayNameAr: 'متابعة الاشتراكات والأسعار' },
+  { key: 'platform.billing.manage', module: 'platform.billing', action: 'manage', scope: 0, supportsDataScope: false, displayNameEn: 'Change Prices, Plans & Discount Codes', displayNameAr: 'تعديل الأسعار والاشتراكات وأكواد الخصم' },
+  { key: 'platform.projects.hide', module: 'platform.content', action: 'manage', scope: 0, supportsDataScope: false, displayNameEn: 'Hide Violating Projects', displayNameAr: 'إخفاء المشروعات المخالفة' },
   { key: 'platform.audit.view', module: 'platform.system', action: 'view', scope: 0, supportsDataScope: false, displayNameEn: 'View Admin Audit Logs', displayNameAr: 'عرض سجل التدقيق الإداري' },
 ];
 

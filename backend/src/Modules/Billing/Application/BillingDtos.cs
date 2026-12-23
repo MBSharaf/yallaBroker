@@ -46,7 +46,8 @@ public sealed record CreatePaymobCheckoutRequest(
     string PlanCode,
     int Quantity = 1,
     string? IdempotencyKey = null,
-    Guid? TargetProjectId = null);
+    Guid? TargetProjectId = null,
+    string? DiscountCode = null);
 
 public sealed record PaymobCheckoutResponse(
     Guid TransactionId,
@@ -71,7 +72,8 @@ public sealed record PaymentTransactionDto(
     string? PaymobTransactionId,
     string? FailureReason,
     DateTime CreatedAtUtc,
-    DateTime? CompletedAtUtc);
+    DateTime? CompletedAtUtc,
+    string? DiscountCode = null);
 
 public sealed record TenantSubscriptionDto(
     Guid Id,

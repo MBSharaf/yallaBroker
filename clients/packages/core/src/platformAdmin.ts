@@ -316,7 +316,20 @@ export interface PlatformSettingItem {
   updatedByUserId: string | null;
 }
 
+export interface ModeratableProject {
+  projectId: string;
+  developerTenantId: string;
+  developerName: string;
+  name: string;
+  city: string;
+  hiddenReason: string | null;
+  hiddenAtUtc: string | null;
+}
+
 export const platformAdminApi = {
+  moderationProjects: (search?: string) => api.get<Page<ModeratableProject>>(`/admin/moderation/projects${query({ search, pageSize: 50 })}`),
+  hideProject: (projectId: string, reason: string) => api.post<ModeratableProject>(`/admin/moderation/projects/${projectId}/hide`, { reason }),
+  showProject: (projectId: string) => api.post<ModeratableProject>(`/admin/moderation/projects/${projectId}/show`),
   analyticsOverview: () => api.get<PlatformAnalyticsOverview>('/admin/analytics/overview'),
 
   // Sponsored / Launch Boost Campaigns

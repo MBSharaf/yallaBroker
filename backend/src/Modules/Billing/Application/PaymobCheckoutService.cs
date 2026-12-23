@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -48,12 +49,19 @@ public sealed class PaymobCheckoutService(
     IHostEnvironment environment,
     ITenantContext tenantContext,
     TenantContext mutableTenantContext,
+    IDiscountCodeService discounts,
     IDateTimeProvider clock,
     ILogger<PaymobCheckoutService> logger) : IPaymobCheckoutService
 {
     public const string HttpClientName = "PaymobIntentionApi";
     private const int MaxMonthsPerPayment = 12;
     private const int MaxWebhookAttempts = 3;
+
+    internal static readonly Expression<Func<PaymentTransaction, PaymentTransactionDto>> TransactionProjection = t => new PaymentTransactionDto(
+        t.Id, t.PlanCode, t.Quantity, t.RegionCode, t.CurrencyCode,
+        t.ExpectedAmountCents, t.PaidAmountCents, t.Status,
+        t.PaymobIntentionId, t.PaymobTransactionId, t.FailureReason,
+        t.CreatedAtUtc, t.CompletedAtUtc, t.DiscountCode);
 
     public async Task<Result<PaymobCheckoutResponse>> CreateCheckoutAsync(
         CreatePaymobCheckoutRequest request,
@@ -163,6 +171,19 @@ public sealed class PaymobCheckoutService(
 
         // CRITICAL Marketing Anchor Rule: ActualAmount is ALREADY the final post-discount charge (NEVER apply -25% again!).
         var amountCents = regionalPrice.ToMinorUnits(request.Quantity);
+        string? discountCode = null;
+        if (!string.IsNullOrWhiteSpace(request.DiscountCode))
+        {
+            var discount = await discounts.FindUsableAsync(request.DiscountCode, regionalPrice.Plan, tenantId, ct);
+            if (discount.IsFailure)
+            {
+                return discount.Error;
+            }
+
+            amountCents = discount.Value.Apply(amountCents);
+            discountCode = discount.Value.Code;
+        }
+
         var now = clock.UtcNow;
 
         var tx = PaymentTransaction.CreatePending(
@@ -175,7 +196,8 @@ public sealed class PaymobCheckoutService(
             amountCents,
             idempotencyKey,
             now,
-            isBoost ? request.TargetProjectId : null);
+            isBoost ? request.TargetProjectId : null,
+            discountCode);
 
         db.PaymentTransactions.Add(tx);
         await db.SaveChangesAsync(ct);
@@ -555,11 +577,7 @@ public sealed class PaymobCheckoutService(
             .OrderByDescending(t => t.CreatedAtUtc)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(t => new PaymentTransactionDto(
-                t.Id, t.PlanCode, t.Quantity, t.RegionCode, t.CurrencyCode,
-                t.ExpectedAmountCents, t.PaidAmountCents, t.Status,
-                t.PaymobIntentionId, t.PaymobTransactionId, t.FailureReason,
-                t.CreatedAtUtc, t.CompletedAtUtc))
+            .Select(TransactionProjection)
             .ToListAsync(ct);
 
         return new PagedResult<PaymentTransactionDto>(items, total, page, pageSize);
@@ -574,11 +592,7 @@ public sealed class PaymobCheckoutService(
 
         var item = await db.PaymentTransactions.AsNoTracking()
             .Where(t => t.TenantId == tenantId && t.Id == transactionId)
-            .Select(t => new PaymentTransactionDto(
-                t.Id, t.PlanCode, t.Quantity, t.RegionCode, t.CurrencyCode,
-                t.ExpectedAmountCents, t.PaidAmountCents, t.Status,
-                t.PaymobIntentionId, t.PaymobTransactionId, t.FailureReason,
-                t.CreatedAtUtc, t.CompletedAtUtc))
+            .Select(TransactionProjection)
             .FirstOrDefaultAsync(ct);
 
         return item is null ? BillingErrors.TransactionNotFound : item;

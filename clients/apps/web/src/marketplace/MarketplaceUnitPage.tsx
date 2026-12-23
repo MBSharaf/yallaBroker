@@ -4,6 +4,7 @@ import { catalogCopy, clientControlCopy, marketplaceCopy } from '@yallabroker/co
 import { buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { documentCopy } from '../documents/copy';
 import { HoldRequestDialog } from '../control/HoldRequestDialog';
 import { RegisterCilModal } from '../crm/RegisterCilModal';
 import { usePermissions } from '../portal/permissions';
@@ -97,6 +98,7 @@ export function MarketplaceUnitPage() {
                   )}
                   <AskButton about={{ developerTenantId: unit.developerId, projectId: unit.projectId, unitId: unit.id }} />
                   {can('marketplace.share_card') && <GlassButton variant="glass" onClick={() => setSharing(true)}>{t.send}</GlassButton>}
+                  {can('marketplace.share_card') && <Link to={`/portal/marketplace/units/${unit.id}/offer`} className={buttonClass({ variant: 'glass' })}>{documentCopy[locale].offerOpen}</Link>}
                   <Link to={`/portal/marketplace/projects/${unit.projectId}`} className={buttonClass({ variant: 'glass' })}>{t.building}</Link>
                 </section>
               </div>

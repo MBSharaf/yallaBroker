@@ -61,6 +61,7 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("EarlyAccess:WorkerEnabled", "false");
         builder.UseSetting("ClientReminders:WorkerEnabled", "false");
+        builder.UseSetting("Announcements:WorkerEnabled", "false");
         builder.UseSetting("Hangfire:Enabled", "false");
         builder.UseSetting("JWT_SIGNING_KEY", TestSigningKey);
         builder.UseSetting("Auth:RequireHttpsCookies", "false");

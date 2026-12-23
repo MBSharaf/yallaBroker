@@ -33,6 +33,9 @@ public sealed class PlatformAnnouncement : BaseEntity, IHasRowVersion
     public bool IsActive { get; private set; } = true;
     public Guid CreatedByAdminId { get; private set; }
     public int BroadcastRecipientCount { get; private set; }
+
+    /// <summary>The notifications still have to go out, at the start time.</summary>
+    public bool NotifyWhenStarted { get; private set; }
     public byte[] RowVersion { get; set; } = [];
 
     private PlatformAnnouncement() { }
@@ -106,7 +109,13 @@ public sealed class PlatformAnnouncement : BaseEntity, IHasRowVersion
         IsActive = isActive;
     }
 
-    public void RecordBroadcast(int recipientCount) => BroadcastRecipientCount += Math.Max(0, recipientCount);
+    public void NotifyLater() => NotifyWhenStarted = true;
+
+    public void RecordBroadcast(int recipientCount)
+    {
+        BroadcastRecipientCount += Math.Max(0, recipientCount);
+        NotifyWhenStarted = false;
+    }
 
     public void Deactivate() => IsActive = false;
 

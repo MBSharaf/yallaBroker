@@ -80,15 +80,18 @@ const request = <T>(method: string, path: string, body?: unknown, extraHeaders?:
   sendWithRenewal<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, extraHeaders);
 
 async function sendWithRenewal<T>(path: string, init: RequestInit, extraHeaders?: Record<string, string>): Promise<T> {
-  const response = await send(path, init, extraHeaders).catch(async (error: unknown) => {
+  const text = await (await renewAndSend(path, init, extraHeaders)).text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function renewAndSend(path: string, init: RequestInit, extraHeaders?: Record<string, string>): Promise<Response> {
+  return send(path, init, extraHeaders).catch(async (error: unknown) => {
     if (!(error instanceof ApiError) || error.code !== UNAUTHENTICATED) throw error;
     const { refresh, onSignedOut } = currentTransport();
     if (await refresh()) return send(path, init, extraHeaders);
     onSignedOut();
     throw error;
   });
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const api = {
@@ -103,6 +106,8 @@ export const api = {
     else form.append('file', file.body, file.name);
     return sendWithRenewal<T>(path, { method: 'POST', body: form });
   },
+  /** A file that the server makes, such as an Excel export. */
+  file: async (path: string) => (await renewAndSend(path, { method: 'GET' })).blob(),
   /** Sends one request without the automatic session renewal. For renewing the session itself. */
   raw: send,
 };

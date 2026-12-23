@@ -148,3 +148,8 @@ public sealed class UpsertVerificationRequirementRequestValidator : AbstractVali
         RuleFor(x => x.MaxFileSizeBytes).GreaterThan(0);
     }
 }
+
+public sealed class BlockUserRequestValidator : AbstractValidator<BlockUserRequest>
+{
+    public BlockUserRequestValidator() => RuleFor(x => x.Reason).NotEmpty().MaximumLength(300).When(x => x.Blocked);
+}

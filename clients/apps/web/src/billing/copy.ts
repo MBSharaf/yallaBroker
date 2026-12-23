@@ -11,6 +11,7 @@ const en = {
   invoices: 'Payments', noInvoices: 'No payments yet.', item: 'What', amount: 'Amount', status: 'Status', date: 'Date', check: 'Details',
   statuses: { 1: 'Waiting', 2: 'Paid', 3: 'Failed', 4: 'Refunded' } as Record<number, string>,
   plans: 'Plans', offer: 'The launch discount is already in the price', noCommission: 'We take no share of your sales', current: 'Your plan', perMonth: 'a month', included: 'Free', choosePlan: 'Choose this plan', opening: 'Opening the payment page…',
+  discountCode: 'Discount code', discountApply: 'Apply', discountOn: (code: string, percent: number) => `${code}: ${percent}% off`, firstPayment: (full: string) => `for this payment, then ${full} a month`,
   region: (label: string) => `${label}, from your company papers`, vip: 'VIP company',
 };
 
@@ -27,6 +28,7 @@ const ar: typeof en = {
   invoices: 'المدفوعات', noInvoices: 'مفيش مدفوعات لسه.', item: 'إيه', amount: 'المبلغ', status: 'الحالة', date: 'التاريخ', check: 'التفاصيل',
   statuses: { 1: 'مستنية', 2: 'مدفوعة', 3: 'فشلت', 4: 'اتردت' },
   plans: 'الباقات', offer: 'خصم الإطلاق محسوب في السعر', noCommission: 'مابناخدش نسبة من مبيعاتك', current: 'باقتك', perMonth: 'في الشهر', included: 'مجانية', choosePlan: 'اختار الباقة دي', opening: 'بنفتح صفحة الدفع…',
+  discountCode: 'كود الخصم', discountApply: 'طبّق', discountOn: (code, percent) => `${code}: خصم ${percent}%`, firstPayment: (full) => `الدفعة دي، وبعدها ${full} في الشهر`,
   region: (label) => `${label}، على حسب ورق شركتك`, vip: 'شركة VIP',
 };
 
