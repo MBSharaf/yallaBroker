@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatMoney, VisibilityMode, type Project, type Unit } from '@yallabroker/core';
+import { companyControl, formatMoney, VisibilityMode, type Project, type Unit } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { CheckboxField, DataTable, GlassButton, GlassCard, SelectField, TextField, useLocale } from '@yallabroker/ui';
 import { Layers, Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { onFields } from '../account/onFields';
+import { ExcelButton } from '../control/ExcelButton';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -55,6 +56,7 @@ export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProp
               {t.bulk.button(selected.length)}
             </GlassButton>
           )}
+          {can('units.export') && <ExcelButton name="units" load={(lang) => companyControl.unitsFile(project.id, lang)} />}
           {can('units.create') && (
             <GlassButton variant="glass" onClick={() => setEditing('new')}>
               <Plus aria-hidden className="size-4" />

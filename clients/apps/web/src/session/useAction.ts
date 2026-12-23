@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { errorMessage } from '@yallabroker/core';
+import { ApiError, errorMessage } from '@yallabroker/core';
 import { useLocale, useToast } from '@yallabroker/ui';
 
 interface ActionOptions<Result> {
@@ -27,5 +27,5 @@ export function useAction<Input = void, Result = unknown>(
       onDone?.(result);
     },
   });
-  return { run: mutate, busy: isPending, error: error ? errorMessage(error, locale) : undefined, reset };
+  return { run: mutate, busy: isPending, error: error ? errorMessage(error, locale) : undefined, code: error instanceof ApiError ? error.code : undefined, reset };
 }

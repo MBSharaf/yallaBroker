@@ -12,6 +12,7 @@ import { catalogCopy } from '@yallabroker/core/copy';
 import { GlassButton, Modal, Notice, SegmentedTabs, SelectField, TextField, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { onFields } from '../account/onFields';
+import { AskPriceApproval, NEEDS_APPROVAL } from '../control/AskPriceApproval';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { ConfirmDialog } from '../team/ConfirmDialog';
@@ -51,7 +52,9 @@ export function UnitDialog({ unit, onClose }: { unit: Unit; onClose: () => void 
   const price = useAction((value: number) => catalog.setPrice(unit, value), { ...options, done: t.priceSaved });
   const status = useAction((value: number) => catalog.setUnitStatus(unit, value), { ...options, done: t.statusSaved });
   const remove = useAction(() => catalog.deleteUnit(unit.id), { ...options, done: t.deleted });
-  const quickError = price.error ?? status.error;
+  const [asked, setAsked] = useState(unit.price);
+  const needsApproval = price.code === NEEDS_APPROVAL;
+  const quickError = needsApproval ? status.error : (price.error ?? status.error);
 
   const tabs: { value: UnitTab; label: string }[] = [
     { value: 'quick', label: `${t.status} · ${t.fieldPrice}` },
@@ -95,8 +98,15 @@ export function UnitDialog({ unit, onClose }: { unit: Unit; onClose: () => void 
               <GlassButton type="submit" variant="glass" disabled={status.busy}>{t.saveStatus}</GlassButton>
             </form>
           )}
+          {needsApproval && <AskPriceApproval key={asked} unit={unit} price={asked} />}
           {can('units.price.edit') && (
-            <form className="flex flex-wrap items-end gap-3" onSubmit={onFields<'price'>((fields) => price.run(Number(fields.price)))}>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={onFields<'price'>((fields) => {
+                setAsked(Number(fields.price));
+                price.run(Number(fields.price));
+              })}
+            >
               <TextField name="price" label={t.price} type="number" min={1} step="0.01" defaultValue={unit.price} required className="min-w-48 flex-1" />
               <GlassButton type="submit" variant="glass" disabled={price.busy}>{t.savePrice}</GlassButton>
             </form>

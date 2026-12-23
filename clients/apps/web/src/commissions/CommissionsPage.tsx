@@ -47,6 +47,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { crmDealsQuery } from '../crm/queries';
+import { CommissionObjections } from '../control/CommissionObjections';
 import { documentCopy } from '../documents/copy';
 import { projectsQuery } from '../developer/queries';
 import { usePermissions } from '../portal/permissions';
@@ -415,6 +416,8 @@ export function CommissionsPage() {
                           )}
                         </div>
                       )}
+
+                      <CommissionObjections key={s.id} recordId={s.id} isDeveloper={isDeveloper} />
 
                       <section className="flex flex-col gap-2">
                         <h3 className="text-sm font-semibold">{t.sections.payments}</h3>

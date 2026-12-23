@@ -8,6 +8,7 @@ export * from './catalog';
 export * from './chat';
 export * from './clientControl';
 export * from './commissions';
+export * from './companyControl';
 export * from './contact';
 export * from './crm';
 export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './client';

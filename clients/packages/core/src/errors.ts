@@ -71,6 +71,34 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'Two-step sign-in is required for platform admins and cannot be turned off.',
     ar: 'التحقق بخطوتين إجباري لمسؤولي المنصة، ومينفعش يتقفل.',
   },
+  PRICE_NEEDS_APPROVAL: {
+    en: 'This price is below the limit of your company. A manager must approve it.',
+    ar: 'السعر ده أقل من الحد اللي شركتك محدداه، ولازم مدير يوافق عليه.',
+  },
+  PRICE_APPROVAL_ALREADY_WAITING: {
+    en: 'There is already a price waiting for approval on this unit.',
+    ar: 'فيه سعر تاني على الوحدة دي مستني موافقة.',
+  },
+  PRICE_APPROVAL_CLOSED: {
+    en: 'This request was already answered.',
+    ar: 'الطلب ده اترد عليه خلاص.',
+  },
+  PRICE_CHANGED_SINCE_REQUEST: {
+    en: 'The price of the unit changed after this request. Refuse it and ask for a new one.',
+    ar: 'سعر الوحدة اتغير بعد الطلب ده. ارفضه واطلب واحد جديد.',
+  },
+  OBJECTION_ALREADY_OPEN: {
+    en: 'There is already an objection waiting for an answer on this commission.',
+    ar: 'فيه اعتراض على العمولة دي لسه مستني رد.',
+  },
+  OBJECTION_ALREADY_ANSWERED: {
+    en: 'This objection was already answered.',
+    ar: 'الاعتراض ده اترد عليه خلاص.',
+  },
+  TARGET_SUBJECT_NOT_FOUND: {
+    en: 'Choose an active employee or a brokerage.',
+    ar: 'اختار موظف شغال أو شركة تسويق.',
+  },
   DISCOUNT_CODE_NOT_USABLE: {
     en: 'This discount code is not valid for this plan, or it ended.',
     ar: 'كود الخصم ده مش شغال على الباقة دي، أو خلص.',

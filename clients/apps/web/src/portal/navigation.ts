@@ -45,6 +45,7 @@ export const DEVELOPER_NAV: NavGroup[] = [
     pages: [
       { id: 'developerHome', path: '/portal/overview', permission: 'projects.view' },
       { id: 'reports', path: '/portal/reports', permission: 'reports.view' },
+      { id: 'targets', path: '/portal/targets', permission: 'reports.view' },
     ],
   },
   {
@@ -53,6 +54,7 @@ export const DEVELOPER_NAV: NavGroup[] = [
     pages: [
       { id: 'projects', path: '/portal/projects', permission: 'projects.view' },
       { id: 'offers', path: '/portal/offers', permission: 'units.view' },
+      { id: 'priceApprovals', path: '/portal/price-approvals', permission: 'units.price.edit' },
       { id: 'posts', path: '/portal/posts', permission: 'posts.view' },
     ],
   },
@@ -99,6 +101,7 @@ export const DEVELOPER_NAV: NavGroup[] = [
       { id: 'profile', path: '/portal/profile', permission: 'company.profile.view' },
       { id: 'team', path: '/portal/team', permission: 'team.view' },
       { id: 'roles', path: '/portal/roles', permission: 'roles.view' },
+      { id: 'companyLog', path: '/portal/log', permission: 'audit.company.view' },
       { id: 'billing', path: '/portal/billing', permission: 'billing.manage' },
     ],
   },
@@ -113,6 +116,7 @@ export const BROKERAGE_NAV: NavGroup[] = [
     pages: [
       { id: 'brokerageHome', path: '/portal/brokerage', permission: 'marketplace.view' },
       { id: 'reports', path: '/portal/reports', permission: 'reports.view' },
+      { id: 'targets', path: '/portal/targets', permission: 'reports.view' },
     ],
   },
   {
@@ -155,6 +159,7 @@ export const BROKERAGE_NAV: NavGroup[] = [
       { id: 'brokerageProfile', path: '/portal/brokerage/profile', permission: 'company.profile.view' },
       { id: 'team', path: '/portal/team', permission: 'team.view' },
       { id: 'roles', path: '/portal/roles', permission: 'roles.view' },
+      { id: 'companyLog', path: '/portal/log', permission: 'audit.company.view' },
       { id: 'billing', path: '/portal/billing', permission: 'billing.manage' },
     ],
   },

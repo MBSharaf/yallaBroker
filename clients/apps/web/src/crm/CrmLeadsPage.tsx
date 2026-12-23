@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  companyControl,
   crmApi,
   DealStatus,
   errorMessage,
@@ -38,6 +39,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ClientRulesButton } from '../control/ClientRulesButton';
 import { ClientTiming } from '../control/ClientTiming';
+import { ExcelButton } from '../control/ExcelButton';
 import { LeadFollowUps, MyFollowUps } from '../control/FollowUps';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -192,6 +194,7 @@ export function CrmLeadsPage() {
           ))}
         </select>
         {can('leads.rules.manage') && <ClientRulesButton />}
+        {can('reports.export') && <ExcelButton name="clients" load={companyControl.clientsFile} />}
       </GlassCard>
 
       <MyFollowUps linkTo={(leadId) => `/portal/crm/leads/${leadId}`} />

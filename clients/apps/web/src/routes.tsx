@@ -426,6 +426,24 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./documents/OfferPage')).OfferPage,
       }),
       pageRoute({
+        path: 'targets',
+        page: 'targets',
+        permission: 'reports.view',
+        load: async () => (await import('./control/TargetsPage')).TargetsPage,
+      }),
+      pageRoute({
+        path: 'log',
+        page: 'companyLog',
+        permission: 'audit.company.view',
+        load: async () => (await import('./control/CompanyLogPage')).CompanyLogPage,
+      }),
+      pageRoute({
+        path: 'price-approvals',
+        page: 'priceApprovals',
+        permission: 'units.price.edit',
+        load: async () => (await import('./control/PriceApprovalsPage')).PriceApprovalsPage,
+      }),
+      pageRoute({
         path: 'holds',
         page: 'holds',
         load: async () => (await import('./control/HoldsPage')).HoldsPage,

@@ -26,6 +26,7 @@ import { handleSampleBrokerage } from './brokerage';
 import { handleSampleChat, waitingChats } from './chat';
 import { handleSampleAdminControl } from './adminControl';
 import { handleSampleClientControl, startSampleClientControl } from './clientControl';
+import { handleSampleCompanyControl, startSampleCompanyControl } from './companyControl';
 import { getSampleCrmMetrics, handleSampleCrm, startSampleCrm } from './crm';
 import { handleSampleCommissions, startSampleCommissions } from './commissions';
 import { handleSampleKnowledgeAndReports } from './knowledgeAndReports';
@@ -46,6 +47,7 @@ const state: SampleState = createInitialSampleState();
 startSampleCrm(state.units);
 startSampleClientControl(state);
 startSampleCommissions();
+startSampleCompanyControl(state);
 /** Files that are made when somebody opens them. */
 const PDF = '#pdf';
 const imports = new Map<string, PriceSheetImport>();
@@ -216,13 +218,18 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     return json([{ id: 1, clientPlatform: 'web', ipAddress: '41.33.0.10', outcome: 1, occurredAtUtc: now }]);
   }
 
+  if (/^\/(commissions|crm|developer|team)\//.test(path)) {
+    const handled = handleSampleCompanyControl(method, path, urlObj, state, publicBody);
+    if (handled) return handled;
+  }
+
   // Team & Permissions
   if (path === '/team/my-permissions' && method === 'GET') {
     const user = SAMPLE_USERS[state.persona];
     const perms = state.persona === 'admin'
       ? ADMIN_PERMISSIONS
       : state.persona === 'brokerage'
-        ? SAMPLE_PERMISSIONS.filter((p) => ['company', 'team', 'roles', 'reports', 'marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key)
+        ? SAMPLE_PERMISSIONS.filter((p) => ['company', 'team', 'audit', 'roles', 'reports', 'marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key)
         : SAMPLE_PERMISSIONS.filter((p) => !['marketplace', 'broker_chat', 'pipeline'].includes(p.module)).map((p) => p.key);
     return json({ dataScope: DataScope.Company, isCompanyOwner: user.isCompanyOwner, effectivePermissions: perms });
   }

@@ -5,6 +5,7 @@ import { buttonClass, GlassButton, Notice, Pairs, SelectField, TextField, useLoc
 import { Bell, Building2 } from '@yallabroker/ui/icons';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
+import { AskPriceApproval, NEEDS_APPROVAL } from '../control/AskPriceApproval';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -77,7 +78,7 @@ export function UnitPanel({ unit, onOpenAll }: UnitPanelProps) {
           { label: t.floor, value: unit.floor || '–' },
         ]}
       />
-      {save.error && <Notice tone="danger">{save.error}</Notice>}
+      {save.code === NEEDS_APPROVAL ? <AskPriceApproval key={newPrice} unit={unit} price={newPrice} /> : save.error && <Notice tone="danger">{save.error}</Notice>}
       <div>
         <p className="s-sub mb-1.5">{t.statusTitle}</p>
         <div role="group" aria-label={t.statusTitle} className="s-choice">

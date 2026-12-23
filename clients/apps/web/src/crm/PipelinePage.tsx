@@ -1,6 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  companyControl,
   crmApi,
   DEAL_STAGES_ORDERED,
   errorMessage,
@@ -34,6 +35,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { ClientTiming } from '../control/ClientTiming';
+import { ExcelButton } from '../control/ExcelButton';
 import { LeadFollowUps, MyFollowUps } from '../control/FollowUps';
 import { MoveClientsButton } from '../control/MoveClientsButton';
 import { usePermissions } from '../portal/permissions';
@@ -182,6 +184,7 @@ export function PipelinePage() {
                   </GlassButton>
                 )}
                 {can('pipeline.clients.move') && can('team.view') && <MoveClientsButton leads={data.leads.items} />}
+                {can('reports.export') && <ExcelButton name="clients" load={companyControl.clientsFile} />}
                 <div className="relative min-w-52">
                   <Search aria-hidden className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-ink-soft" />
                   <input
