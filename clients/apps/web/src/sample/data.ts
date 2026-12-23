@@ -206,6 +206,8 @@ export const ADMIN_PERMISSIONS = [
   'platform.audit.view',
   'platform.support.manage',
   'platform.billing.view',
+  'platform.billing.manage',
+  'platform.projects.hide',
 ];
 
 export interface SampleState {
