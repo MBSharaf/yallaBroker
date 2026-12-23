@@ -276,6 +276,76 @@ namespace Platform.Modules.Commissions.Migrations
                     b.ToTable("CommissionHistory", "com");
                 });
 
+            modelBuilder.Entity("Platform.Modules.Commissions.Domain.CommissionObjection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BrokerageTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommissionRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeveloperTenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OpenedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("OpenedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RepliedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("RepliedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("Reply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommissionRecordId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_CommissionObjections_OneOpenPerRecord")
+                        .HasFilter("[Reply] IS NULL");
+
+                    b.ToTable("CommissionObjections", "com");
+                });
+
             modelBuilder.Entity("Platform.Modules.Commissions.Domain.CommissionPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -744,6 +814,15 @@ namespace Platform.Modules.Commissions.Migrations
                         .IsRequired();
 
                     b.Navigation("CommissionRecord");
+                });
+
+            modelBuilder.Entity("Platform.Modules.Commissions.Domain.CommissionObjection", b =>
+                {
+                    b.HasOne("Platform.Modules.Commissions.Domain.CommissionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CommissionRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Platform.Modules.Commissions.Domain.CommissionPayment", b =>

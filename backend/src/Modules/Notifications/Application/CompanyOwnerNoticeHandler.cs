@@ -15,7 +15,9 @@ public sealed class CompanyOwnerNoticeHandler(INotificationAudienceDirectory aud
             new NotificationDraft(
                 NotificationType.NewActivity, NotificationPriority.High, notice.TitleEn, notice.TitleAr, notice.BodyEn, notice.BodyAr,
                 notice.DeepLink, "Company", notice.CompanyId, SourceDeveloperTenantId: null, DeduplicationPrefix: $"company-notice:{notice.EventId:N}"),
-            await audience.GetCompanyOwnerUsersAsync(notice.CompanyId, cancellationToken),
+            notice.UserId is { } userId
+                ? [new AudienceRecipient(userId, notice.CompanyId, IsPlatformVip: false)]
+                : await audience.GetCompanyOwnerUsersAsync(notice.CompanyId, cancellationToken),
             cancellationToken);
     }
 }

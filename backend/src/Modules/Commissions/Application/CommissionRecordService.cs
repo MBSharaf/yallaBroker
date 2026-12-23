@@ -527,7 +527,7 @@ public sealed class CommissionRecordService(
         return sb.ToString();
     }
 
-    private async Task<Result<(IQueryable<CommissionRecord> Query, bool IsDeveloper)>> BuildScopedQueryAsync(CancellationToken ct)
+    internal async Task<Result<(IQueryable<CommissionRecord> Query, bool IsDeveloper)>> BuildScopedQueryAsync(CancellationToken ct)
     {
         if (tenantContext.ActorType != ActorType.CompanyEmployee
             || !tenantContext.TenantId.HasValue

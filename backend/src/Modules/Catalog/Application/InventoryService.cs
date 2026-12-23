@@ -43,7 +43,8 @@ public sealed class InventoryService(
     IChatMetricsReader chatMetrics,
     ICrmMetricsReader crmMetrics,
     ICompanyEntitlementReader entitlements,
-    IObjectStorage storage) : IInventoryService
+    IObjectStorage storage,
+    PriceGuard priceGuard) : IInventoryService
 {
     private const int MaxPageSize = 100;
     private const int MaxProjectsList = 200;
@@ -299,7 +300,7 @@ public sealed class InventoryService(
                 Audit("UNIT_PRICE_CHANGED", unit, new { Price = change.OldPrice }, new { Price = change.NewPrice });
                 Announce(unit.ProjectId, "prices", 1, unit.Id);
             }
-        }, ct);
+        }, ct, unit => priceGuard.CheckAsync([(unit, request.Price)], ct));
 
     public Task<Result<UnitDto>> SetUnitStatusAsync(Guid id, SetUnitStatusRequest request, CancellationToken ct)
         => ChangeUnitAsync(id, request.RowVersion, unit =>
@@ -312,7 +313,7 @@ public sealed class InventoryService(
             }
         }, ct);
 
-    private async Task<Result<UnitDto>> ChangeUnitAsync(Guid id, byte[] rowVersion, Action<Unit> change, CancellationToken ct)
+    private async Task<Result<UnitDto>> ChangeUnitAsync(Guid id, byte[] rowVersion, Action<Unit> change, CancellationToken ct, Func<Unit, Task<Error?>>? check = null)
     {
         var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (unit is null)
@@ -324,6 +325,11 @@ public sealed class InventoryService(
         if (!unit.RowVersion.AsSpan().SequenceEqual(rowVersion))
         {
             return CatalogErrors.UnitChanged;
+        }
+
+        if (check is not null && await check(unit) is { } refused)
+        {
+            return refused;
         }
 
         change(unit);
@@ -460,14 +466,20 @@ public sealed class InventoryService(
             return CatalogErrors.SoldUnitBlocked;
         }
 
+        decimal NextPrice(Unit unit) => request.PricePercentDelta is { } pct
+            ? Math.Round(unit.Price * (1 + pct / 100m), 2)
+            : Math.Round(unit.Price + request.PriceFixedDelta!.Value, 2);
+        if (hasPrice && await priceGuard.CheckAsync(units.Select(u => (u, NextPrice(u))).ToList(), ct) is { } refused)
+        {
+            return refused;
+        }
+
         var now = clock.UtcNow;
         foreach (var unit in units)
         {
             if (hasPrice)
             {
-                var nextPrice = request.PricePercentDelta is { } pct
-                    ? Math.Round(unit.Price * (1 + pct / 100m), 2)
-                    : Math.Round(unit.Price + request.PriceFixedDelta!.Value, 2);
+                var nextPrice = NextPrice(unit);
                 if (nextPrice <= 0 || nextPrice > UnitDetailsValidator.MaxPrice)
                 {
                     return Error.Validation("BULK_PRICE_OUT_OF_RANGE", $"Calculated price for unit {unit.Code} is outside the allowed range.");

@@ -149,6 +149,18 @@ public static class CommissionEndpoints
             CancellationToken ct) =>
             (await svc.GetRecordDetailAsync(recordId, ct)).ToHttpResult(http));
 
+        // The service applies the same scope as the list, for both kinds of company.
+        group.MapGet("/records/{recordId:guid}/objections", async (Guid recordId, ICommissionObjectionService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ListAsync(recordId, ct)).ToHttpResult(http));
+        group.MapPost("/records/{recordId:guid}/objections", async (Guid recordId, ObjectionTextRequest request, ICommissionObjectionService svc, HttpContext http, CancellationToken ct)
+            => (await svc.OpenAsync(recordId, request, ct)).ToHttpResult(http, created: true))
+            .ValidateRequest<ObjectionTextRequest>()
+            .RequireAuthorization(P.PolicyNameFor(P.Pipeline.CommissionsView));
+        group.MapPost("/objections/{objectionId:guid}/answer", async (Guid objectionId, ObjectionTextRequest request, ICommissionObjectionService svc, HttpContext http, CancellationToken ct)
+            => (await svc.AnswerAsync(objectionId, request, ct)).ToHttpResult(http))
+            .ValidateRequest<ObjectionTextRequest>()
+            .RequireAuthorization(P.PolicyNameFor(P.Commissions.Approve));
+
         group.MapPost("/records", async (
             CreateCommissionRecordRequest request,
             ICommissionRecordService svc,

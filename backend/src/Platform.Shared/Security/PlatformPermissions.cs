@@ -90,6 +90,7 @@ public static class PlatformPermissions
         public const string Edit = "units.edit";
         public const string Delete = "units.delete";
         public const string PriceEdit = "units.price.edit";
+        public const string PriceApprove = "units.price.approve";
         public const string StatusEdit = "units.status.edit";
         public const string OffersManage = "units.offers.manage";
         public const string ImportAi = "units.import_ai";
@@ -270,6 +271,7 @@ public static class PlatformPermissions
         new(Units.Edit, "units", "edit", PermissionScope.Developer, false, "Edit Units", "تعديل الوحدات"),
         new(Units.Delete, "units", "delete", PermissionScope.Developer, false, "Delete Units", "حذف الوحدات"),
         new(Units.PriceEdit, "units", "edit", PermissionScope.Developer, false, "Edit Unit Prices", "تعديل أسعار الوحدات"),
+        new(Units.PriceApprove, "units", "approve", PermissionScope.Developer, false, "Approve Big Price Drops", "الموافقة على الخصومات الكبيرة"),
         new(Units.StatusEdit, "units", "edit", PermissionScope.Developer, false, "Change Unit Availability Status", "تغيير حالة توفر الوحدات"),
         new(Units.OffersManage, "units", "manage", PermissionScope.Developer, false, "Manage Special Offers", "إدارة العروض الخاصة"),
         new(Units.ImportAi, "units", "create", PermissionScope.Developer, false, "Smart AI Price Sheet Import", "الاستيراد الذكي لشيت الأسعار"),

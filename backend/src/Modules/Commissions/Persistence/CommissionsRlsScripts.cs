@@ -78,6 +78,26 @@ public static class CommissionsRlsScripts
         """
     ];
 
+    /// <summary>Both sides read and write an objection, so it has a policy of its own.</summary>
+    public static readonly string[] ObjectionsUp =
+    [
+        """
+        CREATE OR ALTER FUNCTION [sec].[fn_CommissionObjectionPredicate](@DeveloperTenantId UNIQUEIDENTIFIER, @BrokerageTenantId UNIQUEIDENTIFIER)
+        RETURNS TABLE WITH SCHEMABINDING
+        AS RETURN SELECT 1 AS [ok]
+        WHERE CAST(SESSION_CONTEXT(N'IsSystemBypass') AS BIT) = 1
+           OR TRY_CAST(SESSION_CONTEXT(N'TenantId') AS UNIQUEIDENTIFIER) IN (@DeveloperTenantId, @BrokerageTenantId);
+        """,
+        $"""
+        CREATE SECURITY POLICY [sec].[CommissionObjectionsPolicy]
+            ADD FILTER PREDICATE [sec].[fn_CommissionObjectionPredicate]([DeveloperTenantId], [BrokerageTenantId]) ON [com].[CommissionObjections],
+            {string.Join(",\n    ", BlockMoments.Select(m => $"ADD BLOCK PREDICATE [sec].[fn_CommissionObjectionPredicate]([DeveloperTenantId], [BrokerageTenantId]) ON [com].[CommissionObjections] {m}"))}
+        WITH (STATE = ON, SCHEMABINDING = ON);
+        """
+    ];
+
+    public const string ObjectionsDown = "DROP SECURITY POLICY IF EXISTS [sec].[CommissionObjectionsPolicy]; DROP FUNCTION IF EXISTS [sec].[fn_CommissionObjectionPredicate];";
+
     public static readonly string[] Down =
     [
         "DROP SECURITY POLICY IF EXISTS [sec].[CommissionsIsolationPolicy];",

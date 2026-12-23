@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Http;
+using Platform.Infrastructure.Spreadsheets;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Application.Import;
 using Platform.Modules.Catalog.Domain;
@@ -37,6 +38,13 @@ internal static class CatalogEndpoints
         MapPosts(dev.MapGroup("/posts"));
         MapOffers(dev.MapGroup("/offers"));
         MapVisibilityGrants(dev.MapGroup("/visibility-grants"));
+
+        dev.MapGet("/price-rule", async (IPriceApprovalService svc, CancellationToken ct) => Results.Ok(await svc.RuleAsync(ct))).Needs(P.Units.View);
+        dev.MapPut("/price-rule", async (PriceRuleDto request, IPriceApprovalService svc, CancellationToken ct)
+            => Results.Ok(await svc.SaveRuleAsync(request, ct))).ValidateRequest<PriceRuleDto>().Needs(P.Units.PriceApprove);
+        dev.MapGet("/price-approvals", async (IPriceApprovalService svc, CancellationToken ct) => Results.Ok(await svc.ListAsync(ct))).Needs(P.Units.PriceEdit);
+        dev.MapPost("/price-approvals/{id:guid}/decision", async (Guid id, DecidePriceApprovalRequest request, IPriceApprovalService svc, HttpContext http, CancellationToken ct)
+            => (await svc.DecideAsync(id, request, ct)).ToHttpResult(http)).ValidateRequest<DecidePriceApprovalRequest>().Needs(P.Units.PriceApprove);
 
         dev.MapGet("/vip-partners", async (IDeveloperService svc, CancellationToken ct) => Results.Ok(await svc.PartnersAsync(ct))).Needs(P.Visibility.VipPartnersManage);
         dev.MapGet("/vip-partners/search", async (string? name, IDeveloperService svc, CancellationToken ct)
@@ -77,6 +85,8 @@ internal static class CatalogEndpoints
     {
         units.MapGet("/", async ([AsParameters] UnitQuery query, IInventoryService svc, CancellationToken ct)
             => Results.Ok(await svc.UnitsAsync(new UnitFilter(query.ProjectId, (UnitStatus?)query.Status, query.Search, query.Page ?? 1, query.PageSize ?? 25), ct))).Needs(P.Units.View);
+        units.MapGet("/export", async (Guid? projectId, string? lang, UnitExport export, CancellationToken ct)
+            => Results.File(await export.WriteAsync(projectId, lang != "en", ct), Workbook.ContentType, "units.xlsx")).Needs(P.Units.Export);
         units.MapGet("/{id:guid}", async (Guid id, IInventoryService svc, HttpContext http, CancellationToken ct)
             => (await svc.UnitAsync(id, ct)).ToHttpResult(http)).Needs(P.Units.View);
         units.MapGet("/{id:guid}/history", async (Guid id, IInventoryService svc, HttpContext http, CancellationToken ct)
@@ -89,6 +99,8 @@ internal static class CatalogEndpoints
             => (await svc.DeleteUnitAsync(id, ct)).ToHttpResult(http)).Needs(P.Units.Delete);
         units.MapPatch("/{id:guid}/price", async (Guid id, SetPriceRequest request, IInventoryService svc, HttpContext http, CancellationToken ct)
             => (await svc.SetPriceAsync(id, request, ct)).ToHttpResult(http)).ValidateRequest<SetPriceRequest>().Needs(P.Units.PriceEdit);
+        units.MapPost("/{id:guid}/price-approvals", async (Guid id, AskPriceApprovalRequest request, IPriceApprovalService svc, HttpContext http, CancellationToken ct)
+            => (await svc.AskAsync(id, request, ct)).ToHttpResult(http, created: true)).ValidateRequest<AskPriceApprovalRequest>().Needs(P.Units.PriceEdit);
         units.MapPatch("/{id:guid}/status", async (Guid id, SetUnitStatusRequest request, IInventoryService svc, HttpContext http, CancellationToken ct)
             => (await svc.SetUnitStatusAsync(id, request, ct)).ToHttpResult(http)).ValidateRequest<SetUnitStatusRequest>().Needs(P.Units.StatusEdit);
         units.MapPatch("/{id:guid}/visibility", async (Guid id, SetVisibilityRequest request, IInventoryService svc, HttpContext http, CancellationToken ct)

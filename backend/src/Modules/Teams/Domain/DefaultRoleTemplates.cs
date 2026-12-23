@@ -34,7 +34,7 @@ public static class DefaultRoleTemplates
         [
             P.Company.ProfileView, P.Team.View, P.Team.ActivityView,
             P.Projects.View, P.Projects.Create, P.Projects.Edit, P.Projects.Delete, P.Projects.Publish,
-            P.Units.View, P.Units.Create, P.Units.Edit, P.Units.Delete, P.Units.PriceEdit, P.Units.StatusEdit, P.Units.OffersManage, P.Units.ImportAi, P.Units.Export,
+            P.Units.View, P.Units.Create, P.Units.Edit, P.Units.Delete, P.Units.PriceEdit, P.Units.PriceApprove, P.Units.StatusEdit, P.Units.OffersManage, P.Units.ImportAi, P.Units.Export,
             P.Visibility.ManageMode, P.Visibility.VipPartnersManage, P.Visibility.EarlyAccessToggle,
             P.Posts.View, P.Posts.Create, P.Posts.Edit, P.Posts.Delete, P.Posts.Publish, P.Posts.WhatsappBroadcast,
             P.Leads.View, P.Leads.Create, P.Leads.Edit, P.Leads.Delete, P.Leads.Approve, P.Leads.Reject, P.Leads.RequestUpdate, P.Leads.Assign, P.Leads.InternalNotesManage, P.Leads.RulesManage,

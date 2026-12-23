@@ -42,7 +42,10 @@ public static class CommissionsModuleRegistration
 
         services.AddScoped<CommissionPlanService>();
         services.AddScoped<ICommissionPlanService>(sp => sp.GetRequiredService<CommissionPlanService>());
-        services.AddScoped<ICommissionRecordService, CommissionRecordService>();
+        services.AddScoped<CommissionRecordService>();
+        services.AddScoped<ICommissionRecordService>(sp => sp.GetRequiredService<CommissionRecordService>());
+        services.AddScoped<ICommissionObjectionService, CommissionObjectionService>();
+        services.AddScoped<IValidator<ObjectionTextRequest>, ObjectionTextValidator>();
         services.AddScoped<Platform.Shared.Contracts.ICommissionReportReader, CommissionReportReader>();
 
         // Explicit FluentValidation registrations (zero reflection scanning overhead)

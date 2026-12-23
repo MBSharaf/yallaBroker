@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
+using Platform.Infrastructure.Spreadsheets;
 using Platform.Modules.Crm.Application;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
@@ -33,6 +34,20 @@ public static class ClientControlEndpoints
             => (await svc.CompleteAsync(followUpId, ct)).ToHttpResult(http));
         crm.MapDelete("/follow-ups/{followUpId:guid}", async (Guid followUpId, IFollowUpService svc, HttpContext http, CancellationToken ct)
             => (await svc.RemoveAsync(followUpId, ct)).ToHttpResult(http));
+
+        crm.MapGet("/leads/export", async (string? lang, LeadExport export, HttpContext http, CancellationToken ct) =>
+        {
+            var file = await export.WriteAsync(lang != "en", ct);
+            return file.IsSuccess ? Results.File(file.Value, Workbook.ContentType, "clients.xlsx") : file.Error.ToProblemResult(http);
+        }).Needs(P.Reports.Export);
+
+        var targets = crm.MapGroup("/targets");
+        targets.MapGet("/", async (DateOnly month, ISalesTargetService svc, HttpContext http, CancellationToken ct)
+            => (await svc.ListAsync(month, ct)).ToHttpResult(http)).Needs(P.Reports.View);
+        targets.MapPut("/", async (SaveSalesTargetRequest request, ISalesTargetService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SaveAsync(request, ct)).ToHttpResult(http)).ValidateRequest<SaveSalesTargetRequest>().Needs(P.Team.Edit);
+        targets.MapDelete("/{id:guid}", async (Guid id, ISalesTargetService svc, HttpContext http, CancellationToken ct)
+            => (await svc.RemoveAsync(id, ct)).ToHttpResult(http)).Needs(P.Team.Edit);
 
         var holds = crm.MapGroup("/unit-holds");
         holds.MapGet("/", async (bool? openOnly, IUnitHoldService svc, HttpContext http, CancellationToken ct)

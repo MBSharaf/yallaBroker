@@ -47,6 +47,7 @@ public static class TeamsModuleRegistration
         services.AddScoped<ICompanyWorkspaceProvisioner, CompanyWorkspaceProvisioner>();
         services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
         services.AddScoped<ITeamManagementService, TeamManagementService>();
+        services.AddScoped<ICompanyLogService, CompanyLogService>();
         services.AddScoped<IRoleBuilderService, RoleAndPermissionBuilderService>();
         services.AddScoped<IBrokerageTeamScopeReader, BrokerageTeamScopeReader>();
         services.AddScoped<IDeveloperSupportAudienceReader, DeveloperSupportAudienceReader>();

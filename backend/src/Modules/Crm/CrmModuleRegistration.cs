@@ -51,6 +51,9 @@ public static class CrmModuleRegistration
         services.AddScoped<IClientControlService, ClientControlService>();
         services.AddScoped<IFollowUpService, FollowUpService>();
         services.AddScoped<IUnitHoldService, UnitHoldService>();
+        services.AddScoped<ISalesTargetService, SalesTargetService>();
+        services.AddScoped<IValidator<SaveSalesTargetRequest>, SaveSalesTargetValidator>();
+        services.AddScoped<LeadExport>();
         services.AddScoped<CrmReminders>();
         if (configuration.GetValue("ClientReminders:WorkerEnabled", defaultValue: true))
         {

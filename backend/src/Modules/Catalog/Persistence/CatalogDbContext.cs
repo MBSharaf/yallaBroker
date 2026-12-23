@@ -18,6 +18,8 @@ public sealed class CatalogDbContext(
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitPriceChange> UnitPriceHistory => Set<UnitPriceChange>();
+    public DbSet<PriceRule> PriceRules => Set<PriceRule>();
+    public DbSet<PriceApproval> PriceApprovals => Set<PriceApproval>();
     public DbSet<UnitStatusChange> UnitStatusHistory => Set<UnitStatusChange>();
     public DbSet<VipPartner> VipPartners => Set<VipPartner>();
     public DbSet<VisibilityGrant> VisibilityGrants => Set<VisibilityGrant>();
@@ -156,6 +158,24 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.UnitRowVersion).HasMaxLength(16);
             entity.HasOne<PriceSheetImport>().WithMany(x => x.Rows).HasForeignKey(x => x.ImportId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(x => new { x.ImportId, x.RowNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<PriceRule>(entity =>
+        {
+            Map(entity, "PriceRules");
+            entity.HasIndex(x => x.TenantId).IsUnique().HasDatabaseName("UQ_PriceRules_Tenant");
+        });
+
+        modelBuilder.Entity<PriceApproval>(entity =>
+        {
+            Map(entity, "PriceApprovals");
+            entity.Property(x => x.CurrentPrice).HasPrecision(18, 2);
+            entity.Property(x => x.NewPrice).HasPrecision(18, 2);
+            entity.Property(x => x.Note).HasMaxLength(PriceApproval.MaxTextLength);
+            entity.Property(x => x.DecisionReason).HasMaxLength(PriceApproval.MaxTextLength);
+            entity.HasOne(x => x.Unit).WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasIndex(x => x.UnitId).IsUnique().HasFilter(Database.IsSqlServer() ? "[Status] = 1" : "\"Status\" = 1").HasDatabaseName("UQ_PriceApprovals_OneWaitingPerUnit");
+            entity.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc }).HasDatabaseName("IX_PriceApprovals_List");
         });
 
         ApplyGlobalFilters(modelBuilder);

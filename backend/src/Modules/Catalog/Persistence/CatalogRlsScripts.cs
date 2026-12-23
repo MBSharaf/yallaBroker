@@ -163,6 +163,18 @@ public static class CatalogRlsScripts
         """
     ];
 
+    private static readonly string[] PriceApprovalTables = ["PriceRules", "PriceApprovals"];
+
+    public static readonly string PriceApprovalsUp = $"""
+        CREATE SECURITY POLICY [sec].[PriceApprovalsPolicy]
+            {string.Join(",\n    ", PriceApprovalTables.Select(t => $"ADD FILTER PREDICATE [sec].[fn_CatalogOwner]([TenantId]) ON [cat].[{t}]"))},
+            {string.Join(",\n    ", PriceApprovalTables.SelectMany(t => new[] { "AFTER INSERT", "AFTER UPDATE", "BEFORE UPDATE", "BEFORE DELETE" }
+                .Select(moment => $"ADD BLOCK PREDICATE [sec].[fn_CatalogOwner]([TenantId]) ON [cat].[{t}] {moment}")))}
+        WITH (STATE = ON, SCHEMABINDING = ON);
+        """;
+
+    public const string PriceApprovalsDown = "DROP SECURITY POLICY IF EXISTS [sec].[PriceApprovalsPolicy];";
+
     public static readonly string[] DownV2 =
     [
         "DROP SECURITY POLICY IF EXISTS [sec].[CatalogIsolationPolicy];",

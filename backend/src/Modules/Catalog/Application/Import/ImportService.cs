@@ -35,6 +35,7 @@ public sealed class ImportService(
     ITenantContext tenant,
     IDateTimeProvider clock,
     IValidator<UnitDetails> detailsValidator,
+    PriceGuard priceGuard,
     IColumnMappingAdvisor? mappingAdvisor = null) : IImportService
 {
 
@@ -155,6 +156,12 @@ public sealed class ImportService(
         if (stale is not null)
         {
             return Conflict(stale.RowNumber);
+        }
+
+        var prices = changed.Select(r => (Unit: units[r.UnitId!.Value], ParsedOf(r).Price)).Where(c => c.Price is not null).Select(c => (c.Unit, c.Price!.Value)).ToList();
+        if (await priceGuard.CheckAsync(prices, ct) is { } refused)
+        {
+            return refused;
         }
 
         var now = clock.UtcNow;

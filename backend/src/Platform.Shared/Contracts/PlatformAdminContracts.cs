@@ -278,7 +278,7 @@ public sealed record ModeratableProjectItem(
 
 /// <summary>The platform team changed something of a company. Notifications tells its owners.</summary>
 public sealed record CompanyOwnerNoticeDomainEvent(
-    Guid EventId, DateTime OccurredAtUtc, Guid CompanyId, string TitleEn, string TitleAr, string BodyEn, string BodyAr, string DeepLink) : IDomainEvent
+    Guid EventId, DateTime OccurredAtUtc, Guid CompanyId, string TitleEn, string TitleAr, string BodyEn, string BodyAr, string DeepLink, Guid? UserId = null) : IDomainEvent
 {
     public const string Type = "platform.company.owner_notice";
 

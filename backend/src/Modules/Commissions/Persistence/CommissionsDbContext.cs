@@ -14,6 +14,7 @@ public sealed class CommissionsDbContext(
     public DbSet<CommissionRecord> CommissionRecords => Set<CommissionRecord>();
     public DbSet<CommissionPayment> CommissionPayments => Set<CommissionPayment>();
     public DbSet<CommissionHistory> CommissionHistory => Set<CommissionHistory>();
+    public DbSet<CommissionObjection> CommissionObjections => Set<CommissionObjection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -186,6 +187,26 @@ public sealed class CommissionsDbContext(
 
             entity.HasIndex(x => new { x.CommissionRecordId, x.OccurredAtUtc })
                 .HasDatabaseName("IX_CommHistory_RecordId_OccurredAt");
+        });
+
+        modelBuilder.Entity<CommissionObjection>(entity =>
+        {
+            var isSql = Database.IsSqlServer();
+            var time = isSql ? "datetime2(3)" : "TEXT";
+            entity.ToTable("CommissionObjections", isSql ? "com" : null);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OpenedByName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(CommissionObjection.MaxLength).IsRequired();
+            entity.Property(x => x.Reply).HasMaxLength(CommissionObjection.MaxLength);
+            entity.Property(x => x.RepliedByName).HasMaxLength(160);
+            entity.Property(x => x.RepliedAtUtc).HasColumnType(time);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(time);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(time);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(time);
+            entity.HasOne<CommissionRecord>().WithMany().HasForeignKey(x => x.CommissionRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => x.CommissionRecordId).IsUnique()
+                .HasDatabaseName("UQ_CommissionObjections_OneOpenPerRecord")
+                .HasFilter(isSql ? "[Reply] IS NULL" : "\"Reply\" IS NULL");
         });
 
         ApplyGlobalFilters(modelBuilder);

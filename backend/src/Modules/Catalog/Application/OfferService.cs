@@ -19,7 +19,8 @@ public interface IOfferService
 public sealed class OfferService(
     CatalogDbContext db,
     ITenantContext tenant,
-    IDateTimeProvider clock) : IOfferService
+    IDateTimeProvider clock,
+    PriceGuard priceGuard) : IOfferService
 {
     private const int MaxListSize = 200;
 
@@ -51,6 +52,11 @@ public sealed class OfferService(
             return CatalogErrors.UnitNotFound;
         }
 
+        if (await priceGuard.CheckOfferAsync(request.ProjectId, request.UnitId, request.DiscountPercent, request.DiscountAmount, request.OfferPrice, ct) is { } refused)
+        {
+            return refused;
+        }
+
         var offer = UnitOffer.Create(tenant.TenantId!.Value, request.ProjectId, request.UnitId, request.ToDetails());
         db.UnitOffers.Add(offer);
         db.AddAuditEntry(clock, new AuditEntry("OFFER_CREATED", nameof(UnitOffer), offer.Id.ToString(),
@@ -67,6 +73,11 @@ public sealed class OfferService(
         if (offer is null)
         {
             return CatalogErrors.OfferNotFound;
+        }
+
+        if (await priceGuard.CheckOfferAsync(offer.ProjectId, offer.UnitId, request.DiscountPercent, request.DiscountAmount, request.OfferPrice, ct) is { } refused)
+        {
+            return refused;
         }
 
         var before = new { offer.Title, offer.DiscountPercent, offer.DiscountAmount, offer.OfferPrice, offer.EndsAtUtc };

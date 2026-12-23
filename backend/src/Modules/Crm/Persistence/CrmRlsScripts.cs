@@ -83,6 +83,14 @@ public static class CrmRlsScripts
 
     public const string ControlTablesDown = "DROP SECURITY POLICY IF EXISTS [sec].[CrmControlIsolationPolicy];";
 
+    public static readonly string SalesTargetsUp = $"""
+        CREATE SECURITY POLICY [sec].[SalesTargetsPolicy]
+        {string.Join(",\n", Predicates("SalesTargets", "[sec].[fn_SingleTenantPredicate]([TenantId])"))}
+        WITH (STATE = ON, SCHEMABINDING = ON);
+        """;
+
+    public const string SalesTargetsDown = "DROP SECURITY POLICY IF EXISTS [sec].[SalesTargetsPolicy];";
+
     private static IEnumerable<string> Predicates(string table, string predicate)
         => BlockMoments.Select(moment => $"ADD BLOCK PREDICATE {predicate} ON [crm].[{table}] {moment}")
             .Prepend($"ADD FILTER PREDICATE {predicate} ON [crm].[{table}]");

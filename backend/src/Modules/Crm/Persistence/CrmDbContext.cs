@@ -20,6 +20,7 @@ public sealed class CrmDbContext(
     public DbSet<ClientRules> ClientRules => Set<ClientRules>();
     public DbSet<LeadFollowUp> FollowUps => Set<LeadFollowUp>();
     public DbSet<UnitHold> UnitHolds => Set<UnitHold>();
+    public DbSet<SalesTarget> SalesTargets => Set<SalesTarget>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -274,6 +275,20 @@ public sealed class CrmDbContext(
             entity.HasIndex(x => new { x.UnitId, x.BrokerageTenantId }).IsUnique()
                 .HasDatabaseName("UQ_UnitHolds_OpenPerUnitAndBrokerage")
                 .HasFilter(sql ? "[Status] IN (1, 2)" : "\"Status\" IN (1, 2)");
+        });
+
+        modelBuilder.Entity<SalesTarget>(entity =>
+        {
+            entity.ToTable("SalesTargets", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.SubjectName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.SalesValue).HasColumnType(money);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.TenantId, x.Month, x.Subject, x.SubjectId }).IsUnique()
+                .HasDatabaseName("UQ_SalesTargets_Tenant_Month_Subject")
+                .HasFilter(sql ? "[IsDeleted] = 0" : "\"IsDeleted\" = 0");
         });
 
         ApplyGlobalFilters(modelBuilder);

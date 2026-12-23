@@ -231,6 +231,10 @@ internal static class TeamsEndpoints
         .RequireAuthorization(P.PolicyNameFor(P.Team.Delete))
         .WithName("DeleteTeamMember");
 
+        team.MapGet("/company-log", async (string? area, Guid? userId, int? page, int? pageSize, ICompanyLogService log, CancellationToken ct)
+            => Results.Ok(await log.ListAsync(area, userId, page ?? 1, pageSize ?? 50, ct)))
+            .RequireAuthorization(PlatformPermissions.PolicyNameFor(PlatformPermissions.Audit.CompanyView));
+
         team.MapGet("/members/{membershipId:guid}/activity", async (
             Guid membershipId,
             int? limit,

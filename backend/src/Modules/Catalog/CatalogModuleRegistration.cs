@@ -39,6 +39,9 @@ public static class CatalogModuleRegistration
         });
         services.AddScoped<IColumnMappingAdvisor, HybridColumnMappingAdvisor>();
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<UnitExport>();
+        services.AddScoped<PriceGuard>();
+        services.AddScoped<IPriceApprovalService, PriceApprovalService>();
         services.AddScoped<IDeveloperService, DeveloperService>();
         services.AddScoped<ICatalogAssetService, CatalogAssetService>();
         services.AddScoped<IPostService, PostService>();
