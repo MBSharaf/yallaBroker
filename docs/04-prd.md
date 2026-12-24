@@ -351,7 +351,6 @@
 4. **بناء AI Workflows والـPrompts والـKnowledge Base Engines نفسها:** مسؤولية فريق **AI Automation** (`BR-19`).
 
 ### 5.3 التحسينات المستقبلية (`Future Enhancements — Post-GA`)
-* تكاملات ERP API جاهزة لكبار المطورين (SAP / Oracle / Profit CRM / Odoo).
 * تكامل اختياري مدفوع مع WhatsApp Business API الرسمي للإشعارات (بتكلفة المستأجر).
 * عارض المخططات ثلاثية الأبعاد (Lazy-Loaded 3D Masterplan Viewer) للمشروعات الكبرى.
 * التوسع الجغرافي لأسواق الخليج (الإمارات والسعودية وقطر) بملفات توثيق وعملات متعددة.

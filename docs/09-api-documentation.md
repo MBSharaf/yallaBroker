@@ -187,7 +187,10 @@
 
 | Method | المسار | الصلاحية | ملاحظات |
 | :--- | :--- | :--- | :--- |
-| `GET/PUT` | `/crm/client-rules` | `leads.rules.manage` للتعديل | 90 يوم و48 ساعة افتراضيًا |
+| `GET/PUT` | `/crm/client-rules` | `leads.rules.manage` للتعديل | 90 يوم و24 ساعة افتراضيًا، والمهلة مابتزيدش عن 24 |
+| `GET` | `/public/projects/{id}` و`/public/units/{id}` | مفتوح | صفحة لينك الواتساب: من غير كود الوحدة ولا العمولة ولا أرقام المطور. ومعاهم `/cover` للصورة |
+| `POST` | `/crm/deals/offers` | `pipeline.leads.create` | البروكر بيقدّم صفقة على عميل مسجله، والمطور بيرد خلال 7 أيام. `409 DEAL_ALREADY_OPEN` أو `UNIT_ALREADY_LOCKED` |
+| `GET` | `/marketplace/units` و`/{id}` | `marketplace.view` | `commission` بترجع عمولة شركة القارئ بس، ولمن معاه `pipeline.commissions.view` |
 | `POST` | `/crm/clients/move` | `pipeline.clients.move` | بينقل العملاء والصفقات والتذكيرات |
 | `GET/POST` | `/crm/leads/{id}/follow-ups`، `/crm/unit-holds` | حسب الشركة | تذكيرات وطلبات حجز |
 | `GET` | `/crm/leads/export` | `reports.export` | Excel، وبيتسجل في السجل |

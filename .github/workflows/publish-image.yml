@@ -1,0 +1,63 @@
+name: Server image
+
+# Builds the image that infra/azure/deploy.sh runs. It holds no settings or secrets.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/src/**'
+      - 'backend/Directory.*.props'
+      - 'clients/**'
+      - 'infra/docker/Dockerfile'
+      - 'infra/azure/**'
+      - '.dockerignore'
+      - '.github/workflows/publish-image.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: server-image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name the image
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/Dockerfile
+          load: true
+          tags: server-under-test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Try it as Azure runs it
+        run: python3 infra/azure/smoke_test.py server-under-test
+      - name: Publish
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/Dockerfile
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha

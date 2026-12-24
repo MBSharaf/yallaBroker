@@ -1,0 +1,16 @@
+# Only the source the image needs. Secrets and local data never enter the build.
+*
+!backend/src
+!backend/Directory.Build.props
+!backend/Directory.Packages.props
+!clients
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/App_Data
+**/test-results
+**/playwright-report
+**/.expo
+**/.env*
+**/*.log
