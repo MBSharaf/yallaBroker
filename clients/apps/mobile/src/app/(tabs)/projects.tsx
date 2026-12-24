@@ -10,6 +10,8 @@ import { useLocale } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { Grid } from '../../ui/Grid';
+import { Photo } from '../../ui/Photo';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
@@ -21,6 +23,8 @@ export default function ProjectsScreen() {
   const projects = useQuery({ queryKey: [...DEVELOPER_KEY, 'projects'], queryFn: catalog.projects });
   return (
     <Screen
+      wide
+      tab="main"
       title={t.projects}
       onRefresh={projects.refetch}
       refreshing={projects.isRefetching}
@@ -31,9 +35,10 @@ export default function ProjectsScreen() {
           items.length === 0 ? (
             <Txt color={colors.slate600}>{t.noProjects}</Txt>
           ) : (
-            items.map((project) => (
+            <Grid>{items.map((project) => (
               <Pressable key={project.id} accessibilityRole="button" accessibilityLabel={`${t.open}: ${project.name}`} onPress={() => router.push(`/project/${project.id}`)}>
-                <Card>
+                <Card style={{ padding: 12 }}>
+                  <Photo url={project.coverImageUrl} label={project.name} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     <ProjectStatusPill status={project.status} />
                     <VisibilityPill item={project} />
@@ -44,7 +49,7 @@ export default function ProjectsScreen() {
                   <Txt look="small" color={colors.slate600}>{t.unitsAvailable(project.availableCount, project.unitCount)}</Txt>
                 </Card>
               </Pressable>
-            ))
+            ))}</Grid>
           )
         }
       </QueryView>

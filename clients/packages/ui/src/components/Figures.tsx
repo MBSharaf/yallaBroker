@@ -21,7 +21,7 @@ export function Who({ name, children }: { name: string; children?: ReactNode }) 
     <span className="s-who">
       <Avatar name={name} />
       <span className="min-w-0">
-        <bdi className="wrap-anywhere">{name}</bdi>
+        <bdi className="wrap-break-word">{name}</bdi>
         {children}
       </span>
     </span>

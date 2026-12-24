@@ -3,15 +3,15 @@ import { useLocale } from '../session/locale';
 import { colors } from './theme';
 
 const looks = {
-  title: { fontSize: 26, lineHeight: 38 },
-  heading: { fontSize: 18, lineHeight: 28 },
-  body: { fontSize: 15, lineHeight: 24 },
-  small: { fontSize: 13, lineHeight: 20 },
+  title: { fontSize: 21, lineHeight: 34 },
+  heading: { fontSize: 17, lineHeight: 28 },
+  body: { fontSize: 15, lineHeight: 25 },
+  small: { fontSize: 13, lineHeight: 21 },
 } as const;
 
 const FONTS = {
-  en: { normal: 'PlusJakartaSans_500Medium', bold: 'PlusJakartaSans_700Bold', title: 'PlusJakartaSans_800ExtraBold' },
-  ar: { normal: 'IBMPlexSansArabic_500Medium', bold: 'IBMPlexSansArabic_700Bold', title: 'Cairo_700Bold' },
+  en: { normal: 'PlusJakartaSans_500Medium', bold: 'PlusJakartaSans_700Bold', title: 'PlusJakartaSans_700Bold' },
+  ar: { normal: 'Cairo_500Medium', bold: 'Cairo_700Bold', title: 'Cairo_700Bold' },
 } as const;
 
 interface TxtProps extends TextProps {
@@ -29,6 +29,8 @@ export function Txt({ look = 'body', bold = false, color = colors.slate900, code
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
+      // A very large system font would break the bars and the buttons.
+      maxFontSizeMultiplier={1.4}
       style={[
         looks[look],
         {

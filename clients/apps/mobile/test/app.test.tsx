@@ -23,9 +23,10 @@ import CilPreview from '../src/preview/Cils';
 import SignInScreen from '../src/app/sign-in';
 import { LocaleProvider } from '../src/session/locale';
 import { SessionProvider, useSession } from '../src/session/session';
+import { EVERY_PERMISSION } from './permissions';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({}),
 }));
 
@@ -61,7 +62,9 @@ async function open(children: ReactNode) {
 
 beforeEach(async () => {
   fetchMock.mockReset();
-  global.fetch = fetchMock as unknown as typeof fetch;
+  // The screens hide what the employee may not do. Here they may do everything.
+  global.fetch = ((url: string, init: RequestInit) =>
+    url.endsWith('/team/my-permissions') ? Promise.resolve(json(200, { effectivePermissions: EVERY_PERMISSION, isCompanyOwner: true })) : fetchMock(url, init)) as unknown as typeof fetch;
   await SecureStore.deleteItemAsync('yb-access-token');
   await SecureStore.deleteItemAsync('yb-refresh-token');
 });
@@ -216,6 +219,7 @@ it('counts one view of a sponsored project, and a click when it is opened', asyn
   await waitFor(() => expect(sent('impression')).toBe(1));
 
   await fireEvent.press(screen.getByText('Developers'));
+  await fireEvent.press(screen.getByText('Projects'));
   await fireEvent.press(screen.getByText('Open Project'));
   await waitFor(() => expect(sent('click')).toBe(1));
   expect(sent('impression')).toBe(1);
@@ -278,7 +282,7 @@ it('renders VIP Early Access notification on mobile and navigates via Deep Link'
   await waitFor(() => expect(screen.getByText('⚡ VIP Early Access: Nile Pearl')).toBeTruthy());
   expect(screen.getByText(notificationsCopy.en.badges.vipEarlyAccess)).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'View details' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'View details: ⚡ VIP Early Access: Nile Pearl' }));
   await waitFor(() => expect(router.push).toHaveBeenCalledWith('/marketplace/project/proj-pearl-1'));
 });
 
@@ -403,7 +407,7 @@ it('renders Mobile Chat tab for Developer with live AI pulse and 1-tap Human Tak
   expect(screen.getAllByText('Needs a reply').length).toBeGreaterThan(0);
 
   await fireEvent.press(screen.getByRole('button', { name: 'Take over the chat' }));
-  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/chat/conv-mob-1'));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/chat/conv-mob-1?join=1'));
 });
 
 it('renders Mobile My Business Pipeline and issues an immutable CIL Timestamp Receipt', async () => {
@@ -510,10 +514,12 @@ it('renders Mobile My Business Pipeline and issues an immutable CIL Timestamp Re
   expect(screen.getByText('Sherif El-Masry')).toBeTruthy();
 
   await open(<RegisterLeadScreen />);
-  await waitFor(() => expect(screen.getByText('Palm Crest Developments')).toBeTruthy());
-  await fireEvent.press(screen.getByText('Palm Crest Developments'));
-  await waitFor(() => expect(screen.getByText('Palm Lagoon')).toBeTruthy());
-  await fireEvent.press(screen.getByText('Palm Lagoon'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Developer *: Choose developer…' }));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Palm Crest Developments' })).toBeTruthy());
+  await fireEvent.press(screen.getByRole('radio', { name: 'Palm Crest Developments' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Project *: Choose project…' }));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Palm Lagoon' })).toBeTruthy());
+  await fireEvent.press(screen.getByRole('radio', { name: 'Palm Lagoon' }));
   await fireEvent.changeText(screen.getByLabelText('Client name *'), 'Hossam Fathy');
   await fireEvent.changeText(screen.getByLabelText('Client phone *'), '+201009998877');
   await fireEvent.press(screen.getByRole('button', { name: crmCopy.en.registerForm.submit }));

@@ -6,12 +6,24 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F6F7F9",
+    "backgroundColor": "#F7F6F2",
+    "icon": "./assets/icon.png",
     "ios": { "bundleIdentifier": "com.yallabroker.app", "supportsTablet": true },
-    "android": { "package": "com.yallabroker.app" },
+    "android": {
+      "package": "com.yallabroker.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-foreground.png", "monochromeImage": "./assets/adaptive-mono.png", "backgroundColor": "#8FF9D1" }
+    },
     "web": { "bundler": "metro", "output": "single" },
     "extra": { "supportsRTL": true },
-    "plugins": ["expo-router", "expo-secure-store", "expo-localization", "expo-font", ["expo-notifications", { "defaultChannel": "default" }]],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-font",
+      ["expo-notifications", {"icon": "./assets/notification.png", "color": "#111318", "defaultChannel": "default"}],
+      ["expo-audio", {"microphonePermission": "YallaBroker uses the microphone for the voice notes that you send in a chat.", "enableBackgroundPlayback": false}],
+      ["expo-image-picker", {"photosPermission": "YallaBroker opens your photos so that you can add them to a project or a unit.", "cameraPermission": "YallaBroker uses the camera to take photos of a project or a unit.", "microphonePermission": "YallaBroker uses the microphone for the voice notes that you send in a chat."}]
+    ],
     "experiments": { "typedRoutes": false }
   }
 }

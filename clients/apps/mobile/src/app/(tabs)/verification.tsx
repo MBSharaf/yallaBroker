@@ -29,7 +29,7 @@ export default function VerificationScreen() {
   });
 
   return (
-    <Screen
+    <Screen tab="main"
       title={t.queue}
       onRefresh={async () => {
         await Promise.all([companies.refetch(), analytics.refetch()]);

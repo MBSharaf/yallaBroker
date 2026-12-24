@@ -1,24 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  chatApi,
-  CompanyType,
-  ConversationState,
-  formatDate,
-  type ConversationStateValue,
-} from '@yallabroker/core';
+import { useQuery } from '@tanstack/react-query';
+import { chatApi, CompanyType, ConversationState, formatAgo, type ConversationStateValue } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
+import MessageSquare from 'lucide-react-native/icons/message-square';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocale } from '../../session/locale';
+import { usePermissions } from '../../session/permissions';
 import { useCurrentUser } from '../../session/session';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
-import { Pill } from '../../ui/Pill';
-import { LocaleButton, QueryView, Screen } from '../../ui/Screen';
+import { Empty } from '../../ui/Empty';
+import { Facts } from '../../ui/Facts';
+import { Pill, type Tone } from '../../ui/Pill';
+import { Row } from '../../ui/Row';
+import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
-import { Txt } from '../../ui/Txt';
 
 type FilterValue = 'all' | 'ai' | 'waiting' | 'human';
 
@@ -28,158 +26,80 @@ const FILTER_TO_STATE: Record<FilterValue, ConversationStateValue | undefined> =
   waiting: ConversationState.WaitingForHuman,
   human: ConversationState.HumanActive,
 };
+const TONES: Record<ConversationStateValue, Tone> = { 1: 'success', 2: 'lime', 3: 'gold', 4: 'neutral', 5: 'neutral' };
 
 export default function ChatTabScreen() {
   const { locale } = useLocale();
   const t = chatCopy(locale);
   const user = useCurrentUser();
-  const queryClient = useQueryClient();
+  const { can } = usePermissions();
   const isDeveloper = user.data?.companyType === CompanyType.Developer;
-
   const [filter, setFilter] = useState<FilterValue>('all');
-
-  const listQuery = useQuery({
+  const list = useQuery({
     queryKey: ['mobile', 'chat', 'list', filter],
-    queryFn: () => chatApi.listConversations({ state: FILTER_TO_STATE[filter], pageSize: 30 }),
+    queryFn: () => chatApi.listConversations({ state: FILTER_TO_STATE[filter], pageSize: 50 }),
     refetchInterval: 15_000,
   });
-
-  const devDashQuery = useQuery({
-    queryKey: ['mobile', 'chat', 'dev-dashboard'],
-    queryFn: () => chatApi.developerDashboard(),
-    enabled: isDeveloper,
-    refetchInterval: 15_000,
-  });
-
-  const takeoverMutation = useMutation({
-    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: string }) => chatApi.takeover(id, rowVersion),
-    onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ['mobile', 'chat'] });
-      router.push(`/chat/${updated.id}` as never);
-    },
-  });
-
-  const stateLabel = (state: ConversationStateValue) => {
-    if (state === ConversationState.HumanActive) return t.states.humanActive;
-    if (state === ConversationState.WaitingForHuman) return t.states.waitingForHuman;
-    if (state === ConversationState.Closed) return t.states.closed;
-    if (state === ConversationState.Archived) return t.states.archived;
-    return t.states.aiActive;
-  };
-
-  const stateTone = (state: ConversationStateValue) => {
-    if (state === ConversationState.HumanActive) return 'success' as const;
-    if (state === ConversationState.WaitingForHuman) return 'gold' as const;
-    return 'neutral' as const;
-  };
+  const dashboard = useQuery({ queryKey: ['mobile', 'chat', 'dev-dashboard'], queryFn: () => chatApi.developerDashboard(), enabled: isDeveloper, refetchInterval: 15_000 });
+  const names: Record<ConversationStateValue, string> = { 1: t.states.aiActive, 2: t.states.waitingForHuman, 3: t.states.humanActive, 4: t.states.closed, 5: t.states.archived };
 
   return (
-    <Screen
-      title={t.title}
-      subtitle={t.subtitle}
-      action={<LocaleButton />}
-      onRefresh={async () => {
-        await listQuery.refetch();
-        if (isDeveloper) await devDashQuery.refetch();
-      }}
-    >
-      {isDeveloper && devDashQuery.data && (
-        <Card hero style={{ gap: 8 }}>
-          <Txt look="heading" bold color={colors.white}>
-            {t.dashboard.title}
-          </Txt>
-          <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {devDashQuery.data.kpis.aiActiveCount}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.dashboard.aiActiveKpi}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.vipGoldBg}>
-                {devDashQuery.data.kpis.waitingForHumanCount}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.dashboard.waitingHumanKpi}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {devDashQuery.data.kpis.humanActiveCount}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.dashboard.humanActiveKpi}
-              </Txt>
-            </View>
-          </View>
+    <Screen wide tab="main" title={t.title} onRefresh={() => Promise.all([list.refetch(), isDeveloper ? dashboard.refetch() : undefined])}>
+      {isDeveloper && dashboard.data && (
+        <Card hero>
+          <Facts
+            onHero
+            items={[
+              { label: t.dashboard.waitingHumanKpi, value: dashboard.data.kpis.waitingForHumanCount },
+              { label: t.dashboard.aiActiveKpi, value: dashboard.data.kpis.aiActiveCount },
+              { label: t.dashboard.humanActiveKpi, value: dashboard.data.kpis.humanActiveCount },
+            ]}
+          />
         </Card>
       )}
-
       <Choices<FilterValue>
+        line
         label={t.title}
         value={filter}
         onChange={setFilter}
         options={[
           { value: 'all', label: t.filters.all },
-          { value: 'ai', label: t.filters.aiActive },
           { value: 'waiting', label: t.filters.waiting },
+          { value: 'ai', label: t.filters.aiActive },
           { value: 'human', label: t.filters.humanActive },
         ]}
       />
-
-      <QueryView query={listQuery}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <Card style={{ gap: 6 }}>
-              <Txt bold>{t.emptyListTitle}</Txt>
-              <Txt look="small" color={colors.slate500}>
-                {t.emptyListBody}
-              </Txt>
-            </Card>
+      <QueryView query={list}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <Empty icon={MessageSquare} title={t.emptyListTitle} text={t.emptyListBody} />
           ) : (
-            <View style={{ gap: 10 }}>
-              {page.items.map((item) => (
-                <Card key={item.id} style={{ gap: 8 }}>
-                  <Pressable
-                    onPress={() => router.push(`/chat/${item.id}` as never)}
-                    style={{ gap: 6 }}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <Txt bold style={{ flex: 1 }}>
-                        {isDeveloper ? `${item.brokerageName} · ${item.brokerDisplayName}` : item.developerName}
-                      </Txt>
-                      <Pill tone={stateTone(item.state)} label={stateLabel(item.state)} />
-                    </View>
-                    {item.contextProjectName && (
-                      <Txt look="small" color={colors.slate500}>
-                        {item.contextProjectName}
-                      </Txt>
+            <Card style={{ gap: 0 }}>
+              {items.map((chat, index) => {
+                const name = isDeveloper ? `${chat.brokerageName} · ${chat.brokerDisplayName}` : chat.developerName;
+                const open = chat.state !== ConversationState.HumanActive && chat.state !== ConversationState.Closed && chat.state !== ConversationState.Archived;
+                return (
+                  <View key={chat.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 4 }}>
+                    <Row
+                      avatar={isDeveloper ? chat.brokerDisplayName : chat.developerName}
+                      title={name}
+                      lines={[
+                        [chat.contextProjectName, chat.contextUnitCode].filter(Boolean).join(' · '),
+                        chat.lastMessagePreview && systemNoticeText(chat.lastMessagePreview, locale),
+                        formatAgo(chat.lastMessageAtUtc, locale),
+                      ]}
+                      end={<Pill tone={TONES[chat.state]} label={names[chat.state]} />}
+                      onPress={() => router.push(`/chat/${chat.id}`)}
+                    />
+                    {isDeveloper && open && can('chat.takeover') && (
+                      <View style={{ flexDirection: 'row', paddingStart: 52, paddingBottom: 8 }}>
+                        <Button small variant={chat.state === ConversationState.WaitingForHuman ? 'primary' : 'glass'} label={t.actions.takeover} onPress={() => router.push(`/chat/${chat.id}?join=1`)} />
+                      </View>
                     )}
-                    {item.lastMessagePreview && (
-                      <Txt look="small" numberOfLines={2}>
-                        {systemNoticeText(item.lastMessagePreview, locale)}
-                      </Txt>
-                    )}
-                    <Txt look="small" color={colors.slate500}>
-                      {formatDate(item.lastMessageAtUtc, locale)}
-                    </Txt>
-                  </Pressable>
-
-                  {isDeveloper &&
-                    item.state !== ConversationState.HumanActive &&
-                    item.state !== ConversationState.Closed && (
-                      <Button
-                        small
-                        label={t.actions.takeover}
-                        busy={takeoverMutation.isPending}
-                        onPress={() => takeoverMutation.mutate({ id: item.id, rowVersion: item.rowVersion })}
-                      />
-                    )}
-                </Card>
-              ))}
-            </View>
+                  </View>
+                );
+              })}
+            </Card>
           )
         }
       </QueryView>

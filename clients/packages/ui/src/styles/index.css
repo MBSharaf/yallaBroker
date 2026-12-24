@@ -7,8 +7,8 @@
 @source '../';
 
 @theme {
-  /* Never below 11px, also where the portal makes the root size smaller. */
-  --text-xs: max(0.75rem, 11px);
+  /* Never below 12px, also where the portal makes the root size smaller. */
+  --text-xs: max(0.75rem, 12px);
 }
 
 @theme inline {

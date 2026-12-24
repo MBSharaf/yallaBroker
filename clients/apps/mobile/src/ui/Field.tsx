@@ -19,16 +19,18 @@ export function Field({ label, error, hint, code = false, ...input }: FieldProps
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
+        maxFontSizeMultiplier={1.4}
         placeholderTextColor={colors.slate500}
         autoCapitalize={code ? 'none' : undefined}
         autoCorrect={!code}
         style={[
           styles.input,
           {
-            borderColor: error ? colors.danger : 'rgba(15, 23, 42, 0.16)',
+            borderColor: error ? colors.danger : colors.rim,
+            ...(input.multiline ? { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' as const } : {}),
             textAlign: rtl ? 'right' : 'left',
             writingDirection: rtl && !code ? 'rtl' : 'ltr',
-            fontFamily: locale === 'ar' && !code ? 'IBMPlexSansArabic_500Medium' : 'PlusJakartaSans_500Medium',
+            fontFamily: locale === 'ar' && !code ? 'Cairo_500Medium' : 'PlusJakartaSans_500Medium',
           },
         ]}
         {...input}
@@ -45,11 +47,12 @@ export function Field({ label, error, hint, code = false, ...input }: FieldProps
 const styles = StyleSheet.create({
   field: { gap: 6 },
   input: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.input,
     backgroundColor: colors.white,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
+    // A phone browser zooms into a field with smaller text.
     fontSize: 16,
     color: colors.slate900,
   },

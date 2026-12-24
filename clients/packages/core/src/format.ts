@@ -12,9 +12,30 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 /** "2 hours ago", in the user's language. */
 export function formatAgo(utc: string, locale: Locale, now = Date.now()) {
   const seconds = Math.round((Date.parse(utc) - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(TAG[locale], { numeric: 'auto' });
   const [unit, size] = UNITS.find(([, length]) => Math.abs(seconds) >= length) ?? ['second', 1];
-  return format.format(Math.trunc(seconds / size), unit);
+  const count = Math.trunc(seconds / size);
+  // The JavaScript engine of the phone app (Hermes) does not have this part of Intl.
+  if (!('RelativeTimeFormat' in Intl)) return agoInWords(count, unit, locale);
+  return new Intl.RelativeTimeFormat(TAG[locale], { numeric: 'auto' }).format(count, unit);
+}
+
+/** One, two, three to ten, and more: Arabic has a form for each. */
+const AR_UNITS: Partial<Record<Intl.RelativeTimeFormatUnit, [string, string, string, string]>> = {
+  day: ['يوم واحد', 'يومين', 'أيام', 'يوم'],
+  hour: ['ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة'],
+  minute: ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'],
+};
+
+function agoInWords(count: number, unit: Intl.RelativeTimeFormatUnit, locale: Locale) {
+  const size = Math.abs(count);
+  const arabic = AR_UNITS[unit];
+  if (!arabic || size === 0) return locale === 'ar' ? 'الآن' : 'now';
+  if (locale === 'en') {
+    const words = `${size} ${unit}${size === 1 ? '' : 's'}`;
+    return count < 0 ? `${words} ago` : `in ${words}`;
+  }
+  const words = size === 1 ? arabic[0] : size === 2 ? arabic[1] : `${size} ${size <= 10 ? arabic[2] : arabic[3]}`;
+  return `${count < 0 ? 'قبل' : 'خلال'} ${words}`;
 }
 
 export const formatDate = (utc: string, locale: Locale) =>

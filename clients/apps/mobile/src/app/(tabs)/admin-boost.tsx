@@ -86,7 +86,7 @@ export default function AdminBoostTabScreen() {
   };
 
   return (
-    <Screen
+    <Screen tab="main"
       title={tr('Launch Boost & Ops', 'الحملات والنظام')}
       onRefresh={onRefresh}
       refreshing={campaigns.isRefetching || health.isRefetching}

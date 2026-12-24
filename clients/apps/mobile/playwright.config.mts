@@ -18,6 +18,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: 'chrome',
+    // A computer that tests has no microphone: Chrome plays a tone instead.
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
     locale: 'en-US',
     viewport: { width: 390, height: 844 },
     hasTouch: true,

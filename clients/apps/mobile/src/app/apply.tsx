@@ -97,7 +97,6 @@ export default function ApplyScreen() {
       {register.error && <Notice tone="danger">{register.error}</Notice>}
       <Consent />
       <Button label={t.next} busy={register.busy} onPress={submit} />
-      <Button variant="glass" label={t.back} onPress={() => router.back()} />
     </Screen>
   );
 }

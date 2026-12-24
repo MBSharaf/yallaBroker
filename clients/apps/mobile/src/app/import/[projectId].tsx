@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, formatMoney, IMPORT_FIELDS, ImportRowKind, ImportStatus, PRICE_SHEET_TYPES, type ImportRow, type PriceSheetImport } from '@yallabroker/core';
-import { catalogCopy } from '@yallabroker/core/copy';
-import { router, useLocalSearchParams } from 'expo-router';
+import { catalogCopy, listingCopy } from '@yallabroker/core/copy';
+import { useLocalSearchParams } from 'expo-router';
 import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -43,13 +43,13 @@ export default function ImportScreen() {
   return (
     <Screen title={t.import.title} subtitle={project?.name}>
       <Card>
-        <Txt color={colors.slate600}>{t.import.intro}</Txt>
+        <Txt look="small" color={colors.slate600}>{t.import.intro}</Txt>
+        <Txt look="small" color={colors.slate600}>{listingCopy[locale].columns}</Txt>
         {(wrongType || upload.error) && <Notice tone="danger">{upload.error ?? t.import.wrongType}</Notice>}
         <Button icon={FileSpreadsheet} variant={preview ? 'glass' : 'primary'} label={preview ? t.import.replace : t.import.button} busy={upload.busy} onPress={() => upload.run()} />
         <Txt look="small" color={colors.slate600}>{t.import.hint}</Txt>
       </Card>
       {preview && <Review key={preview.id} preview={preview} onChange={setPreview} />}
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }
@@ -74,6 +74,7 @@ function Review({ preview, onChange }: ReviewProps) {
     <>
       <ColumnMapper preview={preview} onChange={onChange} />
       <Txt look="heading">{t.import.review}</Txt>
+      <Pill tone={preview.readByAi ? 'gold' : 'neutral'} label={preview.readByAi ? listingCopy[locale].byAi : listingCopy[locale].bySystem} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Pill tone="success" label={`${preview.newCount} ${t.import.counts.new}`} />
         <Pill tone="gold" label={`${preview.changedCount} ${t.import.counts.changed}`} />
@@ -103,6 +104,8 @@ function RowCard({ row }: { row: ImportRow }) {
     if (value === null) return '–';
     if (field === 'price' || field === 'downPayment') return formatMoney(Number(value), locale);
     if (field === 'status') return t.unitStatus[Number(value)];
+    if (field === 'commission') return `${value}%`;
+    if (field === 'photos') return listingCopy[locale].photos(value);
     if (field === 'type') return t.unitTypes[Number(value)];
     return value;
   };

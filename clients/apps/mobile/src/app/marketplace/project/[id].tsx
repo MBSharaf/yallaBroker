@@ -1,108 +1,162 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatCurrency, marketplace, SavedTargetKind } from '@yallabroker/core';
-import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { useQuery } from '@tanstack/react-query';
+import { formatDay, formatMoney, marketplace, resolveUrl, SavedTargetKind, UnitStatus, type MarketplaceProjectDetail, type MarketplaceUnitCard } from '@yallabroker/core';
+import { catalogCopy, clientControlCopy, marketCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Share, View } from 'react-native';
-import { useLocale } from '../../../session/locale';
+import FileText from 'lucide-react-native/icons/file-text';
+import MessageSquare from 'lucide-react-native/icons/message-square';
+import { useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { CommissionNote } from '../../../market/CommissionNote';
+import { Gallery } from '../../../market/Gallery';
+import { HeartButton } from '../../../market/HeartButton';
+import { UpdatedNote } from '../../../market/UpdatedNote';
+import { MARKET_KEY, useAskAssistant, useSavedIds } from '../../../market/useMarket';
+import { VisibilityPills } from '../../../market/VisibilityPills';
+import { useLocale, useTr } from '../../../session/locale';
+import { usePermissions } from '../../../session/permissions';
 import { Button } from '../../../ui/Button';
 import { Card } from '../../../ui/Card';
+import { Choices } from '../../../ui/Choices';
+import { Facts } from '../../../ui/Facts';
+import { Grid } from '../../../ui/Grid';
+import { Photo } from '../../../ui/Photo';
 import { Notice, Pill } from '../../../ui/Pill';
-import { LocaleButton, QueryView, Screen } from '../../../ui/Screen';
+import { QueryView, Screen } from '../../../ui/Screen';
 import { colors } from '../../../ui/theme';
 import { Txt } from '../../../ui/Txt';
+
+const STEP = 20;
 
 export default function MarketplaceProjectDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { locale } = useLocale();
-  const t = marketplaceCopy[locale];
-  const cat = catalogCopy[locale];
-  const queryClient = useQueryClient();
-
-  const detail = useQuery({ queryKey: ['marketplace', 'project', id], queryFn: () => marketplace.project(id) });
-  const saved = useQuery({ queryKey: ['marketplace', 'saved'], queryFn: () => marketplace.saved() });
-  const isSaved = (saved.data?.projects ?? []).some((p) => p.id === id);
-
-  const toggleSave = async () => {
-    if (isSaved) await marketplace.unsave(SavedTargetKind.Project, id);
-    else await marketplace.save(SavedTargetKind.Project, id);
-    await queryClient.invalidateQueries({ queryKey: ['marketplace'] });
-  };
-
-  const shareUnit = async (unitId: string) => {
-    const card = await marketplace.shareCard(unitId);
-    await Share.share({ message: locale === 'ar' ? card.shareTextAr : card.shareTextEn });
-  };
-
+  const detail = useQuery({ queryKey: [...MARKET_KEY, 'project', id], queryFn: () => marketplace.project(id) });
+  const summary = detail.data?.summary;
   return (
-    <Screen
-      title={detail.data?.summary.name ?? t.tabs.projects}
-      subtitle={detail.data ? `${detail.data.summary.developerName} · ${detail.data.summary.district}` : undefined}
-      action={<LocaleButton />}
-      onRefresh={() => detail.refetch()}
-      refreshing={detail.isRefetching}
-    >
+    <Screen wide title={summary?.name ?? marketplaceCopy[locale].tabs.projects} subtitle={summary && `${summary.developerName} · ${summary.district}`} onRefresh={detail.refetch} refreshing={detail.isRefetching}>
       <QueryView query={detail}>
         {(data) => (
           <>
-            <Card>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                <Pill label={cat.projectTypes[data.summary.type] ?? ''} />
-                {data.summary.isPrivateVipAccess && <Pill tone="gold" label={t.privatePartnerBadge} />}
-                {data.summary.isEarlyAccessActive && <Pill tone="gold" label={t.earlyAccessBadge} />}
-                {data.summary.isSummaryOnly && <Pill label={t.summaryOnlyBadge} />}
-              </View>
-              {data.description && <Txt color={colors.slate600}>{data.description}</Txt>}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Button small variant={isSaved ? 'primary' : 'glass'} label={isSaved ? t.actions.saved : t.actions.save} onPress={() => void toggleSave()} />
-                <Button small variant="glass" label={t.actions.viewDeveloper} onPress={() => router.push(`/marketplace/developer/${data.summary.developerId}`)} />
-              </View>
-            </Card>
-
-            {data.summaryOnlyModels.length > 0 && (
-              <>
-                <Txt look="heading">{t.sections.summaryModels}</Txt>
-                <Notice tone="neutral">{t.sections.summaryNote}</Notice>
-                {data.summaryOnlyModels.map((model) => (
-                  <Card key={`${model.unitType}-${model.bedrooms ?? 'na'}-${model.currencyCode}`}>
-                    <Pill label={cat.unitTypes[model.unitType] ?? ''} />
-                    <Txt bold color={colors.emeraldDeep}>
-                      {t.fromPrice} {formatCurrency(model.fromPrice, model.currencyCode, locale)}
-                    </Txt>
-                    <Txt look="small" color={colors.slate600}>
-                      {t.areaSqm(model.minAreaSqm)}
-                      {model.bedrooms !== null ? ` · ${t.rooms(model.bedrooms)}` : ''}
-                    </Txt>
-                  </Card>
-                ))}
-              </>
-            )}
-
-            {!data.summary.isSummaryOnly && (
-              <>
-                <Txt look="heading">{t.sections.units}</Txt>
-                {data.units.length === 0 ? (
-                  <Card><Txt color={colors.slate600}>{t.empty.units}</Txt></Card>
-                ) : (
-                  data.units.map((unit) => (
-                    <Card key={unit.id}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Txt look="heading" code>{unit.code}</Txt>
-                        <Txt bold color={colors.emeraldDeep}>{formatCurrency(unit.price, unit.currencyCode, locale)}</Txt>
-                      </View>
-                      <Txt look="small" color={colors.slate600}>
-                        {t.areaSqm(unit.areaSqm)}
-                        {unit.bedrooms !== null ? ` · ${t.rooms(unit.bedrooms)}` : ''}
-                      </Txt>
-                      <Button small variant="glass" label={t.actions.shareClientCard} onPress={() => void shareUnit(unit.id)} />
-                    </Card>
-                  ))
-                )}
-              </>
-            )}
+            <Grid>
+              <AboutProject data={data} />
+              <Actions data={data} />
+            </Grid>
+            {data.summary.isSummaryOnly ? <Models data={data} /> : <Units units={data.units} />}
           </>
         )}
       </QueryView>
-      <Button variant="glass" label={t.actions.backToMarketplace} onPress={() => router.back()} />
     </Screen>
+  );
+}
+
+function AboutProject({ data: { summary, assets } }: { data: MarketplaceProjectDetail }) {
+  const { locale } = useLocale();
+  const t = marketCopy[locale];
+  const cat = catalogCopy[locale];
+  const savedIds = useSavedIds();
+  return (
+    <Card style={{ padding: 12 }}>
+      <View>
+        <Gallery photos={[summary.coverImageUrl, ...assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url)]} label={summary.name} />
+        <View style={{ position: 'absolute', top: 10, start: 10, end: 62, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Pill tone="success" label={cat.projectTypes[summary.type] ?? ''} />
+          <VisibilityPills item={summary} />
+        </View>
+        <HeartButton kind={SavedTargetKind.Project} id={summary.id} name={summary.name} isSaved={savedIds.has(summary.id)} />
+      </View>
+      <Facts
+        items={[
+          { label: t.from, value: summary.fromPrice === null ? cat.noPrice : formatMoney(summary.fromPrice, locale, true) },
+          { label: t.available, value: summary.availableUnitsCount === null ? t.noNumber : t.found(summary.availableUnitsCount) },
+          { label: t.payment, value: t.terms(summary.downPaymentPercent, summary.installmentYears) },
+          { label: t.delivery, value: summary.deliveryDate ? formatDay(summary.deliveryDate, locale) : t.noDate },
+        ]}
+      />
+      <UpdatedNote exact at={summary.updatedAtUtc} />
+    </Card>
+  );
+}
+
+function Actions({ data: { summary, description, facilities, offers, assets } }: { data: MarketplaceProjectDetail }) {
+  const { locale } = useLocale();
+  const t = marketCopy[locale];
+  const { can } = usePermissions();
+  const ask = useAskAssistant({ developerTenantId: summary.developerId, projectId: summary.id });
+  const files = assets.filter((asset) => !asset.contentType.startsWith('image/'));
+  return (
+    <Card>
+      {description && <Txt look="small">{description}</Txt>}
+      {facilities && <Txt look="small" color={colors.slate600}>{facilities}</Txt>}
+      {offers.map((offer) => <Notice key={offer.id} tone="gold">{`${offer.title}${offer.offerPrice === null ? '' : `: ${formatMoney(offer.offerPrice, locale)}`}`}</Notice>)}
+      {ask.error && <Notice tone="danger">{ask.error}</Notice>}
+      {can('broker_chat.send') && <Button icon={MessageSquare} label={t.ask} busy={ask.busy} onPress={() => ask.run()} />}
+      {can('pipeline.leads.create') && <Button variant="warm" label={clientControlCopy[locale].offerRegister} onPress={() => router.push(`/crm/register-lead?developerId=${summary.developerId}&projectId=${summary.id}`)} />}
+      <Button variant="glass" label={marketplaceCopy[locale].actions.viewDeveloper} onPress={() => router.push(`/marketplace/developer/${summary.developerId}`)} />
+      {files.map((file) => <Button key={file.id} small variant="glass" icon={FileText} label={file.fileName} onPress={() => void Linking.openURL(resolveUrl(file.url))} />)}
+    </Card>
+  );
+}
+
+function Models({ data: { summaryOnlyModels } }: { data: MarketplaceProjectDetail }) {
+  const { locale } = useLocale();
+  const t = marketplaceCopy[locale];
+  return (
+    <>
+      <Txt look="heading">{t.sections.summaryModels}</Txt>
+      <Notice tone="neutral">{t.sections.summaryNote}</Notice>
+      <Grid>
+        {summaryOnlyModels.map((model) => (
+          <Card key={`${model.unitType}-${model.bedrooms ?? 'na'}-${model.currencyCode}`}>
+            <Pill label={catalogCopy[locale].unitTypes[model.unitType] ?? ''} />
+            <Txt bold>{t.fromPrice} {formatMoney(model.fromPrice, locale)}</Txt>
+            <Txt look="small" color={colors.slate600}>{[t.areaSqm(model.minAreaSqm), model.bedrooms === null ? '' : t.rooms(model.bedrooms)].filter(Boolean).join(' · ')}</Txt>
+          </Card>
+        ))}
+      </Grid>
+    </>
+  );
+}
+
+/** Compact rows: a small photo, the price and the facts. A row opens the unit. */
+function Units({ units }: { units: MarketplaceUnitCard[] }) {
+  const { locale } = useLocale();
+  const tr = useTr();
+  const t = marketplaceCopy[locale];
+  const [only, setOnly] = useState<'free' | 'all'>('free');
+  const [shown, setShown] = useState(STEP);
+  const free = units.filter((unit) => unit.status === UnitStatus.Available);
+  const items = only === 'free' ? free : units;
+  return (
+    <>
+      <Txt look="heading">{t.sections.units}</Txt>
+      <Choices line label={t.sections.units} value={only} onChange={setOnly} options={[{ value: 'free', label: `${tr('Available', 'المتاح')} (${free.length})` }, { value: 'all', label: `${tr('All', 'الكل')} (${units.length})` }]} />
+      {items.length === 0 && <Card><Txt color={colors.slate600}>{t.empty.units}</Txt></Card>}
+      <Grid>{items.slice(0, shown).map((unit) => <UnitRow key={unit.id} unit={unit} />)}</Grid>
+      {shown < items.length && <Button variant="glass" label={marketCopy[locale].more} onPress={() => setShown(shown + STEP)} />}
+    </>
+  );
+}
+
+function UnitRow({ unit }: { unit: MarketplaceUnitCard }) {
+  const { locale } = useLocale();
+  const t = marketplaceCopy[locale];
+  const cat = catalogCopy[locale];
+  const facts = [cat.unitTypes[unit.unitType], unit.bedrooms === null ? '' : t.rooms(unit.bedrooms), t.areaSqm(unit.areaSqm)].filter(Boolean);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${marketCopy[locale].details}: ${unit.code}`} onPress={() => router.push(`/marketplace/unit/${unit.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+      <Card style={{ flexDirection: 'row', gap: 12, padding: 10 }}>
+        <Photo url={unit.coverImageUrl} label="" style={{ width: 104, aspectRatio: 0.95, borderRadius: 15 }} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Txt code look="small" bold>{unit.code}</Txt>
+            <Pill tone={unit.status === UnitStatus.Available ? 'success' : 'neutral'} label={cat.unitStatus[unit.status] ?? ''} />
+          </View>
+          <Txt bold>{formatMoney(unit.price, locale)}</Txt>
+          <Txt look="small" color={colors.slate600}>{facts.join(' · ')}</Txt>
+          <CommissionNote commission={unit.commission} />
+          <UpdatedNote at={unit.updatedAtUtc} />
+        </View>
+      </Card>
+    </Pressable>
   );
 }

@@ -8,6 +8,7 @@ import { Choices } from '../ui/Choices';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Pill';
 import { Screen } from '../ui/Screen';
+import { Select } from '../ui/Select';
 import { DEVELOPER_KEY } from './queries';
 
 export interface InputField<Name extends string> {
@@ -18,6 +19,9 @@ export interface InputField<Name extends string> {
   code?: boolean;
   /** Shows the options as buttons instead of a keyboard field. */
   options?: { value: string; label: string }[];
+  /** Too many options for buttons: a list opens instead. */
+  list?: boolean;
+  multiline?: boolean;
 }
 
 interface InputFormProps<Name extends string> {
@@ -44,19 +48,19 @@ export function InputForm<Name extends string>({ title, labels, fields, initial,
 
   return (
     <Screen title={title}>
-      <Card>
+      <Card style={{ gap: 14 }}>
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        {fields.map(({ name, label, number, code, options }) => {
+        {fields.map(({ name, label, number, code, options, list, multiline }) => {
           const onChange = (value: string) => setValues((current) => ({ ...current, [name]: value }));
+          if (options && list) return <Select key={name} label={label} value={values[name]} options={options} onChange={onChange} />;
           return options ? (
             <Choices key={name} label={label} value={values[name]} options={options} onChange={onChange} />
           ) : (
-            <Field key={name} label={label} code={code ?? number} value={values[name]} onChangeText={onChange} keyboardType={number ? NUMERIC : undefined} />
+            <Field key={name} label={label} code={code ?? number} value={values[name]} onChangeText={onChange} keyboardType={number ? NUMERIC : undefined} multiline={multiline} />
           );
         })}
       </Card>
       <Button label={labels.save} busy={save.busy} disabled={!valid} onPress={() => save.run()} />
-      <Button variant="glass" label={labels.cancel} onPress={() => router.back()} />
     </Screen>
   );
 }

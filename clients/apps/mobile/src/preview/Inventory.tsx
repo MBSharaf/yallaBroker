@@ -41,8 +41,8 @@ export default function InventoryPreview() {
       </ScrollView>
       <Card hero>
         <Pill tone="gold" label={tr('48h VIP Launch', 'إطلاق VIP قبل السوق بـ48 ساعة')} />
-        <Txt look="heading" color={colors.white}>{tr('Zayed Heights III', 'زايد هايتس 3')}</Txt>
-        <Txt color={colors.mintTint}>{tr('From EGP 9.8M · 10% down', 'من 9.8 مليون ج.م · مقدم 10%')}</Txt>
+        <Txt look="heading">{tr('Zayed Heights III', 'زايد هايتس 3')}</Txt>
+        <Txt color={colors.slate600}>{tr('From EGP 9.8M · 10% down', 'من 9.8 مليون ج.م · مقدم 10%')}</Txt>
       </Card>
       {shown.map((project) => {
         const name = tr(project.en, project.ar);

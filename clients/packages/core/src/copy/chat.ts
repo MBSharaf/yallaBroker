@@ -54,6 +54,8 @@ export interface ChatCopy {
   };
   composerPlaceholder: string;
   developerTakeoverNotice: string;
+  join: { title: string; text: (employeeName: string) => string; back: string; confirm: string; cancel: string };
+  waiting: { title: string; text: (broker: string, company: string) => string; open: string; later: string };
   typingText: (name: string) => string;
   contextPanel: {
     title: string;
@@ -167,6 +169,19 @@ const EN: ChatCopy = {
   },
   composerPlaceholder: 'Type a message…',
   developerTakeoverNotice: 'Take over the chat first to reply. The assistant will stop answering.',
+  join: {
+    title: 'You are joining this chat',
+    text: (name) => `The broker sees that ${name} joined. The assistant stops, and you answer from now on.`,
+    back: 'When you finish, press "Return to the assistant" and it goes on by itself.',
+    confirm: 'Join the chat',
+    cancel: 'Not now',
+  },
+  waiting: {
+    title: 'The assistant needs an employee',
+    text: (broker, company) => `${broker} from ${company} is waiting for an answer.`,
+    open: 'Open the chat',
+    later: 'Later',
+  },
   typingText: (name) => `${name} is typing…`,
   contextPanel: {
     title: 'About this chat',
@@ -280,6 +295,19 @@ const AR: ChatCopy = {
   },
   composerPlaceholder: 'اكتب رسالتك',
   developerTakeoverNotice: 'استلم المحادثة الأول عشان ترد. المساعد هيقف عن الرد.',
+  join: {
+    title: 'إنت داخل المحادثة',
+    text: (name) => `البروكر هيشوف إن ${name} دخل. المساعد هيقف، وإنت اللي هتكمل الرد.`,
+    back: 'لما تخلص، دوس «رجّعها للمساعد» وهو يكمل لوحده.',
+    confirm: 'ادخل المحادثة',
+    cancel: 'مش دلوقتي',
+  },
+  waiting: {
+    title: 'المساعد محتاج موظف يرد',
+    text: (broker, company) => `${broker} من ${company} مستني رد.`,
+    open: 'افتح المحادثة',
+    later: 'بعدين',
+  },
   typingText: (name) => `${name} بيكتب…`,
   contextPanel: {
     title: 'عن المحادثة',

@@ -1,228 +1,70 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CompanyType,
-  crmApi,
-  DealStatus,
-  formatCurrency,
-  formatDate,
-  formatMoney,
-  LeadReviewDecision,
-  LeadStatus,
-  type DealSummary,
-  type LeadSummary,
-} from '@yallabroker/core';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CompanyType, crmApi, formatAgo, formatMoney, LeadReviewDecision, LeadStatus, type DealSummary, type LeadSummary } from '@yallabroker/core';
 import { crmCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { useLocale } from '../../session/locale';
+import Handshake from 'lucide-react-native/icons/handshake';
+import UserPlus from 'lucide-react-native/icons/user-plus';
+import Users from 'lucide-react-native/icons/users';
+import { useDeferredValue, useState } from 'react';
+import { View } from 'react-native';
+import { CRM_KEY } from '../../control/queries';
+import { dealTone, leadTone } from '../../crm/tones';
+import { useLocale, useTr } from '../../session/locale';
+import { usePermissions } from '../../session/permissions';
 import { useCurrentUser } from '../../session/session';
+import { useAction } from '../../session/useAction';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
-import { Pill } from '../../ui/Pill';
-import { LocaleButton, QueryView, Screen } from '../../ui/Screen';
+import { Empty } from '../../ui/Empty';
+import { Facts } from '../../ui/Facts';
+import { Field } from '../../ui/Field';
+import { Notice, Pill } from '../../ui/Pill';
+import { Row } from '../../ui/Row';
+import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
 
-type SectionTab = 'leads' | 'deals';
+const PAGE = 50;
+type Section = 'leads' | 'deals';
 
-function leadTone(status: number) {
-  if (status === LeadStatus.Accepted || status === LeadStatus.Converted) return 'success' as const;
-  if (status === LeadStatus.Rejected) return 'danger' as const;
-  if (status === LeadStatus.Pending || status === LeadStatus.UpdateRequested) return 'gold' as const;
-  return 'neutral' as const;
-}
-
-function dealTone(status: number) {
-  if (
-    status === DealStatus.Accepted ||
-    status === DealStatus.Reserved ||
-    status === DealStatus.Contracted ||
-    status === DealStatus.Sold
-  ) {
-    return 'success' as const;
-  }
-  if (status === DealStatus.Lost || status === DealStatus.Rejected) return 'danger' as const;
-  if (status === DealStatus.Viewing || status === DealStatus.Negotiation) return 'gold' as const;
-  return 'neutral' as const;
-}
-
+/** Clients and deals: a broker's own, or for a developer those of every brokerage. */
 export default function PipelineTabScreen() {
   const { locale } = useLocale();
+  const tr = useTr();
   const t = crmCopy[locale];
   const user = useCurrentUser();
-  const queryClient = useQueryClient();
+  const { can } = usePermissions();
   const isDeveloper = user.data?.companyType === CompanyType.Developer;
+  const [section, setSection] = useState<Section>('leads');
+  const [search, setSearch] = useState('');
 
-  const [section, setSection] = useState<SectionTab>('leads');
-
-  const pipelineQuery = useQuery({
-    queryKey: ['mobile', 'crm', 'pipeline'],
-    queryFn: () => crmApi.pipeline({ pageSize: 30 }),
-    enabled: !isDeveloper,
-  });
-
-  const devLeadsQuery = useQuery({
-    queryKey: ['mobile', 'crm', 'dev-leads'],
-    queryFn: () => crmApi.listLeads({ pageSize: 30 }),
-    enabled: isDeveloper,
-  });
-
-  const devDealsQuery = useQuery({
-    queryKey: ['mobile', 'crm', 'dev-deals'],
-    queryFn: () => crmApi.listDeals({ pageSize: 30 }),
-    enabled: isDeveloper,
-  });
-
-  const quickAccept = useMutation({
-    mutationFn: (leadId: string) =>
-      crmApi.reviewLead(leadId, { decision: LeadReviewDecision.Accept }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['mobile', 'crm'] });
-    },
-  });
-
-  const renderLeadCard = (lead: LeadSummary) => (
-    <Card key={lead.id} style={{ gap: 8 }}>
-      <Pressable
-        onPress={() => router.push(`/crm/lead/${lead.id}` as never)}
-        style={{ gap: 6 }}
-      >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <Txt look="small" bold color={colors.emeraldDeep}>
-            {lead.referenceCode}
-          </Txt>
-          <Pill tone={leadTone(lead.status)} label={t.leadStatuses[lead.status] ?? ''} />
-        </View>
-        <Txt bold>{lead.customerFullName}</Txt>
-        <Txt look="small" color={colors.slate500}>
-          {isDeveloper
-            ? `${lead.brokerageName} · ${lead.brokerDisplayName}`
-            : `${lead.developerName} · ${lead.projectName}`}
-        </Txt>
-        <Txt look="small" color={colors.slate500}>
-          {lead.projectName}
-          {lead.unitCode ? ` · ${lead.unitCode}` : ''} · {formatDate(lead.submittedAtUtc, locale)}
-        </Txt>
-      </Pressable>
-
-      {isDeveloper && lead.status === LeadStatus.Pending && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button
-            small
-            label={t.developerCrm.actions.accept}
-            busy={quickAccept.isPending}
-            onPress={() => quickAccept.mutate(lead.id)}
-          />
-          <Button
-            small
-            variant="glass"
-            label={locale === 'ar' ? 'فتح التفاصيل' : 'Review'}
-            onPress={() => router.push(`/crm/lead/${lead.id}` as never)}
-          />
-        </View>
-      )}
-    </Card>
-  );
-
-  const renderDealCard = (deal: DealSummary) => (
-    <Card key={deal.id} style={{ gap: 6 }}>
-      <Pressable
-        onPress={() => router.push(`/crm/deal/${deal.id}` as never)}
-        style={{ gap: 6 }}
-      >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <Txt look="small" bold color={colors.emeraldDeep}>
-            {deal.dealReference}
-          </Txt>
-          <Pill tone={dealTone(deal.status)} label={t.dealStatuses[deal.status] ?? ''} />
-        </View>
-        <Txt bold>{deal.customerFullName}</Txt>
-        <Txt bold color={colors.emeraldDeep}>
-          {formatCurrency(deal.dealValue, deal.currencyCode, locale)}
-        </Txt>
-        <Txt look="small" color={colors.slate500}>
-          {isDeveloper ? `${deal.brokerageName} · ${deal.projectName}` : `${deal.developerName} · ${deal.projectName}`}
-          {deal.unitCode ? ` · ${deal.unitCode}` : ''}
-        </Txt>
-      </Pressable>
-    </Card>
-  );
+  // The server searches all of them, not only the ones on this screen.
+  const word = useDeferredValue(search.trim()) || undefined;
+  const filter = { search: word, pageSize: PAGE };
+  const mine = useQuery({ queryKey: [...CRM_KEY, 'pipeline', word], queryFn: () => crmApi.pipeline(filter), enabled: !isDeveloper, placeholderData: keepPreviousData });
+  const leads = useQuery({ queryKey: [...CRM_KEY, 'dev-leads', word], queryFn: () => crmApi.listLeads(filter), enabled: isDeveloper, placeholderData: keepPreviousData });
+  const deals = useQuery({ queryKey: [...CRM_KEY, 'dev-deals', word], queryFn: () => crmApi.listDeals(filter), enabled: isDeveloper, placeholderData: keepPreviousData });
+  const refresh = () => (isDeveloper ? Promise.all([leads.refetch(), deals.refetch()]) : mine.refetch());
 
   return (
-    <Screen
-      title={isDeveloper ? t.developerCrm.leadsTitle : t.pipeline.title}
-      subtitle={isDeveloper ? t.developerCrm.leadsSubtitle : t.pipeline.subtitle}
-      action={<LocaleButton />}
-      onRefresh={async () => {
-        if (isDeveloper) {
-          await Promise.all([devLeadsQuery.refetch(), devDealsQuery.refetch()]);
-        } else {
-          await pipelineQuery.refetch();
-        }
-      }}
-    >
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {!isDeveloper && (
-          <Button
-            label={t.pipeline.registerCta}
-            onPress={() => router.push('/crm/register-lead' as never)}
+    <Screen wide tab="main" title={tr('Clients & Deals', 'العملاء والصفقات')} onRefresh={refresh}>
+      {!isDeveloper && can('pipeline.leads.create') && <Button variant="warm" icon={UserPlus} label={t.pipeline.registerCta} onPress={() => router.push('/crm/register-lead')} />}
+      {mine.data && !isDeveloper && (
+        <Card hero>
+          <Facts
+            onHero
+            items={[
+              { label: t.pipeline.kpis.totalLeads, value: mine.data.totalLeads },
+              { label: t.pipeline.kpis.activeDeals, value: mine.data.activeDeals },
+              { label: t.pipeline.kpis.soldValue, value: formatMoney(mine.data.totalSoldValue, locale, true) },
+            ]}
           />
-        )}
-        <Button
-          variant="glass"
-          label={locale === 'ar' ? 'العمولات والدفعات' : 'Commissions'}
-          onPress={() => router.push('/commissions' as never)}
-        />
-        <Button
-          variant="glass"
-          label={locale === 'ar' ? 'مركز المعرفة' : 'Knowledge'}
-          onPress={() => router.push('/knowledge' as never)}
-        />
-        <Button
-          variant="glass"
-          label={locale === 'ar' ? 'التقارير' : 'Reports'}
-          onPress={() => router.push('/reports' as never)}
-        />
-      </View>
-
-      {!isDeveloper && pipelineQuery.data && (
-        <Card hero style={{ gap: 10 }}>
-          <Txt look="heading" bold color={colors.white}>
-            {t.pipeline.title}
-          </Txt>
-          <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {pipelineQuery.data.totalLeads}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.pipeline.kpis.totalLeads}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {pipelineQuery.data.activeDeals}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.pipeline.kpis.activeDeals}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {formatMoney(pipelineQuery.data.totalSoldValue, locale, true)}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.pipeline.kpis.soldValue}
-              </Txt>
-            </View>
-          </View>
         </Card>
       )}
-
-      <Choices<SectionTab>
-        label={isDeveloper ? t.developerCrm.leadsTitle : t.pipeline.title}
+      <Choices<Section>
+        line
+        label={tr('Clients & Deals', 'العملاء والصفقات')}
         value={section}
         onChange={setSection}
         options={[
@@ -230,54 +72,77 @@ export default function PipelineTabScreen() {
           { value: 'deals', label: isDeveloper ? t.developerCrm.dealsTitle : t.pipeline.tabs.deals },
         ]}
       />
-
-      {isDeveloper ? (
-        section === 'leads' ? (
-          <QueryView query={devLeadsQuery}>
-            {(page) =>
-              page.items.length === 0 ? (
-                <Card>
-                  <Txt color={colors.slate500}>{t.developerCrm.emptyLeads}</Txt>
-                </Card>
-              ) : (
-                <View style={{ gap: 10 }}>{page.items.map(renderLeadCard)}</View>
-              )
-            }
-          </QueryView>
+      <Field label={tr('Search by name, unit or project', 'دور بالاسم أو الوحدة أو المشروع')} value={search} onChangeText={setSearch} returnKeyType="search" />
+      {section === 'leads' ? (
+        isDeveloper ? (
+          <QueryView query={leads}>{(page) => <LeadList leads={page.items} isDeveloper />}</QueryView>
         ) : (
-          <QueryView query={devDealsQuery}>
-            {(page) =>
-              page.items.length === 0 ? (
-                <Card>
-                  <Txt color={colors.slate500}>{t.developerCrm.emptyDeals}</Txt>
-                </Card>
-              ) : (
-                <View style={{ gap: 10 }}>{page.items.map(renderDealCard)}</View>
-              )
-            }
-          </QueryView>
+          <QueryView query={mine}>{(data) => <LeadList leads={data.leads.items} isDeveloper={false} />}</QueryView>
         )
+      ) : isDeveloper ? (
+        <QueryView query={deals}>{(page) => <DealList deals={page.items} isDeveloper />}</QueryView>
       ) : (
-        <QueryView query={pipelineQuery}>
-          {(data) =>
-            section === 'leads' ? (
-              data.leads.items.length === 0 ? (
-                <Card>
-                  <Txt color={colors.slate500}>{t.pipeline.emptyLeads}</Txt>
-                </Card>
-              ) : (
-                <View style={{ gap: 10 }}>{data.leads.items.map(renderLeadCard)}</View>
-              )
-            ) : data.deals.items.length === 0 ? (
-              <Card>
-                <Txt color={colors.slate500}>{t.pipeline.emptyDeals}</Txt>
-              </Card>
-            ) : (
-              <View style={{ gap: 10 }}>{data.deals.items.map(renderDealCard)}</View>
-            )
-          }
-        </QueryView>
+        <QueryView query={mine}>{(data) => <DealList deals={data.deals.items} isDeveloper={false} />}</QueryView>
       )}
     </Screen>
+  );
+}
+
+function LeadList({ leads, isDeveloper }: { leads: LeadSummary[]; isDeveloper: boolean }) {
+  const { locale } = useLocale();
+  const t = crmCopy[locale];
+  const { can } = usePermissions();
+  const accept = useAction((id: string) => crmApi.reviewLead(id, { decision: LeadReviewDecision.Accept }), { refresh: [CRM_KEY] });
+  if (leads.length === 0) return <Empty icon={Users} title={isDeveloper ? t.developerCrm.emptyLeads : t.pipeline.emptyLeads} />;
+  return (
+    <Card style={{ gap: 0 }}>
+      {accept.error && <Notice tone="danger">{accept.error}</Notice>}
+      {leads.map((lead, index) => (
+        <View key={lead.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 4 }}>
+          <Row
+            avatar={lead.customerFullName}
+            title={lead.customerFullName}
+            lines={[
+              [lead.projectName, lead.unitCode].filter(Boolean).join(' · '),
+              isDeveloper && `${lead.brokerageName} · ${lead.brokerDisplayName}`,
+              lead.referenceCode,
+            ]}
+            end={
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <Pill tone={leadTone(lead.status)} label={t.leadStatuses[lead.status] ?? ''} />
+                <Txt look="small" color={colors.slate600}>{formatAgo(lead.submittedAtUtc, locale)}</Txt>
+              </View>
+            }
+            onPress={() => router.push(`/crm/lead/${lead.id}`)}
+          />
+          {isDeveloper && lead.status === LeadStatus.Pending && can('leads.approve') && (
+            <View style={{ flexDirection: 'row', paddingStart: 52, paddingVertical: 8 }}>
+              <Button small label={t.developerCrm.actions.accept} accessibilityLabel={`${t.developerCrm.actions.accept}: ${lead.customerFullName}`} busy={accept.busy} onPress={() => accept.run(lead.id)} />
+            </View>
+          )}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function DealList({ deals, isDeveloper }: { deals: DealSummary[]; isDeveloper: boolean }) {
+  const { locale } = useLocale();
+  const t = crmCopy[locale];
+  if (deals.length === 0) return <Empty icon={Handshake} title={isDeveloper ? t.developerCrm.emptyDeals : t.pipeline.emptyDeals} />;
+  return (
+    <Card style={{ gap: 0 }}>
+      {deals.map((deal, index) => (
+        <View key={deal.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 4 }}>
+          <Row
+            avatar={deal.customerFullName}
+            title={deal.customerFullName}
+            lines={[formatMoney(deal.dealValue, locale), [deal.projectName, deal.unitCode].filter(Boolean).join(' · '), isDeveloper && deal.brokerageName]}
+            end={<Pill tone={dealTone(deal.status)} label={t.dealStatuses[deal.status] ?? ''} />}
+            onPress={() => router.push(`/crm/deal/${deal.id}`)}
+          />
+        </View>
+      ))}
+    </Card>
   );
 }

@@ -17,7 +17,6 @@ const PLAN_FEATURES: Record<string, string> = {
   'Verified VIP Company Badge': 'علامة شركة VIP',
   'Priority Early Launch Push': 'إشعارات الإطلاق توصلك الأول',
   'Unlimited Projects & Seats': 'مشروعات وموظفين بلا حد',
-  'ERP / CRM API Integration': 'ربط مع أنظمة شركتك',
   'Dedicated Account Manager': 'مسؤول حساب لشركتك',
   'Up to 2 Projects': 'لحد مشروعين',
   'Up to 6 Projects': 'لحد 6 مشروعات',
@@ -65,6 +64,7 @@ export function systemNoticeText(text: string, locale: Locale) {
 const ACTIVITIES: [RegExp, string][] = [
   [/^Registered CIL (\S+).*$/, 'سجل العميل برقم $1'],
   [/^(?:Converted \S+ into|Converted to|Created) Deal (\S+).*$/, 'عمل الصفقة $1'],
+  [/^.+ offered Deal (\S+) for .*$/, 'قدّم الصفقة $1'],
   [/^Updated Deal (\S+).*$/, 'عدّل الصفقة $1'],
   [/^Assigned to (.+)\.$/, 'بقت مع $1'],
   [/^Archived (\S+?)\.?$/, 'نقل $1 للأرشيف'],

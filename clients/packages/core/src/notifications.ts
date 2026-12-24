@@ -91,6 +91,8 @@ export interface RegisterPushDevicePayload {
   token: string;
   deviceId?: string | null;
   appVersion?: string | null;
+  /** The language of the notifications on this phone. */
+  language?: 'ar' | 'en';
 }
 
 export interface FollowedDeveloper {
@@ -219,6 +221,18 @@ export function toMobileDeepLink(deepLink: string): string {
   if (knwPathMatch) return `/knowledge/${knwPathMatch[1]}`;
   if (deepLink.startsWith('/portal/knowledge')) return '/knowledge';
   if (deepLink.startsWith('/portal/reports')) return '/reports';
+  const unitMatch = /^\/portal\/marketplace\/units\/([^/?#]+)/.exec(deepLink);
+  if (unitMatch) return `/marketplace/unit/${unitMatch[1]}`;
+  const ownProjectMatch = /^\/portal\/projects\/([^/?#]+)/.exec(deepLink);
+  if (ownProjectMatch) return `/project/${ownProjectMatch[1]}`;
+  const ticketMatch = /^\/portal\/support\/([^/?#]+)/.exec(deepLink);
+  if (ticketMatch) return `/support/${ticketMatch[1]}`;
+  for (const page of ['holds', 'targets', 'price-approvals', 'support', 'team', 'projects', 'partners', 'posts', 'offers']) {
+    if (deepLink.startsWith(`/portal/${page}`)) return `/${page}`;
+  }
+  if (deepLink.startsWith('/portal/developer') || deepLink.startsWith('/portal/overview')) return '/overview';
+  if (deepLink.startsWith('/portal/log')) return '/company-log';
+  if (deepLink.startsWith('/portal/billing')) return '/plans';
   if (deepLink.startsWith('/portal/marketplace')) return '/marketplace';
   if (deepLink.startsWith('/portal/saved')) return '/saved';
   return '/notifications';

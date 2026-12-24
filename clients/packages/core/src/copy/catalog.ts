@@ -69,6 +69,8 @@ const en = {
   finishing: 'Finishing',
   price: 'Price (EGP)',
   downPayment: 'Down payment (EGP)',
+  unitCommission: 'Broker commission (%). Empty follows your commission rules',
+  unitYears: 'Installments (years). Empty follows the project',
   status: 'Status',
   details: 'Details',
   manage: 'Manage',
@@ -162,7 +164,7 @@ const en = {
 
   import: {
     button: 'Upload Price Sheet',
-    title: 'Update Prices from Excel',
+    title: 'Units and Prices from Excel',
     intro: 'Upload your usual sheet. The columns can be in any order, in Arabic or English. Your units change only after you confirm.',
     file: 'Price sheet',
     hint: 'XLSX or CSV, up to 5 MB and 2,000 units',
@@ -193,8 +195,8 @@ const en = {
     again: 'Upload Another File',
     showing: (shown: number, total: number) => `Showing ${shown} of ${total} rows`,
     fields: {
-      code: 'Unit code', price: 'Price', status: 'Status', type: 'Unit type', areaSqm: 'Area', downPayment: 'Down payment',
-      bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', floor: 'Floor', view: 'View', finishing: 'Finishing',
+      code: 'Unit code', price: 'Price', status: 'Status', type: 'Unit type', areaSqm: 'Area', downPayment: 'Down payment', installmentYears: 'Installments (years)',
+      bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', floor: 'Floor', view: 'View', finishing: 'Finishing', commission: 'Broker commission', photos: 'Photo links',
     } as Record<string, string>,
     errors: {
       CODE_MISSING: 'The unit code is missing.',
@@ -203,6 +205,9 @@ const en = {
       PRICE_INVALID: 'The price is not a number.',
       AREA_INVALID: 'The area is not a number.',
       DOWN_PAYMENT_INVALID: 'The down payment is not a number.',
+      COMMISSION_INVALID: 'The commission must be a percentage from 0 to 100.',
+      IMAGES_INVALID: 'A photo link is wrong. Every link must start with https.',
+      YEARS_INVALID: 'The installment years are not a whole number.',
       ROOMS_INVALID: 'The number of rooms is not a number.',
       STATUS_UNKNOWN: 'We do not know this status.',
       DUPLICATE_CODE: 'This code is already used in a row above.',
@@ -214,11 +219,12 @@ const en = {
   publicPage: {
     by: 'by',
     from: 'Prices from',
-    join: 'Register your brokerage to see units, prices and availability.',
+    join: 'Register your brokerage for free to see your commission, ask the assistant, and register clients and deals. Up to 5 employees are free.',
     register: 'Register Your Company',
     signIn: 'Sign In',
     missingTitle: 'This Project Is Not Available',
     missing: 'The link is wrong, or the developer took the project down.',
+    allUnits: 'See the other units of the project',
   },
 
   posts: {
@@ -359,6 +365,8 @@ const ar: typeof en = {
   finishing: 'التشطيب',
   price: 'السعر (ج.م)',
   downPayment: 'المقدم (ج.م)',
+  unitCommission: 'عمولة البروكر (%). سيبها فاضية تمشي بقواعد العمولات',
+  unitYears: 'سنوات التقسيط. سيبها فاضية تمشي زي المشروع',
   status: 'الحالة',
   details: 'التفاصيل',
   manage: 'إدارة',
@@ -452,7 +460,7 @@ const ar: typeof en = {
 
   import: {
     button: 'ارفع ملف الأسعار',
-    title: 'حدّث الأسعار من Excel',
+    title: 'الوحدات والأسعار من Excel',
     intro: 'ارفع ملفك زي ما هو. ترتيب الأعمدة مش مهم، عربي أو إنجليزي. مفيش حاجة هتتغير غير لما توافق.',
     file: 'ملف الأسعار',
     hint: 'XLSX أو CSV، حتى 5 ميجابايت و2,000 وحدة',
@@ -483,8 +491,8 @@ const ar: typeof en = {
     again: 'ارفع ملف تاني',
     showing: (shown, total) => `ظاهر ${shown} صف من ${total}`,
     fields: {
-      code: 'كود الوحدة', price: 'السعر', status: 'الحالة', type: 'نوع الوحدة', areaSqm: 'المساحة', downPayment: 'المقدم',
-      bedrooms: 'غرف النوم', bathrooms: 'الحمامات', floor: 'الدور', view: 'الإطلالة', finishing: 'التشطيب',
+      code: 'كود الوحدة', price: 'السعر', status: 'الحالة', type: 'نوع الوحدة', areaSqm: 'المساحة', downPayment: 'المقدم', installmentYears: 'سنوات التقسيط',
+      bedrooms: 'غرف النوم', bathrooms: 'الحمامات', floor: 'الدور', view: 'الإطلالة', finishing: 'التشطيب', commission: 'عمولة البروكر', photos: 'لينكات الصور',
     },
     errors: {
       CODE_MISSING: 'كود الوحدة غير موجود.',
@@ -493,6 +501,9 @@ const ar: typeof en = {
       PRICE_INVALID: 'السعر ليس رقمًا.',
       AREA_INVALID: 'المساحة ليست رقمًا.',
       DOWN_PAYMENT_INVALID: 'المقدم ليس رقمًا.',
+      COMMISSION_INVALID: 'العمولة لازم تكون نسبة من 0 لـ100.',
+      IMAGES_INVALID: 'فيه لينك صورة غلط. كل لينك لازم يبدأ بـ https.',
+      YEARS_INVALID: 'سنوات التقسيط ليست رقمًا صحيحًا.',
       ROOMS_INVALID: 'عدد الغرف ليس رقمًا.',
       STATUS_UNKNOWN: 'لم نتعرف على هذه الحالة.',
       DUPLICATE_CODE: 'هذا الكود مستخدم في صف سابق.',
@@ -504,11 +515,12 @@ const ar: typeof en = {
   publicPage: {
     by: 'من',
     from: 'الأسعار تبدأ من',
-    join: 'سجّل شركتك عشان تشوف الوحدات والأسعار والمتاح.',
+    join: 'سجّل شركتك مجانًا عشان تشوف عمولتك، وتسأل المساعد، وتسجل عملاء وصفقات. لحد 5 موظفين مجانًا.',
     register: 'سجّل شركتك',
     signIn: 'تسجيل الدخول',
     missingTitle: 'المشروع ده مش متاح',
     missing: 'الرابط غلط، أو المطور وقف عرض المشروع.',
+    allUnits: 'شوف باقي وحدات المشروع',
   },
 
   posts: {

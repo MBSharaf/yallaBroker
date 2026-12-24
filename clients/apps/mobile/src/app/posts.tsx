@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, formatDate, PostStatus, PostType } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DEVELOPER_KEY } from '../developer/queries';
@@ -11,6 +10,7 @@ import { useAction } from '../session/useAction';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Choices } from '../ui/Choices';
+import { ConfirmModal } from '../ui/ConfirmModal';
 import { Field } from '../ui/Field';
 import { Notice, Pill } from '../ui/Pill';
 import { QueryView, Screen } from '../ui/Screen';
@@ -32,7 +32,8 @@ export default function PostsScreen() {
     },
     { refresh: [DEVELOPER_KEY], onDone: () => { setTitle(''); setBody(''); } },
   );
-  const remove = useAction((id: string) => catalog.deletePost(id), { refresh: [DEVELOPER_KEY] });
+  const remove = useAction((id: string) => catalog.deletePost(id), { refresh: [DEVELOPER_KEY], onDone: () => setRemoving(undefined) });
+  const [removing, setRemoving] = useState<{ id: string; title: string }>();
 
   return (
     <Screen title={t.posts.title} onRefresh={posts.refetch} refreshing={posts.isRefetching}>
@@ -65,14 +66,18 @@ export default function PostsScreen() {
                 <Txt bold>{post.title}</Txt>
                 <Txt look="small" color={colors.slate600}>{post.body}</Txt>
                 {can('posts.delete') && (
-                  <Button small variant="danger" label={t.delete} busy={remove.busy} onPress={() => remove.run(post.id)} />
+                  <Button small variant="danger" label={t.delete} busy={remove.busy} onPress={() => setRemoving(post)} />
                 )}
               </Card>
             ))
           )
         }
       </QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
+      {removing && (
+        <ConfirmModal danger title={`${t.delete}: ${removing.title}`} confirm={t.delete} cancel={t.cancel} busy={remove.busy} onClose={() => setRemoving(undefined)} onConfirm={() => remove.run(removing.id)}>
+          {remove.error && <Notice tone="danger">{remove.error}</Notice>}
+        </ConfirmModal>
+      )}
     </Screen>
   );
 }

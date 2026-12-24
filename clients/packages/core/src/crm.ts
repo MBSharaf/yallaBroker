@@ -196,6 +196,14 @@ export interface CreateDealPayload {
   unitRowVersion?: string | null;
 }
 
+/** What a broker offers for a client they registered. Zero as the value takes the price of the unit. */
+export interface OfferDealPayload {
+  leadId: string;
+  unitId?: string | null;
+  dealValue?: number;
+  note?: string | null;
+}
+
 export interface UpdateDealPayload {
   unitId?: string | null;
   dealValue: number;
@@ -243,6 +251,8 @@ export interface DealSummary {
   lastActivityAtUtc: string;
   createdAtUtc: string;
   rowVersion: string;
+  /** Null once the developer answered, and for a deal that no broker offered. */
+  responseDueAtUtc?: string | null;
 }
 
 export interface DealHistoryItem {
@@ -353,6 +363,10 @@ export interface PipelineQueryFilter {
   pageSize?: number;
 }
 
+/** The clients a broker can still offer a deal for. */
+export const canOfferDealFor = (lead: Pick<LeadSummary, 'status'>) =>
+  lead.status !== LeadStatus.Rejected && lead.status !== LeadStatus.Archived && lead.status !== LeadStatus.Converted;
+
 export const DEAL_STAGES_ORDERED: DealStatusValue[] = [
   DealStatus.NewLead,
   DealStatus.UnderReview,
@@ -396,6 +410,8 @@ export const crmApi = {
     api.post<DealDetail>(`/crm/leads/${leadId}/convert`, payload),
 
   createDeal: (payload: CreateDealPayload) => api.post<DealDetail>('/crm/deals', payload),
+
+  offerDeal: (payload: OfferDealPayload) => api.post<DealDetail>('/crm/deals/offers', payload),
 
   listDeals: (filter: DealQueryFilter = {}) =>
     api.get<Page<DealSummary>>(`/crm/deals${query({ ...filter })}`),

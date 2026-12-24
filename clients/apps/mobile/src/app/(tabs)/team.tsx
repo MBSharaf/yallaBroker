@@ -23,7 +23,7 @@ export default function TeamScreen() {
   const invitations = useQuery({ queryKey: ['team', 'invitations'], queryFn: team.invitations, enabled: allowed });
 
   return (
-    <Screen
+    <Screen tab="more"
       title={t.team}
       onRefresh={() => Promise.all([members.refetch(), invitations.refetch()])}
       refreshing={members.isRefetching}

@@ -26,7 +26,6 @@ export default function HelpScreen() {
           />
         ))}
       </Card>
-      <Button variant="glass" label={t.back} onPress={() => router.back()} />
     </Screen>
   );
 }

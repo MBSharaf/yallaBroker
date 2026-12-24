@@ -140,7 +140,7 @@ const ar: typeof en = {
     [CommissionPaymentMethod.Cheque]: 'شيك',
     [CommissionPaymentMethod.Cash]: 'كاش',
     [CommissionPaymentMethod.WireTransfer]: 'حوالة بنكية',
-    [CommissionPaymentMethod.Other]: 'طريقة أخرى',
+    [CommissionPaymentMethod.Other]: 'طريقة تانية',
   },
   tabs: {
     records: 'العمولات',
@@ -148,11 +148,11 @@ const ar: typeof en = {
   },
   kpis: {
     totalCommission: 'إجمالي العمولات',
-    totalPaid: 'المدفوع فعلياً',
-    totalRemaining: 'الرصيد المتبقي',
-    approvedOrActive: 'معتمدة / قيد الصرف',
+    totalPaid: 'اتدفع',
+    totalRemaining: 'فاضل',
+    approvedOrActive: 'جاهزة للدفع',
     paidCount: 'اتدفعت كلها',
-    pendingOrEligible: 'انتظار / مستحقة',
+    pendingOrEligible: 'لسه بتتراجع أو مستحقة',
   },
   actions: {
     newRecord: 'سجل عمولة',

@@ -63,6 +63,19 @@ it('builds queries without empty values and formats relative time', () => {
   expect(formatAgo('2026-12-20T10:00:00Z', 'en', Date.parse('2026-12-20T12:30:00Z'))).toBe('2 hours ago');
 });
 
+it('says how long ago without the part of Intl that phones do not have', () => {
+  const full = Intl.RelativeTimeFormat;
+  const now = Date.parse('2026-12-20T12:00:00Z');
+  const ago = (ms: number, locale: 'en' | 'ar') => formatAgo(new Date(now - ms).toISOString(), locale, now);
+  Reflect.deleteProperty(Intl, 'RelativeTimeFormat');
+  try {
+    expect([ago(5_000, 'en'), ago(3_600_000, 'en'), ago(3 * 86_400_000, 'en'), ago(-7_200_000, 'en')]).toEqual(['now', '1 hour ago', '3 days ago', 'in 2 hours']);
+    expect([ago(5_000, 'ar'), ago(60_000, 'ar'), ago(7_200_000, 'ar'), ago(5 * 86_400_000, 'ar'), ago(12 * 86_400_000, 'ar')]).toEqual(['الآن', 'قبل دقيقة واحدة', 'قبل ساعتين', 'قبل 5 أيام', 'قبل 12 يوم']);
+  } finally {
+    Object.defineProperty(Intl, 'RelativeTimeFormat', { value: full, configurable: true, writable: true });
+  }
+});
+
 it('applies the password rules of the API', () => {
   expect(isStrongPassword('Str0ng!Passw0rd')).toBe(true);
   expect(isStrongPassword('weakpassword')).toBe(false);
@@ -104,6 +117,12 @@ it('fetches regional plans with optional audience and development test country h
 it('maps CRM lead, deal, pipeline and chat web deep links to mobile routes and localizes CRM errors', () => {
   expect(toMobileDeepLink('/portal/pipeline?leadId=lead-42')).toBe('/crm/lead/lead-42');
   expect(toMobileDeepLink('/portal/pipeline?dealId=deal-77')).toBe('/crm/deal/deal-77');
+  expect(toMobileDeepLink('/portal/marketplace/units/unit-9')).toBe('/marketplace/unit/unit-9');
+  expect(toMobileDeepLink('/portal/projects/p-1')).toBe('/project/p-1');
+  expect(toMobileDeepLink('/portal/holds')).toBe('/holds');
+  expect(toMobileDeepLink('/portal/price-approvals')).toBe('/price-approvals');
+  expect(toMobileDeepLink('/portal/support/ticket-3')).toBe('/support/ticket-3');
+  expect(toMobileDeepLink('/portal/log')).toBe('/company-log');
   expect(toMobileDeepLink('/portal/crm/leads/lead-99')).toBe('/crm/lead/lead-99');
   expect(toMobileDeepLink('/portal/crm/deals/deal-88')).toBe('/crm/deal/deal-88');
   expect(toMobileDeepLink('/portal/pipeline')).toBe('/pipeline');

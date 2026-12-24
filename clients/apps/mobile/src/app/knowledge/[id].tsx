@@ -6,7 +6,7 @@ import {
   KnowledgeVisibilityMode,
 } from '@yallabroker/core';
 import { knowledgeCopy } from '@yallabroker/core/copy';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Linking, Share, View } from 'react-native';
 import { useLocale } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
@@ -65,14 +65,6 @@ export default function MobileKnowledgeDetailScreen() {
     <Screen
       title={detailQuery.data?.summary.title ?? t.title}
       subtitle={detailQuery.data?.summary.developerName}
-      action={
-        <Button
-          small
-          variant="glass"
-          label={locale === 'ar' ? 'رجوع' : 'Back'}
-          onPress={() => router.back()}
-        />
-      }
       onRefresh={async () => {
         await detailQuery.refetch();
       }}

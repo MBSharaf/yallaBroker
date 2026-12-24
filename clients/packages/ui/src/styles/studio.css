@@ -355,6 +355,8 @@ html.dark {
     font-weight: 500;
     white-space: nowrap;
   }
+  /* A sentence in a narrow card takes two lines instead of leaving the card. */
+  .s-chips > .s-tag { max-width: 100%; border-radius: 0.9rem; white-space: normal; }
   .s-tag.a { background: #cffbea; color: #00452b; }
   .s-tag.r { background: #e5e1fa; color: #2e1e78; }
   .s-tag.s { background: #f0fbb9; color: #434b08; }
@@ -801,6 +803,7 @@ html.dark {
   .s-receipt b { display: block; color: var(--yb-slate-900); font-size: 1.45rem; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
 
   @media (max-width: 1240px) {
+    .s-table th { white-space: normal; }
     .s-app { grid-template-columns: 13.5rem minmax(0, 1fr); }
     .s-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .s-hero .s-shot { grid-column: 1 / -1; order: -1; height: 14rem; }
@@ -855,6 +858,16 @@ html.dark {
     .s-cover { height: 10rem; border-radius: 1.5rem; }
     .s-over { margin: -2.2rem 0.5rem 0; }
     .s-drop { padding: 2.2rem 1rem; }
+  }
+  /* A tablet has room for two cards side by side, and for the table itself. */
+  @media (min-width: 701px) and (max-width: 900px) {
+    .s-g2, .s-g3:not(:has(> .s-need)), .s-g3.t2, .s-g4 { grid-template-columns: 1fr 1fr; }
+    .s-table :is(th, td) { padding-inline: 0.35rem; }
+    .s-table .s-who { gap: 0.4rem; }
+  }
+  @media (max-width: 700px) {
+    .s-kinds.k3 > * { padding-inline: 0.6rem; }
+    .s-kinds.k3 b { font-size: 1rem; }
     .s-table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .s-table.stack, .s-table.stack tbody { display: block; }
     .s-table.stack tr { display: grid; grid-template-columns: 1fr 1fr; padding: 0.6rem 0; border-top: 1px solid var(--s-line); }
@@ -917,3 +930,7 @@ html.dark {
   body .s-sheet, body .s-sheet * { visibility: visible; }
   .s-sheet { position: absolute; inset: 0; max-width: none; padding: 0; border: 0; border-radius: 0; }
 }
+
+/* A name in the other language stays beside the rest of its row. Outside the layer, to come after `text-align: start`. */
+html[dir='ltr'] .s-app bdi.truncate { text-align: left; }
+html[dir='rtl'] .s-app bdi.truncate { text-align: right; }

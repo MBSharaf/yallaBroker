@@ -100,6 +100,15 @@ export interface MarketplaceUnitCard {
   hasActiveOffer: boolean;
   updatedAtUtc: string;
   coverImageUrl: string | null;
+  /** What the reader's own company earns. Empty when no rule covers the unit, or the reader may not see it. */
+  commission?: MarketplaceUnitCommission | null;
+}
+
+export interface MarketplaceUnitCommission {
+  /** Null for a fixed amount. */
+  ratePercent: number | null;
+  amount: number;
+  bonusAmount: number;
 }
 
 export interface MarketplaceProjectDetail {
@@ -121,6 +130,7 @@ export interface MarketplaceUnitDetail {
   description: string | null;
   projectDeliveryDate: string | null;
   projectDownPaymentPercent: number | null;
+  /** The years of the unit itself, or of its project when the unit has none. */
   projectInstallmentYears: number | null;
   assets: MarketplaceAssetItem[];
   offers: MarketplaceOfferItem[];

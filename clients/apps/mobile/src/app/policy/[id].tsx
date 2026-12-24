@@ -36,7 +36,6 @@ export default function PolicyScreen() {
         })}
       </Card>
       <Button label={links.contact} onPress={() => router.push('/contact')} />
-      <Button variant="glass" label={links.back} onPress={() => router.back()} />
     </Screen>
   );
 }

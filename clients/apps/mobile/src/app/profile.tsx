@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { DEVELOPER_KEY } from '../developer/queries';
 import { useLocale } from '../session/locale';
@@ -30,7 +29,6 @@ export default function ProfileScreen() {
           />
         )}
       </QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }

@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocale, useTr } from '../../session/locale';
-import { useCurrentUser, useSession } from '../../session/session';
+import { useCurrentUser, useHasMenu, useSession } from '../../session/session';
 import { useAction } from '../../session/useAction';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -20,14 +20,16 @@ export default function AccountScreen() {
   const tr = useTr();
   const t = accountCopy[locale].security;
   const user = useCurrentUser();
+  const hasMenu = useHasMenu();
   const { signOut } = useSession();
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: auth.sessions });
   const revoke = useAction(auth.revokeSession, { refresh: [['sessions']] });
 
   return (
     <Screen
-      title={user.data?.fullName ?? ''}
-      subtitle={user.data?.companyName ?? user.data?.platformRole ?? undefined}
+      tab={hasMenu ? 'more' : 'main'}
+      title={tr('Account Security', 'أمان الحساب')}
+      subtitle={[user.data?.fullName, user.data?.companyName ?? user.data?.platformRole].filter(Boolean).join(' · ')}
       action={<LocaleButton />}
       onRefresh={sessions.refetch}
       refreshing={sessions.isRefetching}

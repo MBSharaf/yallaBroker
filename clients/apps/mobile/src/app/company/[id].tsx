@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { admin, CompanyStatus, resolveUrl, type CompanyDetail } from '@yallabroker/core';
 import { adminCopy, STATUS_TONE } from '@yallabroker/core/copy';
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocale } from '../../session/locale';
@@ -21,13 +21,10 @@ const MIN_REASON = 5;
 
 export default function CompanyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { locale } = useLocale();
-  const t = adminCopy[locale];
   const company = useQuery({ queryKey: ['company', id], queryFn: () => admin.company(id) });
   return (
     <Screen title={company.data?.name ?? ''} onRefresh={company.refetch} refreshing={company.isRefetching}>
       <QueryView query={company}>{(data) => <CompanyFile company={data} />}</QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { errorMessage } from '@yallabroker/core';
+import { ApiError, errorMessage } from '@yallabroker/core';
 import { useLocale } from './locale';
 
 /** A button or form action: reloads what changed, and words the error. */
@@ -16,5 +16,5 @@ export function useAction<Input = void, Result = unknown>(
       onDone?.(result);
     },
   });
-  return { run: mutate, busy: isPending, error: error ? errorMessage(error, locale) : undefined };
+  return { run: mutate, busy: isPending, error: error ? errorMessage(error, locale) : undefined, code: error instanceof ApiError ? error.code : undefined };
 }

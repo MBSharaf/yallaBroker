@@ -21,3 +21,5 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'device-1' }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(), launchCameraAsync: jest.fn(), requestCameraPermissionsAsync: jest.fn() }));
+jest.mock('expo-audio', () => ({ RecordingPresets: {}, useAudioRecorder: jest.fn(), useAudioRecorderState: () => ({ durationMillis: 0 }) }));

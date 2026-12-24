@@ -49,7 +49,6 @@ export default function ContactScreen() {
           <Txt look="heading" code selectable>{reference}</Txt>
           <Button variant="glass" label={t.another} onPress={() => setReference(undefined)} />
         </Card>
-        <Button label={links.back} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -99,7 +98,6 @@ export default function ContactScreen() {
       </Card>
       {send.error && <Notice tone="danger">{send.error}</Notice>}
       <Button label={t.send} busy={send.busy} onPress={submit} />
-      <Button variant="glass" label={links.back} onPress={() => router.back()} />
     </Screen>
   );
 }

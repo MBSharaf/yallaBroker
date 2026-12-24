@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DEVELOPER_KEY } from '../developer/queries';
@@ -42,7 +41,6 @@ export default function PartnersScreen() {
           <Row key={company.id} name={company.name} vip={company.isPlatformVip} action={t.add} busy={add.busy} onPress={() => add.run(company.id)} />
         ))}
       </Card>
-      <Button variant="glass" label={catalogCopy[locale].close} onPress={() => router.back()} />
     </Screen>
   );
 }

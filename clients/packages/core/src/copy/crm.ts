@@ -11,7 +11,7 @@ const en = {
     [LeadStatus.Archived]: 'Archived',
   } as Record<number, string>,
   dealStatuses: {
-    [DealStatus.NewLead]: 'New Lead',
+    [DealStatus.NewLead]: 'New',
     [DealStatus.UnderReview]: 'Under Review',
     [DealStatus.Accepted]: 'Accepted',
     [DealStatus.Contacted]: 'Contacted',
@@ -181,7 +181,7 @@ const ar: typeof en = {
     [LeadStatus.Archived]: 'مؤرشف',
   },
   dealStatuses: {
-    [DealStatus.NewLead]: 'عميل جديد',
+    [DealStatus.NewLead]: 'جديدة',
     [DealStatus.UnderReview]: 'تحت المراجعة',
     [DealStatus.Accepted]: 'مقبول',
     [DealStatus.Contacted]: 'تواصل',

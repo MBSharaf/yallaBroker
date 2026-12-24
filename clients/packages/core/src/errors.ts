@@ -335,13 +335,17 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'This unit is already reserved or sold by another deal. Choose another available unit.',
     ar: 'هذه الوحدة محجوزة أو مباعة بالفعل في صفقة أخرى. اختر وحدة متاحة أخرى.',
   },
+  DEAL_ALREADY_OPEN: {
+    en: 'This client already has an open deal.',
+    ar: 'العميل ده عنده صفقة مفتوحة بالفعل.',
+  },
   LEAD_ALREADY_CONVERTED: {
     en: 'This lead has already been converted to a deal.',
     ar: 'تم تحويل هذا العميل إلى صفقة بالفعل.',
   },
   LEAD_NOT_CONVERTIBLE: {
-    en: 'A rejected or archived lead cannot be converted into a deal.',
-    ar: 'لا يمكن تحويل عميل مرفوض أو مؤرشف إلى صفقة.',
+    en: 'This client is closed, so there is no deal to make. Register them again first.',
+    ar: 'العميل ده مقفول، فمينفعش تتعمل له صفقة. سجله تاني الأول.',
   },
   DEAL_CONCURRENCY_CONFLICT: {
     en: 'Another colleague just updated this deal. Refresh and try again.',

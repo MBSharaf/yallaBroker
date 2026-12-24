@@ -12,7 +12,6 @@ interface BrokerageLocaleCopy {
       myLeads: string;
       myDeals: string;
       activeOffers: string;
-      upcomingHint: string;
     };
     quickActions: {
       exploreMarketplace: string;
@@ -100,7 +99,6 @@ export const brokerageCopy: Record<Locale, BrokerageLocaleCopy> = {
         myLeads: 'My Leads (CIL)',
         myDeals: 'My Deals',
         activeOffers: 'Active Offers',
-        upcomingHint: 'Live in Phase 13',
       },
       quickActions: {
         exploreMarketplace: 'Explore Marketplace',
@@ -180,67 +178,66 @@ export const brokerageCopy: Record<Locale, BrokerageLocaleCopy> = {
   },
   ar: {
     overview: {
-      heroSubtitle: 'مكتبك العقاري الحي: المطورون المتابَعون، المحفوظات، التنبيهات اللحظية، ونشاط فريقك.',
+      heroSubtitle: 'المطورين اللي بتتابعهم، والمحفوظات، والإشعارات، وشغل فريقك.',
       verifiedBadge: 'شركة تسويق معتمدة',
       kpis: {
-        followedDevelopers: 'المطورون المتابَعون',
+        followedDevelopers: 'مطورين بتتابعهم',
         projectsDiscovered: 'المشروعات المتاحة',
         savedItems: 'المحفوظات',
-        unreadAlerts: 'إشعارات غير مقروءة',
+        unreadAlerts: 'إشعارات جديدة',
         myLeads: 'عملائي (CIL)',
         myDeals: 'صفقاتي',
-        activeOffers: 'العروض النشطة',
-        upcomingHint: 'يتفعل في المرحلة 13',
+        activeOffers: 'عروض شغالة',
       },
       quickActions: {
-        exploreMarketplace: 'استكشاف السوق',
+        exploreMarketplace: 'شوف السوق',
         myWorkspace: 'مساحتي الشخصية',
         savedItems: 'المحفوظات',
         companyProfile: 'ملف الشركة',
         alerts: 'الإشعارات',
       },
       sections: {
-        followedDevelopers: 'المطورون الذين أتابعهم',
+        followedDevelopers: 'المطورين اللي بتتابعهم',
         latestNotifications: 'أحدث الإشعارات',
-        myRecentActivity: 'سجل نشاطي',
-        teamSupervision: 'متابعة نشاط الفريق',
+        myRecentActivity: 'آخر شغلك',
+        teamSupervision: 'شغل فريقك',
       },
       empty: {
-        followed: 'تابع المطورين في السوق العقاري لتظهر تحديثاتهم هنا مباشرة.',
-        notifications: 'لا توجد إشعارات حتى الآن.',
-        activity: 'سيظهر سجل نشاطك الحقيقي هنا عند متابعة المطورين أو حفظ الوحدات.',
-        teamActivity: 'لا يوجد نشاط مسجل للفريق ضمن نطاق صلاحياتك بعد.',
+        followed: 'تابع مطورين من السوق، وأخبارهم هتظهر هنا.',
+        notifications: 'مفيش إشعارات لسه.',
+        activity: 'لما تتابع مطور أو تحفظ وحدة هتلاقيها هنا.',
+        teamActivity: 'فريقك لسه مابدأش شغل على المنصة.',
       },
     },
     workspace: {
       title: 'مساحتي الشخصية (Broker)',
-      subtitle: 'المطورون المتابَعون، المشروعات والوحدات المحفوظة، إشعاراتك، وخط نشاطك الزمني.',
+      subtitle: 'المطورين اللي بتتابعهم، والمشروعات والوحدات المحفوظة، وإشعاراتك، وآخر شغلك.',
       tabs: {
-        followed: 'المطورون المتابَعون',
+        followed: 'مطورين بتتابعهم',
         saved: 'المحفوظات',
         notifications: 'الإشعارات',
         activity: 'نشاطي',
       },
       savedProjectsHeading: 'المشروعات المحفوظة',
       savedUnitsHeading: 'الوحدات المحفوظة',
-      noSavedProjects: 'لا توجد مشروعات محفوظة بعد.',
-      noSavedUnits: 'لا توجد وحدات محفوظة بعد.',
+      noSavedProjects: 'مفيش مشروعات محفوظة لسه.',
+      noSavedUnits: 'مفيش وحدات محفوظة لسه.',
     },
     team: {
       scopeLabels: {
-        1: 'النطاق: شخصي فقط',
-        2: 'النطاق: فريقي الفرعي فقط',
-        3: 'النطاق: كامل الشركة',
+        1: 'بتشوف شغلك انت بس',
+        2: 'بتشوف شغل فريقك بس',
+        3: 'بتشوف شغل الشركة كلها',
       },
-      scopedMembers: (count) => `${count} وسيط نشط ضمن نطاقك`,
-      last7DaysActions: (count) => `${count} نشاط (آخر 7 أيام)`,
-      allMembers: 'كل أعضاء النطاق',
+      scopedMembers: (count) => `بروكرز شغالين: ${count}`,
+      last7DaysActions: (count) => `شغل آخر 7 أيام: ${count}`,
+      allMembers: 'كل الفريق',
       columns: {
-        member: 'الوسيط',
+        member: 'البروكر',
         team: 'الفريق',
-        follows: 'المتابعات',
+        follows: 'بيتابع',
         saved: 'المحفوظات',
-        actions7d: 'نشاط 7 أيام',
+        actions7d: 'شغل 7 أيام',
       },
       unassignedTeam: 'عام',
     },

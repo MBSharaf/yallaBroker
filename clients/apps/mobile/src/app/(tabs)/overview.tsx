@@ -1,22 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, formatAgo, formatMoney } from '@yallabroker/core';
-import { catalogCopy } from '@yallabroker/core/copy';
+import { catalog, crmApi, formatAgo, formatMoney, LeadStatus, PriceApprovalStatus, UnitHoldStatus } from '@yallabroker/core';
+import { catalogCopy, companyControlCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
-import Building2 from 'lucide-react-native/icons/building-2';
-import Crown from 'lucide-react-native/icons/crown';
-import Megaphone from 'lucide-react-native/icons/megaphone';
-import Percent from 'lucide-react-native/icons/percent';
+import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import { View } from 'react-native';
+import { approvalsQuery, CRM_KEY, holdsQuery } from '../../control/queries';
 import { UnitStatusPill } from '../../developer/pills';
 import { DEVELOPER_KEY } from '../../developer/queries';
 import { useLocale, useTr } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { Facts } from '../../ui/Facts';
+import { Grid } from '../../ui/Grid';
+import { Pill } from '../../ui/Pill';
+import { Row } from '../../ui/Row';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
 
+const SHOWN = 8;
+
+/** The developer's morning: what waits for an answer, what is left to sell, and the last changes. */
 export default function OverviewScreen() {
   const { locale } = useLocale();
   const tr = useTr();
@@ -24,40 +29,40 @@ export default function OverviewScreen() {
   const { can } = usePermissions();
   const overview = useQuery({ queryKey: [...DEVELOPER_KEY, 'overview'], queryFn: catalog.overview });
   return (
-    <Screen title={tr('Overview', 'نظرة عامة')} onRefresh={overview.refetch} refreshing={overview.isRefetching}>
+    <Screen wide tab="main" title={tr('Home', 'الرئيسية')} onRefresh={overview.refetch} refreshing={overview.isRefetching}>
       <QueryView query={overview}>
         {(data) => (
           <>
             <Card hero>
-              <Txt color={colors.mintTint}>{t.overview.available}</Txt>
-              <Txt look="title" color={colors.white}>{data.units.available}</Txt>
-              <Txt look="small" color={colors.mintTint}>{t.overview.availableNote(formatMoney(data.availableValue, locale, true))}</Txt>
+              <Txt look="small" color={colors.slate600}>{t.overview.available}</Txt>
+              <Txt look="title" accessibilityRole="text">{data.units.available}</Txt>
+              <Txt look="small" color={colors.slate600}>{t.overview.availableNote(formatMoney(data.availableValue, locale, true))}</Txt>
+              <Facts
+                onHero
+                items={[
+                  { label: t.overview.reserved, value: data.units.reserved },
+                  { label: t.unitStatus[3] ?? '', value: data.units.sold },
+                  { label: t.overview.projects, value: data.projects },
+                ]}
+              />
+              {can('units.import_ai') && <Button variant="mint" icon={FileSpreadsheet} label={t.import.button} onPress={() => router.push('/projects')} />}
             </Card>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <Stat label={t.overview.reserved} value={data.units.reserved} note={t.overview.sold(data.units.sold)} />
-              <Stat label={t.overview.projects} value={data.projects} note={t.overview.publishedNote(data.publishedProjects)} />
-            </View>
-            {can('visibility.vip_partners.manage') && (
-              <Button variant="glass" icon={Crown} label={t.overview.managePartners} onPress={() => router.push('/partners')} />
-            )}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {can('posts.view') && <Button small variant="glass" icon={Megaphone} label={t.posts.title} onPress={() => router.push('/posts')} />}
-              {can('units.view') && <Button small variant="glass" icon={Percent} label={t.offers.title} onPress={() => router.push('/offers')} />}
-              {can('company.profile.view') && <Button small variant="glass" icon={Building2} label={t.profile.title} onPress={() => router.push('/profile')} />}
-            </View>
-            <Txt look="heading">{t.overview.recent}</Txt>
-            {data.recentChanges.length === 0 && <Txt color={colors.slate600}>{t.overview.noRecent}</Txt>}
-            {data.recentChanges.map((change) => (
-              <Card key={`${change.projectName}-${change.unitCode}-${change.changedAtUtc}-${change.newStatus ?? change.newPrice}`}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Txt code bold>{change.unitCode}</Txt>
-                    <Txt look="small" color={colors.slate600}>{change.projectName} · {formatAgo(change.changedAtUtc, locale)}</Txt>
+            <Grid>
+              <Waiting />
+              <Card style={{ gap: 4 }}>
+                <Txt look="heading">{t.overview.recent}</Txt>
+                {data.recentChanges.length === 0 && <Txt look="small" color={colors.slate600}>{t.overview.noRecent}</Txt>}
+                {data.recentChanges.slice(0, SHOWN).map((change) => (
+                  <View key={`${change.projectName}-${change.unitCode}-${change.changedAtUtc}-${change.newStatus ?? change.newPrice}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Txt code bold>{change.unitCode}</Txt>
+                      <Txt look="small" color={colors.slate600}>{change.projectName} · {formatAgo(change.changedAtUtc, locale)}</Txt>
+                    </View>
+                    {change.newStatus !== null ? <UnitStatusPill status={change.newStatus} /> : <Txt look="small" bold>{formatMoney(change.newPrice ?? 0, locale, true)}</Txt>}
                   </View>
-                  {change.newStatus !== null ? <UnitStatusPill status={change.newStatus} /> : <Txt bold>{formatMoney(change.newPrice ?? 0, locale, true)}</Txt>}
-                </View>
+                ))}
               </Card>
-            ))}
+            </Grid>
           </>
         )}
       </QueryView>
@@ -65,14 +70,24 @@ export default function OverviewScreen() {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: number; note: string }) {
+/** The things that stop a broker until somebody answers. */
+function Waiting() {
+  const { locale } = useLocale();
+  const tr = useTr();
+  const { can } = usePermissions();
+  const leads = useQuery({ queryKey: [...CRM_KEY, 'waiting-leads'], queryFn: () => crmApi.listLeads({ status: LeadStatus.Pending, pageSize: 1 }), enabled: can('leads.view') });
+  const holds = useQuery({ ...holdsQuery, enabled: can('units.view') });
+  const approvals = useQuery({ ...approvalsQuery, enabled: can('units.price.approve') });
+  const rows = [
+    { count: leads.data?.totalCount ?? 0, title: tr('New clients', 'عملاء جداد'), text: tr('Answer within 24 hours', 'رد عليهم خلال 24 ساعة'), to: '/pipeline' as const },
+    { count: holds.data?.filter(({ status }) => status === UnitHoldStatus.Requested).length ?? 0, title: tr('Hold requests', 'طلبات حجز وحدات'), text: tr('Brokers wait for you', 'بروكرز مستنيين ردك'), to: '/holds' as const },
+    { count: approvals.data?.filter(({ status }) => status === PriceApprovalStatus.Waiting).length ?? 0, title: tr('Price approvals', 'موافقات أسعار'), text: companyControlCopy[locale].approvalStatuses[1], to: '/price-approvals' as const },
+  ].filter(({ count }) => count > 0);
   return (
-    <View style={{ flex: 1 }}>
-      <Card>
-        <Txt look="small" color={colors.slate600}>{label}</Txt>
-        <Txt look="title">{value}</Txt>
-        <Txt look="small" color={colors.slate600}>{note}</Txt>
-      </Card>
-    </View>
+    <Card style={{ gap: 4 }}>
+      <Txt look="heading">{tr('Waiting for you', 'مستنيين ردك')}</Txt>
+      {rows.length === 0 && <Txt look="small" color={colors.slate600}>{tr('Nothing waits for you now.', 'مفيش حاجة مستنياك دلوقتي.')}</Txt>}
+      {rows.map(({ count, title, text, to }) => <Row key={to} title={title} lines={[text]} end={<Pill tone="lime" label={String(count)} />} accessibilityLabel={`${title}: ${count}`} onPress={() => router.push(to)} />)}
+    </Card>
   );
 }

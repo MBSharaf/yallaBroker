@@ -28,7 +28,7 @@ export default function ApplicationScreen() {
   const t = applicationCopy[locale];
   const application = useQuery({ queryKey: APPLICATION, queryFn: onboarding.status, refetchInterval: 30_000 });
   return (
-    <Screen title={t.pageTitle} subtitle={application.data?.companyName} onRefresh={application.refetch} refreshing={application.isRefetching}>
+    <Screen tab="main" title={t.pageTitle} subtitle={application.data?.companyName} onRefresh={application.refetch} refreshing={application.isRefetching}>
       <QueryView query={application}>{(data) => <Application application={data} />}</QueryView>
     </Screen>
   );
@@ -51,10 +51,10 @@ function Application({ application }: { application: ApplicationStatus }) {
     <>
       <Card hero={!rejected && !incomplete}>
         <Pill tone={rejected ? 'danger' : incomplete ? 'gold' : 'success'} label={copy.label} />
-        <Txt look="heading" color={rejected || incomplete ? colors.slate900 : colors.white}>
+        <Txt look="heading">
           {incomplete ? t.missingTitle : copy.title}
         </Txt>
-        <Txt color={rejected || incomplete ? colors.slate600 : colors.mintTint}>
+        <Txt color={colors.slate600}>
           {rejected ? `${t.reason}: ${application.rejectionReason}` : incomplete ? t.missingText : copy.text}
         </Txt>
       </Card>

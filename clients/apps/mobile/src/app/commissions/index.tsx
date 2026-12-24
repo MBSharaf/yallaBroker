@@ -1,132 +1,74 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  commissionsApi,
-  CommissionStatus,
-  CompanyType,
-  formatCurrency,
-  formatMoney,
-} from '@yallabroker/core';
+import { commissionsApi, CommissionStatus, CompanyType, formatMoney } from '@yallabroker/core';
 import { commissionsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { useLocale } from '../../session/locale';
+import Wallet from 'lucide-react-native/icons/wallet';
+import { View } from 'react-native';
+import { useLocale, useTr } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
-import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { Pill } from '../../ui/Pill';
+import { Empty } from '../../ui/Empty';
+import { Facts } from '../../ui/Facts';
+import { Pill, type Tone } from '../../ui/Pill';
+import { Row } from '../../ui/Row';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
 
-function toneOf(status: number) {
-  if (status === CommissionStatus.Approved || status === CommissionStatus.Paid) return 'success' as const;
-  if (status === CommissionStatus.Cancelled) return 'danger' as const;
-  if (status === CommissionStatus.Eligible || status === CommissionStatus.PartiallyPaid) return 'gold' as const;
-  return 'neutral' as const;
-}
+const toneOf = (status: number): Tone =>
+  status === CommissionStatus.Approved || status === CommissionStatus.Paid
+    ? 'success'
+    : status === CommissionStatus.Cancelled
+      ? 'danger'
+      : status === CommissionStatus.Eligible || status === CommissionStatus.PartiallyPaid
+        ? 'gold'
+        : 'neutral';
 
 export default function MobileCommissionsScreen() {
   const { locale } = useLocale();
+  const tr = useTr();
   const t = commissionsCopy[locale];
-  const user = useCurrentUser();
-  const isDeveloper = user.data?.companyType === CompanyType.Developer;
-
-  const summaryQuery = useQuery({
-    queryKey: ['mobile', 'commissions', 'summary'],
-    queryFn: () => commissionsApi.summary(),
-  });
-
-  const recordsQuery = useQuery({
-    queryKey: ['mobile', 'commissions', 'records'],
-    queryFn: () => commissionsApi.listRecords({ pageSize: 30 }),
-  });
-
+  const isDeveloper = useCurrentUser().data?.companyType === CompanyType.Developer;
+  const summary = useQuery({ queryKey: ['mobile', 'commissions', 'summary'], queryFn: () => commissionsApi.summary() });
+  const records = useQuery({ queryKey: ['mobile', 'commissions', 'records'], queryFn: () => commissionsApi.listRecords({ pageSize: 50 }) });
   return (
-    <Screen
-      title={locale === 'ar' ? 'العمولات' : 'Commissions'}
-      action={
-        <Button
-          small
-          variant="glass"
-          label={locale === 'ar' ? 'رجوع' : 'Back'}
-          onPress={() => router.back()}
-        />
-      }
-      onRefresh={async () => {
-        await Promise.all([summaryQuery.refetch(), recordsQuery.refetch()]);
-      }}
-    >
-      {summaryQuery.data && (
-        <Card hero style={{ gap: 10 }}>
-          <Txt look="heading" bold color={colors.white}>
-            {isDeveloper
-              ? locale === 'ar'
-                ? 'عمولات شركات التسويق'
-                : 'Brokerage commissions'
-              : locale === 'ar'
-                ? 'عمولاتي'
-                : 'My commissions'}
-          </Txt>
-          <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {formatMoney(summaryQuery.data.totalCommissionAmount, locale, true)}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.kpis.totalCommission}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {formatMoney(summaryQuery.data.totalPaidAmount, locale, true)}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.kpis.totalPaid}
-              </Txt>
-            </View>
-            <View>
-              <Txt look="title" bold color={colors.white}>
-                {formatMoney(summaryQuery.data.totalRemainingAmount, locale, true)}
-              </Txt>
-              <Txt look="small" color={colors.mintTint}>
-                {t.kpis.totalRemaining}
-              </Txt>
-            </View>
-          </View>
+    <Screen wide title={tr('Commissions', 'العمولات')} onRefresh={() => Promise.all([summary.refetch(), records.refetch()])} refreshing={records.isRefetching}>
+      {summary.data && (
+        <Card hero>
+          <Txt look="heading">{isDeveloper ? tr('Brokerage commissions', 'عمولات شركات التسويق') : tr('My commissions', 'عمولاتي')}</Txt>
+          <Facts
+            onHero
+            items={[
+              { label: t.kpis.totalCommission, value: formatMoney(summary.data.totalCommissionAmount, locale, true) },
+              { label: t.kpis.totalPaid, value: formatMoney(summary.data.totalPaidAmount, locale, true) },
+              { label: t.kpis.totalRemaining, value: formatMoney(summary.data.totalRemainingAmount, locale, true) },
+            ]}
+          />
         </Card>
       )}
-
-      <QueryView query={recordsQuery}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <Card>
-              <Txt color={colors.slate500}>{t.sections.emptyRecords}</Txt>
-            </Card>
+      <QueryView query={records}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <Empty icon={Wallet} title={t.sections.emptyRecords} />
           ) : (
-            <View style={{ gap: 10 }}>
-              {page.items.map((rec) => (
-                <Card key={rec.id} style={{ gap: 6 }}>
-                  <Pressable onPress={() => router.push(`/commissions/${rec.id}` as never)} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <Txt look="small" bold color={colors.emeraldDeep}>
-                        {rec.referenceCode}
-                      </Txt>
-                      <Pill tone={toneOf(rec.status)} label={t.statuses[rec.status] ?? ''} />
-                    </View>
-                    <Txt bold>
-                      {rec.projectName} · {rec.dealReference}
-                    </Txt>
-                    <Txt bold color={colors.emeraldDeep}>
-                      {formatCurrency(rec.totalCommissionAmount, rec.currencyCode, locale)}
-                    </Txt>
-                    <Txt look="small" color={colors.slate500}>
-                      {isDeveloper ? rec.brokerageName : rec.developerName} · {t.fields.remainingAmount}:{' '}
-                      {formatCurrency(rec.remainingAmount, rec.currencyCode, locale)}
-                    </Txt>
-                  </Pressable>
-                </Card>
+            <Card style={{ gap: 0 }}>
+              {items.map((record, index) => (
+                <View key={record.id} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingVertical: 4 }}>
+                  <Row
+                    title={formatMoney(record.totalCommissionAmount, locale)}
+                    lines={[
+                      record.projectName,
+                      isDeveloper && record.brokerageName,
+                      `${t.fields.remainingAmount}: ${formatMoney(record.remainingAmount, locale)}`,
+                      record.referenceCode,
+                    ]}
+                    accessibilityLabel={record.referenceCode}
+                    end={<Pill tone={toneOf(record.status)} label={t.statuses[record.status] ?? ''} />}
+                    onPress={() => router.push(`/commissions/${record.id}`)}
+                  />
+                </View>
               ))}
-            </View>
+            </Card>
           )
         }
       </QueryView>

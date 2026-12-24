@@ -112,14 +112,9 @@ html[lang='en'],
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* The portal is dense: a little smaller than the public pages on a computer, and smaller again on a phone. */
+/* The portal is dense: a little smaller than the public pages. A phone gets the same size, or small words get hard to read. */
 :root:has(.s-app) {
   font-size: 93.75%;
-}
-@media (max-width: 900px) {
-  :root:has(.s-app) {
-    font-size: 87.5%;
-  }
 }
 
 @layer base {

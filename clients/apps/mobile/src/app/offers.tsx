@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, formatMoney } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DEVELOPER_KEY } from '../developer/queries';
@@ -78,7 +77,6 @@ export default function OffersScreen() {
           )
         }
       </QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }

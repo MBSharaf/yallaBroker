@@ -1,8 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, formatDate, formatMoney, type Unit } from '@yallabroker/core';
+import { catalog, CatalogAssetOwnerKind, formatDate, formatMoney, type Unit } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
+import Share2 from 'lucide-react-native/icons/share-2';
 import { useState } from 'react';
+import { Share } from 'react-native';
+import { AskPriceApproval } from '../../control/AskPriceApproval';
+import { PhotosCard } from '../../developer/PhotosCard';
 import { UnitStatusPill } from '../../developer/pills';
 import { DEVELOPER_KEY } from '../../developer/queries';
 import { VisibilityCard } from '../../developer/VisibilityCard';
@@ -12,11 +16,14 @@ import { useAction } from '../../session/useAction';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
+import { Facts } from '../../ui/Facts';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Pill';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
+
+const NEEDS_APPROVAL = 'PRICE_NEEDS_APPROVAL';
 
 export default function UnitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,12 +38,13 @@ export default function UnitScreen() {
           <>
             {/* A new version means new values, so the fields start again from them. */}
             <QuickEdit key={data.rowVersion} unit={data} />
+            <Details unit={data} />
+            <PhotosCard ownerKind={CatalogAssetOwnerKind.Unit} ownerId={id} />
             <VisibilityCard key={`v-${data.rowVersion}`} item={data} onSave={(mode, hours) => catalog.setUnitVisibility(id, mode, hours)} />
             <History unitId={id} />
           </>
         )}
       </QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }
@@ -49,7 +57,10 @@ function QuickEdit({ unit }: { unit: Unit }) {
   const options = { refresh: [DEVELOPER_KEY] };
   const savePrice = useAction(() => catalog.setPrice(unit, Number(price)), options);
   const saveStatus = useAction((status: number) => catalog.setUnitStatus(unit, status), options);
-  const error = savePrice.error ?? saveStatus.error;
+  const share = useAction(() => catalog.whatsApp(unit.projectId, locale, unit.id), { onDone: ({ text }) => void Share.share({ message: text }) });
+  // Below the company's limit, a manager has to agree first.
+  const mustAsk = savePrice.code === NEEDS_APPROVAL;
+  const error = (mustAsk ? undefined : savePrice.error) ?? saveStatus.error ?? share.error;
   return (
     <Card>
       <UnitStatusPill status={unit.status} />
@@ -67,8 +78,35 @@ function QuickEdit({ unit }: { unit: Unit }) {
         <>
           <Field code label={t.price} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
           <Button label={t.savePrice} busy={savePrice.busy} disabled={!(Number(price) > 0) || Number(price) === unit.price} onPress={() => savePrice.run()} />
+          {mustAsk && <AskPriceApproval key={price} unitId={unit.id} price={Number(price)} />}
         </>
       )}
+      {can('posts.whatsapp_broadcast') && <Button variant="glass" icon={Share2} label={t.whatsApp.button} busy={share.busy} onPress={() => share.run()} />}
+    </Card>
+  );
+}
+
+/** The facts that brokers see, and the way to change them. */
+function Details({ unit }: { unit: Unit }) {
+  const { locale } = useLocale();
+  const t = catalogCopy[locale];
+  const { can } = usePermissions();
+  const facts = [
+    { label: t.area, value: unit.areaSqm },
+    { label: t.bedrooms, value: unit.bedrooms },
+    { label: t.bathrooms, value: unit.bathrooms },
+    { label: t.floor, value: unit.floor },
+    { label: t.downPayment, value: unit.downPayment === null ? null : formatMoney(unit.downPayment, locale) },
+    { label: t.unitYears, value: unit.installmentYears },
+    { label: t.unitCommission, value: unit.commissionPercent === null || unit.commissionPercent === undefined ? null : `${unit.commissionPercent}%` },
+    { label: t.view, value: unit.view },
+    { label: t.finishing, value: unit.finishing },
+  ].flatMap(({ label, value }) => (value === null || value === undefined || value === '' ? [] : [{ label, value }]));
+  return (
+    <Card>
+      <Facts items={facts} />
+      {unit.description && <Txt look="small">{unit.description}</Txt>}
+      {can('units.edit') && <Button small variant="glass" label={t.edit} onPress={() => router.push({ pathname: '/unit-form', params: { id: unit.id } })} />}
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../e2e/test';
 import { ADMIN_EMAIL, adminPassword, TEST_API } from '../../../e2e/test-api';
-import { button, openTab, pressToLeave } from './screen';
+import { button, openMenu, openTab, pressToLeave } from './screen';
 
 /** Against the real API and database that `e2e/test-api.ts` starts. */
 const PASSWORD = 'Str0ng!Passw0rd';
@@ -77,7 +77,7 @@ test('the owner runs the inventory from the phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByRole('button', { name: 'Archive' })).toBeVisible();
 
-  await pressToLeave(button(page, 'Upload Price Sheet'));
+  await pressToLeave(button(page, 'Upload an Excel sheet'));
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload Price Sheet' }).click();
   const csv = 'كود الوحدة,النوع,المساحة,السعر,الحالة\nC-1,شاليه,90,"4,500,000",متاح\nC-2,شاليه,110,5200000,محجوز';
@@ -86,7 +86,7 @@ test('the owner runs the inventory from the phone', async ({ page }) => {
   await shot(page, 'import');
   await page.getByRole('button', { name: 'Save 2 Units' }).click();
   await expect(page.getByText('Done. 2 units were updated.').filter({ visible: true })).toBeVisible();
-  await pressToLeave(button(page, 'Close'));
+  await pressToLeave(button(page, 'Back'));
 
   await page.getByRole('button', { name: 'Manage: C-1' }).click();
   await page.getByRole('textbox', { name: 'Price (EGP)' }).fill('4700000');
@@ -96,17 +96,17 @@ test('the owner runs the inventory from the phone', async ({ page }) => {
   await expect(page.getByText(/^Sold ·/).filter({ visible: true })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await shot(page, 'unit');
-  await pressToLeave(button(page, 'Close'));
+  await pressToLeave(button(page, 'Back'));
   await shot(page, 'project');
-  await pressToLeave(button(page, 'Close'));
-  await openTab(page, /Overview/);
-  await expect(page.getByText('1 sold').filter({ visible: true })).toBeVisible();
+  await pressToLeave(button(page, 'Back'));
+  await openTab(page, /Home/);
+  await expect(page.getByText('Waiting for you').filter({ visible: true })).toBeVisible();
   await shot(page, 'overview');
 });
 
 test('the owner manages the team, in Arabic too', async ({ page }) => {
   await signIn(page, owner);
-  await openTab(page, /Team/);
+  await openMenu(page, 'Team');
   await expect(page.getByRole('button', { name: /Salma Adel/ })).toBeVisible();
   await page.getByRole('button', { name: /Invite/ }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Karim Adel');
@@ -123,12 +123,12 @@ test('the owner manages the team, in Arabic too', async ({ page }) => {
   await page.getByRole('button', { name: 'Team', exact: true }).click();
   await expect(page.getByRole('button', { name: /: Allow$/ }).first()).toBeVisible();
   await shot(page, 'member');
-  await pressToLeave(button(page, 'Close'));
+  await pressToLeave(button(page, 'Back'));
 
-  await openTab(page, /Account/);
+  await openMenu(page, 'Account Security');
   await expect(page.getByText('This device').filter({ visible: true })).toBeVisible();
-  await page.getByRole('button', { name: 'العربية' }).click();
-  await expect(page.getByRole('button', { name: 'تسجيل الخروج' })).toBeVisible();
+  await button(page, 'العربية').click();
+  await expect(button(page, 'تسجيل الخروج')).toBeVisible();
   await expectNoSidewaysScroll(page);
   await shot(page, 'account-ar');
 

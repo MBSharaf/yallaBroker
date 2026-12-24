@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { MembershipStatus, team, type MemberDetail, type PermissionItem } from '@yallabroker/core';
 import { roleName, teamCopy } from '@yallabroker/core/copy';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import { useState } from 'react';
@@ -18,13 +18,10 @@ import { Txt } from '../../ui/Txt';
 
 export default function MemberScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { locale } = useLocale();
-  const t = teamCopy[locale];
   const member = useQuery({ queryKey: ['team', 'member', id], queryFn: () => team.member(id) });
   return (
     <Screen title={member.data?.fullName ?? ''} subtitle={member.data?.jobTitle} onRefresh={member.refetch} refreshing={member.isRefetching}>
       <QueryView query={member}>{(data) => <Member member={data} />}</QueryView>
-      <Button variant="glass" label={t.close} onPress={() => router.back()} />
     </Screen>
   );
 }

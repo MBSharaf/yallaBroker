@@ -133,6 +133,11 @@ export default function PlansScreen() {
     onError: (err) => setPayError(errorMessage(err, locale)),
   });
 
+  const plans = [...(query.data?.developerPlans ?? []), ...(query.data?.brokeragePlans ?? [])];
+  const subscriptionName = (code: string) => {
+    const plan = plans.find((item) => item.planCode === code);
+    return plan ? (locale === 'ar' ? plan.nameAr : plan.nameEn) : code;
+  };
   const regionBadge = query.data
     ? formatBillingRegionLabel(query.data.resolvedRegion, query.data.currencyCode, locale)
     : undefined;
@@ -162,14 +167,14 @@ export default function PlansScreen() {
 
       {canPay && subscription?.status === SubscriptionStatus.Active && (
         <Card hero>
-          <Txt look="small" color={colors.mintTint}>
+          <Txt look="small" color={colors.slate600}>
             {t.activePlan}
           </Txt>
-          <Txt look="heading" color={colors.white}>
-            {subscription.planCode} ·{' '}
+          <Txt look="heading">
+            {subscriptionName(subscription.planCode)} ·{' '}
             {formatCurrency(subscription.lockedActualAmount, subscription.currencyCode, locale)}
           </Txt>
-          <Txt look="small" color={colors.mintTint}>
+          <Txt look="small" color={colors.slate600}>
             {t.ends} {formatDate(subscription.currentPeriodEndUtc, locale)}. {t.noAutoRenew}
           </Txt>
           {subscription.grantsPlatformVip && <Pill tone="gold" label={t.vipActive} />}
@@ -255,7 +260,7 @@ export default function PlansScreen() {
             return (
               <Card key={plan.planCode} hero={plan.isHighlighted}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <Txt look="heading" color={plan.isHighlighted ? colors.white : colors.slate900}>
+                  <Txt look="heading">
                     {locale === 'ar' ? plan.nameAr : plan.nameEn}
                   </Txt>
                   {plan.marketingDiscountBadge && (
@@ -263,20 +268,20 @@ export default function PlansScreen() {
                   )}
                 </View>
 
-                <Txt look="title" color={plan.isHighlighted ? colors.white : colors.emeraldDeep}>
+                <Txt look="title">
                   {actualText}
                 </Txt>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {isMonthly && (
-                    <Txt look="small" color={plan.isHighlighted ? colors.mintTint : colors.slate600}>
+                    <Txt look="small" color={colors.slate600}>
                       {t.perMonth}
                     </Txt>
                   )}
                   {origText && (
                     <Txt
                       look="small"
-                      color={plan.isHighlighted ? colors.mintTint : colors.slate600}
+                      color={colors.slate600}
                       style={{ textDecorationLine: 'line-through' }}
                     >
                       {origText}
@@ -284,7 +289,7 @@ export default function PlansScreen() {
                   )}
                 </View>
 
-                <Txt look="small" color={plan.isHighlighted ? colors.mintTint : colors.slate600}>
+                <Txt look="small" color={colors.slate600}>
                   {locale === 'ar' ? plan.descriptionAr : plan.descriptionEn}
                 </Txt>
 
@@ -316,7 +321,6 @@ export default function PlansScreen() {
         }}
       </QueryView>
 
-      <Button variant="glass" label={t.back} onPress={() => router.back()} />
     </Screen>
   );
 }

@@ -1,6 +1,5 @@
 import { auth } from '@yallabroker/core';
 import { accountCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { useLocale } from '../session/locale';
 import { useAction } from '../session/useAction';
@@ -28,7 +27,6 @@ export default function ForgotPasswordScreen() {
             <Button label={t.sendLink} busy={send.busy} disabled={!email.trim()} onPress={() => send.run()} />
           </>
         )}
-        <Button variant="glass" label={t.backToSignIn} onPress={() => router.back()} />
       </Card>
     </Screen>
   );

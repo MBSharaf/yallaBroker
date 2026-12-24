@@ -59,7 +59,6 @@ export default function InviteScreen() {
         </QueryView>
       </Card>
       <Button label={t.sendInvite} busy={invite.busy} disabled={!complete} onPress={() => invite.run()} />
-      <Button variant="glass" label={t.cancel} onPress={() => router.back()} />
     </Screen>
   );
 }

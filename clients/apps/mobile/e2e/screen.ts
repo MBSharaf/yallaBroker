@@ -20,3 +20,10 @@ export async function openTab(page: Page, name: RegExp) {
   await tab(page, name).click();
   await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
 }
+
+/** Opens a page that is behind the menu tab. */
+export async function openMenu(page: Page, name: string) {
+  await openTab(page, /Menu/);
+  await button(page, name).click();
+  await expect(onScreen(page, page.getByRole('heading', { name }))).toBeVisible();
+}

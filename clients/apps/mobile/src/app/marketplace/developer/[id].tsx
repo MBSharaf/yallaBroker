@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useLocale } from '../../../session/locale';
 import { Button } from '../../../ui/Button';
 import { Card } from '../../../ui/Card';
-import { LocaleButton, QueryView, Screen } from '../../../ui/Screen';
+import { QueryView, Screen } from '../../../ui/Screen';
 import { colors } from '../../../ui/theme';
 import { Txt } from '../../../ui/Txt';
 
@@ -28,7 +28,6 @@ export default function MarketplaceDeveloperProfileScreen() {
   return (
     <Screen
       title={profile.data?.name ?? t.tabs.developers}
-      action={<LocaleButton />}
       onRefresh={() => profile.refetch()}
       refreshing={profile.isRefetching}
     >
@@ -66,7 +65,6 @@ export default function MarketplaceDeveloperProfileScreen() {
           </>
         )}
       </QueryView>
-      <Button variant="glass" label={t.actions.backToMarketplace} onPress={() => router.back()} />
     </Screen>
   );
 }

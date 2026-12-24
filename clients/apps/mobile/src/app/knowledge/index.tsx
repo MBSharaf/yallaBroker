@@ -46,14 +46,6 @@ export default function MobileKnowledgeScreen() {
     <Screen
       title={t.title}
       subtitle={isDeveloper ? t.subtitleDev : t.subtitleBrok}
-      action={
-        <Button
-          small
-          variant="glass"
-          label={locale === 'ar' ? 'رجوع' : 'Back'}
-          onPress={() => router.back()}
-        />
-      }
       onRefresh={async () => {
         await listQuery.refetch();
       }}

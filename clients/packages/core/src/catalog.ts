@@ -95,6 +95,10 @@ export interface UnitInput {
   finishing: string | null;
   downPayment: number | null;
   description: string | null;
+  /** Empty when the unit follows its project. */
+  installmentYears?: number | null;
+  /** What a brokerage earns. Empty when the commission rules of the company decide. */
+  commissionPercent?: number | null;
 }
 
 export interface Unit extends UnitInput, Visibility {
@@ -148,6 +152,8 @@ export interface PriceSheetImport {
   errorCount: number;
   missingFromFileCount: number;
   rows: ImportRow[];
+  /** Whether the AI recognized columns that our own dictionary did not know. */
+  readByAi?: boolean;
 }
 
 export interface PublicProject {
@@ -157,6 +163,50 @@ export interface PublicProject {
   city: string;
   district: string;
   fromPrice: number | null;
+  description?: string | null;
+  facilities?: string | null;
+  deliveryDate?: string | null;
+  downPaymentPercent?: number | null;
+  installmentYears?: number | null;
+  photos?: string[] | null;
+  /** Empty when the developer shows a summary only. */
+  units?: PublicUnitCard[] | null;
+}
+
+export interface PublicUnitCard {
+  id: string;
+  type: number;
+  areaSqm: number;
+  bedrooms: number | null;
+  floor: string | null;
+  price: number;
+  currencyCode: string;
+  coverUrl: string | null;
+}
+
+/** What anyone with the link may see. The code and the commission are for registered brokerages. */
+export interface PublicUnit {
+  id: string;
+  projectId: string;
+  projectName: string;
+  developerName: string;
+  city: string;
+  district: string;
+  type: number;
+  areaSqm: number;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  floor: string | null;
+  view: string | null;
+  finishing: string | null;
+  description: string | null;
+  price: number;
+  currencyCode: string;
+  downPayment: number | null;
+  installmentYears: number | null;
+  deliveryDate: string | null;
+  status: number;
+  photos: string[];
 }
 
 export interface BulkUpdateUnitsInput {
@@ -247,7 +297,7 @@ export interface VisibilityGrant {
 
 /** The fields a price sheet can fill, in the order the mapping form shows them. */
 export const IMPORT_FIELDS = [
-  'code', 'price', 'status', 'type', 'areaSqm', 'downPayment', 'bedrooms', 'bathrooms', 'floor', 'view', 'finishing',
+  'code', 'price', 'status', 'type', 'areaSqm', 'downPayment', 'installmentYears', 'bedrooms', 'bathrooms', 'floor', 'view', 'finishing', 'commission', 'photos',
 ] as const;
 export const PRICE_SHEET_TYPES = ['.xlsx', '.csv'];
 
@@ -293,8 +343,9 @@ export const catalog = {
   addPartner: (brokerageId: string) => api.post(`${DEV}/vip-partners`, { brokerageId }),
   removePartner: (brokerageId: string) => api.delete(`${DEV}/vip-partners/${brokerageId}`),
 
-  whatsApp: (projectId: string, language: string) =>
-    api.post<{ text: string; link: string }>(`${DEV}/whatsapp-broadcast/generate`, { projectId, language }),
+  whatsApp: (projectId: string, language: string, unitId?: string) =>
+    api.post<{ text: string; link: string }>(`${DEV}/whatsapp-broadcast/generate`, { projectId, language, unitId }),
+  publicUnit: (id: string) => api.get<PublicUnit>(`/public/units/${id}`),
   publicProject: (id: string) => api.get<PublicProject>(`/public/projects/${id}`),
 
   bulkUpdateUnits: (input: BulkUpdateUnitsInput) =>

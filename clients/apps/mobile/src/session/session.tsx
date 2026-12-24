@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { auth, type CurrentUser, type LoginOutcomeResponse } from '@yallabroker/core';
+import { auth, homeAreaOf, type CurrentUser, type LoginOutcomeResponse } from '@yallabroker/core';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { unregisterMobilePushDevice } from './pushDevice';
 import { clearSession, configureMobileApi, loadSession, saveSession } from './tokens';
@@ -58,6 +58,12 @@ export function useSession() {
   const value = use(SessionContext);
   if (!value) throw new Error('useSession must be used inside <SessionProvider>');
   return value;
+}
+
+/** Only an approved company has the menu, and the pages behind it. */
+export function useHasMenu() {
+  const { data } = useCurrentUser();
+  return data !== undefined && homeAreaOf(data) === 'workspace';
 }
 
 export function useCurrentUser() {

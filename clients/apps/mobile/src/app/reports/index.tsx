@@ -1,232 +1,114 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  CompanyType,
-  formatCurrency,
-  formatMoney,
-  reportsApi,
-} from '@yallabroker/core';
+import { CompanyType, formatMoney, reportsApi } from '@yallabroker/core';
 import { knowledgeCopy } from '@yallabroker/core/copy';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocale } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
-import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
+import { Facts, Line } from '../../ui/Facts';
+import { Grid } from '../../ui/Grid';
 import { Pill } from '../../ui/Pill';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
 
 type RangeKey = '7' | '30' | '90';
+const DAY = 86_400_000;
+const SHOWN = 10;
+
+/** From now back. Every reload moves it on. */
+function lastDays(days: RangeKey) {
+  const to = Date.now();
+  return { fromUtc: new Date(to - Number(days) * DAY).toISOString(), toUtc: new Date(to).toISOString() };
+}
 
 export default function MobileReportsScreen() {
   const { locale } = useLocale();
   const t = knowledgeCopy[locale].reports;
-  const user = useCurrentUser();
-  const isDeveloper = user.data?.companyType === CompanyType.Developer;
-
+  const user = useCurrentUser().data;
+  const isDeveloper = user?.companyType === CompanyType.Developer;
   const [days, setDays] = useState<RangeKey>('30');
-  const range = useMemo(() => {
-    const to = new Date();
-    const from = new Date(to.getTime() - Number(days) * 24 * 60 * 60 * 1000);
-    return { fromUtc: from.toISOString(), toUtc: to.toISOString() };
-  }, [days]);
-
-  const devQuery = useQuery({
-    queryKey: ['mobile', 'reports', 'dev', days],
-    queryFn: () => reportsApi.getDeveloperReport(range),
-    enabled: Boolean(user.data) && isDeveloper,
-  });
-
-  const brokQuery = useQuery({
-    queryKey: ['mobile', 'reports', 'brok', days],
-    queryFn: () => reportsApi.getBrokerageReport(range),
-    enabled: Boolean(user.data) && !isDeveloper,
-  });
+  const developer = useQuery({ queryKey: ['mobile', 'reports', 'dev', days], queryFn: () => reportsApi.getDeveloperReport(lastDays(days)), enabled: !!user && isDeveloper });
+  const brokerage = useQuery({ queryKey: ['mobile', 'reports', 'brok', days], queryFn: () => reportsApi.getBrokerageReport(lastDays(days)), enabled: !!user && !isDeveloper });
 
   return (
-    <Screen
-      title={t.title}
-      subtitle={t.liveBadge}
-      action={
-        <Button
-          small
-          variant="glass"
-          label={locale === 'ar' ? 'رجوع' : 'Back'}
-          onPress={() => router.back()}
-        />
-      }
-      onRefresh={async () => {
-        await (isDeveloper ? devQuery.refetch() : brokQuery.refetch());
-      }}
-    >
-      <Choices<RangeKey>
-        label={t.liveBadge}
-        value={days}
-        onChange={setDays}
-        options={[
-          { value: '7', label: t.ranges['7'] ?? '7d' },
-          { value: '30', label: t.ranges['30'] ?? '30d' },
-          { value: '90', label: t.ranges['90'] ?? '90d' },
-        ]}
-      />
-
+    <Screen wide title={t.title} onRefresh={() => (isDeveloper ? developer.refetch() : brokerage.refetch())}>
+      <Choices<RangeKey> line label={t.title} value={days} onChange={setDays} options={(['7', '30', '90'] as const).map((value) => ({ value, label: t.ranges[value] ?? value }))} />
       {isDeveloper ? (
-        <QueryView query={devQuery}>
-          {(r) => (
-            <View style={{ gap: 12 }}>
-              <Card hero style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Txt look="heading" bold color={colors.white}>
-                    {r.companyName}
-                  </Txt>
-                  <Pill tone="gold" label={t.dataScopeLabels[r.appliedDataScope] ?? ''} />
-                </View>
-                <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {formatMoney(r.crm.closedSoldValue, locale, true)}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.closedSales}
-                    </Txt>
-                  </View>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {r.crm.totalLeadsInPeriod} / {r.crm.soldDeals}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.leads} / {t.columns.sold}
-                    </Txt>
-                  </View>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {r.whatsAppEffectiveness.totalTeaserClicks}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.whatsappClicks}
-                    </Txt>
-                  </View>
-                </View>
+        <QueryView query={developer}>
+          {(report) => (
+            <Grid>
+              <Headline
+                company={report.companyName}
+                scope={report.appliedDataScope}
+                items={[
+                  { label: t.kpis.closedSales, value: formatMoney(report.crm.closedSoldValue, locale, true) },
+                  { label: t.kpis.leads, value: report.crm.totalLeadsInPeriod },
+                  { label: t.columns.sold, value: report.crm.soldDeals },
+                  { label: t.kpis.whatsappClicks, value: report.whatsAppEffectiveness.totalTeaserClicks },
+                ]}
+              />
+              <Card>
+                <Txt look="heading">{t.sections.chatMetrics}</Txt>
+                <Line label={t.kpis.aiChat}>{report.chat.conversationsInPeriod}</Line>
+                <Line label={t.kpis.takeoverRate}>{`${report.chat.humanTakeoverRatePercent}%`}</Line>
+                <Line label={t.kpis.knowledgeDocs}>{`${report.knowledge.aiEnabledDocuments}/${report.knowledge.activeDocuments}`}</Line>
+                <Line label={t.kpis.commissionsAccrued}>{formatMoney(report.commissions.totalAccruedAmount, locale)}</Line>
+                <Line label={t.kpis.paidOut}>{formatMoney(report.commissions.totalPaidAmount, locale)}</Line>
               </Card>
-
-              <Card style={{ gap: 6 }}>
-                <Txt bold>{t.sections.chatMetrics}</Txt>
-                <Txt look="small" color={colors.slate500}>
-                  {t.kpis.aiChat}: {r.chat.conversationsInPeriod} · {t.kpis.takeoverRate}:{' '}
-                  {r.chat.humanTakeoverRatePercent}%
-                </Txt>
-                <Txt look="small" color={colors.slate500}>
-                  {t.kpis.commissionsAccrued}:{' '}
-                  {formatCurrency(r.commissions.totalAccruedAmount, r.commissions.currencyCode, locale)}{' '}
-                  ({t.kpis.paidOut}:{' '}
-                  {formatCurrency(r.commissions.totalPaidAmount, r.commissions.currencyCode, locale)})
-                </Txt>
-                <Txt look="small" color={colors.slate500}>
-                  {t.kpis.knowledgeDocs}: {r.knowledge.aiEnabledDocuments}/{r.knowledge.activeDocuments}
-                </Txt>
-              </Card>
-
-              <Card style={{ gap: 8 }}>
-                <Txt bold>{t.sections.employeePerformance}</Txt>
-                {r.crm.employeePerformance.length === 0 ? (
-                  <Txt look="small" color={colors.slate500}>
-                    {t.emptySection}
-                  </Txt>
-                ) : (
-                  r.crm.employeePerformance.slice(0, 5).map((emp) => (
-                    <View
-                      key={emp.userId}
-                      style={{
-                        borderTopWidth: 1,
-                        borderTopColor: colors.glassBorder,
-                        paddingTop: 6,
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <Txt bold>{emp.displayName}</Txt>
-                      <Txt look="small" color={colors.emeraldDeep}>
-                        {emp.soldDeals} {t.columns.sold} · {formatMoney(emp.closedDealValue, locale, true)}
-                      </Txt>
-                    </View>
-                  ))
-                )}
-              </Card>
-            </View>
+              <People title={t.sections.employeePerformance} people={report.crm.employeePerformance} />
+            </Grid>
           )}
         </QueryView>
       ) : (
-        <QueryView query={brokQuery}>
-          {(r) => (
-            <View style={{ gap: 12 }}>
-              <Card hero style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Txt look="heading" bold color={colors.white}>
-                    {r.companyName}
-                  </Txt>
-                  <Pill tone="gold" label={t.dataScopeLabels[r.appliedDataScope] ?? ''} />
-                </View>
-                <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {formatMoney(r.crm.closedSoldValue, locale, true)}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.closedSales}
-                    </Txt>
-                  </View>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {r.crm.totalLeadsInPeriod} / {r.crm.soldDeals}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.leads} / {t.columns.sold}
-                    </Txt>
-                  </View>
-                  <View>
-                    <Txt look="title" bold color={colors.white}>
-                      {formatMoney(r.disclosedCommissions.totalAccruedAmount, locale, true)}
-                    </Txt>
-                    <Txt look="small" color={colors.mintTint}>
-                      {t.kpis.disclosedCommissions}
-                    </Txt>
-                  </View>
-                </View>
-              </Card>
-
-              <Card style={{ gap: 8 }}>
-                <Txt bold>{t.sections.brokerPerformance}</Txt>
-                {r.crm.brokerPerformance.length === 0 ? (
-                  <Txt look="small" color={colors.slate500}>
-                    {t.emptySection}
-                  </Txt>
-                ) : (
-                  r.crm.brokerPerformance.slice(0, 5).map((b) => (
-                    <View
-                      key={b.userId}
-                      style={{
-                        borderTopWidth: 1,
-                        borderTopColor: colors.glassBorder,
-                        paddingTop: 6,
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <Txt bold>{b.displayName}</Txt>
-                      <Txt look="small" color={colors.emeraldDeep}>
-                        {b.soldDeals} {t.columns.sold} · {formatMoney(b.closedDealValue, locale, true)}
-                      </Txt>
-                    </View>
-                  ))
-                )}
-              </Card>
-            </View>
+        <QueryView query={brokerage}>
+          {(report) => (
+            <Grid>
+              <Headline
+                company={report.companyName}
+                scope={report.appliedDataScope}
+                items={[
+                  { label: t.kpis.closedSales, value: formatMoney(report.crm.closedSoldValue, locale, true) },
+                  { label: t.kpis.leads, value: report.crm.totalLeadsInPeriod },
+                  { label: t.columns.sold, value: report.crm.soldDeals },
+                  { label: t.kpis.disclosedCommissions, value: formatMoney(report.disclosedCommissions.totalAccruedAmount, locale, true) },
+                ]}
+              />
+              <People title={t.sections.brokerPerformance} people={report.crm.brokerPerformance} />
+            </Grid>
           )}
         </QueryView>
       )}
     </Screen>
+  );
+}
+
+function Headline({ company, scope, items }: { company: string; scope: number; items: { label: string; value: string | number }[] }) {
+  const { locale } = useLocale();
+  return (
+    <Card hero>
+      <Pill tone="gold" label={knowledgeCopy[locale].reports.dataScopeLabels[scope] ?? ''} />
+      <Txt look="heading">{company}</Txt>
+      <Facts onHero items={items} />
+    </Card>
+  );
+}
+
+function People({ title, people }: { title: string; people: { userId: string; displayName: string; soldDeals: number; closedDealValue: number }[] }) {
+  const { locale } = useLocale();
+  const t = knowledgeCopy[locale].reports;
+  return (
+    <Card>
+      <Txt look="heading">{title}</Txt>
+      {people.length === 0 && <Txt look="small" color={colors.slate600}>{t.emptySection}</Txt>}
+      {people.slice(0, SHOWN).map((person) => (
+        <View key={person.userId} style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 }}>
+          <Txt bold>{person.displayName}</Txt>
+          <Txt look="small" color={colors.slate600}>{person.soldDeals} {t.columns.sold} · {formatMoney(person.closedDealValue, locale, true)}</Txt>
+        </View>
+      ))}
+    </Card>
   );
 }

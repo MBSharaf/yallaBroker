@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CompanyType,
   followsApi,
+  formatAgo,
   formatDate,
   notificationsApi,
   NotificationType,
@@ -14,15 +15,15 @@ import {
 import { notificationsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useLocale } from '../../session/locale';
 import { registerMobilePushDevice, type PushRegistration } from '../../session/pushDevice';
-import { useCurrentUser } from '../../session/session';
+import { useCurrentUser, useHasMenu } from '../../session/session';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
 import { Pill } from '../../ui/Pill';
-import { LocaleButton, QueryView, Screen } from '../../ui/Screen';
+import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
 
@@ -33,6 +34,7 @@ export default function NotificationsTabScreen() {
   const t = notificationsCopy[locale];
   const queryClient = useQueryClient();
   const user = useCurrentUser();
+  const hasMenu = useHasMenu();
   const isBrokerage = user.data?.companyType === CompanyType.Brokerage;
 
   const [tab, setTab] = useState<Tab>('all');
@@ -85,7 +87,7 @@ export default function NotificationsTabScreen() {
     setPushBusy(true);
     setPushError(null);
     try {
-      setPushState(await registerMobilePushDevice());
+      setPushState(await registerMobilePushDevice(locale));
     } catch (error) {
       setPushError(errorMessage(error, locale));
     } finally {
@@ -137,13 +139,13 @@ export default function NotificationsTabScreen() {
 
   return (
     <Screen
+      tab={hasMenu ? 'more' : 'main'}
       title={t.title}
       subtitle={t.subtitle}
-      action={<LocaleButton />}
       onRefresh={refreshAll}
       refreshing={inbox.isRefetching}
     >
-      <Choices label={t.bellLabel} value={tab} onChange={setTab} options={options} />
+      <Choices line label={t.bellLabel} value={tab} onChange={setTab} options={options} />
 
       {(tab === 'all' || tab === 'unread') && (
         <>
@@ -160,7 +162,8 @@ export default function NotificationsTabScreen() {
                   const isPrivate = item.type === NotificationType.PrivateVipInventory;
                   const isBoost = item.type === NotificationType.SponsoredLaunchBoost;
                   return (
-                    <Card key={item.id}>
+                    <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t.actions.openLink}: ${locale === 'ar' ? item.titleAr : item.titleEn}`} onPress={() => void openNotification(item)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                    <Card style={{ gap: 6 }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         {!item.isRead && <Pill tone="success" label={t.badges.unread} />}
                         {isVip && <Pill tone="gold" label={t.badges.vipEarlyAccess} />}
@@ -168,11 +171,11 @@ export default function NotificationsTabScreen() {
                         {isBoost && <Pill tone="gold" label={t.badges.sponsoredBoost} />}
                         {!isVip && !isPrivate && !isBoost && <Pill label={t.typeLabels[item.type]} />}
                       </View>
-                      <Txt look="heading">{locale === 'ar' ? item.titleAr : item.titleEn}</Txt>
+                      <Txt bold>{locale === 'ar' ? item.titleAr : item.titleEn}</Txt>
                       <Txt look="small" color={colors.slate600}>{locale === 'ar' ? item.bodyAr : item.bodyEn}</Txt>
-                      <Txt look="small" color={colors.slate500}>{formatDate(item.createdAtUtc, locale)}</Txt>
-                      <Button small label={t.actions.openLink} onPress={() => void openNotification(item)} />
+                      <Txt look="small" color={colors.slate500}>{formatAgo(item.createdAtUtc, locale)}</Txt>
                     </Card>
+                    </Pressable>
                   );
                 })
               )
