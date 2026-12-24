@@ -137,7 +137,11 @@ public static class DependencyInjection
         services.AddSingleton(options);
 
         var baseUrl = configuration["WEB_APP_BASE_URL"];
-        if (!environment.IsDevelopment() && (options.SmtpHost is null || string.IsNullOrWhiteSpace(baseUrl)))
+        // A trial on a host that cannot send mail may ask, by name, for emails to be saved as files instead.
+        var keepAsFiles = !environment.IsProduction()
+            && string.Equals(configuration["EMAIL_PROVIDER"], "File", StringComparison.OrdinalIgnoreCase);
+        if (!environment.IsDevelopment()
+            && (string.IsNullOrWhiteSpace(baseUrl) || (options.SmtpHost is null && !keepAsFiles)))
         {
             throw new InvalidOperationException("SMTP_HOST and WEB_APP_BASE_URL must be configured outside Development.");
         }

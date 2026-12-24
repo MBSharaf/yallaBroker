@@ -38,3 +38,6 @@ logs/
 
 # Local development data (emails, uploads, keys)
 App_Data/
+
+# FTP server and login of the trial host
+infra/monsterasp/site.local.json

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import {
   chatApi,
   errorMessage,
@@ -20,13 +20,19 @@ export function AiAgentSettingsPage() {
   const t = chatCopy(locale);
   const configQuery = useQuery(aiAgentConfigQuery);
   const deliveriesQuery = useQuery(webhookDeliveriesQuery());
+  const queryClient = useQueryClient();
+  // Held here: a new key changes the row version, which remounts the form, and the key is shown only once.
+  const rotateMutation = useMutation({
+    mutationFn: () => chatApi.rotateAgentCredentials(),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['chat', 'agent-config'] }),
+  });
 
   return (
     <div className="flex flex-col gap-6">
       <QueryView query={configQuery}>
         {(config) => (
           <>
-            <AgentSettingsForm key={config.rowVersion} config={config} />
+            <AgentSettingsForm key={config.rowVersion} config={config} rotateMutation={rotateMutation} />
             {!config.useBuiltInSandbox && (
               <GlassCard className="flex flex-col gap-4">
                 <h3 className="s-h2">{t.agentSettings.deliveriesTitle}</h3>
@@ -40,7 +46,12 @@ export function AiAgentSettingsPage() {
   );
 }
 
-function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
+interface AgentSettingsFormProps {
+  config: AiAgentConfig;
+  rotateMutation: UseMutationResult<RotateAiAgentCredentialsResponse, Error, void>;
+}
+
+function AgentSettingsForm({ config, rotateMutation }: AgentSettingsFormProps) {
   const { locale } = useLocale();
   const t = chatCopy(locale);
   const queryClient = useQueryClient();
@@ -53,7 +64,7 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
   const [timeoutSeconds, setTimeoutSeconds] = useState(config.timeoutSeconds);
   const [maxRetryAttempts, setMaxRetryAttempts] = useState(config.maxRetryAttempts);
   const [escalationKeywordsCsv, setEscalationKeywordsCsv] = useState(config.escalationKeywordsCsv);
-  const [rotated, setRotated] = useState<RotateAiAgentCredentialsResponse | null>(null);
+  const rotated = rotateMutation.data;
   const [copiedSecret, setCopiedSecret] = useState(false);
 
   const saveMutation = useMutation({
@@ -71,15 +82,6 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['chat', 'agent-config'] });
       void queryClient.invalidateQueries({ queryKey: ['chat', 'developer-dashboard'] });
-    },
-  });
-
-  const rotateMutation = useMutation({
-    mutationFn: () => chatApi.rotateAgentCredentials(),
-    onSuccess: (res) => {
-      setRotated(res);
-      setCopiedSecret(false);
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'agent-config'] });
     },
   });
 
@@ -252,7 +254,10 @@ function AgentSettingsForm({ config }: { config: AiAgentConfig }) {
           variant="glass"
           size="sm"
           disabled={rotateMutation.isPending}
-          onClick={() => rotateMutation.mutate()}
+          onClick={() => {
+            setCopiedSecret(false);
+            rotateMutation.mutate();
+          }}
         >
           <RefreshCw aria-hidden className="size-4" />
           {t.agentSettings.rotateButton}

@@ -278,9 +278,10 @@ public static class IdentityModuleRegistration
             return;
         }
 
-        if (!environment.IsDevelopment())
+        // A one-server trial ("Staging") may keep files on its own disk; real customers need durable storage.
+        if (environment.IsProduction())
         {
-            throw new InvalidOperationException("STORAGE_PROVIDER must be S3 outside Development.");
+            throw new InvalidOperationException("STORAGE_PROVIDER must be S3 in Production.");
         }
 
         services.AddSingleton<IDocumentStorage, LocalDocumentStorage>();
