@@ -35,9 +35,18 @@ public sealed class Deal : BaseEntity, IBilateralTenantOwned
     public Guid? ResponsibleEmployeeUserId { get; private set; }
     public string? ResponsibleEmployeeDisplayName { get; private set; }
 
+    /// <summary>A developer answers a deal that a broker offered within this time.</summary>
+    public const int ResponseDays = 7;
+
     public DateTime? ReservedAtUtc { get; private set; }
     public DateTime? ContractedAtUtc { get; private set; }
     public DateTime? ClosedAtUtc { get; private set; }
+
+    /// <summary>When the developer should have answered a deal that a broker offered. Null once they did.</summary>
+    public DateTime? ResponseDueAtUtc { get; private set; }
+
+    /// <summary>When the developer gets the next reminder about a deal that still waits.</summary>
+    public DateTime? RemindDeveloperAtUtc { get; private set; }
     public string? LastNotePreview { get; private set; }
     public DateTime LastActivityAtUtc { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
@@ -110,8 +119,22 @@ public sealed class Deal : BaseEntity, IBilateralTenantOwned
         UpdatedAtUtc = utcNow;
     }
 
+    /// <summary>The first reminder goes out when a quarter of the time is left.</summary>
+    public void ExpectAnswer(DateTime utcNow)
+    {
+        ResponseDueAtUtc = utcNow.AddDays(ResponseDays);
+        RemindDeveloperAtUtc = utcNow.AddDays(ResponseDays * 0.75);
+    }
+
+    /// <summary>The second and last reminder goes out when the time is over.</summary>
+    public void MarkDeveloperReminded(DateTime utcNow) => RemindDeveloperAtUtc = ResponseDueAtUtc > utcNow ? ResponseDueAtUtc : null;
+
+    public bool HoldsUnit => UnitId.HasValue && ReservedAtUtc.HasValue && Status is (DealStatus.Reserved or DealStatus.Contracted);
+
     public void TransitionStatus(DealStatus nextStatus, string? reason, DateTime utcNow)
     {
+        ResponseDueAtUtc = null;
+        RemindDeveloperAtUtc = null;
         Status = nextStatus;
         StatusReason = string.IsNullOrWhiteSpace(reason) ? null : TrimTo(reason, 500);
         StampMilestoneDates(nextStatus, utcNow);

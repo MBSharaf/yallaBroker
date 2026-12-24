@@ -64,10 +64,10 @@ public static class BillingCatalogSeeder
                 new("INTL", "USD", 1_800m, 1_350m, "-25%", "INTL_USD")
             ]),
         new("DEV_ENTERPRISE", BillingAudienceType.Developer, "Enterprise", "كبار المطورين",
-            "Unlimited projects & seats, 40,000 AI msgs/mo, ERP/CRM API integration & dedicated account manager.",
-            "مشاريع وموظفون بلا حدود، 40,000 رسالة AI شهرياً، ربط ERP/CRM ومدير حساب خاص.",
+            "Unlimited projects & seats, 40,000 AI msgs/mo & a dedicated account manager.",
+            "مشاريع وموظفون بلا حدود، 40,000 رسالة AI شهرياً ومدير حساب خاص.",
             null, null, true, false, false,
-            ["Unlimited Projects & Seats", "40,000 AI Messages / mo", "ERP / CRM API Integration", "Dedicated Account Manager", "0% Sales Commission"],
+            ["Unlimited Projects & Seats", "40,000 AI Messages / mo", "Dedicated Account Manager", "0% Sales Commission"],
             3,
             [
                 new("EG", "EGP", 64_000m, 48_000m, "-25%", "EG_EGP"),

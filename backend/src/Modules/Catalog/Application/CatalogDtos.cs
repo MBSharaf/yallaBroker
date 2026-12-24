@@ -45,20 +45,22 @@ public sealed record UnitDto(
     Guid Id, Guid ProjectId, string ProjectName, string Code, UnitType Type, decimal AreaSqm, int? Bedrooms, int? Bathrooms,
     string? Floor, string? View, string? Finishing, decimal Price, string CurrencyCode, decimal? DownPayment, string? Description,
     UnitStatus Status, VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, byte[] RowVersion,
-    string? CoverImageUrl);
+    string? CoverImageUrl, int? InstallmentYears = null, decimal? CommissionPercent = null);
 
 public sealed record CreateUnitRequest(
     Guid ProjectId, string Code, UnitType Type, decimal AreaSqm, decimal Price, int? Bedrooms = null, int? Bathrooms = null,
-    string? Floor = null, string? View = null, string? Finishing = null, decimal? DownPayment = null, string? Description = null)
+    string? Floor = null, string? View = null, string? Finishing = null, decimal? DownPayment = null, string? Description = null,
+    int? InstallmentYears = null, decimal? CommissionPercent = null)
 {
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
 }
 
 public sealed record UpdateUnitRequest(
     string Code, UnitType Type, decimal AreaSqm, int? Bedrooms, int? Bathrooms, string? Floor, string? View,
-    string? Finishing, decimal? DownPayment, string? Description, byte[] RowVersion)
+    string? Finishing, decimal? DownPayment, string? Description, byte[] RowVersion,
+    int? InstallmentYears = null, decimal? CommissionPercent = null)
 {
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
 }
 
 public sealed record SetPriceRequest(decimal Price, byte[] RowVersion);
@@ -75,9 +77,22 @@ public sealed record UnitHistoryDto(IReadOnlyList<PriceChangeDto> Prices, IReadO
 public sealed record VipPartnerDto(Guid BrokerageId, string Name, bool IsPlatformVip, DateTime AddedAtUtc);
 public sealed record AddVipPartnerRequest(Guid BrokerageId);
 
-public sealed record WhatsAppRequest(Guid ProjectId, string Language);
+public sealed record WhatsAppRequest(Guid ProjectId, string Language, Guid? UnitId = null);
 public sealed record WhatsAppMessage(string Text, string Link);
-public sealed record PublicProjectDto(string Name, string DeveloperName, ProjectType Type, string City, string District, decimal? FromPrice);
+/// <summary>What anyone with the link may read. Unit codes, commissions and the developer's contacts are for registered brokerages.</summary>
+/// <param name="Units">The open units. Empty when the developer shows a summary only.</param>
+public sealed record PublicProjectDto(
+    string Name, string DeveloperName, ProjectType Type, string City, string District, decimal? FromPrice,
+    string? Description = null, string? Facilities = null, DateOnly? DeliveryDate = null, decimal? DownPaymentPercent = null, int? InstallmentYears = null,
+    IReadOnlyList<string>? Photos = null, IReadOnlyList<PublicUnitCard>? Units = null);
+
+public sealed record PublicUnitCard(
+    Guid Id, UnitType Type, decimal AreaSqm, int? Bedrooms, string? Floor, decimal Price, string CurrencyCode, string? CoverUrl);
+
+public sealed record PublicUnitDto(
+    Guid Id, Guid ProjectId, string ProjectName, string DeveloperName, string City, string District, UnitType Type, decimal AreaSqm,
+    int? Bedrooms, int? Bathrooms, string? Floor, string? View, string? Finishing, string? Description, decimal Price, string CurrencyCode,
+    decimal? DownPayment, int? InstallmentYears, DateOnly? DeliveryDate, UnitStatus Status, IReadOnlyList<string> Photos);
 
 // Phase 8 Part 2 DTOs: Bulk Update, Media Assets, Posts, Special Offers & Specific Visibility Grants
 public sealed record BulkUpdateUnitsRequest(
@@ -169,6 +184,8 @@ public sealed class UnitDetailsValidator : AbstractValidator<UnitDetails>
         RuleFor(x => x.View).MaximumLength(100);
         RuleFor(x => x.Finishing).MaximumLength(100);
         RuleFor(x => x.DownPayment).InclusiveBetween(0, MaxPrice);
+        RuleFor(x => x.InstallmentYears).InclusiveBetween(0, 30);
+        RuleFor(x => x.CommissionPercent).InclusiveBetween(0, 100);
         RuleFor(x => x.Description).MaximumLength(2000);
     }
 }

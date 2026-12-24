@@ -197,12 +197,12 @@ public sealed class NotificationInboxService(
 
             if (existing is not null)
             {
-                existing.ReassignOrRefresh(tenantContext.TenantId, userId, request.Platform, request.DeviceId, request.AppVersion, now);
+                existing.ReassignOrRefresh(tenantContext.TenantId, userId, request.Platform, request.DeviceId, request.AppVersion, now, request.Language);
             }
             else
             {
                 db.PushDeviceTokens.Add(PushDeviceToken.Create(
-                    tenantContext.TenantId, userId, request.Platform, tokenValue, request.DeviceId, request.AppVersion, now));
+                    tenantContext.TenantId, userId, request.Platform, tokenValue, request.DeviceId, request.AppVersion, now, request.Language));
             }
 
             await db.SaveChangesAsync(ct);

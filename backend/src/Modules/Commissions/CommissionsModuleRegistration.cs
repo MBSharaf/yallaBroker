@@ -44,6 +44,7 @@ public static class CommissionsModuleRegistration
         services.AddScoped<ICommissionPlanService>(sp => sp.GetRequiredService<CommissionPlanService>());
         services.AddScoped<CommissionRecordService>();
         services.AddScoped<ICommissionRecordService>(sp => sp.GetRequiredService<CommissionRecordService>());
+        services.AddScoped<Platform.Shared.Contracts.IUnitCommissionReader, UnitCommissionReader>();
         services.AddScoped<ICommissionObjectionService, CommissionObjectionService>();
         services.AddScoped<IValidator<ObjectionTextRequest>, ObjectionTextValidator>();
         services.AddScoped<Platform.Shared.Contracts.ICommissionReportReader, CommissionReportReader>();

@@ -108,7 +108,11 @@ public sealed class CatalogAssetService(
         db.AddAuditEntry(clock, new AuditEntry("CATALOG_ASSET_DELETED", nameof(CatalogAsset), asset.Id.ToString(),
             AuditJson.Serialize(new { asset.OwnerKind, asset.OwnerId, asset.FileName }), null));
         await db.SaveChangesAsync(ct);
-        await storage.DeleteObjectAsync(asset.StorageKey, ct);
+        if (asset.ExternalUrl is null)
+        {
+            await storage.DeleteObjectAsync(asset.StorageKey, ct);
+        }
+
         return Result.Success();
     }
 
@@ -156,5 +160,5 @@ public sealed class CatalogAssetService(
 
     private CatalogAssetDto ToAssetDto(CatalogAsset asset)
         => new(asset.Id, asset.OwnerKind, asset.OwnerId, asset.Role, asset.FileName, asset.ContentType, asset.SizeBytes,
-            asset.SortOrder, storage.CreateObjectDownloadUrl(asset.StorageKey, clock.UtcNow).Url, asset.CreatedAtUtc);
+            asset.SortOrder, PhotoLinks.UrlOf(storage, asset.StorageKey, asset.ExternalUrl, clock.UtcNow), asset.CreatedAtUtc);
 }

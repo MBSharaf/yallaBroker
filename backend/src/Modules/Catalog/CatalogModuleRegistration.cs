@@ -37,6 +37,7 @@ public static class CatalogModuleRegistration
             var timeoutSeconds = configuration.GetValue("AI_PARSING_TIMEOUT_SECONDS", 15);
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 3, 45));
         });
+        services.AddScoped<PublicListing>();
         services.AddScoped<IColumnMappingAdvisor, HybridColumnMappingAdvisor>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<UnitExport>();

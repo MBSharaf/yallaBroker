@@ -22,7 +22,8 @@ public sealed record CommissionDealSnapshot(
     byte? UnitType,
     decimal DealValue,
     string CurrencyCode,
-    byte DealStatus);
+    byte DealStatus,
+    decimal? UnitCommissionPercent = null);
 
 public interface ICrmDealCommissionReader
 {

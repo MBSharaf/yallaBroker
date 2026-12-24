@@ -25,6 +25,9 @@ namespace Platform.Api.Startup;
 
 internal static class DatabaseStartup
 {
+    /// <summary>Prepare the database, then exit without serving requests.</summary>
+    public const string MigrateOnlyArgument = "--migrate-only";
+
     /// <summary>
     /// Migrates when Database:MigrateOnStartup is on (Development; production migrates in its own step),
     /// ensures the object storage bucket exists, registers Hangfire recurring jobs,

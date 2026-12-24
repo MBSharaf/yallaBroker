@@ -32,7 +32,7 @@ public sealed class ClientProtectionService(CrmDbContext db, TenantContext tenan
                 .FirstOrDefaultAsync(ct);
             return rules is null
                 ? (Domain.ClientRules.DefaultProtectionDays, Domain.ClientRules.DefaultResponseHours)
-                : (rules.ProtectionDays, rules.ResponseHours);
+                : (rules.ProtectionDays, Math.Min(rules.ResponseHours, Domain.ClientRules.MaxResponseHours));
         }
     }
 

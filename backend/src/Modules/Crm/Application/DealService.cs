@@ -40,6 +40,7 @@ public sealed class DealService(
     IPermissionEvaluator permissionEvaluator,
     ClientProtectionService protection,
     UnitHoldLocks holds,
+    DealUnitLock unitLock,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IDealService
 {
@@ -65,6 +66,11 @@ public sealed class DealService(
         if (lead.Status is LeadStatus.Rejected or LeadStatus.Archived)
         {
             return Error.Conflict("LEAD_NOT_CONVERTIBLE", "Rejected or archived leads cannot be converted into a deal.");
+        }
+
+        if (await db.Deals.AnyAsync(DealRules.IsOpenFor(lead.Id), ct))
+        {
+            return DealRules.AlreadyOpen;
         }
 
         var unitId = request.UnitId ?? lead.UnitId;
@@ -152,7 +158,15 @@ public sealed class DealService(
             DeepLink: $"/portal/pipeline?dealId={deal.Id}",
             EntityType: nameof(Deal), EntityId: deal.Id)), tenantId);
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (DealRules.IsSecondOpenDeal(ex))
+        {
+            return DealRules.AlreadyOpen;
+        }
+
         return await GetDealDetailAsync(deal.Id, ct);
     }
 
@@ -358,6 +372,18 @@ public sealed class DealService(
             return Result<DealSummaryDto>.Success(ToSummary(deal));
         }
 
+        var now = clock.UtcNow;
+        var lead = deal.LeadId is { } leadId ? await db.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct) : null;
+        if (lead is not null && lead.ConvertedDealId is null && DealRules.IsAgreed(request.TargetStatus))
+        {
+            // The client becomes part of the deal once the developer agrees to a deal that the broker offered.
+            var (protectionDays, _) = await protection.GetRulesAsync(tenantId, ct);
+            lead.MarkConverted(deal.Id, now);
+            var taken = await protection.TakeAsync(lead, protectionDays, ct);
+            if (taken.IsFailure) return taken.Error;
+            await protection.KeepOpenAsync(lead, ct);
+        }
+
         // ATOMIC UNIT AVAILABILITY LOCK (FR-25 + PART 7.5):
         // Moving to Reserved or Sold locks the linked unit atomically via ROWVERSION & conditional SQL UPDATE!
         if (deal.UnitId.HasValue && request.TargetStatus is DealStatus.Reserved or DealStatus.Sold)
@@ -370,13 +396,12 @@ public sealed class DealService(
             if (syncRes.IsFailure) return syncRes.Error;
         }
 
-        var now = clock.UtcNow;
         var (_, actorNameRaw) = await crmAudience.GetActiveCompanyEmployeeAsync(tenantId, userId, ct);
         var actorName = actorNameRaw ?? "Developer";
 
+        var heldUnit = deal.HoldsUnit;
         deal.TransitionStatus(request.TargetStatus, request.Reason, now);
-        if (deal.Status is DealStatus.Lost or DealStatus.Rejected && deal.LeadId is { } leadId
-            && await db.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct) is { } lead)
+        if (deal.Status is DealStatus.Lost or DealStatus.Rejected && lead is not null && lead.ConvertedDealId == deal.Id)
         {
             await protection.ReleaseAsync(lead, ct);
         }
@@ -410,6 +435,15 @@ public sealed class DealService(
         catch (DbUpdateConcurrencyException)
         {
             return Error.Conflict("DEAL_CONCURRENCY_CONFLICT", "Another employee modified this deal simultaneously. Please reload.");
+        }
+        catch (DbUpdateException ex) when (DealRules.IsSecondOpenDeal(ex))
+        {
+            return DealRules.AlreadyOpen;
+        }
+
+        if (heldUnit && deal.Status is not (DealStatus.Reserved or DealStatus.Contracted or DealStatus.Sold))
+        {
+            await unitLock.FreeAsync(deal, ct);
         }
 
         return Result<DealSummaryDto>.Success(ToSummary(deal));
@@ -665,5 +699,5 @@ public sealed class DealService(
         d.BrokerUserId, d.BrokerDisplayName, d.ProjectId, d.ProjectName, d.UnitId, d.UnitCode,
         d.CustomerFullName, d.CustomerPhone, d.DealValue, d.CurrencyCode, d.DisclosedCommissionNote,
         d.Status, d.StatusReason, d.ResponsibleEmployeeUserId, d.ResponsibleEmployeeDisplayName,
-        d.ReservedAtUtc, d.ContractedAtUtc, d.ClosedAtUtc, d.LastNotePreview, d.LastActivityAtUtc, d.CreatedAtUtc, d.RowVersion);
+        d.ReservedAtUtc, d.ContractedAtUtc, d.ClosedAtUtc, d.LastNotePreview, d.LastActivityAtUtc, d.CreatedAtUtc, d.RowVersion, d.ResponseDueAtUtc);
 }

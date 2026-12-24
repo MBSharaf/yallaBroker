@@ -55,6 +55,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseWebAppFiles();
 app.UseSerilogRequestLogging();
 app.UseCors(ApiCompositionExtensions.CorsPolicyName);
 app.UseAuthentication();
@@ -88,8 +89,16 @@ v1.MapBillingEndpoints();
 app.MapNotificationsHub();
 app.MapChatHub();
 app.MapControllers();
+app.MapWebAppPages();
 
 await app.PrepareDatabaseAsync();
+if (args.Contains(DatabaseStartup.MigrateOnlyArgument))
+{
+    // The upgrade job: the running API signs in with a login that may not change the schema.
+    await app.DisposeAsync();
+    return;
+}
+
 await app.RunAsync();
 
 public partial class Program;

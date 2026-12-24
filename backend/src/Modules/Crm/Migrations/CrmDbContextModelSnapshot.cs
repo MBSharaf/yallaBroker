@@ -353,7 +353,13 @@ namespace Platform.Modules.Crm.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("RemindDeveloperAtUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<DateTime?>("ReservedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("ResponseDueAtUtc")
                         .HasColumnType("datetime2(3)");
 
                     b.Property<string>("ResponsibleEmployeeDisplayName")
@@ -394,6 +400,18 @@ namespace Platform.Modules.Crm.Migrations
                     b.HasIndex("DealReference")
                         .IsUnique()
                         .HasDatabaseName("UQ_Deals_DealReference");
+
+                    b.HasIndex("LeadId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Deals_OpenPerLead")
+                        .HasFilter("[LeadId] IS NOT NULL AND [Status] <> 10 AND [Status] <> 11 AND [IsDeleted] = 0");
+
+                    b.HasIndex("RemindDeveloperAtUtc")
+                        .HasDatabaseName("IX_Deals_RemindDeveloperAt")
+                        .HasFilter("[RemindDeveloperAtUtc] IS NOT NULL");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("IX_Deals_UnitId");
 
                     b.HasIndex("BrokerageTenantId", "BrokerUserId", "Status")
                         .HasDatabaseName("IX_Deals_Brok_Broker_Status");
@@ -776,6 +794,9 @@ namespace Platform.Modules.Crm.Migrations
 
                     b.HasIndex("BrokerageTenantId", "BrokerUserId", "Status")
                         .HasDatabaseName("IX_Leads_Brok_Broker_Status");
+
+                    b.HasIndex("DeveloperTenantId", "ProjectId", "UnitId")
+                        .HasDatabaseName("IX_Leads_Dev_Project_Unit");
 
                     b.HasIndex("DeveloperTenantId", "Status", "SubmittedAtUtc")
                         .HasDatabaseName("IX_Leads_Dev_Status_SubmittedAt");

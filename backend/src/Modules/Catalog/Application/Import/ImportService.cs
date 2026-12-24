@@ -16,7 +16,7 @@ public sealed record ImportRowDto(
 
 public sealed record ImportDto(
     Guid Id, Guid ProjectId, string FileName, ImportStatus Status, IReadOnlyList<string> Headers, IReadOnlyDictionary<string, string> Mapping,
-    int NewCount, int ChangedCount, int UnchangedCount, int ErrorCount, int MissingFromFileCount, IReadOnlyList<ImportRowDto> Rows);
+    int NewCount, int ChangedCount, int UnchangedCount, int ErrorCount, int MissingFromFileCount, IReadOnlyList<ImportRowDto> Rows, bool ReadByAi = false);
 
 public sealed record ConfirmImportRequest(bool SkipErrors = false);
 
@@ -70,14 +70,18 @@ public sealed class ImportService(
             .OrderByDescending(i => i.CommittedAtUtc)
             .Select(i => i.MappingJson)
             .FirstOrDefaultAsync(ct);
-        var mapping = remembered is not null
-            ? JsonSerializer.Deserialize<Dictionary<string, string>>(remembered)!
+        var suggested = remembered is not null
+            ? new ColumnMapping(JsonSerializer.Deserialize<Dictionary<string, string>>(remembered)!)
             : mappingAdvisor is not null
                 ? await mappingAdvisor.SuggestMappingAsync(import.TenantId, sheet.Headers, sheet.Rows.Take(3).Select(r => r.Cells).ToList(), ct)
-                : ColumnMatcher.Match(sheet.Headers);
+                : new ColumnMapping(ColumnMatcher.Match(sheet.Headers));
+        if (suggested.ByAi)
+        {
+            import.MarkReadByAi();
+        }
 
         db.PriceSheetImports.Add(import);
-        await CompareAsync(import, mapping, ct);
+        await CompareAsync(import, suggested.Fields, ct);
         db.AddAuditEntry(clock, new AuditEntry("PRICE_SHEET_UPLOADED", nameof(PriceSheetImport), import.Id.ToString(),
             NewValuesJson: JsonSerializer.Serialize(new { import.FileName, Rows = import.Rows.Count })));
         await db.SaveChangesAsync(ct);
@@ -165,9 +169,23 @@ public sealed class ImportService(
         }
 
         var now = clock.UtcNow;
+        var priced = new List<Guid>();
+        var moved = new List<Unit>();
         foreach (var row in changed)
         {
-            Apply(units[row.UnitId!.Value], ParsedOf(row), now);
+            var unit = units[row.UnitId!.Value];
+            var (price, status) = (unit.Price, unit.Status);
+            Apply(unit, ParsedOf(row), now);
+            await ReplacePhotosAsync(unit, ParsedOf(row).Photos, ct);
+            if (unit.Price != price)
+            {
+                priced.Add(unit.Id);
+            }
+
+            if (unit.Status != status)
+            {
+                moved.Add(unit);
+            }
         }
 
         foreach (var row in import.Rows.Where(r => r.Kind == ImportRowKind.New))
@@ -175,6 +193,7 @@ public sealed class ImportService(
             var parsed = ParsedOf(row);
             var unit = Unit.Create(import.TenantId, import.ProjectId, Merge(null, parsed), parsed.Price!.Value, parsed.Status ?? UnitStatus.Available);
             db.Units.Add(unit);
+            await ReplacePhotosAsync(unit, parsed.Photos, ct);
             AuditUnit("UNIT_CREATED", unit, null, parsed);
         }
 
@@ -184,7 +203,12 @@ public sealed class ImportService(
             NewValuesJson: JsonSerializer.Serialize(new { Units = count })));
         if (count > 0)
         {
-            db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), now, import.ProjectId, "prices", count));
+            db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), now, import.ProjectId, "prices", count, UnitIds: priced));
+            foreach (var group in moved.GroupBy(u => u.Status))
+            {
+                db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), now, import.ProjectId, "status", group.Count(),
+                    UnitIds: group.Select(u => u.Id).ToList(), NewStatus: (byte)group.Key, OnlyBrokersWithClients: true));
+            }
         }
 
         try
@@ -227,6 +251,31 @@ public sealed class ImportService(
         }
     }
 
+    /// <summary>The links in the file are the photos of the unit. Photos that somebody uploaded stay.</summary>
+    private async Task ReplacePhotosAsync(Unit unit, IReadOnlyList<string>? photos, CancellationToken ct)
+    {
+        if (photos is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var old = await db.CatalogAssets.Where(a => a.OwnerKind == CatalogAssetOwnerKind.Unit && a.OwnerId == unit.Id && a.ExternalUrl != null)
+            .OrderBy(a => a.SortOrder).ToListAsync(ct);
+        if (old.Select(a => a.ExternalUrl).SequenceEqual(photos))
+        {
+            return;
+        }
+
+        db.CatalogAssets.RemoveRange(old);
+        db.CatalogAssets.AddRange(photos.Select((url, index) => CatalogAsset.LinkPhoto(unit.TenantId, unit.Id, url, index)));
+    }
+
+    private async Task<Dictionary<Guid, List<string>>> PhotoLinksAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken ct)
+        => (await db.CatalogAssets.AsNoTracking()
+                .Where(a => a.OwnerKind == CatalogAssetOwnerKind.Unit && unitIds.Contains(a.OwnerId) && a.ExternalUrl != null)
+                .OrderBy(a => a.SortOrder).Select(a => new { a.OwnerId, a.ExternalUrl }).ToListAsync(ct))
+            .GroupBy(a => a.OwnerId).ToDictionary(g => g.Key, g => g.Select(a => a.ExternalUrl!).ToList());
+
     private void AuditUnit(string action, Unit unit, object? before, object after)
         => db.AddAuditEntry(clock, new AuditEntry(action, nameof(Unit), unit.Id.ToString(),
             before is null ? null : JsonSerializer.Serialize(before), JsonSerializer.Serialize(after)));
@@ -241,7 +290,9 @@ public sealed class ImportService(
         row.View ?? current?.View,
         row.Finishing ?? current?.Finishing,
         row.DownPayment ?? current?.DownPayment,
-        current?.Description);
+        current?.Description,
+        row.InstallmentYears ?? current?.InstallmentYears,
+        row.CommissionPercent ?? current?.CommissionPercent);
 
     /// <summary>Decides for each row whether it is new, changed, the same, or wrong. Writes to the import only.</summary>
     private async Task CompareAsync(PriceSheetImport import, IReadOnlyDictionary<string, string> mapping, CancellationToken ct)
@@ -249,6 +300,7 @@ public sealed class ImportService(
         import.SetMapping(JsonSerializer.Serialize(mapping));
         var headers = HeadersOf(import);
         var units = await UnitsByCodeAsync(import.ProjectId, ct);
+        var photos = await PhotoLinksAsync(units.Values.Select(u => u.Id).ToList(), ct);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in import.Rows.OrderBy(r => r.RowNumber))
@@ -277,7 +329,7 @@ public sealed class ImportService(
             row.UnitRowVersion = unit?.RowVersion;
             row.Kind = error is not null ? ImportRowKind.Error
                 : unit is null ? ImportRowKind.New
-                : Changes(unit, parsed!).Count > 0 ? ImportRowKind.Changed
+                : Changes(unit, parsed!, photos.GetValueOrDefault(unit.Id)).Count > 0 ? ImportRowKind.Changed
                 : ImportRowKind.Unchanged;
         }
     }
@@ -288,7 +340,7 @@ public sealed class ImportService(
             : detailsValidator.Validate(Merge(unit?.ToDetails(), row)).IsValid ? null
             : "VALUE_OUT_OF_RANGE";
 
-    private static List<FieldChange> Changes(Unit? unit, ParsedRow row)
+    private static List<FieldChange> Changes(Unit? unit, ParsedRow row, IReadOnlyList<string>? photos)
     {
         var changes = new List<FieldChange>();
         void Compare<T>(string field, T old, T @new)
@@ -304,6 +356,13 @@ public sealed class ImportService(
         Compare(SheetFields.Type, unit?.Type, row.Type);
         Compare(SheetFields.Area, unit?.AreaSqm, row.AreaSqm);
         Compare(SheetFields.DownPayment, unit?.DownPayment, row.DownPayment);
+        Compare(SheetFields.InstallmentYears, unit?.InstallmentYears, row.InstallmentYears);
+        Compare(SheetFields.Commission, unit?.CommissionPercent, row.CommissionPercent);
+        if (row.Photos is { Count: > 0 } links && !links.SequenceEqual(photos ?? []))
+        {
+            changes.Add(new FieldChange(SheetFields.Photos, Show(photos?.Count), Show(links.Count)));
+        }
+
         Compare(SheetFields.Bedrooms, unit?.Bedrooms, row.Bedrooms);
         Compare(SheetFields.Bathrooms, unit?.Bathrooms, row.Bathrooms);
         Compare(SheetFields.Floor, unit?.Floor, row.Floor);
@@ -326,11 +385,12 @@ public sealed class ImportService(
         // After a commit the units already hold the new values, so only an open preview shows differences.
         var open = import.Status == ImportStatus.PreviewReady;
         var units = await UnitsByCodeAsync(import.ProjectId, ct);
+        var photos = open ? await PhotoLinksAsync(units.Values.Select(u => u.Id).ToList(), ct) : [];
         var rows = import.Rows.OrderBy(r => r.RowNumber).Select(r =>
         {
             var parsed = r.ParsedJson is null ? null : ParsedOf(r);
             var unit = parsed is null ? null : units.GetValueOrDefault(parsed.Code);
-            var changes = open && parsed is not null && r.Kind is ImportRowKind.New or ImportRowKind.Changed ? Changes(r.Kind == ImportRowKind.New ? null : unit, parsed!) : [];
+            var changes = open && parsed is not null && r.Kind is ImportRowKind.New or ImportRowKind.Changed ? Changes(r.Kind == ImportRowKind.New ? null : unit, parsed!, unit is null ? null : photos.GetValueOrDefault(unit.Id)) : [];
             var reopens = open && parsed?.Status == UnitStatus.Available && unit?.Status is UnitStatus.Reserved or UnitStatus.Sold && r.Kind == ImportRowKind.Changed;
             return new ImportRowDto(r.RowNumber, r.Kind, parsed?.Code, changes, reopens, r.ErrorCode);
         }).ToList();
@@ -341,7 +401,7 @@ public sealed class ImportService(
             import.Id, import.ProjectId, import.FileName, import.Status, HeadersOf(import),
             JsonSerializer.Deserialize<Dictionary<string, string>>(import.MappingJson)!,
             Count(ImportRowKind.New), Count(ImportRowKind.Changed), Count(ImportRowKind.Unchanged), Count(ImportRowKind.Error),
-            units.Keys.Count(code => !codes.Contains(code)), rows);
+            units.Keys.Count(code => !codes.Contains(code)), rows, import.ReadByAi);
     }
 
     private Task<PriceSheetImport?> FindAsync(Guid id, CancellationToken ct)

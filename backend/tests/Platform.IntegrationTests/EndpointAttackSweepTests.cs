@@ -38,6 +38,9 @@ public sealed partial class EndpointAttackSweepTests(FoundationWebApplicationFac
         "GET /api/v1/onboarding/document-requirements",
         "GET /api/v1/pricing/plans",
         "GET /api/v1/public/projects/{id:guid}",
+        "GET /api/v1/public/projects/{id:guid}/cover",
+        "GET /api/v1/public/units/{id:guid}", // no code, commission or contacts
+        "GET /api/v1/public/units/{id:guid}/cover",
         "GET /api/v1/system/info",
         "GET /docs/scalar.aspnetcore.js", // development only
         "GET /docs/scalar.js", // development only

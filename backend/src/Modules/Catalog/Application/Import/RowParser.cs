@@ -7,10 +7,13 @@ namespace Platform.Modules.Catalog.Application.Import;
 /// <summary>The values found in one row. Null means the sheet says nothing about that field.</summary>
 public sealed record ParsedRow(
     string Code, UnitType? Type, decimal? AreaSqm, decimal? Price, decimal? DownPayment, UnitStatus? Status,
-    int? Bedrooms, int? Bathrooms, string? Floor, string? View, string? Finishing, decimal? DownPaymentPercent = null);
+    int? Bedrooms, int? Bathrooms, string? Floor, string? View, string? Finishing, decimal? DownPaymentPercent = null,
+    int? InstallmentYears = null, decimal? CommissionPercent = null, IReadOnlyList<string>? Photos = null);
 
 public static partial class RowParser
 {
+    private const decimal MaxPlainFraction = 0.15m;
+
     private static readonly (UnitType Type, string[] Words)[] Types =
     [
         (UnitType.TownHouse, ["town", "تاون"]),
@@ -96,6 +99,27 @@ public static partial class RowParser
             return (null, "ROOMS_INVALID");
         }
 
+        if (!TryNumber(Cell(SheetFields.InstallmentYears), out var years, out _) || years is { } y && (y < 0 || y != Math.Truncate(y)))
+        {
+            return (null, "YEARS_INVALID");
+        }
+
+        if (!TryNumber(Cell(SheetFields.Commission), out var commission, out var isRate) || commission is < 0 or > 100)
+        {
+            return (null, "COMMISSION_INVALID");
+        }
+
+        // Excel keeps 3% as 0.03, and a file without number formats shows it that way.
+        if (commission is > 0 and <= MaxPlainFraction && !isRate)
+        {
+            commission *= 100;
+        }
+
+        if (!PhotoLinks.TryRead(Cell(SheetFields.Photos), out var photos))
+        {
+            return (null, "IMAGES_INVALID");
+        }
+
         UnitStatus? status = null;
         if (Cell(SheetFields.Status) is { } statusText && (status = Find(Statuses, statusText)) is null)
         {
@@ -105,7 +129,7 @@ public static partial class RowParser
         var typeText = Cell(SheetFields.Type);
         return (new ParsedRow(
             code, typeText is null ? null : Find(Types, typeText) ?? UnitType.Other, area, price, down, status,
-            (int?)bedrooms, (int?)bathrooms, Cell(SheetFields.Floor), Cell(SheetFields.View), Cell(SheetFields.Finishing), downPercent), null);
+            (int?)bedrooms, (int?)bathrooms, Cell(SheetFields.Floor), Cell(SheetFields.View), Cell(SheetFields.Finishing), downPercent, (int?)years, commission, photos), null);
     }
 
     private static T? Find<T>((T Value, string[] Words)[] dictionary, string text)
@@ -150,6 +174,6 @@ public static partial class RowParser
         return true;
     }
 
-    [GeneratedRegex(@"^\s*(?:egp|le|l\.e\.?|جنيه|ج\.م\.?)?\s*(?<number>-?\d[\d, ]*(?:\.\d+)?)\s*(?:(?<unit>%|million|مليون|m)(?!\p{L}|2|²)|egp|le|l\.e\.?|جنيه|ج\.م\.?|sqm|m2|m²|متر|م2|م²|م|beds?|br|غرف|غرفه|غرفة)?(?:\s*(?:egp|جنيه|ج\.م\.?|مربع))?\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?:egp|le|l\.e\.?|جنيه|ج\.م\.?)?\s*(?<number>-?\d[\d, ]*(?:\.\d+)?)\s*(?:(?<unit>%|million|مليون|m)(?!\p{L}|2|²)|egp|le|l\.e\.?|جنيه|ج\.م\.?|sqm|m2|m²|متر|م2|م²|م|beds?|br|غرف|غرفه|غرفة|years?|yrs?|سنوات|سنين|سنه|سنة)?(?:\s*(?:egp|جنيه|ج\.م\.?|مربع))?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex NumberPattern();
 }

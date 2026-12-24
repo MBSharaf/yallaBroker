@@ -34,6 +34,9 @@ public sealed class CatalogAsset : BaseEntity, ITenantOwned
     public long SizeBytes { get; private set; }
     public int SortOrder { get; private set; }
 
+    /// <summary>The https address of a picture that stays on the developer's own site. Nothing is stored for it here.</summary>
+    public string? ExternalUrl { get; private set; }
+
     private CatalogAsset() { }
 
     public static CatalogAsset Create(
@@ -57,4 +60,13 @@ public sealed class CatalogAsset : BaseEntity, ITenantOwned
             SizeBytes = sizeBytes,
             SortOrder = sortOrder
         };
+
+    /// <summary>A photo of a unit that a price sheet only links to.</summary>
+    public static CatalogAsset LinkPhoto(Guid tenantId, Guid unitId, string url, int sortOrder)
+    {
+        var asset = Create(tenantId, CatalogAssetOwnerKind.Unit, unitId, CatalogAssetRole.GalleryImage, $"photo-{sortOrder + 1}", string.Empty, "image/*", 0, sortOrder);
+        asset.StorageKey = $"link/{asset.Id:N}";
+        asset.ExternalUrl = url;
+        return asset;
+    }
 }

@@ -13,10 +13,15 @@ public sealed class PushDeviceToken
     public string Token { get; private set; } = string.Empty;
     public string? DeviceId { get; private set; }
     public string? AppVersion { get; private set; }
+
+    /// <summary>"ar" or "en": the language of the app on this phone. Arabic until the phone says otherwise.</summary>
+    public string Language { get; private set; } = DefaultLanguage;
     public bool IsActive { get; private set; } = true;
     public DateTime RegisteredAtUtc { get; private set; }
     public DateTime LastSeenAtUtc { get; private set; }
     public DateTime? RevokedAtUtc { get; private set; }
+
+    public const string DefaultLanguage = "ar";
 
     private PushDeviceToken() { }
 
@@ -27,7 +32,8 @@ public sealed class PushDeviceToken
         string token,
         string? deviceId,
         string? appVersion,
-        DateTime utcNow) => new()
+        DateTime utcNow,
+        string? language = null) => new()
         {
             Id = Guid.CreateVersion7(),
             TenantId = tenantId,
@@ -36,6 +42,7 @@ public sealed class PushDeviceToken
             Token = token.Trim(),
             DeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId.Trim(),
             AppVersion = string.IsNullOrWhiteSpace(appVersion) ? null : appVersion.Trim(),
+            Language = language ?? DefaultLanguage,
             IsActive = true,
             RegisteredAtUtc = utcNow,
             LastSeenAtUtc = utcNow
@@ -47,13 +54,15 @@ public sealed class PushDeviceToken
         PushPlatform platform,
         string? deviceId,
         string? appVersion,
-        DateTime utcNow)
+        DateTime utcNow,
+        string? language = null)
     {
         TenantId = tenantId;
         UserId = userId;
         Platform = platform;
         DeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId.Trim();
         AppVersion = string.IsNullOrWhiteSpace(appVersion) ? null : appVersion.Trim();
+        Language = language ?? Language;
         IsActive = true;
         LastSeenAtUtc = utcNow;
         RevokedAtUtc = null;

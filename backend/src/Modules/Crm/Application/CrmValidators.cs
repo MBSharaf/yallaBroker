@@ -93,6 +93,16 @@ public sealed class CreateDealRequestValidator : AbstractValidator<CreateDealReq
     }
 }
 
+public sealed class OfferDealRequestValidator : AbstractValidator<OfferDealRequest>
+{
+    public OfferDealRequestValidator()
+    {
+        RuleFor(x => x.LeadId).NotEmpty();
+        RuleFor(x => x.DealValue).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.Note).MaximumLength(2000);
+    }
+}
+
 public sealed class UpdateDealRequestValidator : AbstractValidator<UpdateDealRequest>
 {
     public UpdateDealRequestValidator()
@@ -130,7 +140,7 @@ public sealed class ClientRulesValidator : AbstractValidator<ClientRulesDto>
     public ClientRulesValidator()
     {
         RuleFor(x => x.ProtectionDays).InclusiveBetween(7, 365);
-        RuleFor(x => x.ResponseHours).InclusiveBetween(1, 336);
+        RuleFor(x => x.ResponseHours).InclusiveBetween(1, ClientRules.MaxResponseHours);
     }
 }
 

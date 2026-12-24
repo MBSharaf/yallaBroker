@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Platform.Shared.Primitives;
 
 namespace Platform.Shared.Contracts;
@@ -128,7 +129,20 @@ public sealed record MarketplaceUnitCard(
     bool IsEarlyAccessActive,
     bool HasActiveOffer,
     DateTime UpdatedAtUtc,
-    string? CoverImageUrl = null);
+    string? CoverImageUrl = null,
+    MarketplaceUnitCommission? Commission = null,
+    [property: JsonIgnore] decimal? UnitCommissionPercent = null);
+
+/// <summary>What the reader's own brokerage earns on a unit at its current price. The rate is empty for a fixed amount.</summary>
+public sealed record MarketplaceUnitCommission(decimal? RatePercent, decimal Amount, decimal BonusAmount);
+
+/// <summary>Owned by Commissions, so that nobody else reads the private plans of a developer.</summary>
+public interface IUnitCommissionReader
+{
+    /// <returns>The commission of each unit that a rule of its developer covers for this brokerage.</returns>
+    Task<IReadOnlyDictionary<Guid, MarketplaceUnitCommission>> GetForBrokerageAsync(
+        Guid brokerageTenantId, IReadOnlyCollection<MarketplaceUnitCard> units, CancellationToken ct = default);
+}
 
 public sealed record MarketplaceProjectDetail(
     MarketplaceProjectCard Summary,
@@ -143,6 +157,7 @@ public sealed record MarketplaceProjectDetail(
     IReadOnlyList<MarketplaceUnitCard> Units,
     IReadOnlyList<MarketplaceUnitTypeSummary> SummaryOnlyModels);
 
+/// <param name="ProjectInstallmentYears">The years of the unit itself, or of its project when the unit has none.</param>
 public sealed record MarketplaceUnitDetail(
     MarketplaceUnitCard Summary,
     string? Description,

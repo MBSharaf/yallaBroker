@@ -39,7 +39,10 @@ public sealed class ClientProtection : IBilateralTenantOwned
 public sealed class ClientRules : ITenantOwned
 {
     public const int DefaultProtectionDays = 90;
-    public const int DefaultResponseHours = 48;
+    public const int DefaultResponseHours = 24;
+
+    /// <summary>A developer may promise a faster answer, never a slower one.</summary>
+    public const int MaxResponseHours = 24;
 
     public Guid TenantId { get; set; }
     public int ProtectionDays { get; private set; } = DefaultProtectionDays;

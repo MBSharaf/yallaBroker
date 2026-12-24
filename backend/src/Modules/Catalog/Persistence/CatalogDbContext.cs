@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Platform.Infrastructure.Persistence;
+using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Entities;
@@ -69,6 +70,7 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.Finishing).HasMaxLength(100);
             entity.Property(x => x.Price).HasPrecision(18, 2);
             entity.Property(x => x.DownPayment).HasPrecision(18, 2);
+            entity.Property(x => x.CommissionPercent).HasPrecision(5, 2);
             entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
             entity.Property(x => x.Description).HasMaxLength(2000);
             entity.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.NoAction);
@@ -113,6 +115,7 @@ public sealed class CatalogDbContext(
             Map(entity, "CatalogAssets");
             entity.Property(x => x.FileName).HasMaxLength(260);
             entity.Property(x => x.StorageKey).HasMaxLength(500);
+            entity.Property(x => x.ExternalUrl).HasMaxLength(PhotoLinks.MaxLength);
             entity.Property(x => x.ContentType).HasMaxLength(100);
             entity.HasIndex(x => new { x.TenantId, x.OwnerKind, x.OwnerId, x.SortOrder });
             entity.HasIndex(x => x.StorageKey).IsUnique().HasFilter(notDeleted);

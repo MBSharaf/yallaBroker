@@ -93,6 +93,7 @@ public sealed class NotificationsDbContext(
             entity.Property(x => x.Token).HasMaxLength(512).IsRequired();
             entity.Property(x => x.DeviceId).HasMaxLength(128);
             entity.Property(x => x.AppVersion).HasMaxLength(40);
+            entity.Property(x => x.Language).HasMaxLength(2).IsRequired().HasDefaultValue(PushDeviceToken.DefaultLanguage);
             entity.Property(x => x.RegisteredAtUtc).HasColumnType(dt);
             entity.Property(x => x.LastSeenAtUtc).HasColumnType(dt);
             entity.Property(x => x.RevokedAtUtc).HasColumnType(dt);

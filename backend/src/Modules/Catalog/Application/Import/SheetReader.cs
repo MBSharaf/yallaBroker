@@ -19,7 +19,7 @@ public static class SheetReader
     public const int MaxFileBytes = 5 * 1024 * 1024;
     public const int MaxRows = 2000;
     private const int MaxColumns = 60;
-    private const int MaxCellLength = 500;
+    private const int MaxCellLength = 4000;
     private const int HeaderSearchRows = 15;
     private const long MaxUnzippedBytes = 100L * 1024 * 1024;
 
@@ -126,7 +126,7 @@ public static class SheetReader
 
     private static string Clean(string? text)
     {
-        var clean = new string((text ?? string.Empty).Where(c => !char.IsControl(c)).ToArray()).Trim();
+        var clean = new string((text ?? string.Empty).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
         return clean.Length <= MaxCellLength ? clean : clean[..MaxCellLength];
     }
 

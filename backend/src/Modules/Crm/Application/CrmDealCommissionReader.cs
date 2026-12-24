@@ -46,9 +46,11 @@ public sealed class CrmDealCommissionReader(
         }
 
         byte? unitType = null;
+        decimal? unitCommission = null;
         if (deal.UnitId.HasValue)
         {
             var unitRes = await catalogWriter.GetDeveloperUnitAsync(developerTenantId, deal.UnitId.Value, ct);
+            unitCommission = unitRes.IsSuccess ? unitRes.Value!.CommissionPercent : null;
             if (unitRes.IsSuccess && unitRes.Value is { UnitType: > 0 })
             {
                 unitType = unitRes.Value.UnitType;
@@ -71,6 +73,7 @@ public sealed class CrmDealCommissionReader(
             unitType,
             deal.DealValue,
             deal.CurrencyCode,
-            deal.Status));
+            deal.Status,
+            unitCommission));
     }
 }

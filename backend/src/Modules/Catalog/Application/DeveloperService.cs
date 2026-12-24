@@ -20,7 +20,6 @@ public interface IDeveloperService
     Task<Result> AddPartnerAsync(Guid brokerageId, CancellationToken ct = default);
     Task RemovePartnerAsync(Guid brokerageId, CancellationToken ct = default);
     Task<Result<WhatsAppMessage>> WhatsAppAsync(WhatsAppRequest request, CancellationToken ct = default);
-    Task<Result<PublicProjectDto>> PublicProjectAsync(Guid id, CancellationToken ct = default);
 }
 
 /// <summary>The developer's public profile, private VIP partners, and WhatsApp messages.</summary>
@@ -30,6 +29,7 @@ public sealed class DeveloperService(
     IDateTimeProvider clock,
     ICompanyDirectory companies,
     WebAppLinks links,
+    PublicListing listing,
     IWhatsAppAnalyticsRecorder? whatsAppAnalytics = null) : IDeveloperService
 {
     private const int SearchResults = 10;
@@ -115,12 +115,17 @@ public sealed class DeveloperService(
             return CatalogErrors.ProjectNotFound;
         }
 
-        if (!IsOpenToAll(project))
+        if (!PublicListing.IsOpen(project))
         {
             return CatalogErrors.NotPublic;
         }
 
         var arabic = request.Language == "ar";
+        if (request.UnitId is { } unitId)
+        {
+            return await UnitMessageAsync(project.Id, unitId, arabic, ct);
+        }
+
         var developer = await companies.GetNameAsync(tenant.TenantId!.Value, ct);
         var units = OpenUnits(project.Id);
         var fromPrice = await units.MinAsync(u => (decimal?)u.Price, ct);
@@ -164,28 +169,23 @@ public sealed class DeveloperService(
         return new WhatsAppMessage(text.ToString(), link);
     }
 
-    /// <summary>What anyone with the link may read. No unit codes, no counts.</summary>
-    public async Task<Result<PublicProjectDto>> PublicProjectAsync(Guid id, CancellationToken ct)
+    private async Task<Result<WhatsAppMessage>> UnitMessageAsync(Guid projectId, Guid unitId, bool arabic, CancellationToken ct)
     {
-        using var bypass = tenant.BeginTemporarySystemBypass();
-        var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
-        if (project is null || !IsOpenToAll(project) || await companies.GetNameAsync(project.TenantId, ct) is not { } developer)
+        var found = await listing.UnitAsync(unitId, ct);
+        if (found.IsFailure || found.Value.ProjectId != projectId)
         {
-            return CatalogErrors.ProjectNotFound;
+            return CatalogErrors.NotPublic;
         }
 
-        var fromPrice = await OpenUnits(project.Id).MinAsync(u => (decimal?)u.Price, ct);
-
-        if (whatsAppAnalytics is not null)
-        {
-            await whatsAppAnalytics.RecordTeaserLinkOpenedAsync(project.TenantId, project.Id, project.Name, ct);
-        }
-
-        return new PublicProjectDto(project.Name, developer, project.Type, project.City, project.District, fromPrice);
+        var unit = found.Value;
+        var link = links.To($"u/{unit.Id}");
+        var price = unit.Price.ToString("N0", CultureInfo.InvariantCulture);
+        var rooms = unit.Bedrooms is { } count ? $" · {count} bedrooms" : string.Empty;
+        var years = unit.InstallmentYears is { } length ? $" · {length}-year installments" : string.Empty;
+        return new WhatsAppMessage(arabic
+            ? $"*{UnitNames.Arabic(unit.Type)} في {unit.ProjectName}* من {unit.DeveloperName}\n{PublicListing.Facts(unit)}\nالسعر: {price} جنيه\n\nالصور والتفاصيل:\n{link}"
+            : $"*{unit.Type} in {unit.ProjectName}* by {unit.DeveloperName}\n{unit.District}, {unit.City}\n{unit.AreaSqm:0.##} sqm{rooms}{years}\nPrice: EGP {price}\n\nPhotos and details:\n{link}", link);
     }
-
-    private static bool IsOpenToAll(Project project)
-        => project.Status == ProjectStatus.Published && project.VisibilityMode is (VisibilityMode.Public or VisibilityMode.SummaryOnly);
 
     private IQueryable<Unit> OpenUnits(Guid projectId)
         => db.Units.AsNoTracking().Where(u => u.ProjectId == projectId && u.Status == UnitStatus.Available

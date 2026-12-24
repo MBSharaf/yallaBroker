@@ -16,6 +16,12 @@ public static class SheetFields
     public const string Floor = "floor";
     public const string View = "view";
     public const string Finishing = "finishing";
+    public const string InstallmentYears = "installmentYears";
+    public const string Commission = "commission";
+    public const string Photos = "photos";
+
+    public static readonly string[] All =
+        [Code, Price, Area, Status, Type, DownPayment, Bedrooms, Bathrooms, Floor, View, Finishing, InstallmentYears, Commission, Photos];
 }
 
 /// <summary>Recognizes the columns of a price sheet by their Arabic or English titles.</summary>
@@ -29,6 +35,9 @@ public static class ColumnMatcher
         (SheetFields.Type, ["نوع الوحده", "النوع", "unit type", "type", "النموذج", "model"]),
         (SheetFields.Area, ["المساحه", "مساحه", "area", "bua", "built up", "sqm", "size"]),
         (SheetFields.DownPayment, ["المقدم", "مقدم", "down payment", "downpayment", "dp"]),
+        (SheetFields.InstallmentYears, ["سنوات التقسيط", "سنين التقسيط", "مده التقسيط", "عدد السنوات", "installment years", "payment years", "years"]),
+        (SheetFields.Commission, ["عموله البروكر", "نسبه العموله", "العموله", "عموله", "broker commission", "commission rate", "commission", "comm"]),
+        (SheetFields.Photos, ["لينك الصور", "لينكات الصور", "روابط الصور", "رابط الصوره", "لينك الصوره", "الصور", "صور", "الصوره", "image url", "image urls", "photo url", "image links", "images", "photos", "image", "photo", "pictures"]),
         (SheetFields.Price, ["السعر الاجمالي", "اجمالي السعر", "سعر الوحده", "السعر", "سعر", "total price", "unit price", "price", "الاجمالي"]),
         (SheetFields.Status, ["حاله الوحده", "الحاله", "حاله", "status", "availability", "available", "متاح"]),
         (SheetFields.Bedrooms, ["غرف النوم", "عدد الغرف", "الغرف", "غرف", "bedrooms", "bedroom", "beds", "rooms"]),

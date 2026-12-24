@@ -11,9 +11,13 @@ namespace Platform.Modules.Catalog.Application.Import;
 /// Pluggable column mapping advisor. Uses the fast local Arabic/English dictionary by default,
 /// and optionally calls the AI Parsing Webhook (DOC-10 Section 5) when AI_PARSING_WEBHOOK_URL is configured.
 /// </summary>
+/// <param name="Fields">Our field name to the title of its column.</param>
+/// <param name="ByAi">Whether the AI recognized at least one of the columns.</param>
+public sealed record ColumnMapping(Dictionary<string, string> Fields, bool ByAi = false);
+
 public interface IColumnMappingAdvisor
 {
-    Task<Dictionary<string, string>> SuggestMappingAsync(
+    Task<ColumnMapping> SuggestMappingAsync(
         Guid tenantId,
         IReadOnlyList<string> headers,
         IReadOnlyList<IReadOnlyList<string>> sampleRows,
@@ -25,20 +29,21 @@ public sealed class HybridColumnMappingAdvisor(
     ILogger<HybridColumnMappingAdvisor> logger,
     IHttpClientFactory httpClientFactory) : IColumnMappingAdvisor
 {
-    public async Task<Dictionary<string, string>> SuggestMappingAsync(
+    public async Task<ColumnMapping> SuggestMappingAsync(
         Guid tenantId,
         IReadOnlyList<string> headers,
         IReadOnlyList<IReadOnlyList<string>> sampleRows,
         CancellationToken ct = default)
     {
         var local = ColumnMatcher.Match(headers);
+        var byAi = false;
 
-        // If the deterministic dictionary already matched both required core columns (code + price), skip external latency.
+        // The AI is asked as soon as the dictionary leaves a column unread. When it knows them all, there is nothing to ask.
         var webhookUrl = configuration["AI_PARSING_WEBHOOK_URL"];
         if (string.IsNullOrWhiteSpace(webhookUrl)
-            || (local.ContainsKey(SheetFields.Code) && local.ContainsKey(SheetFields.Price)))
+            || local.Count == SheetFields.All.Length || headers.All(header => local.ContainsValue(header)))
         {
-            return local;
+            return new ColumnMapping(local);
         }
 
         try
@@ -58,12 +63,7 @@ public sealed class HybridColumnMappingAdvisor(
                 tenantId,
                 headers,
                 sampleRows = sanitizedSamples,
-                knownFields = new[]
-                {
-                    SheetFields.Code, SheetFields.Price, SheetFields.Area, SheetFields.Status, SheetFields.Type,
-                    SheetFields.DownPayment, SheetFields.Bedrooms, SheetFields.Bathrooms, SheetFields.Floor,
-                    SheetFields.View, SheetFields.Finishing
-                }
+                knownFields = SheetFields.All
             });
 
             using var request = new HttpRequestMessage(HttpMethod.Post, webhookUrl)
@@ -81,21 +81,22 @@ public sealed class HybridColumnMappingAdvisor(
             using var response = await client.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                return local;
+                return new ColumnMapping(local);
             }
 
             var aiResponse = await response.Content.ReadFromJsonAsync<AiMappingResponse>(ct);
             if (aiResponse?.Mapping is null)
             {
-                return local;
+                return new ColumnMapping(local);
             }
 
             var headerSet = new HashSet<string>(headers, StringComparer.Ordinal);
             foreach (var (field, header) in aiResponse.Mapping)
             {
-                if (!local.ContainsKey(field) && headerSet.Contains(header))
+                if (SheetFields.All.Contains(field) && !local.ContainsKey(field) && headerSet.Contains(header) && !local.ContainsValue(header))
                 {
                     local[field] = header;
+                    byAi = true;
                 }
             }
         }
@@ -104,7 +105,7 @@ public sealed class HybridColumnMappingAdvisor(
             logger.LogWarning(ex, "AI column mapping webhook unavailable; falling back to local dictionary");
         }
 
-        return local;
+        return new ColumnMapping(local, byAi);
     }
 
     private sealed record AiMappingResponse(Dictionary<string, string>? Mapping);

@@ -131,11 +131,12 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
         sumUnitsSearch.Items.ShouldBeEmpty();
         (await regularClient.GetAsync($"/api/v1/marketplace/units/{sumUnit1.Id}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
-        // --- ASSERTION D: Clean Buyer Share Card (ZERO internal IDs or commission leaks) ---
+        // --- ASSERTION D: Clean Buyer Share Card (the public link, and ZERO unit codes or commission leaks) ---
         var shareCard = await regularClient.GetFromJsonAsync<MarketplaceUnitShareCard>($"/api/v1/marketplace/units/{publicUnit.Id}/share-card");
         shareCard.ShouldNotBeNull();
         shareCard.ProjectName.ShouldBe($"Oasis {tag}");
-        shareCard.ShareTextEn.ShouldNotContain(publicUnit.Id.ToString());
+        shareCard.ShareTextEn.ShouldNotContain(publicUnit.Code);
+        shareCard.ShareTextEn.ShouldEndWith($"/u/{publicUnit.Id}"); // the public page of the unit, for WhatsApp
         shareCard.ShareTextAr.ShouldContain($"Oasis {tag}");
 
         // --- ASSERTION E: Developer Profile & Approved Directory ---

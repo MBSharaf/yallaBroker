@@ -161,6 +161,11 @@ public sealed record CreateDealRequest(
     string? DisclosedCommissionNote = null,
     byte[]? UnitRowVersion = null);
 
+/// <param name="UnitId">Empty takes the unit of the client.</param>
+/// <param name="DealValue">Zero takes the price of the unit.</param>
+/// <param name="Note">What the broker asks for, for example a day to see the unit.</param>
+public sealed record OfferDealRequest(Guid LeadId, Guid? UnitId = null, decimal DealValue = 0m, string? Note = null);
+
 public sealed record UpdateDealRequest(
     Guid? UnitId,
     decimal DealValue,
@@ -220,7 +225,8 @@ public sealed record DealSummaryDto(
     string? LastNotePreview,
     DateTime LastActivityAtUtc,
     DateTime CreatedAtUtc,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    DateTime? ResponseDueAtUtc = null);
 
 public sealed record DealHistoryItemDto(
     Guid Id,

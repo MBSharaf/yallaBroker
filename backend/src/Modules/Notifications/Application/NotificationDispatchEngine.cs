@@ -66,7 +66,7 @@ public sealed class NotificationDispatchEngine(
 
         Dictionary<Guid, (bool InApp, bool Push)> prefsByUser;
         HashSet<Guid> alreadyNotifiedUsers;
-        Dictionary<Guid, List<(string Token, PushPlatform Platform)>> tokensByUser;
+        Dictionary<Guid, List<(string Token, PushPlatform Platform, bool IsArabic)>> tokensByUser;
         Dictionary<Guid, int> unreadBeforeByUser;
 
         using (mutableTenantContext.BeginTemporarySystemBypass())
@@ -89,12 +89,12 @@ public sealed class NotificationDispatchEngine(
 
             var rawTokens = await db.PushDeviceTokens.AsNoTracking().IgnoreQueryFilters()
                 .Where(t => userIds.Contains(t.UserId) && t.IsActive)
-                .Select(t => new { t.UserId, t.Token, t.Platform })
+                .Select(t => new { t.UserId, t.Token, t.Platform, t.Language })
                 .ToListAsync(ct);
 
             tokensByUser = rawTokens
                 .GroupBy(t => t.UserId)
-                .ToDictionary(g => g.Key, g => g.Select(x => (x.Token, x.Platform)).ToList());
+                .ToDictionary(g => g.Key, g => g.Select(x => (x.Token, x.Platform, x.Language == "ar")).ToList());
 
             unreadBeforeByUser = await db.Notifications.AsNoTracking().IgnoreQueryFilters()
                 .Where(n => userIds.Contains(n.RecipientUserId) && !n.IsRead)
@@ -141,13 +141,13 @@ public sealed class NotificationDispatchEngine(
                 if (pushEnabled && tokensByUser.TryGetValue(recipient.UserId, out var devices))
                 {
                     var notificationId = entity?.Id ?? Guid.CreateVersion7();
-                    foreach (var (token, platform) in devices)
+                    foreach (var (token, platform, isArabic) in devices)
                     {
                         pushPayloads.Add(new PushPayload(
                             token,
                             platform,
-                            draft.TitleEn,
-                            draft.BodyEn,
+                            isArabic ? draft.TitleAr : draft.TitleEn,
+                            isArabic ? draft.BodyAr : draft.BodyEn,
                             draft.DeepLink,
                             draft.Type,
                             draft.Priority,

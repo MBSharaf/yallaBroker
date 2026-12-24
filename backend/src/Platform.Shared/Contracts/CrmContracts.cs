@@ -42,7 +42,8 @@ public sealed record CrmCatalogUnitSnapshot(
     string CurrencyCode,
     byte Status,
     byte[] RowVersion,
-    byte UnitType = 0);
+    byte UnitType = 0,
+    decimal? CommissionPercent = null);
 
 /// <summary>
 /// Cross-module contract owned by Catalog allowing CRM Deals to validate developer project/unit ownership
@@ -87,6 +88,16 @@ public interface ICrmAudienceReader
         Guid tenantId,
         Guid userId,
         CancellationToken ct = default);
+}
+
+/// <summary>A broker with a client or an open deal. The unit is empty when the client is on the project only.</summary>
+public sealed record InterestedBroker(Guid UserId, Guid BrokerageTenantId, Guid? UnitId, string? UnitCode);
+
+/// <summary>Who follows a client on a project, owned by CRM, so that Notifications can tell them what changed.</summary>
+public interface ICrmInterestReader
+{
+    /// <summary>Leaves out clients who were refused or archived, and deals that were lost or refused.</summary>
+    Task<IReadOnlyList<InterestedBroker>> GetInterestedBrokersAsync(Guid developerTenantId, Guid projectId, CancellationToken ct = default);
 }
 
 public static class CrmOutboxEventTypes

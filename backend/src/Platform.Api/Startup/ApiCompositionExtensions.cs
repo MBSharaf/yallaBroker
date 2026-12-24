@@ -63,6 +63,7 @@ public static class ApiCompositionExtensions
         });
 
         services.AddOpenApi("v1");
+        services.AddResponseCompression(options => options.EnableForHttps = true);
         services.AddPlatformRateLimiting(configuration);
 
         var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

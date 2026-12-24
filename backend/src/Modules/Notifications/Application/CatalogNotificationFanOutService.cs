@@ -15,7 +15,10 @@ public sealed record CatalogProjectUpdatedPayload(
     Guid ProjectId,
     string Change,
     int UnitCount,
-    Guid? UnitId = null);
+    Guid? UnitId = null,
+    IReadOnlyList<Guid>? UnitIds = null,
+    byte? NewStatus = null,
+    bool OnlyBrokersWithClients = false);
 
 public interface ICatalogNotificationFanOutService
 {
@@ -27,11 +30,14 @@ public interface ICatalogNotificationFanOutService
 /// Strictly enforces:
 ///   1. PlatformVipEarlyAccess (active) -> Priority VIP Push to IsPlatformVip=true brokerages ONLY; regular followers get NOTHING until public release.
 ///   2. MyVipPartnersOnly -> Exclusive notification to Developer's private VIP partners ONLY; non-partners (even Platform VIP!) get NOTHING.
-///   3. Public / SummaryOnly (or after Early Access expiry) -> Followers of the developer only; SummaryOnly NEVER leaks unit codes or exact counts.
+///   3. Public / SummaryOnly (or after Early Access expiry) -> Followers of the developer, and brokers with a client on the project;
+///      SummaryOnly NEVER leaks unit codes or exact counts.
+///   4. In every mode, a broker with a client on a unit hears when that unit's price or status changes. They already know the unit.
 /// </summary>
 public sealed class CatalogNotificationFanOutService(
     NotificationsDbContext db,
     ICatalogNotificationReader catalogReader,
+    ICrmInterestReader interestReader,
     INotificationAudienceDirectory audienceDirectory,
     INotificationDispatchEngine dispatchEngine,
     TenantContext mutableTenantContext,
@@ -42,11 +48,14 @@ public sealed class CatalogNotificationFanOutService(
     private const byte VisibilitySummaryOnly = 2;
     private const byte VisibilityMyVipPartnersOnly = 3;
     private const byte VisibilityPlatformVipEarlyAccess = 4;
+    private const string ProjectClosed = "closed";
+    private const string PricesChanged = "prices";
+    private const string StatusChanged = "status";
 
     public async Task ProcessCatalogUpdateAsync(CatalogProjectUpdatedPayload payload, CancellationToken ct = default)
     {
         var context = await catalogReader.GetProjectNotificationContextAsync(payload.ProjectId, payload.UnitId, ct);
-        if (context is null || !context.IsPublished)
+        if (context is null || (!context.IsPublished && payload.Change != ProjectClosed))
         {
             return;
         }
@@ -54,6 +63,13 @@ public sealed class CatalogNotificationFanOutService(
         var now = clock.UtcNow;
         var deepLink = $"/portal/marketplace/projects/{context.ProjectId}";
         var dedupKey = $"cat:{payload.EventId:N}";
+        var isAboutKnownUnits = payload.Change is PricesChanged or StatusChanged or ProjectClosed;
+        var interested = await interestReader.GetInterestedBrokersAsync(context.DeveloperTenantId, context.ProjectId, ct);
+        var told = await TellBrokersOfTheUnitsAsync(context, payload, interested, dedupKey, ct);
+        if (payload.OnlyBrokersWithClients)
+        {
+            return;
+        }
         var isEarlyAccessActive = context.EffectiveVisibilityMode == VisibilityPlatformVipEarlyAccess
             && context.EarlyAccessEndsAtUtc.HasValue
             && context.EarlyAccessEndsAtUtc.Value > now;
@@ -63,6 +79,12 @@ public sealed class CatalogNotificationFanOutService(
         {
             var vipAudience = await audienceDirectory.GetAllApprovedBrokerageUsersAsync(vipOnly: true, ct);
             var hoursLeft = Math.Max(1, (int)Math.Ceiling((context.EarlyAccessEndsAtUtc!.Value - now).TotalHours));
+            if (isAboutKnownUnits)
+            {
+                await dispatchEngine.DispatchAsync(Draft(context, payload, dedupKey), Without(vipAudience, told), ct);
+                return;
+            }
+
             var draft = new NotificationDraft(
                 NotificationType.VipEarlyAccess,
                 NotificationPriority.High,
@@ -89,6 +111,12 @@ public sealed class CatalogNotificationFanOutService(
             }
 
             var partnerAudience = await audienceDirectory.GetActiveUsersByCompaniesAsync(context.AllowedPartnerBrokerageIds, ct);
+            if (isAboutKnownUnits)
+            {
+                await dispatchEngine.DispatchAsync(Draft(context, payload, dedupKey), Without(partnerAudience, told), ct);
+                return;
+            }
+
             var draft = new NotificationDraft(
                 NotificationType.PrivateVipInventory,
                 NotificationPriority.High,
@@ -106,7 +134,7 @@ public sealed class CatalogNotificationFanOutService(
             return;
         }
 
-        // 3. PUBLIC or SUMMARY ONLY (including post-EarlyAccess automatic Public release!) -> Followers ONLY!
+        // 3. PUBLIC or SUMMARY ONLY (including post-EarlyAccess automatic Public release!) -> Followers and brokers with a client here.
         List<(Guid UserId, Guid TenantId)> followers;
         using (mutableTenantContext.BeginTemporarySystemBypass())
         {
@@ -116,41 +144,99 @@ public sealed class CatalogNotificationFanOutService(
                 .ToListAsync(ct);
         }
 
-        if (followers.Count == 0)
+        // A change on some units matters to clients on those units, who were told above, and to clients who did not choose a unit yet.
+        var isAboutUnits = payload.UnitId.HasValue || payload.UnitIds is not null;
+        var withClients = interested.Where(b => !isAboutUnits || b.UnitId is null || b.UnitId == payload.UnitId).Select(b => (b.UserId, b.BrokerageTenantId));
+        var recipients = Without(await ActiveAsync(followers.Concat(withClients), ct), told);
+        if (recipients.Count == 0)
         {
             return;
         }
 
-        var followerTenantIds = followers.Select(f => f.TenantId).Distinct().ToArray();
-        var activeUsers = await audienceDirectory.GetActiveUsersByCompaniesAsync(followerTenantIds, ct);
-        var followerUserSet = followers.Select(f => f.UserId).ToHashSet();
-        var activeFollowerRecipients = activeUsers.Where(u => followerUserSet.Contains(u.UserId)).ToList();
-
-        if (activeFollowerRecipients.Count == 0)
-        {
-            return;
-        }
-
-        var isSummaryOnly = context.EffectiveVisibilityMode == VisibilitySummaryOnly;
-        var (type, titleEn, titleAr, bodyEn, bodyAr) = BuildPublicMessage(context, payload, isSummaryOnly);
-
-        var publicDraft = new NotificationDraft(
-            type,
-            NotificationPriority.Normal,
-            titleEn,
-            titleAr,
-            bodyEn,
-            bodyAr,
-            deepLink,
-            EntityType: payload.UnitId.HasValue && !isSummaryOnly ? "Unit" : "Project",
-            EntityId: payload.UnitId.HasValue && !isSummaryOnly ? payload.UnitId : context.ProjectId,
-            SourceDeveloperTenantId: context.DeveloperTenantId,
-            DeduplicationPrefix: dedupKey);
-
-        var result = await dispatchEngine.DispatchAsync(publicDraft, activeFollowerRecipients, ct);
+        var result = await dispatchEngine.DispatchAsync(Draft(context, payload, dedupKey), recipients, ct);
         logger.LogInformation(
             "Catalog notification fan-out completed for project {ProjectId} ({Change}): {Persisted} in-app, {Push} push",
             context.ProjectId, payload.Change, result.PersistedCount, result.PushAttemptedCount);
+    }
+
+    /// <summary>Names the unit to each broker who has a client on it.</summary>
+    /// <returns>The people who were told, so that they do not get the general message too.</returns>
+    private async Task<HashSet<Guid>> TellBrokersOfTheUnitsAsync(
+        CatalogNotificationContext context, CatalogProjectUpdatedPayload payload, IReadOnlyList<InterestedBroker> interested, string dedupKey, CancellationToken ct)
+    {
+        if (payload.Change is not (PricesChanged or StatusChanged))
+        {
+            return [];
+        }
+
+        var changed = payload.UnitIds?.ToHashSet() ?? (payload.UnitId is { } unitId ? [unitId] : []);
+        var told = new HashSet<Guid>();
+        foreach (var unit in interested.Where(b => b.UnitId is { } id && changed.Contains(id)).GroupBy(b => b.UnitId!.Value))
+        {
+            var brokers = await ActiveAsync(unit.Select(b => (b.UserId, b.BrokerageTenantId)), ct);
+            var aboutUnit = context with { SafeUnitCode = unit.First().UnitCode };
+            await dispatchEngine.DispatchAsync(
+                Draft(aboutUnit, payload with { UnitId = unit.Key }, $"{dedupKey}:{unit.Key:N}", namesTheUnit: true), brokers, ct);
+            told.UnionWith(brokers.Select(b => b.UserId));
+        }
+
+        return told;
+    }
+
+    private async Task<IReadOnlyList<AudienceRecipient>> ActiveAsync(IEnumerable<(Guid UserId, Guid TenantId)> people, CancellationToken ct)
+    {
+        var wanted = people.ToList();
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        var userIds = wanted.Select(p => p.UserId).ToHashSet();
+        var active = await audienceDirectory.GetActiveUsersByCompaniesAsync(wanted.Select(p => p.TenantId).Distinct().ToArray(), ct);
+        return active.Where(u => userIds.Contains(u.UserId)).ToList();
+    }
+
+    private static List<AudienceRecipient> Without(IReadOnlyList<AudienceRecipient> people, HashSet<Guid> told)
+        => people.Where(p => !told.Contains(p.UserId)).ToList();
+
+    private static NotificationDraft Draft(CatalogNotificationContext context, CatalogProjectUpdatedPayload payload, string dedupKey, bool namesTheUnit = false)
+    {
+        var isSummaryOnly = context.EffectiveVisibilityMode == VisibilitySummaryOnly && !namesTheUnit;
+        var (type, titleEn, titleAr, bodyEn, bodyAr) = BuildPublicMessage(context, payload, isSummaryOnly);
+        var aboutUnit = payload.UnitId.HasValue && !isSummaryOnly;
+        return new NotificationDraft(
+            type, NotificationPriority.Normal, titleEn, titleAr, bodyEn, bodyAr,
+            // A closed project has no page on the market any more.
+            DeepLink: payload.Change == ProjectClosed ? "/portal/marketplace/projects" : $"/portal/marketplace/projects/{context.ProjectId}",
+            EntityType: aboutUnit ? "Unit" : "Project",
+            EntityId: aboutUnit ? payload.UnitId : context.ProjectId,
+            SourceDeveloperTenantId: context.DeveloperTenantId,
+            DeduplicationPrefix: dedupKey);
+    }
+
+    /// <summary>Follows Platform.Modules.Catalog.Domain.UnitStatus.</summary>
+    private static (string En, string Ar)? StatusName(byte? status) => status switch
+    {
+        1 => ("Available", "متاحة"),
+        2 => ("Reserved", "محجوزة"),
+        3 => ("Sold", "اتباعت"),
+        4 => ("Suspended", "موقوفة مؤقتًا"),
+        _ => null
+    };
+
+    private static (string En, string Ar) StatusBody(CatalogNotificationContext ctx, CatalogProjectUpdatedPayload payload, bool isSummaryOnly)
+    {
+        if (isSummaryOnly || StatusName(payload.NewStatus) is not { } status)
+        {
+            return ($"{ctx.DeveloperName} updated unit availability in {ctx.ProjectName}.",
+                $"حدّثت {ctx.DeveloperName} حالة توفر الوحدات في مشروع {ctx.ProjectName}.");
+        }
+
+        return string.IsNullOrWhiteSpace(ctx.SafeUnitCode)
+            ? ($"{payload.UnitCount} units in {ctx.ProjectName} are now {status.En}.",
+                $"{payload.UnitCount} وحدات في مشروع {ctx.ProjectName} حالتها دلوقتي: {status.Ar}.")
+            : ($"Unit {ctx.SafeUnitCode} in {ctx.ProjectName} is now {status.En}.",
+                $"الوحدة {ctx.SafeUnitCode} في مشروع {ctx.ProjectName} حالتها دلوقتي: {status.Ar}.");
     }
 
     private static (NotificationType Type, string TitleEn, string TitleAr, string BodyEn, string BodyAr) BuildPublicMessage(
@@ -189,19 +275,26 @@ public sealed class CatalogNotificationFanOutService(
                 $"{ctx.DeveloperName} listed new inventory in {ctx.ProjectName}{unitSuffixEn}.",
                 $"أضافت {ctx.DeveloperName} وحدة جديدة في مشروع {ctx.ProjectName}{unitSuffixAr}."),
 
-            "prices" => (
+            PricesChanged => (
                 NotificationType.UnitPriceUpdated,
                 $"Price Update: {ctx.ProjectName}",
                 $"تحديث أسعار: {ctx.ProjectName}",
                 $"{ctx.DeveloperName} updated pricing in {ctx.ProjectName}{unitSuffixEn}.",
                 $"حدّثت {ctx.DeveloperName} الأسعار في مشروع {ctx.ProjectName}{unitSuffixAr}."),
 
-            "status" => (
+            StatusChanged => (
                 NotificationType.UnitStatusChanged,
                 $"Availability Updated: {ctx.ProjectName}",
                 $"تحديث توفر الوحدات: {ctx.ProjectName}",
-                $"{ctx.DeveloperName} updated unit availability in {ctx.ProjectName}{unitSuffixEn}.",
-                $"حدّثت {ctx.DeveloperName} حالة توفر الوحدات في مشروع {ctx.ProjectName}{unitSuffixAr}."),
+                StatusBody(ctx, payload, isSummaryOnly).En,
+                StatusBody(ctx, payload, isSummaryOnly).Ar),
+
+            ProjectClosed => (
+                NotificationType.NewActivity,
+                $"Closed: {ctx.ProjectName}",
+                $"مشروع {ctx.ProjectName} اتقفل",
+                $"{ctx.DeveloperName} took {ctx.ProjectName} off the marketplace.",
+                $"{ctx.DeveloperName} شالت مشروع {ctx.ProjectName} من السوق العقاري."),
 
             "offer" => (
                 NotificationType.SpecialOfferPublished,

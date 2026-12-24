@@ -49,7 +49,8 @@ public sealed record RegisterPushDeviceRequest(
     PushPlatform Platform,
     string Token,
     string? DeviceId = null,
-    string? AppVersion = null);
+    string? AppVersion = null,
+    string? Language = null);
 
 public sealed record UnregisterPushDeviceRequest(
     string? Token = null,

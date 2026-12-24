@@ -33,6 +33,7 @@ public static class MarketplaceModuleRegistration
 
         services.AddScoped<IMarketplaceCommunityService, MarketplaceCommunityService>();
         services.AddScoped<IMarketplaceSavedService, MarketplaceSavedService>();
+        services.AddScoped<UnitCommissionTags>();
         services.AddScoped<ISponsoredSlotService, SponsoredSlotService>();
         services.AddScoped<IDeveloperCampaignService, DeveloperCampaignService>();
         services.AddScoped<IMarketplaceDiscoveryService, MarketplaceDiscoveryService>();

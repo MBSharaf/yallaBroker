@@ -120,11 +120,11 @@ public sealed class InventoryService(
         var images = await db.CatalogAssets.AsNoTracking()
             .Where(a => a.OwnerKind == kind && ownerIds.Contains(a.OwnerId) && a.ContentType.StartsWith("image/"))
             .OrderByDescending(a => a.Role == CatalogAssetRole.Cover).ThenBy(a => a.SortOrder)
-            .Select(a => new { a.OwnerId, a.StorageKey })
+            .Select(a => new { a.OwnerId, a.StorageKey, a.ExternalUrl })
             .ToListAsync(ct);
         return images
             .DistinctBy(a => a.OwnerId)
-            .ToDictionary(a => a.OwnerId, a => storage.CreateObjectDownloadUrl(a.StorageKey, clock.UtcNow).Url);
+            .ToDictionary(a => a.OwnerId, a => PhotoLinks.UrlOf(storage, a.StorageKey, a.ExternalUrl, clock.UtcNow));
     }
 
     private IQueryable<ProjectDto> ProjectDtos(IQueryable<Project> query)
@@ -187,11 +187,16 @@ public sealed class InventoryService(
 
         if (project.Status != status)
         {
+            var wasOnSale = project.Status == ProjectStatus.Published;
             Audit("PROJECT_STATUS_CHANGED", project, new { project.Status }, new { Status = status });
             project.SetStatus(status);
             if (status == ProjectStatus.Published)
             {
                 Announce(project.Id, "published", 0);
+            }
+            else if (wasOnSale)
+            {
+                Announce(project.Id, "closed", 0);
             }
         }
 
@@ -260,7 +265,7 @@ public sealed class InventoryService(
 
     private static readonly Expression<Func<Unit, UnitDto>> ToUnitDto = u => new UnitDto(
         u.Id, u.ProjectId, u.Project!.Name, u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
-        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion, null);
+        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion, null, u.InstallmentYears, u.CommissionPercent);
 
     public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
     {
@@ -309,7 +314,7 @@ public sealed class InventoryService(
             {
                 db.UnitStatusHistory.Add(change);
                 Audit("UNIT_STATUS_CHANGED", unit, new { Status = change.OldStatus }, new { Status = change.NewStatus });
-                Announce(unit.ProjectId, "status", 1, unit.Id);
+                Announce(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, unit.ProjectId, "status", 1, unit.Id, NewStatus: (byte)change.NewStatus));
             }
         }, ct);
 
@@ -475,6 +480,8 @@ public sealed class InventoryService(
         }
 
         var now = clock.UtcNow;
+        var priced = new HashSet<Guid>();
+        var moved = new HashSet<Guid>();
         foreach (var unit in units)
         {
             if (hasPrice)
@@ -488,6 +495,7 @@ public sealed class InventoryService(
                 if (unit.SetPrice(nextPrice, ChangeSource.Manual, tenant.UserId, now) is { } priceChange)
                 {
                     db.UnitPriceHistory.Add(priceChange);
+                    priced.Add(unit.Id);
                     Audit("UNIT_PRICE_CHANGED", unit, new { Price = priceChange.OldPrice }, new { Price = priceChange.NewPrice });
                 }
             }
@@ -495,6 +503,7 @@ public sealed class InventoryService(
             if (hasStatus && unit.SetStatus(request.Status!.Value, ChangeSource.Manual, tenant.UserId, now) is { } statusChange)
             {
                 db.UnitStatusHistory.Add(statusChange);
+                moved.Add(unit.Id);
                 Audit("UNIT_STATUS_CHANGED", unit, new { Status = statusChange.OldStatus }, new { Status = statusChange.NewStatus });
             }
 
@@ -510,7 +519,22 @@ public sealed class InventoryService(
 
         foreach (var projectGroup in units.GroupBy(u => u.ProjectId))
         {
-            Announce(projectGroup.Key, hasPrice ? "prices" : "units", projectGroup.Count());
+            var pricedHere = projectGroup.Where(u => priced.Contains(u.Id)).Select(u => u.Id).ToList();
+            var movedHere = projectGroup.Where(u => moved.Contains(u.Id)).Select(u => u.Id).ToList();
+            if (pricedHere.Count > 0)
+            {
+                Announce(new ProjectUpdatedEvent(Guid.CreateVersion7(), now, projectGroup.Key, "prices", pricedHere.Count, UnitIds: pricedHere));
+            }
+
+            if (movedHere.Count > 0)
+            {
+                Announce(new ProjectUpdatedEvent(Guid.CreateVersion7(), now, projectGroup.Key, "status", movedHere.Count, UnitIds: movedHere, NewStatus: (byte)request.Status!.Value));
+            }
+
+            if (hasVisibility)
+            {
+                Announce(projectGroup.Key, "units", projectGroup.Count());
+            }
         }
 
         var saved = await SaveAsync(CatalogErrors.UnitCodeTaken, CatalogErrors.UnitChanged, ct);
@@ -551,7 +575,9 @@ public sealed class InventoryService(
             before is null ? null : AuditJson.Serialize(before), after is null ? null : AuditJson.Serialize(after)));
 
     private void Announce(Guid projectId, string change, int units, Guid? unitId = null)
-        => db.AddOutboxEvent(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units, unitId));
+        => Announce(new ProjectUpdatedEvent(Guid.CreateVersion7(), clock.UtcNow, projectId, change, units, unitId));
+
+    private void Announce(ProjectUpdatedEvent update) => db.AddOutboxEvent(update);
 
     private async Task<Result> SaveAsync(Error duplicate, Error stale, CancellationToken ct)
     {

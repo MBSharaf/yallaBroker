@@ -6,7 +6,8 @@ public sealed record CommissionEvaluationInput(
     Guid? UnitId,
     byte? UnitType,
     decimal DealValue,
-    DateTime EvaluatedAtUtc);
+    DateTime EvaluatedAtUtc,
+    decimal? UnitCommissionPercent = null);
 
 public sealed record CommissionCalculationResult(
     Guid? MatchedPlanId,
@@ -63,11 +64,26 @@ public static class CommissionCalculator
         var bestBase = baseCandidates.FirstOrDefault();
         var bestOffer = offerCandidates.FirstOrDefault();
 
+        // The commission written on the unit itself counts as a rule for that unit with the normal priority.
+        var unitRate = input.UnitCommissionPercent is { } percent
+            && (bestBase.Rule is null || bestBase.Rule.Priority < 0 || (bestBase.Rule.Priority == 0 && bestBase.Rule.ScopeType != CommissionRuleScope.SpecificUnit))
+                ? percent
+                : (decimal?)null;
+        if (unitRate is not null)
+        {
+            bestBase = default;
+        }
+
         decimal baseAmount = 0m;
         decimal? appliedRate = null;
         var calcType = CommissionCalculationType.Percentage;
 
-        if (bestBase.Rule is not null)
+        if (unitRate is { } ownRate)
+        {
+            appliedRate = ownRate;
+            baseAmount = CommissionRecord.RoundMoney(input.DealValue * (ownRate / 100m));
+        }
+        else if (bestBase.Rule is not null)
         {
             calcType = bestBase.Rule.CalculationType;
             if (bestBase.Rule.CalculationType == CommissionCalculationType.Percentage)
@@ -112,6 +128,11 @@ public static class CommissionCalculator
         var total = CommissionRecord.RoundMoney(baseAmount + bonusAmount);
         var plan = bestBase.Plan ?? bestOffer.Plan;
         var summaryParts = new List<string>();
+        if (unitRate is not null)
+        {
+            summaryParts.Add($"Unit commission ({unitRate:0.##}%)");
+        }
+
         if (bestBase.Rule is not null)
         {
             summaryParts.Add(bestBase.Rule.CalculationType == CommissionCalculationType.Percentage

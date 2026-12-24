@@ -10,6 +10,7 @@ public sealed class RegisterPushDeviceRequestValidator : AbstractValidator<Regis
         RuleFor(x => x.Token).NotEmpty().MinimumLength(10).MaximumLength(512);
         RuleFor(x => x.DeviceId).MaximumLength(128);
         RuleFor(x => x.AppVersion).MaximumLength(40);
+        RuleFor(x => x.Language).Must(language => language is null or "ar" or "en");
     }
 }
 

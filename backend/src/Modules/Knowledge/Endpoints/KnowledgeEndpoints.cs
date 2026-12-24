@@ -29,7 +29,7 @@ public static class KnowledgeEndpoints
     {
         var knw = v1Group.MapGroup("/knowledge")
             .WithTags("Knowledge Center")
-            .RequireAuthorization();
+            .RequireAuthorization("ApprovedCompanyOnly");
 
         // ===== Developer Knowledge Management =====
         var dev = knw.MapGroup("/developer/documents");
@@ -244,7 +244,7 @@ public static class KnowledgeEndpoints
         // ===== Enterprise Reports & Safe Audited CSV Export (FR-28) =====
         var reports = v1Group.MapGroup("/reports")
             .WithTags("Enterprise Reports")
-            .RequireAuthorization();
+            .RequireAuthorization("ApprovedCompanyOnly");
 
         reports.MapGet("/developer", async (
             DateTime? fromUtc,

@@ -26,6 +26,11 @@ public sealed class PriceSheetImport : BaseEntity, ITenantOwned, IHasRowVersion
     public static PriceSheetImport Create(Guid tenantId, Guid projectId, string fileName, string headersJson)
         => new() { TenantId = tenantId, ProjectId = projectId, FileName = fileName, HeadersJson = headersJson };
 
+    /// <summary>Whether the AI of the platform team recognized columns that our own dictionary did not know.</summary>
+    public bool ReadByAi { get; private set; }
+
+    public void MarkReadByAi() => ReadByAi = true;
+
     public void SetMapping(string mappingJson) => MappingJson = mappingJson;
 
     public void MarkCommitted(DateTime utcNow)

@@ -69,6 +69,8 @@ public sealed class CrmDbContext(
                 .HasDatabaseName("IX_Leads_Dev_Status_SubmittedAt");
             entity.HasIndex(x => new { x.BrokerageTenantId, x.BrokerUserId, x.Status })
                 .HasDatabaseName("IX_Leads_Brok_Broker_Status");
+            entity.HasIndex(x => new { x.DeveloperTenantId, x.ProjectId, x.UnitId })
+                .HasDatabaseName("IX_Leads_Dev_Project_Unit");
             entity.HasIndex(x => x.RemindDeveloperAtUtc)
                 .HasDatabaseName("IX_Leads_RemindDeveloperAt")
                 .HasFilter(sql ? "[RemindDeveloperAtUtc] IS NOT NULL" : "\"RemindDeveloperAtUtc\" IS NOT NULL");
@@ -118,6 +120,7 @@ public sealed class CrmDbContext(
         {
             entity.ToTable("Deals", schema);
             entity.HasKey(x => x.Id);
+            entity.Ignore(x => x.HoldsUnit);
             entity.Property(x => x.DealReference).HasMaxLength(40).IsRequired();
             entity.Property(x => x.LeadReferenceCode).HasMaxLength(40);
             entity.Property(x => x.DeveloperName).HasMaxLength(200).IsRequired();
@@ -136,6 +139,8 @@ public sealed class CrmDbContext(
             entity.Property(x => x.ReservedAtUtc).HasColumnType(dt);
             entity.Property(x => x.ContractedAtUtc).HasColumnType(dt);
             entity.Property(x => x.ClosedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.ResponseDueAtUtc).HasColumnType(dt);
+            entity.Property(x => x.RemindDeveloperAtUtc).HasColumnType(dt);
             entity.Property(x => x.LastActivityAtUtc).HasColumnType(dt);
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
@@ -149,6 +154,17 @@ public sealed class CrmDbContext(
                 .HasDatabaseName("IX_Deals_Dev_Status");
             entity.HasIndex(x => new { x.BrokerageTenantId, x.BrokerUserId, x.Status })
                 .HasDatabaseName("IX_Deals_Brok_Broker_Status");
+            entity.HasIndex(x => x.RemindDeveloperAtUtc)
+                .HasDatabaseName("IX_Deals_RemindDeveloperAt")
+                .HasFilter(sql ? "[RemindDeveloperAtUtc] IS NOT NULL" : "\"RemindDeveloperAtUtc\" IS NOT NULL");
+            entity.HasIndex(x => x.UnitId).HasDatabaseName("IX_Deals_UnitId");
+
+            // 10 = Lost, 11 = Rejected. The index settles two offers for one client that arrive at the same moment.
+            entity.HasIndex(x => x.LeadId).IsUnique()
+                .HasDatabaseName("UQ_Deals_OpenPerLead")
+                .HasFilter(sql
+                    ? "[LeadId] IS NOT NULL AND [Status] <> 10 AND [Status] <> 11 AND [IsDeleted] = 0"
+                    : "\"LeadId\" IS NOT NULL AND \"Status\" <> 10 AND \"Status\" <> 11 AND \"IsDeleted\" = 0");
         });
 
         modelBuilder.Entity<DealNote>(entity =>

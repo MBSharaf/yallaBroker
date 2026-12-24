@@ -398,7 +398,8 @@ public sealed class CommissionPlanService(
             deal.UnitId,
             deal.UnitType,
             deal.DealValue,
-            evaluatedAtUtc));
+            evaluatedAtUtc,
+            deal.UnitCommissionPercent));
     }
 
     private sealed record ResolvedRuleRefs(

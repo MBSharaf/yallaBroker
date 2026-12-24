@@ -22,7 +22,9 @@ public sealed record UnitDetails(
     string? View,
     string? Finishing,
     decimal? DownPayment,
-    string? Description);
+    string? Description,
+    int? InstallmentYears = null,
+    decimal? CommissionPercent = null);
 
 public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleItem
 {
@@ -41,6 +43,12 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
     public string CurrencyCode { get; private set; } = "EGP";
     public decimal? DownPayment { get; private set; }
     public string? Description { get; private set; }
+
+    /// <summary>Empty when the unit follows the installment years of its project.</summary>
+    public int? InstallmentYears { get; private set; }
+
+    /// <summary>What a brokerage earns on this unit. Empty when the commission rules of the company decide.</summary>
+    public decimal? CommissionPercent { get; private set; }
     public UnitStatus Status { get; private set; } = UnitStatus.Available;
     public VisibilityMode VisibilityMode { get; private set; } = VisibilityMode.Public;
     public DateTime? EarlyAccessEndsAtUtc { get; private set; }
@@ -55,7 +63,7 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
         return unit;
     }
 
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
 
     public void Update(UnitDetails details)
     {
@@ -69,6 +77,8 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
         Finishing = Text.OrNull(details.Finishing);
         DownPayment = details.DownPayment;
         Description = Text.OrNull(details.Description);
+        InstallmentYears = details.InstallmentYears;
+        CommissionPercent = details.CommissionPercent;
     }
 
     /// <returns>The history row to save, or null when the price stays the same.</returns>

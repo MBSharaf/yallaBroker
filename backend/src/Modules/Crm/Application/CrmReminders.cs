@@ -11,7 +11,7 @@ using Platform.Shared.Contracts;
 namespace Platform.Modules.Crm.Application;
 
 /// <summary>
-/// Reminds a developer about clients that still wait, reminds employees about their follow-ups, and ends holds that are over.
+/// Reminds a developer about clients and offered deals that still wait, reminds employees about their follow-ups, and ends holds that are over.
 /// Two servers may run it at once: the rows carry a concurrency token, so only one of them saves a reminder.
 /// </summary>
 public sealed class CrmReminders(CrmDbContext db, ICatalogUnitLifecycleWriter catalogWriter, TenantContext tenant, IDateTimeProvider clock)
@@ -23,7 +23,7 @@ public sealed class CrmReminders(CrmDbContext db, ICatalogUnitLifecycleWriter ca
     {
         tenant.SetSystemWorkerContext("crm-reminders");
         var now = clock.UtcNow;
-        var sent = await RemindDevelopersAsync(now, ct) + await RemindEmployeesAsync(now, ct);
+        var sent = await RemindDevelopersAsync(now, ct) + await RemindAboutDealsAsync(now, ct) + await RemindEmployeesAsync(now, ct);
         await db.SaveChangesAsync(ct);
         return sent + await EndHoldsAsync(now, ct);
     }
@@ -34,20 +34,47 @@ public sealed class CrmReminders(CrmDbContext db, ICatalogUnitLifecycleWriter ca
             .OrderBy(l => l.RemindDeveloperAtUtc).Take(BatchSize).ToListAsync(ct);
         foreach (var lead in leads)
         {
-            lead.MarkDeveloperReminded();
+            var isOver = lead.ResponseDueAtUtc <= now;
+            lead.MarkDeveloperReminded(now);
             db.AddOutboxEvent(new CrmNotificationOutboxDomainEvent(new CrmNotificationOutboxPayload(
                 Guid.CreateVersion7(), now, CrmNotificationKind.NewActivity, lead.DeveloperTenantId, lead.BrokerageTenantId,
                 TargetUserId: lead.AssignedEmployeeUserId, TargetTenantId: lead.DeveloperTenantId,
                 NotifyDeveloperLeadTeam: !lead.AssignedEmployeeUserId.HasValue, IsHighPriority: true,
                 TitleEn: $"Client {lead.ReferenceCode} still waits for your answer",
                 TitleAr: $"العميل {lead.ReferenceCode} لسه مستني ردك",
-                BodyEn: $"{lead.BrokerageName} registered {lead.CustomerFullName}, and the time to answer is almost over.",
-                BodyAr: $"{lead.BrokerageName} سجلت {lead.CustomerFullName}، ومهلة الرد قربت تخلص.",
+                BodyEn: $"{lead.BrokerageName} registered {lead.CustomerFullName}, and {TimeLeftEn(isOver)}.",
+                BodyAr: $"{lead.BrokerageName} سجلت {lead.CustomerFullName}، و{TimeLeftAr(isOver)}.",
                 DeepLink: $"/portal/crm/leads/{lead.Id}", EntityType: nameof(Lead), EntityId: lead.Id)), lead.DeveloperTenantId);
         }
 
         return leads.Count;
     }
+
+    private async Task<int> RemindAboutDealsAsync(DateTime now, CancellationToken ct)
+    {
+        var deals = await db.Deals.Where(d => d.RemindDeveloperAtUtc != null && d.RemindDeveloperAtUtc <= now)
+            .OrderBy(d => d.RemindDeveloperAtUtc).Take(BatchSize).ToListAsync(ct);
+        foreach (var deal in deals)
+        {
+            var isOver = deal.ResponseDueAtUtc <= now;
+            deal.MarkDeveloperReminded(now);
+            db.AddOutboxEvent(new CrmNotificationOutboxDomainEvent(new CrmNotificationOutboxPayload(
+                Guid.CreateVersion7(), now, CrmNotificationKind.NewActivity, deal.DeveloperTenantId, deal.BrokerageTenantId,
+                TargetUserId: deal.ResponsibleEmployeeUserId, TargetTenantId: deal.DeveloperTenantId,
+                NotifyDeveloperLeadTeam: !deal.ResponsibleEmployeeUserId.HasValue, IsHighPriority: true,
+                TitleEn: $"Deal {deal.DealReference} still waits for your answer",
+                TitleAr: $"الصفقة {deal.DealReference} لسه مستنية ردك",
+                BodyEn: $"{deal.BrokerageName} offered it for {deal.CustomerFullName}, and {TimeLeftEn(isOver)}.",
+                BodyAr: $"{deal.BrokerageName} قدمتها للعميل {deal.CustomerFullName}، و{TimeLeftAr(isOver)}.",
+                DeepLink: $"/portal/crm/deals/{deal.Id}", EntityType: nameof(Deal), EntityId: deal.Id)), deal.DeveloperTenantId);
+        }
+
+        return deals.Count;
+    }
+
+    private static string TimeLeftEn(bool isOver) => isOver ? "the time to answer is over" : "the time to answer is almost over";
+
+    private static string TimeLeftAr(bool isOver) => isOver ? "مهلة الرد خلصت" : "مهلة الرد قربت تخلص";
 
     private async Task<int> RemindEmployeesAsync(DateTime now, CancellationToken ct)
     {

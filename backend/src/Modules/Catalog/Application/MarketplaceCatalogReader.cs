@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Email;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
@@ -19,7 +20,8 @@ public sealed class MarketplaceCatalogReader(
     TenantContext mutableTenantContext,
     ICompanyDirectory companies,
     IObjectStorage storage,
-    IDateTimeProvider clock) : IMarketplaceCatalogReader
+    IDateTimeProvider clock,
+    WebAppLinks links) : IMarketplaceCatalogReader
 {
     private const int MaxPageSize = 50;
 
@@ -174,7 +176,7 @@ public sealed class MarketplaceCatalogReader(
                 u.Id, u.TenantId, u.ProjectId, raw.Name, raw.Type, raw.City, raw.District,
                 u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
                 u.Price, u.CurrencyCode, u.DownPayment, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc,
-                u.UpdatedAtUtc ?? u.CreatedAtUtc))
+                u.UpdatedAtUtc ?? u.CreatedAtUtc, u.CommissionPercent))
             .ToListAsync(ct);
 
         var unitIdsWithOffer = offers.Where(o => o.UnitId.HasValue).Select(o => o.UnitId!.Value).ToHashSet();
@@ -368,7 +370,7 @@ public sealed class MarketplaceCatalogReader(
                 u.Id, u.TenantId, u.ProjectId, u.Project!.Name, u.Project.Type, u.Project.City, u.Project.District,
                 u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
                 u.Price, u.CurrencyCode, u.DownPayment, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc,
-                u.UpdatedAtUtc ?? u.CreatedAtUtc))
+                u.UpdatedAtUtc ?? u.CreatedAtUtc, u.CommissionPercent))
             .ToListAsync(ct);
 
         var rows = unordered.OrderBy(r => pageIds.IndexOf(r.Id)).ToList();
@@ -403,11 +405,11 @@ public sealed class MarketplaceCatalogReader(
                     u.Id, u.TenantId, u.ProjectId, u.Project!.Name, u.Project.Type, u.Project.City, u.Project.District,
                     u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
                     u.Price, u.CurrencyCode, u.DownPayment, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc,
-                    u.UpdatedAtUtc ?? u.CreatedAtUtc),
+                    u.UpdatedAtUtc ?? u.CreatedAtUtc, u.CommissionPercent),
                 u.Description,
                 u.Project!.DeliveryDate,
                 u.Project.DownPaymentPercent,
-                u.Project.InstallmentYears
+                InstallmentYears = u.InstallmentYears ?? u.Project.InstallmentYears
             })
             .FirstOrDefaultAsync(ct);
 
@@ -446,7 +448,7 @@ public sealed class MarketplaceCatalogReader(
                 u.Id, u.TenantId, u.ProjectId, u.Project!.Name, u.Project.Type, u.Project.City, u.Project.District,
                 u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
                 u.Price, u.CurrencyCode, u.DownPayment, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc,
-                u.UpdatedAtUtc ?? u.CreatedAtUtc))
+                u.UpdatedAtUtc ?? u.CreatedAtUtc, u.CommissionPercent))
             .ToListAsync(ct);
 
         if (rows.Count == 0)
@@ -478,9 +480,15 @@ public sealed class MarketplaceCatalogReader(
         var installmentsEn = detail.ProjectInstallmentYears.HasValue ? $" · Up to {detail.ProjectInstallmentYears} yrs installments" : "";
         var installmentsAr = detail.ProjectInstallmentYears.HasValue ? $" · تقسيط حتى {detail.ProjectInstallmentYears} سنوات" : "";
 
+        // Only a unit that everyone may see has a page to link to.
+        var isOpen = await PublicListing.OpenUnits(db.Units.AsNoTracking().IgnoreQueryFilters()).AnyAsync(u => u.Id == unitId && !u.IsDeleted, ct);
+        var link = links.To($"u/{unitId}");
+        var linkEn = isOpen ? $"\n\nPhotos and details:\n{link}" : string.Empty;
+        var linkAr = isOpen ? $"\n\nالصور والتفاصيل:\n{link}" : string.Empty;
+
         // Strictly buyer-facing: ZERO unit code if sensitive? Actually unit type/specs/price only, ZERO internal IDs, ZERO commission, ZERO VIP labels.
-        var shareTextEn = $"{s.ProjectName} by {s.DeveloperName}\n{s.District}, {s.City}\n{(UnitType)s.UnitType} · {s.AreaSqm:N0} sqm{(roomsEn.Length > 0 ? " · " + roomsEn : "")}\nPrice: {s.CurrencyCode} {priceFormatted}{installmentsEn}";
-        var shareTextAr = $"*{s.ProjectName}* — {s.DeveloperName}\n{s.District}، {s.City}\nالمساحة: {s.AreaSqm:N0} م²{(roomsAr.Length > 0 ? " · " + roomsAr : "")}\nالسعر: {priceFormatted} {s.CurrencyCode}{installmentsAr}";
+        var shareTextEn = $"{s.ProjectName} by {s.DeveloperName}\n{s.District}, {s.City}\n{(UnitType)s.UnitType} · {s.AreaSqm:N0} sqm{(roomsEn.Length > 0 ? " · " + roomsEn : "")}\nPrice: {s.CurrencyCode} {priceFormatted}{installmentsEn}{linkEn}";
+        var shareTextAr = $"*{s.ProjectName}* — {s.DeveloperName}\n{s.District}، {s.City}\nالمساحة: {s.AreaSqm:N0} م²{(roomsAr.Length > 0 ? " · " + roomsAr : "")}\nالسعر: {priceFormatted} {s.CurrencyCode}{installmentsAr}{linkAr}";
 
         return new MarketplaceUnitShareCard(
             s.DeveloperName,
@@ -1033,14 +1041,14 @@ public sealed class MarketplaceCatalogReader(
         var rows = await db.CatalogAssets.AsNoTracking().IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && a.OwnerKind == kind && ownerIds.Contains(a.OwnerId))
             .OrderBy(a => a.SortOrder)
-            .Select(a => new { a.Id, a.OwnerId, a.Role, a.FileName, a.ContentType, a.StorageKey })
+            .Select(a => new { a.Id, a.OwnerId, a.Role, a.FileName, a.ContentType, a.StorageKey, a.ExternalUrl })
             .ToListAsync(ct);
 
         var now = clock.UtcNow;
         var result = new Dictionary<Guid, List<MarketplaceAssetItem>>();
         foreach (var row in rows)
         {
-            var url = storage.CreateObjectDownloadUrl(row.StorageKey, now).Url;
+            var url = PhotoLinks.UrlOf(storage, row.StorageKey, row.ExternalUrl, now);
             if (!result.TryGetValue(row.OwnerId, out var list))
             {
                 list = [];
@@ -1091,7 +1099,8 @@ public sealed class MarketplaceCatalogReader(
         IsPrivateVipAccess: u.VisibilityMode == VisibilityMode.MyVipPartnersOnly,
         IsEarlyAccessActive: u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && u.EarlyAccessEndsAtUtc > now,
         HasActiveOffer: hasOffer,
-        UpdatedAtUtc: u.UpdatedAtUtc);
+        UpdatedAtUtc: u.UpdatedAtUtc,
+        UnitCommissionPercent: u.CommissionPercent);
 
     private sealed record PublicDevProfile(Guid TenantId, string? About, string? Website, string? Phone, string? Email);
     private sealed record ProjectRow(
@@ -1106,5 +1115,5 @@ public sealed class MarketplaceCatalogReader(
         Guid Id, Guid TenantId, Guid ProjectId, string ProjectName, ProjectType ProjectType, string City, string District,
         string Code, UnitType UnitType, decimal AreaSqm, int? Bedrooms, int? Bathrooms, string? Floor, string? View,
         string? Finishing, decimal Price, string CurrencyCode, decimal? DownPayment, UnitStatus Status,
-        VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, DateTime UpdatedAtUtc);
+        VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, DateTime UpdatedAtUtc, decimal? CommissionPercent);
 }

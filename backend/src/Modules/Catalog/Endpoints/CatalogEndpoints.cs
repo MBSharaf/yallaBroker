@@ -20,8 +20,15 @@ internal static class CatalogEndpoints
 
     public static RouteGroupBuilder MapCatalogModuleEndpoints(this RouteGroupBuilder v1)
     {
-        v1.MapGet("/public/projects/{id:guid}", async (Guid id, IDeveloperService svc, HttpContext http, CancellationToken ct)
-            => (await svc.PublicProjectAsync(id, ct)).ToHttpResult(http)).AllowAnonymous().WithTags("Public");
+        var open = v1.MapGroup("/public").AllowAnonymous().WithTags("Public");
+        open.MapGet("/projects/{id:guid}", async (Guid id, PublicListing listing, HttpContext http, CancellationToken ct)
+            => (await listing.ProjectAsync(id, ct)).ToHttpResult(http));
+        open.MapGet("/units/{id:guid}", async (Guid id, PublicListing listing, HttpContext http, CancellationToken ct)
+            => (await listing.UnitAsync(id, ct)).ToHttpResult(http));
+        open.MapGet("/projects/{id:guid}/cover", async (Guid id, PublicListing listing, CancellationToken ct)
+            => ToPhoto(await listing.CoverAsync(CatalogAssetOwnerKind.Project, id, ct)));
+        open.MapGet("/units/{id:guid}/cover", async (Guid id, PublicListing listing, CancellationToken ct)
+            => ToPhoto(await listing.CoverAsync(CatalogAssetOwnerKind.Unit, id, ct)));
 
         var dev = v1.MapGroup("/developer").WithTags("Developer Workspace").AddEndpointFilter(DevelopersOnly);
 
@@ -80,6 +87,8 @@ internal static class CatalogEndpoints
         projects.MapPatch("/{id:guid}/visibility", async (Guid id, SetVisibilityRequest request, IInventoryService svc, HttpContext http, CancellationToken ct)
             => (await svc.SetProjectVisibilityAsync(id, request, ct)).ToHttpResult(http)).Needs(P.Projects.View);
     }
+
+    private static IResult ToPhoto(string? url) => url is null ? Results.NotFound() : Results.Redirect(url);
 
     private static void MapUnits(RouteGroupBuilder units)
     {

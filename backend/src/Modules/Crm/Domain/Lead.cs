@@ -40,7 +40,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
     /// <summary>When the developer should have answered. Null once they did.</summary>
     public DateTime? ResponseDueAtUtc { get; private set; }
 
-    /// <summary>When the developer gets a reminder about a client that still waits. Null once it was sent.</summary>
+    /// <summary>When the developer gets the next reminder about a client that still waits. Null after the last one.</summary>
     public DateTime? RemindDeveloperAtUtc { get; private set; }
     public string? RejectionReason { get; private set; }
     public string? UpdateRequestMessage { get; private set; }
@@ -111,7 +111,8 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
         RemindDeveloperAtUtc = utcNow.AddHours(hours * 0.75);
     }
 
-    public void MarkDeveloperReminded() => RemindDeveloperAtUtc = null;
+    /// <summary>The second and last reminder goes out when the time is over.</summary>
+    public void MarkDeveloperReminded(DateTime utcNow) => RemindDeveloperAtUtc = ResponseDueAtUtc > utcNow ? ResponseDueAtUtc : null;
 
     private void StopWaitingForAnswer()
     {
@@ -189,6 +190,7 @@ public sealed class Lead : BaseEntity, IBilateralTenantOwned
 
     public void MarkUnderReview(DateTime utcNow)
     {
+        StopWaitingForAnswer();
         Status = LeadStatus.UnderReview;
         LastActivityAtUtc = utcNow;
         UpdatedAtUtc = utcNow;

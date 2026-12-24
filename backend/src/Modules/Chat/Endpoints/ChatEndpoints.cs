@@ -22,7 +22,7 @@ public static class ChatEndpoints
     {
         var chat = v1Group.MapGroup("/chat")
             .WithTags("Chat & AI")
-            .RequireAuthorization();
+            .RequireAuthorization("ApprovedCompanyOnly");
 
         // Start or reuse a conversation (Brokerage -> Developer)
         chat.MapPost("/conversations", async (

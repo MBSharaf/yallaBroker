@@ -21,7 +21,7 @@ public static class CrmEndpoints
     {
         var crm = v1Group.MapGroup("/crm")
             .WithTags("CRM — Leads, Deals & Pipeline")
-            .RequireAuthorization();
+            .RequireAuthorization("ApprovedCompanyOnly");
 
         // ===== LEADS (CIL) =====
         crm.MapPost("/leads", async (
@@ -152,6 +152,15 @@ public static class CrmEndpoints
             (await deals.CreateDealAsync(request, ct)).ToHttpResult(http, created: true))
             .ValidateRequest<CreateDealRequest>()
             .RequireAuthorization(P.PolicyNameFor(P.Deals.Create));
+
+        crm.MapPost("/deals/offers", async (
+            OfferDealRequest request,
+            IDealOfferService offers,
+            HttpContext http,
+            CancellationToken ct) =>
+            (await offers.OfferAsync(request, ct)).ToHttpResult(http, created: true))
+            .ValidateRequest<OfferDealRequest>()
+            .RequireAuthorization(P.PolicyNameFor(P.Pipeline.LeadsCreate));
 
         crm.MapGet("/deals", async (
             Guid? developerId,

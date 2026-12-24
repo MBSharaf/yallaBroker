@@ -50,7 +50,8 @@ public sealed class CatalogUnitLifecycleWriter(
                 u.CurrencyCode,
                 (byte)u.Status,
                 u.RowVersion,
-                (byte)u.Type))
+                (byte)u.Type,
+                u.CommissionPercent))
             .FirstOrDefaultAsync(ct);
 
         return unit is null
@@ -177,7 +178,8 @@ public sealed class CatalogUnitLifecycleWriter(
             unit.ProjectId,
             "status",
             1,
-            unitId));
+            unitId,
+            NewStatus: (byte)target));
 
         await db.SaveChangesAsync(ct);
         return Result.Success();

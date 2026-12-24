@@ -34,21 +34,27 @@ internal static class MarketplaceEndpoints
                 new MarketplaceProjectFilter(q.Search, q.DeveloperId, q.City, q.District, q.ProjectType, q.MinPrice, q.MaxPrice, q.HasOffersOnly ?? false, q.EarlyAccessOnly ?? false, q.SortBy, q.Page ?? 1, q.PageSize ?? 20), ct)))
             .Needs(P.Marketplace.View);
 
-        mkt.MapGet("/projects/{projectId:guid}", async (Guid projectId, IMarketplaceCatalogReader catalog, HttpContext http, CancellationToken ct) =>
+        mkt.MapGet("/projects/{projectId:guid}", async (Guid projectId, IMarketplaceCatalogReader catalog, UnitCommissionTags tags, HttpContext http, CancellationToken ct) =>
         {
             var detail = await catalog.GetProjectDetailAsync(projectId, ct);
-            return detail is null ? MarketplaceErrors.TargetNotFound.ToProblemResult(http) : Results.Ok(detail);
+            return detail is null
+                ? MarketplaceErrors.TargetNotFound.ToProblemResult(http)
+                : Results.Ok(detail with { Units = await tags.AddAsync(detail.Units, ct) });
         }).Needs(P.Marketplace.View);
 
-        mkt.MapGet("/units", async ([AsParameters] UnitSearchQuery q, IMarketplaceCatalogReader catalog, CancellationToken ct)
-            => Results.Ok(await catalog.SearchUnitsAsync(
-                new MarketplaceUnitFilter(q.Search, q.DeveloperId, q.ProjectId, q.City, q.District, q.ProjectType, q.UnitType, q.MinPrice, q.MaxPrice, q.MinArea, q.MaxArea, q.Bedrooms, q.Status, q.HasOffersOnly ?? false, q.EarlyAccessOnly ?? false, q.SortBy, q.Page ?? 1, q.PageSize ?? 24), ct)))
-            .Needs(P.Marketplace.View);
+        mkt.MapGet("/units", async ([AsParameters] UnitSearchQuery q, IMarketplaceCatalogReader catalog, UnitCommissionTags tags, CancellationToken ct) =>
+        {
+            var found = await catalog.SearchUnitsAsync(
+                new MarketplaceUnitFilter(q.Search, q.DeveloperId, q.ProjectId, q.City, q.District, q.ProjectType, q.UnitType, q.MinPrice, q.MaxPrice, q.MinArea, q.MaxArea, q.Bedrooms, q.Status, q.HasOffersOnly ?? false, q.EarlyAccessOnly ?? false, q.SortBy, q.Page ?? 1, q.PageSize ?? 24), ct);
+            return Results.Ok(found with { Items = await tags.AddAsync(found.Items, ct) });
+        }).Needs(P.Marketplace.View);
 
-        mkt.MapGet("/units/{unitId:guid}", async (Guid unitId, IMarketplaceCatalogReader catalog, HttpContext http, CancellationToken ct) =>
+        mkt.MapGet("/units/{unitId:guid}", async (Guid unitId, IMarketplaceCatalogReader catalog, UnitCommissionTags tags, HttpContext http, CancellationToken ct) =>
         {
             var detail = await catalog.GetUnitDetailAsync(unitId, ct);
-            return detail is null ? MarketplaceErrors.TargetNotFound.ToProblemResult(http) : Results.Ok(detail);
+            return detail is null
+                ? MarketplaceErrors.TargetNotFound.ToProblemResult(http)
+                : Results.Ok(detail with { Summary = (await tags.AddAsync([detail.Summary], ct))[0] });
         }).Needs(P.Marketplace.View);
 
         mkt.MapGet("/units/{unitId:guid}/share-card", async (Guid unitId, IMarketplaceCatalogReader catalog, HttpContext http, CancellationToken ct) =>
