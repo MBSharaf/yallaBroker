@@ -29,7 +29,7 @@ export function ClientRulesButton() {
           >
             {save.error && <Notice tone="danger">{save.error}</Notice>}
             <TextField name="days" type="number" min={7} max={365} required label={t.protectionDays} hint={t.protectionHint} defaultValue={rules.protectionDays} />
-            <TextField name="hours" type="number" min={1} max={336} required label={t.responseHours} hint={t.responseHint} defaultValue={rules.responseHours} />
+            <TextField name="hours" type="number" min={1} max={24} required label={t.responseHours} hint={t.responseHint} defaultValue={rules.responseHours} />
             <GlassButton type="submit" disabled={save.busy}>{t.save}</GlassButton>
           </form>
         )}

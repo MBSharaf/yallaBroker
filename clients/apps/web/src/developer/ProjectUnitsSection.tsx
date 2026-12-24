@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { companyControl, formatMoney, VisibilityMode, type Project, type Unit } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { CheckboxField, DataTable, GlassButton, GlassCard, SelectField, TextField, useLocale } from '@yallabroker/ui';
-import { Layers, Plus } from '@yallabroker/ui/icons';
+import { buttonClass, CheckboxField, DataTable, GlassButton, GlassCard, SelectField, TextField, useLocale } from '@yallabroker/ui';
+import { FileSpreadsheet, Layers, Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { onFields } from '../account/onFields';
 import { ExcelButton } from '../control/ExcelButton';
 import { usePermissions } from '../portal/permissions';
@@ -11,6 +12,7 @@ import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { BulkUpdateDialog } from './BulkUpdateDialog';
 import { optionsOf } from './formValues';
+import { listingCopy } from './listingCopy';
 import { UnitStatusPill, VisibilityPill } from './pills';
 import { unitsQuery } from './queries';
 import { NewUnitDialog, UnitDialog } from './UnitDialog';
@@ -57,6 +59,12 @@ export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProp
             </GlassButton>
           )}
           {can('units.export') && <ExcelButton name="units" load={(lang) => companyControl.unitsFile(project.id, lang)} />}
+          {can('units.import_ai') && (
+            <Link to="import" className={buttonClass({ variant: 'warm' })}>
+              <FileSpreadsheet aria-hidden className="size-4" />
+              {listingCopy[locale].upload}
+            </Link>
+          )}
           {can('units.create') && (
             <GlassButton variant="glass" onClick={() => setEditing('new')}>
               <Plus aria-hidden className="size-4" />
@@ -109,7 +117,7 @@ export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProp
                     cell: (unit) => (
                       <span className="s-who">
                         <PropertyPhoto src={unit.coverImageUrl} alt="" className="s-thumb" />
-                        <button type="button" className="s-link" onClick={() => onPick(unit.id)}><bdi dir="ltr">{unit.code}</bdi></button>
+                        <button type="button" className="s-link" onClick={() => onPick(unit.id)}><bdi dir="ltr" className="whitespace-nowrap">{unit.code}</bdi></button>
                       </span>
                     ),
                   },
@@ -118,6 +126,7 @@ export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProp
                   { key: 'floor', header: t.floor, cell: (unit) => unit.floor || '–' },
                   { key: 'price', header: t.fieldPrice, cell: (unit) => <span className="font-semibold tabular-nums">{formatMoney(unit.price, locale)}</span> },
                   { key: 'who', header: t.visibility, cell: (unit) => (unit.visibilityMode === VisibilityMode.Public ? t.visibilityModes[VisibilityMode.Public]?.title : <VisibilityPill item={unit} />) },
+                  { key: 'commission', header: t.import.fields.commission ?? '', cell: (unit) => (unit.commissionPercent == null ? '–' : `${unit.commissionPercent}%`) },
                   { key: 'status', header: t.status, cell: (unit) => <UnitStatusPill status={unit.status} /> },
                   {
                     key: 'action',

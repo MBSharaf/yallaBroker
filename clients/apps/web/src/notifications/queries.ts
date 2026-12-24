@@ -5,6 +5,7 @@ import {
   followsApi,
   notificationsApi,
   NotificationPriority,
+  NotificationType,
   type NotificationTypeValue,
 } from '@yallabroker/core';
 import { useLocale, useToast } from '@yallabroker/ui';
@@ -61,6 +62,8 @@ export function useNotificationsRealtime(enabled: boolean) {
     return connectNotificationsHub({
       onNotification: (item) => {
         void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+        // A chat that needs an employee pops up at once instead of at the next refresh.
+        if (item.type === NotificationType.NewChatMessage) void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
         if (item.priority === NotificationPriority.High) {
           toast(locale === 'ar' ? item.titleAr : item.titleEn);
         }

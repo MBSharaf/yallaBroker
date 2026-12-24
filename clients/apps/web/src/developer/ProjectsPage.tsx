@@ -2,16 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { formatMoney, type Project } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { buttonClass, DataTable, EmptyState, GlassButton, Lines, Meter, useLocale } from '@yallabroker/ui';
-import { FolderKanban, Plus } from '@yallabroker/ui/icons';
+import { FileSpreadsheet, FolderKanban, Plus } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { developerCopy } from './copy';
+import { listingCopy } from './listingCopy';
 import { ProjectStatusPill, VisibilityPill } from './pills';
 import { ProjectDialog } from './ProjectDialog';
 import { projectsQuery } from './queries';
+import { UploadSheetDialog } from './UploadSheetDialog';
 
 export function ProjectsPage() {
   const { locale } = useLocale();
@@ -22,11 +24,30 @@ export function ProjectsPage() {
   const projects = useQuery(projectsQuery);
   const mayCreate = can('projects.create');
   const [creating, setCreating] = useState(params.get('new') === '1');
-  const addButton = mayCreate && (
-    <GlassButton onClick={() => setCreating(true)}>
-      <Plus aria-hidden className="size-4" />
-      {t.newProject}
-    </GlassButton>
+  const mayUpload = can('units.import_ai');
+  const [uploading, setUploading] = useState(false);
+  // A project that was created for a sheet opens on the upload, not on its empty building.
+  const [withSheet, setWithSheet] = useState(false);
+  const newProject = (sheet: boolean) => {
+    setUploading(false);
+    setWithSheet(sheet);
+    setCreating(true);
+  };
+  const buttons = (
+    <div className="s-chips">
+      {mayCreate && (
+        <GlassButton onClick={() => newProject(false)}>
+          <Plus aria-hidden className="size-4" />
+          {t.newProject}
+        </GlassButton>
+      )}
+      {mayUpload && (
+        <GlassButton variant="warm" onClick={() => setUploading(true)}>
+          <FileSpreadsheet aria-hidden className="size-4" />
+          {listingCopy[locale].upload}
+        </GlassButton>
+      )}
+    </div>
   );
 
   return (
@@ -34,10 +55,10 @@ export function ProjectsPage() {
       <QueryView query={projects}>
         {(items) =>
           items.length === 0 ? (
-            <EmptyState title={t.noProjects} icon={<FolderKanban className="size-7" />}>{addButton}</EmptyState>
+            <EmptyState title={t.noProjects} icon={<FolderKanban className="size-7" />}>{buttons}</EmptyState>
           ) : (
             <>
-              {addButton && <div>{addButton}</div>}
+              {buttons}
               <div className="s-row s-g3">{items.map((project) => <ProjectCard key={project.id} project={project} />)}</div>
               {items.length > 1 && <Comparison projects={items} />}
             </>
@@ -45,8 +66,9 @@ export function ProjectsPage() {
         }
       </QueryView>
       {creating && mayCreate && (
-        <ProjectDialog onClose={() => setCreating(false)} onSaved={(project) => void navigate(`/portal/projects/${project.id}`)} />
+        <ProjectDialog onClose={() => setCreating(false)} onSaved={(project) => void navigate(`/portal/projects/${project.id}${withSheet ? '/import' : ''}`)} />
       )}
+      {uploading && <UploadSheetDialog projects={projects.data ?? []} onNewProject={mayCreate ? () => newProject(true) : undefined} onClose={() => setUploading(false)} />}
     </div>
   );
 }

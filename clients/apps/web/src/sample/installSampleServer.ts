@@ -2,14 +2,12 @@ import {
   CompanyStatus,
   CompanyType,
   DataScope,
-  ImportRowKind,
   ImportStatus,
   MembershipStatus,
   PostStatus,
   ProjectStatus,
   UnitStatus,
   VisibilityMode,
-  type PriceSheetImport,
   type Project,
   type Unit,
 } from '@yallabroker/core';
@@ -35,7 +33,10 @@ import { resolveProjectPhoto, resolveUnitPhoto } from '../spatial/demoMedia';
 import { handleSampleNotifications } from './notifications';
 import { brokerageMembers, handleSampleExtra } from './extra';
 import { done, json, pageOf, pdfUrl, problem } from './respond';
+import { applyRow, previewSheet, readSheet, type SampleImport } from './sheet';
+import { publicListing, sharedLink, unitMessage } from './publicListing';
 import { handleSampleSupport } from './support';
+import { uploads } from './uploads';
 import { handleSamplePlatformAdmin } from './platformAdmin';
 
 /** Who is signed in. Only this browser keeps it, so a reload does not sign anybody out. */
@@ -50,8 +51,7 @@ startSampleCommissions();
 startSampleCompanyControl(state);
 /** Files that are made when somebody opens them. */
 const PDF = '#pdf';
-const imports = new Map<string, PriceSheetImport>();
-const uploads = new Map<string, string>();
+const imports = new Map<string, SampleImport>();
 
 function signedInAs(): SamplePersona | null {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -79,83 +79,16 @@ async function parseBody(init?: RequestInit): Promise<Record<string, unknown>> {
   }
 }
 
-async function handleCsvImport(projectId: string, form: FormData): Promise<Response> {
+async function uploadSheet(projectId: string, form: FormData): Promise<Response> {
   const file = form.get('file') as File | null;
-  const fileName = file?.name ?? 'sheet.csv';
-  const text = file ? await file.text() : '';
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) {
-    return problem(400, 'SHEET_EMPTY');
-  }
-  const headerLine = lines[0] ?? '';
-  const sep = headerLine.includes(';') ? ';' : ',';
-  const headers = headerLine.split(sep).map((h) => h.replace(/^"|"$/g, '').trim());
-  const mapping: Record<string, string> = {};
-  for (const h of headers) {
-    const low = h.toLowerCase();
-    if (/code|كود|رقم/.test(low) && !mapping.code) mapping.code = h;
-    else if (/price|سعر|اجمالي|إجمالي/.test(low) && !/meter|متر/.test(low) && !mapping.price) mapping.price = h;
-    else if (/area|مساح/.test(low) && !mapping.areaSqm) mapping.areaSqm = h;
-    else if (/status|حال/.test(low) && !mapping.status) mapping.status = h;
-  }
-
-  const existingByCode = new Map(state.units.filter((u) => u.projectId === projectId).map((u) => [u.code.toLowerCase(), u]));
-  const rows = lines.slice(1).map((line, index) => {
-    const cells = line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
-    const get = (field: string) => {
-      const idx = headers.indexOf(mapping[field] ?? '');
-      return idx >= 0 ? cells[idx] ?? '' : '';
-    };
-    const code = get('code');
-    if (code.startsWith('=') || code.startsWith('+') || code.startsWith('@')) {
-      return { rowNumber: index + 2, kind: ImportRowKind.Error, code: null, changes: [], reopensUnit: false, errorCode: 'FORMULA_NOT_ALLOWED' };
-    }
-    if (!code) {
-      return { rowNumber: index + 2, kind: ImportRowKind.Error, code: null, changes: [], reopensUnit: false, errorCode: 'CODE_MISSING' };
-    }
-    const priceNum = Number(get('price').replace(/[^\d.]/g, ''));
-    const areaNum = Number(get('areaSqm').replace(/[^\d.]/g, '')) || 120;
-    if (!priceNum || priceNum <= 0) {
-      return { rowNumber: index + 2, kind: ImportRowKind.Error, code, changes: [], reopensUnit: false, errorCode: 'PRICE_INVALID' };
-    }
-    const existing = existingByCode.get(code.toLowerCase());
-    if (!existing) {
-      return {
-        rowNumber: index + 2, kind: ImportRowKind.New, code, reopensUnit: false, errorCode: null,
-        changes: [
-          { field: 'price', old: null, new: String(priceNum) },
-          { field: 'areaSqm', old: null, new: String(areaNum) },
-        ],
-      };
-    }
-    if (existing.price !== priceNum) {
-      return {
-        rowNumber: index + 2, kind: ImportRowKind.Changed, code, reopensUnit: false, errorCode: null,
-        changes: [{ field: 'price', old: String(existing.price), new: String(priceNum) }],
-      };
-    }
-    return { rowNumber: index + 2, kind: ImportRowKind.Unchanged, code, changes: [], reopensUnit: false, errorCode: null };
-  });
-
-  const batch: PriceSheetImport = {
-    id: uid('imp'),
-    projectId,
-    fileName,
-    status: ImportStatus.PreviewReady,
-    headers,
-    mapping,
-    newCount: rows.filter((r) => r.kind === ImportRowKind.New).length,
-    changedCount: rows.filter((r) => r.kind === ImportRowKind.Changed).length,
-    unchangedCount: rows.filter((r) => r.kind === ImportRowKind.Unchanged).length,
-    errorCount: rows.filter((r) => r.kind === ImportRowKind.Error).length,
-    missingFromFileCount: 0,
-    rows,
-  };
-  imports.set(batch.id, batch);
-  return json(batch, 201);
+  const sheet = file ? await readSheet(file).catch(() => null) : [];
+  if (!file || !sheet) return problem(400, 'SHEET_UNREADABLE');
+  if (sheet.length < 2) return problem(400, 'SHEET_EMPTY');
+  const found = previewSheet(uid('imp'), projectId, file.name, sheet, state.units);
+  imports.set(found.batch.id, found);
+  return json(found.batch, 201);
 }
 
-/** The price list is open to visitors. */
 const publicPrices = (method: string, path: string, url: URL) => handleSampleBilling(method, path, url, state, {}) ?? problem(404, 'NOT_FOUND');
 
 async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promise<Response> {
@@ -171,14 +104,10 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     return new Response(null, { status: 200 });
   }
 
-  // Public project teaser
-  const pubMatch = /^\/public\/projects\/([^/]+)$/.exec(path);
-  if (pubMatch && method === 'GET') {
-    const p = state.projects.find((item) => item.id === pubMatch[1]);
-    if (!p || p.status !== ProjectStatus.Published || (p.visibilityMode !== VisibilityMode.Public && p.visibilityMode !== VisibilityMode.SummaryOnly)) {
-      return problem(404, 'PROJECT_NOT_FOUND');
-    }
-    return json({ name: p.name, developerName: state.profile.companyName, type: p.type, city: p.city, district: p.district, fromPrice: p.fromPrice });
+  // What a shared link shows
+  if (method === 'GET' && path.startsWith('/public/')) {
+    const shared = publicListing(path, state);
+    if (shared) return shared;
   }
 
   // Auth
@@ -432,33 +361,22 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
   }
   const projImport = /^\/developer\/projects\/([^/]+)\/price-sheet-imports$/.exec(path);
   if (projImport?.[1] && method === 'POST' && init?.body instanceof FormData) {
-    return handleCsvImport(projImport[1], init.body);
+    return uploadSheet(projImport[1], init.body);
   }
   const impConfirm = /^\/developer\/price-sheet-imports\/([^/]+)\/confirm$/.exec(path);
   if (impConfirm?.[1] && method === 'POST') {
-    const batch = imports.get(impConfirm[1]);
-    if (!batch) return problem(404, 'IMPORT_NOT_FOUND');
-    const proj = state.projects.find((p) => p.id === batch.projectId);
-    for (const row of batch.rows) {
-      if (row.kind === ImportRowKind.New && row.code) {
-        const price = Number(row.changes.find((c) => c.field === 'price')?.new ?? 5_000_000);
-        const area = Number(row.changes.find((c) => c.field === 'areaSqm')?.new ?? 120);
-        state.units.push({
-          id: uid('u'), projectId: batch.projectId, projectName: proj?.name ?? '', code: row.code, type: 1, areaSqm: area,
-          bedrooms: 3, bathrooms: 2, floor: null, view: null, finishing: null, price, downPayment: null, description: null,
-          status: UnitStatus.Available, visibilityMode: VisibilityMode.Public, earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null,
-        });
-      } else if (row.kind === ImportRowKind.Changed && row.code) {
-        const targetCode = row.code.toLowerCase();
-        const u = state.units.find((x) => x.projectId === batch.projectId && x.code.toLowerCase() === targetCode);
-        const newPrice = Number(row.changes.find((c) => c.field === 'price')?.new ?? 0);
-        if (u && newPrice > 0) {
-          const hist = (state.histories[u.id] ??= { prices: [], statuses: [] });
-          hist.prices.unshift({ oldPrice: u.price, newPrice, source: 2, changedAtUtc: now });
-          u.price = newPrice;
-          u.rowVersion = uid('uv');
-        }
+    const found = imports.get(impConfirm[1]);
+    if (!found) return problem(404, 'IMPORT_NOT_FOUND');
+    const { batch, values } = found;
+    const project = state.projects.find((p) => p.id === batch.projectId);
+    for (const [code, row] of values) {
+      const existing = state.units.find((u) => u.projectId === batch.projectId && u.code.toLowerCase() === code.toLowerCase());
+      if (existing && Number(row.price) !== existing.price) {
+        (state.histories[existing.id] ??= { prices: [], statuses: [] }).prices.unshift({ oldPrice: existing.price, newPrice: Number(row.price), source: 2, changedAtUtc: now });
       }
+      const saved = applyRow(row, existing, { id: uid('u'), projectId: batch.projectId, projectName: project?.name ?? '' });
+      saved.rowVersion = uid('uv');
+      if (!existing) state.units.push(saved);
     }
     recalcProject(batch.projectId);
     batch.status = ImportStatus.Committed;
@@ -480,7 +398,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
         && (!statusParam || u.status === Number(statusParam))
         && (!search || u.code.toLowerCase().includes(search)),
     );
-    return json(pageOf(filtered.map((u) => ({ ...u, coverImageUrl: resolveUnitPhoto(u.id, u.projectId) })), urlObj, 25));
+    return json(pageOf(filtered.map((u) => ({ ...u, coverImageUrl: u.coverImageUrl ?? resolveUnitPhoto(u.id, u.projectId) })), urlObj, 25));
   }
   if (path === '/developer/units' && method === 'POST') {
     const body = await parseBody(init);
@@ -489,7 +407,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       id: uid('u'), projectId: String(body.projectId), projectName: proj?.name ?? '', code: String(body.code),
       type: Number(body.type) || 1, areaSqm: Number(body.areaSqm), bedrooms: (body.bedrooms as number) ?? null,
       bathrooms: (body.bathrooms as number) ?? null, floor: (body.floor as string) ?? null, view: (body.view as string) ?? null,
-      finishing: (body.finishing as string) ?? null, price: Number(body.price), downPayment: (body.downPayment as number) ?? null,
+      finishing: (body.finishing as string) ?? null, price: Number(body.price), downPayment: (body.downPayment as number) ?? null, installmentYears: (body.installmentYears as number) ?? null, commissionPercent: (body.commissionPercent as number) ?? null,
       description: (body.description as string) ?? null, status: UnitStatus.Available, visibilityMode: VisibilityMode.Public,
       earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null,
     };
@@ -532,14 +450,14 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const u = state.units.find((item) => item.id === unitSub[1]);
     if (!u) return problem(404, 'UNIT_NOT_FOUND');
     const sub = unitSub[2];
-    if (!sub && method === 'GET') return json({ ...u, coverImageUrl: resolveUnitPhoto(u.id, u.projectId) });
+    if (!sub && method === 'GET') return json({ ...u, coverImageUrl: u.coverImageUrl ?? resolveUnitPhoto(u.id, u.projectId) });
     if (!sub && method === 'PUT') {
       const body = await parseBody(init);
       Object.assign(u, {
         code: String(body.code ?? u.code), type: Number(body.type ?? u.type), areaSqm: Number(body.areaSqm ?? u.areaSqm),
         bedrooms: (body.bedrooms as number) ?? null, bathrooms: (body.bathrooms as number) ?? null,
         floor: (body.floor as string) ?? null, view: (body.view as string) ?? null, finishing: (body.finishing as string) ?? null,
-        downPayment: (body.downPayment as number) ?? null, description: (body.description as string) ?? null, rowVersion: uid('uv'),
+        downPayment: (body.downPayment as number) ?? null, installmentYears: (body.installmentYears as number) ?? null, commissionPercent: (body.commissionPercent as number) ?? null, description: (body.description as string) ?? null, rowVersion: uid('uv'),
       });
       return json(u);
     }
@@ -628,7 +546,8 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const p = state.projects.find((item) => item.id === body.projectId);
     if (!p) return problem(404, 'PROJECT_NOT_FOUND');
     const ar = body.language === 'ar';
-    const link = `${window.location.origin}${window.location.pathname}#/p/${p.id}`;
+    if (body.unitId) return unitMessage(String(body.unitId), ar, state);
+    const link = sharedLink('p', p.id);
     const priceLine = p.fromPrice
       ? (ar ? `الأسعار تبدأ من ${p.fromPrice.toLocaleString('en-US')} جنيه` : `Prices from EGP ${p.fromPrice.toLocaleString('en-US')}`)
       : '';

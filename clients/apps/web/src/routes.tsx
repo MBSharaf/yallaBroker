@@ -551,6 +551,10 @@ export const routes: RouteObject[] = [
         children: visitorRoutes,
       },
       {
+        path: '/u/:unitId',
+        lazy: async () => ({ Component: (await import('./public/UnitTeaserPage')).UnitTeaserPage }),
+      },
+      {
         path: '/p/:projectId',
         lazy: async () => ({
           Component: (await import('./public/ProjectTeaserPage')).ProjectTeaserPage,

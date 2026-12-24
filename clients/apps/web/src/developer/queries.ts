@@ -44,10 +44,10 @@ export const brokerageSearchQuery = (name: string) =>
     queryFn: () => catalog.searchBrokerages(name),
   });
 
-export const whatsAppQuery = (projectId: string, language: string) =>
+export const whatsAppQuery = (projectId: string, language: string, unitId?: string) =>
   queryOptions({
-    queryKey: [...DEVELOPER_KEY, 'whatsapp', projectId, language],
-    queryFn: () => catalog.whatsApp(projectId, language),
+    queryKey: [...DEVELOPER_KEY, 'whatsapp', projectId, language, unitId ?? 'project'],
+    queryFn: () => catalog.whatsApp(projectId, language, unitId),
     retry: false,
   });
 

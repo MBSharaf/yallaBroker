@@ -9,9 +9,13 @@ const copy = {
   ar: { label: 'مراحل الصفقات', contact: 'تواصل', empty: 'مفيش صفقات هنا', move: (stage: string) => `انقل لـ ${stage}`, closed: 'اتقفلت من غير بيع', done: 'مبروك، اتباعت' },
 };
 
-/** The board joins the early steps into one column. A card dropped there becomes "contacted". */
-const COLUMNS: { target: DealStatusValue; includes: DealStatusValue[] }[] = [
-  { target: DealStatus.Contacted, includes: [DealStatus.NewLead, DealStatus.UnderReview, DealStatus.Accepted, DealStatus.Contacted] },
+/**
+ * Deals that wait for the developer's answer have a column of their own. The steps after it are joined into one:
+ * a card dropped there becomes "contacted".
+ */
+const COLUMNS: { target: DealStatusValue; includes: DealStatusValue[]; next?: DealStatusValue }[] = [
+  { target: DealStatus.NewLead, includes: [DealStatus.NewLead, DealStatus.UnderReview], next: DealStatus.Accepted },
+  { target: DealStatus.Contacted, includes: [DealStatus.Accepted, DealStatus.Contacted] },
   { target: DealStatus.Viewing, includes: [DealStatus.Viewing] },
   { target: DealStatus.Negotiation, includes: [DealStatus.Negotiation] },
   { target: DealStatus.Reserved, includes: [DealStatus.Reserved] },
@@ -46,18 +50,19 @@ export function DealBoard({ deals, selectedId, onSelect, onMove, busy = false, p
   return (
     <div className="flex flex-col gap-3">
       <div role="region" aria-label={t.label} tabIndex={0} className="s-kan">
-        {COLUMNS.map(({ target, includes }, index) => {
+        {COLUMNS.map(({ target, includes, next: answer }, index) => {
           const cards = deals.filter((deal) => includes.includes(deal.status));
-          const next = COLUMNS[index + 1]?.target;
+          const next = answer ?? COLUMNS[index + 1]?.target;
+          const title = target === DealStatus.Contacted ? t.contact : stages[target];
           return (
             <section
               key={target}
-              aria-label={index === 0 ? t.contact : stages[target]}
+              aria-label={title}
               onDragOver={onMove && ((event) => event.preventDefault())}
               onDrop={onMove && drop(target, includes)}
             >
               <h2>
-                {index === 0 ? t.contact : stages[target]}
+                {title}
                 <span className="font-normal text-ink-soft tabular-nums">{cards.length}</span>
               </h2>
               {cards.length === 0 && <p className="s-sub px-2">{t.empty}</p>}

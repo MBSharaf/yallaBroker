@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAction } from '../session/useAction';
 import { ImportColumnMapping } from './ImportColumnMapping';
+import { listingCopy } from './listingCopy';
 import { DEVELOPER_KEY } from './queries';
 
 const SHOWN_ROWS = 200;
@@ -80,6 +81,7 @@ export function ImportReviewSection({ preview, onChange }: ImportReviewSectionPr
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">{t.import.review}</h2>
           <div className="flex flex-wrap gap-2">
+            <StatusPill tone={preview.readByAi ? 'lime' : 'neutral'}>{preview.readByAi ? listingCopy[locale].byAi : listingCopy[locale].bySystem}</StatusPill>
             <StatusPill tone="success">{`${preview.newCount} ${t.import.counts.new}`}</StatusPill>
             <StatusPill tone="gold">{`${preview.changedCount} ${t.import.counts.changed}`}</StatusPill>
             <StatusPill>{`${preview.unchangedCount} ${t.import.counts.unchanged}`}</StatusPill>
@@ -129,6 +131,8 @@ function RowChanges({ row }: { row: ImportRow }) {
   const show = (field: string, value: string | null) => {
     if (value === null) return '–';
     if (field === 'price' || field === 'downPayment') return formatMoney(Number(value), locale);
+    if (field === 'commission') return `${value}%`;
+    if (field === 'photos') return listingCopy[locale].photos(value);
     if (field === 'status') return t.unitStatus[Number(value)];
     if (field === 'type') return t.unitTypes[Number(value)];
     return value;

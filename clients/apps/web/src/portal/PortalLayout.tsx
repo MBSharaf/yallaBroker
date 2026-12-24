@@ -4,6 +4,7 @@ import { useLocale } from '@yallabroker/ui';
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { ApplicationLayout } from '../application/ApplicationLayout';
 import { brand } from '../brand';
+import { WaitingChatPopup } from '../chat/WaitingChatPopup';
 import { overviewQuery } from '../developer/queries';
 import { useNotificationsRealtime } from '../notifications/queries';
 import { useUser } from '../session/session';
@@ -93,6 +94,7 @@ function PortalLayout() {
           <Outlet context={user} />
         </main>
       </div>
+      {isDeveloper && can('chat.view') && can('chat.takeover') && <WaitingChatPopup />}
       <MobileMenu {...menu} activePage={place?.page.id} />
       <ScrollRestoration />
     </div>

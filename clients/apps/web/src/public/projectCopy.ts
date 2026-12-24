@@ -1,7 +1,8 @@
 const ar = {
   from: 'الأسعار تبدأ من',
   locked: 'باقي التفاصيل للشركات المسجلة',
-  points: ['كل الوحدات المتاحة وأسعارها', 'عمولتك في كل وحدة', 'المساعد يرد عليك فورًا', 'سجّل عميلك بإيصال'],
+  points: ['عمولتك في كل وحدة', 'المساعد يرد عليك فورًا', 'سجّل عميلك بإيصال', 'قدّم صفقة للمطور على طول'],
+  free: 'التسجيل مجاني لحد 5 موظفين.',
   register: 'سجّل شركتك مجانًا',
   signIn: 'عندي حساب، دخول',
   missingTitle: 'المشروع ده [مش متاح]',
@@ -9,12 +10,21 @@ const ar = {
   example: 'مشروع للمثال',
   exampleType: 'سكني',
   examplePlace: 'التجمع الخامس، القاهرة الجديدة',
+  price: 'السعر',
+  units: 'الوحدات المتاحة',
+  moreUnits: 'شوف باقي وحدات المشروع',
+  missingUnit: 'الوحدة دي [مش متاحة]',
+  photo: (index: number) => `صورة ${index}`,
+  money: (amount: number) => `${amount.toLocaleString('en-US')} جنيه`,
+  years: (count: number) => `${count} سنين`,
+  facts: { area: 'المساحة', rooms: 'الغرف', bathrooms: 'الحمامات', floor: 'الدور', view: 'الإطلالة', finishing: 'التشطيب', down: 'المقدم', years: 'التقسيط', delivery: 'التسليم' },
 };
 
 const en: typeof ar = {
   from: 'Prices from',
   locked: 'The rest is for registered companies',
-  points: ['Every available unit and its price', 'Your commission on each unit', 'Instant answers from the assistant', 'Client receipts'],
+  points: ['Your commission on each unit', 'Instant answers from the assistant', 'Client receipts', 'Deals sent straight to the developer'],
+  free: 'Registration is free for up to 5 employees.',
   register: 'Register your company for free',
   signIn: 'I have an account',
   missingTitle: 'This project is [not available]',
@@ -22,6 +32,14 @@ const en: typeof ar = {
   example: 'Example project',
   exampleType: 'Residential',
   examplePlace: 'Fifth Settlement, New Cairo',
+  price: 'Price',
+  units: 'Available units',
+  moreUnits: 'See the other units of the project',
+  missingUnit: 'This unit is [not available]',
+  photo: (index) => `Photo ${index}`,
+  money: (amount) => `EGP ${amount.toLocaleString('en-US')}`,
+  years: (count) => `${count} years`,
+  facts: { area: 'Area', rooms: 'Bedrooms', bathrooms: 'Bathrooms', floor: 'Floor', view: 'View', finishing: 'Finishing', down: 'Down payment', years: 'Installments', delivery: 'Delivery' },
 };
 
 export const projectCopy = { ar, en };

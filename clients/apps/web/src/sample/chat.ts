@@ -7,6 +7,7 @@ import {
   WebhookDeliveryStatus,
   type AiAgentConfig,
   type ChatMessage,
+  type ChatAttachment,
   type ConversationDetail,
   type ConversationSummary,
   type DeveloperChatDashboard,
@@ -15,6 +16,7 @@ import {
 } from '@yallabroker/core';
 import { SAMPLE_USERS, type SampleState } from './data';
 import { done, json, problem } from './respond';
+import { uploads } from './uploads';
 import { BROKERAGES, OWN_DEVELOPER } from './seed';
 
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
@@ -250,6 +252,16 @@ export function handleSampleChat(
     return conv ? json(detailFor(conv)) : problem(404, 'CONVERSATION_NOT_FOUND');
   }
 
+  const prepareMatch = /^\/chat\/conversations\/([^/]+)\/attachments\/prepare$/.exec(path);
+  if (method === 'POST' && prepareMatch) return json(prepareFile(body), 201);
+  const confirmMatch = /^\/chat\/conversations\/([^/]+)\/attachments\/([^/]+)\/confirm$/.exec(path);
+  if (method === 'POST' && confirmMatch) {
+    const file = files.get(confirmMatch[2] ?? '');
+    if (!file) return problem(404, 'ATTACHMENT_NOT_FOUND');
+    file.downloadUrl = uploads.get(file.id) ?? '';
+    return json(file);
+  }
+
   const msgMatch = /^\/chat\/conversations\/([^/]+)\/messages$/.exec(path);
   if (method === 'GET' && msgMatch) {
     const convId = msgMatch[1] ?? '';
@@ -263,18 +275,19 @@ export function handleSampleChat(
     if (!conv) return problem(404, 'CONVERSATION_NOT_FOUND');
     const text = typeof body.textContent === 'string' ? body.textContent.trim() : '';
     const now = new Date().toISOString();
+    const attached = (Array.isArray(body.attachmentIds) ? body.attachmentIds : []).flatMap((id) => files.get(String(id)) ?? []);
     const msg: ChatMessage = {
       id: `m-${Date.now()}`,
       conversationId: convId,
       senderType: isDev ? ChatSenderType.DeveloperHuman : ChatSenderType.Broker,
       senderUserId: currentUser.userId,
       senderDisplayName: currentUser.fullName,
-      messageType: ChatMessageType.Text,
-      textContent: text,
+      messageType: attached[0]?.attachmentKind ?? ChatMessageType.Text,
+      textContent: text || null,
       deliveryStatus: ChatMessageDeliveryStatus.Delivered,
       clientMessageId: null,
       inReplyToMessageId: null,
-      attachments: [],
+      attachments: attached,
       referencedUnits: [],
       createdAtUtc: now,
       readByBrokerAtUtc: null,
@@ -408,6 +421,18 @@ export function handleSampleChat(
   }
 
   return null;
+}
+
+const files = new Map<string, ChatAttachment>();
+
+/** The address where the browser puts a file for a chat. */
+function prepareFile(body: Record<string, unknown>) {
+  const id = `file-${Date.now()}`;
+  const now = new Date().toISOString();
+  const contentType = String(body.contentType);
+  const attachmentKind = body.isVoiceNote ? ChatMessageType.VoiceNote : contentType.startsWith('image/') ? ChatMessageType.Image : ChatMessageType.Document;
+  files.set(id, { id, messageId: null, fileName: String(body.fileName), contentType, sizeBytes: Number(body.sizeBytes), durationSeconds: Number(body.durationSeconds) || null, attachmentKind, downloadUrl: '', urlExpiresAtUtc: now, createdAtUtc: now });
+  return { attachmentId: id, storageKey: id, uploadUrl: `/api/v1/upload/${id}`, method: 'PUT', expiresAtUtc: now, requiredHeaders: {} };
 }
 
 function detailFor(summary: ConversationSummary): ConversationDetail {

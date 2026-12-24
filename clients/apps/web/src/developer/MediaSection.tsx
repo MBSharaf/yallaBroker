@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
+import { lightPhoto } from './photoFiles';
 import { assetsQuery, DEVELOPER_KEY } from './queries';
 
 interface MediaSectionProps {
@@ -23,7 +24,7 @@ export function MediaSection({ ownerKind, ownerId, roles }: MediaSectionProps) {
   const [role, setRole] = useState(String(roles[0] ?? CatalogAssetRole.GalleryImage));
   const assets = useQuery(assetsQuery(ownerKind, ownerId));
   const upload = useAction(
-    (file: File) => catalog.uploadAsset(ownerKind, ownerId, Number(role), toUploadFile(file)),
+    async (file: File) => catalog.uploadAsset(ownerKind, ownerId, Number(role), toUploadFile(await lightPhoto(file))),
     { done: t.saved, refresh: [DEVELOPER_KEY] },
   );
   const remove = useAction((id: string) => catalog.deleteAsset(id), { done: t.deleted, refresh: [DEVELOPER_KEY] });

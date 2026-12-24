@@ -69,7 +69,7 @@ describe('ClientRulesButton', () => {
   it('shows the current rules and saves new ones', async () => {
     let saved: unknown;
     server.use(
-      http.get(apiPath('/crm/client-rules'), () => HttpResponse.json({ protectionDays: 90, responseHours: 48 })),
+      http.get(apiPath('/crm/client-rules'), () => HttpResponse.json({ protectionDays: 90, responseHours: 12 })),
       http.put(apiPath('/crm/client-rules'), async ({ request }) => HttpResponse.json((saved = await request.json()) as object)),
     );
     renderApp(<ClientRulesButton />);
@@ -79,7 +79,7 @@ describe('ClientRulesButton', () => {
     await userEvent.clear(days);
     await userEvent.type(days, '30');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(saved).toEqual({ protectionDays: 30, responseHours: 48 }));
+    await waitFor(() => expect(saved).toEqual({ protectionDays: 30, responseHours: 12 }));
   });
 });
 

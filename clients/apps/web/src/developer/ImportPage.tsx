@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, PRICE_SHEET_TYPES, toUploadFile, type PriceSheetImport } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
-import { FileDrop, GlassCard, useLocale } from '@yallabroker/ui';
+import { FileDrop, GlassButton, GlassCard, useLocale } from '@yallabroker/ui';
+import { Download } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useAction } from '../session/useAction';
 import { ImportReviewSection } from './ImportReviewSection';
+import { listingCopy } from './listingCopy';
+import { ProjectPhotosCard } from './ProjectPhotosCard';
 import { projectQuery } from './queries';
+import { saveTemplate } from './sheetTemplate';
 
 export function ImportPage() {
   const { projectId = '' } = useParams();
@@ -35,7 +39,12 @@ export function ImportPage() {
         <div>
           <h2 className="text-lg font-semibold">{t.import.title}{project && `: ${project.name}`}</h2>
           <p className="mt-1 max-w-prose text-sm text-ink-soft">{t.import.intro}</p>
+          <p className="mt-1 max-w-prose text-sm text-ink-soft">{listingCopy[locale].columns}</p>
         </div>
+        <GlassButton type="button" variant="glass" size="sm" className="self-start" onClick={() => saveTemplate(locale)}>
+          <Download aria-hidden className="size-4" />
+          {listingCopy[locale].template}
+        </GlassButton>
         <FileDrop
           label={t.import.file}
           hint={t.import.hint}
@@ -48,6 +57,7 @@ export function ImportPage() {
         {upload.busy && <p role="status" className="text-sm text-ink-soft">{t.import.reading}</p>}
       </GlassCard>
       {preview && <ImportReviewSection key={preview.id} preview={preview} onChange={setPreview} />}
+      <ProjectPhotosCard projectId={projectId} />
     </div>
   );
 }

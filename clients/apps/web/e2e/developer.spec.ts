@@ -56,11 +56,11 @@ test('a price sheet is reviewed, corrected and saved', async ({ page }) => {
   await openProject(page);
   await page.getByRole('link', { name: 'Upload Price Sheet' }).click();
   // The project page has file inputs of its own, and the address changes a moment before the page does.
-  await expect(page.getByRole('heading', { name: 'Update Prices from Excel' })).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles({ ...sheet('x'), name: 'photo.png' });
+  await expect(page.getByRole('heading', { name: 'Units and Prices from Excel' })).toBeVisible();
+  await page.locator('input[accept=".xlsx,.csv"]').setInputFiles({ ...sheet('x'), name: 'photo.png' });
   await expect(page.getByText('Choose an XLSX or CSV file.')).toBeVisible();
 
-  await page.locator('input[type=file]').setInputFiles(
+  await page.locator('input[accept=".xlsx,.csv"]').setInputFiles(
     sheet('كود الوحدة,النوع,المساحة,السعر الإجمالي,الحالة\nA-101,شقة,165,"7,900,000",متاح\nV-12,فيلا,320,24500000,محجوز\nX-1,شقة,100,abc,متاح'),
   );
   await expect(page.getByText('1 new', { exact: true })).toBeVisible();
@@ -119,7 +119,7 @@ test('the WhatsApp message leads to a public page without private details', asyn
   await openProject(page);
   await page.getByRole('button', { name: 'New Unit' }).click();
   const unit = page.getByRole('dialog', { name: 'New Unit' });
-  await unit.getByLabel('Unit code').fill('B-7');
+  await unit.getByLabel('Unit code').fill('QX-7');
   await unit.getByLabel('Price (EGP)').fill('6000000');
   await unit.getByLabel('Area (m²)').fill('120');
   await unit.getByRole('button', { name: 'Save' }).click();
@@ -128,13 +128,14 @@ test('the WhatsApp message leads to a public page without private details', asyn
   await page.getByRole('button', { name: 'WhatsApp Message' }).click();
   const dialog = page.getByRole('dialog', { name: 'Message for Your WhatsApp Groups' });
   await expect(dialog.getByText('Prices from EGP 6,000,000')).toBeVisible();
-  await expect(dialog.getByText('B-7', { exact: false })).toHaveCount(0);
+  await expect(dialog.getByText('QX-7', { exact: false })).toHaveCount(0);
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`/p/${projectUrl.split('/').pop()}`);
   await expect(visitor.getByRole('heading', { name: 'Palm Crest East' })).toBeVisible();
-  await expect(visitor.getByText('EGP 6,000,000')).toBeVisible();
-  await visitor.getByRole('link', { name: 'Register Your Company' }).click();
+  await expect(visitor.getByText('EGP 6,000,000').first()).toBeVisible();
+  await expect(visitor.getByText('QX-7')).toHaveCount(0);
+  await visitor.getByRole('link', { name: 'Register your company for free' }).click();
   await expect(visitor).toHaveURL(/\/apply/);
   await visitor.goto('/p/00000000-0000-0000-0000-000000000000');
   await expect(visitor.getByRole('heading', { name: 'This Project Is Not Available' })).toBeVisible();

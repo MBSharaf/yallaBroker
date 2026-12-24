@@ -50,7 +50,7 @@ const ar = {
   plans: {
     DEV_STARTER: { who: 'مشروع أو اتنين، وفريق صغير', projects: '2', messages: '5,000', features: ['تحديث الأسعار من Excel', 'مساعد بيرد على البروكرز'] },
     DEV_GROWTH: { who: 'كذا مشروع شغالين مع بعض', projects: '6', messages: '15,000', features: ['نظام العمولات', 'شركاء VIP بتوعك', 'تقارير كاملة'] },
-    DEV_ENTERPRISE: { who: 'مشروعات كتير وأنظمة شركة', projects: 'بلا حد', messages: '40,000', features: ['ربط بأنظمة شركتك', 'مدير حساب مخصوص'] },
+    DEV_ENTERPRISE: { who: 'مشروعات كتير وفريق كبير', projects: 'بلا حد', messages: '40,000', features: ['موظفين بلا حد', 'مدير حساب مخصوص'] },
     BRK_FREE: { who: 'جرّب واشتغل من غير ما تدفع', features: ['كل الأسعار والوحدات', 'محادثة المساعد', 'تسجيل العملاء بإيصال'] },
     BRK_PRO: { who: 'فريق مبيعات بيتابع صفقاته', features: ['كل اللي في المجانية', 'متابعة صفقات الفريق', 'تقارير المبيعات'] },
     BRK_BUSINESS: { who: 'شركة ليها أقسام وصلاحيات', features: ['كل اللي في برو', 'صلاحيات على مقاسك', 'تقارير متقدمة'] },
@@ -106,7 +106,7 @@ const en: typeof ar = {
   plans: {
     DEV_STARTER: { who: 'One or two projects and a small team', projects: '2', messages: '5,000', features: ['Price updates from Excel', 'An assistant that answers brokers'] },
     DEV_GROWTH: { who: 'Several projects running together', projects: '6', messages: '15,000', features: ['Commission tracking', 'Your own VIP partners', 'Full reports'] },
-    DEV_ENTERPRISE: { who: 'Many projects and company systems', projects: 'No limit', messages: '40,000', features: ['Connects to your systems', 'Your own account manager'] },
+    DEV_ENTERPRISE: { who: 'Many projects and a large team', projects: 'No limit', messages: '40,000', features: ['Unlimited employees', 'Your own account manager'] },
     BRK_FREE: { who: 'Try it and work without paying', features: ['All prices and units', 'Chat with the assistant', 'Client receipts'] },
     BRK_PRO: { who: 'A sales team that follows its deals', features: ['Everything in Free', 'Team deal tracking', 'Sales reports'] },
     BRK_BUSINESS: { who: 'A company with departments and roles', features: ['Everything in Pro', 'Custom permissions', 'Advanced reports'] },

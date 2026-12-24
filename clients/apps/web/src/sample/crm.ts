@@ -1,4 +1,5 @@
 import {
+  canOfferDealFor,
   DealStatus,
   LeadReviewDecision,
   LeadStatus,
@@ -49,6 +50,32 @@ export function getSampleCrmMetrics(brokerageId?: string) {
     ).length,
     totalDeals: deals.length,
     completedDeals: deals.filter((d) => d.status === DealStatus.Sold).length,
+  };
+}
+
+const ANSWER_DAYS = 7;
+
+const openDealOf = (leadId: string) => crmDeals().find((deal) => deal.leadId === leadId && deal.status !== DealStatus.Lost && deal.status !== DealStatus.Rejected);
+
+/** A new deal for a registered client. */
+function dealFrom({ summary: lead }: LeadDetail, body: Record<string, unknown>, status: DealSummary['status'], user: (typeof SAMPLE_USERS)[SampleState['persona']], now: string): DealDetail {
+  const id = `deal-${Date.now().toString(36)}`;
+  const dealReference = `DL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
+  const { developerTenantId, developerName, brokerageTenantId, brokerageName, brokerUserId, brokerDisplayName, projectId, projectName, unitId, unitCode, customerFullName, customerPhone } = lead;
+  return {
+    summary: {
+      id, dealReference, leadId: lead.id, leadReferenceCode: lead.referenceCode,
+      developerTenantId, developerName, brokerageTenantId, brokerageName, brokerUserId, brokerDisplayName, projectId, projectName, unitId, unitCode, customerFullName, customerPhone,
+      dealValue: Number(body.dealValue ?? lead.customerBudget ?? 0), currencyCode: String(body.currencyCode ?? 'EGP'), disclosedCommissionNote: (body.disclosedCommissionNote as string) ?? null,
+      status, statusReason: null, responsibleEmployeeUserId: lead.assignedEmployeeUserId, responsibleEmployeeDisplayName: lead.assignedEmployeeDisplayName,
+      reservedAtUtc: null, contractedAtUtc: null, closedAtUtc: null, lastNotePreview: null, lastActivityAtUtc: now, createdAtUtc: now, rowVersion: `dv-${Date.now()}`,
+    },
+    notes: [],
+    history: [{
+      id: `dh-${Date.now()}`, actorUserId: user.userId, actorDisplayName: user.fullName, actorCompanyType: user.companyType,
+      eventType: 'DEAL_CREATED', fromStatus: null, toStatus: status, summary: `الصفقة ${dealReference} اتعملت`, occurredAtUtc: now,
+    }],
+    documents: [],
   };
 }
 
@@ -241,6 +268,7 @@ export function handleSampleCrm(
     } else {
       found.summary.status = LeadStatus.UnderReview;
     }
+    found.summary.responseDueAtUtc = null;
     found.summary.lastActivityAtUtc = now;
     found.history.unshift({
       id: `lh-${Date.now()}`,
@@ -298,63 +326,33 @@ export function handleSampleCrm(
     const found = store.leads.find((l) => l.summary.id === convertMatch[1]);
     if (!found) return problem(404, 'LEAD_NOT_FOUND');
     if (found.summary.convertedDealId) return problem(409, 'LEAD_ALREADY_CONVERTED');
-    const dealId = `deal-${Date.now().toString(36)}`;
-    const dealRef = `DL-${now.slice(0, 10).replace(/-/g, '')}-${newCode()}`;
-    const dealSummary: DealSummary = {
-      id: dealId,
-      dealReference: dealRef,
-      leadId: found.summary.id,
-      leadReferenceCode: found.summary.referenceCode,
-      developerTenantId: found.summary.developerTenantId,
-      developerName: found.summary.developerName,
-      brokerageTenantId: found.summary.brokerageTenantId,
-      brokerageName: found.summary.brokerageName,
-      brokerUserId: found.summary.brokerUserId,
-      brokerDisplayName: found.summary.brokerDisplayName,
-      projectId: found.summary.projectId,
-      projectName: found.summary.projectName,
-      unitId: found.summary.unitId,
-      unitCode: found.summary.unitCode,
-      customerFullName: found.summary.customerFullName,
-      customerPhone: found.summary.customerPhone,
-      dealValue: Number(body.dealValue ?? found.summary.customerBudget ?? 0),
-      currencyCode: String(body.currencyCode ?? 'EGP'),
-      disclosedCommissionNote: (body.disclosedCommissionNote as string) ?? null,
-      status: DealStatus.Accepted,
-      statusReason: null,
-      responsibleEmployeeUserId: found.summary.assignedEmployeeUserId,
-      responsibleEmployeeDisplayName: found.summary.assignedEmployeeDisplayName,
-      reservedAtUtc: null,
-      contractedAtUtc: null,
-      closedAtUtc: null,
-      lastNotePreview: null,
-      lastActivityAtUtc: now,
-      createdAtUtc: now,
-      rowVersion: `dv-${Date.now()}`,
-    };
+    if (openDealOf(found.summary.id)) return problem(409, 'DEAL_ALREADY_OPEN');
+    const createdDeal = dealFrom(found, body, DealStatus.Accepted, user, now);
+    const dealId = createdDeal.summary.id;
     found.summary.status = LeadStatus.Converted;
     found.summary.canBrokerEditCoreFields = false;
     found.summary.convertedDealId = dealId;
-    const createdDeal: DealDetail = {
-      summary: dealSummary,
-      notes: [],
-      history: [
-        {
-          id: `dh-${Date.now()}`,
-          actorUserId: user.userId,
-          actorDisplayName: user.fullName,
-          actorCompanyType: user.companyType,
-          eventType: 'DEAL_CREATED',
-          fromStatus: null,
-          toStatus: DealStatus.Accepted,
-          summary: `الصفقة ${dealRef} اتعملت`,
-          occurredAtUtc: now,
-        },
-      ],
-      documents: [],
-    };
     store.deals.unshift(createdDeal);
     return json(createdDeal, 201);
+  }
+
+  // A broker offers a deal, and the developer answers within 7 days.
+  if (path === '/crm/deals/offers' && method === 'POST') {
+    const found = store.leads.find((l) => l.summary.id === body.leadId);
+    if (!isBroker) return problem(403, 'BROKERAGE_ONLY');
+    if (!found || !isMine(found.summary)) return problem(404, 'LEAD_NOT_FOUND');
+    if (openDealOf(found.summary.id)) return problem(409, 'DEAL_ALREADY_OPEN');
+    if (!canOfferDealFor(found.summary)) return problem(409, 'LEAD_NOT_CONVERTIBLE');
+    const unit = state.units.find((u) => u.id === (body.unitId ?? found.summary.unitId));
+    if (unit && unit.status !== UnitStatus.Available) return problem(409, 'UNIT_ALREADY_LOCKED');
+    const offered = dealFrom(found, { ...body, dealValue: Number(body.dealValue) || unit?.price }, DealStatus.NewLead, user, now);
+    Object.assign(offered.summary, { unitId: unit?.id ?? null, unitCode: unit?.code ?? null, responseDueAtUtc: new Date(Date.now() + ANSWER_DAYS * 86_400_000).toISOString() });
+    if (body.note) {
+      offered.summary.lastNotePreview = String(body.note);
+      offered.notes.push({ id: `dn-${Date.now()}`, authorUserId: user.userId, authorDisplayName: user.fullName, authorCompanyType: user.companyType, content: String(body.note), isInternal: false, createdAtUtc: now });
+    }
+    store.deals.unshift(offered);
+    return json(offered, 201);
   }
 
   // GET /crm/deals
@@ -452,6 +450,13 @@ export function handleSampleCrm(
       }
     }
     const prev = found.summary.status;
+    const stops = target === DealStatus.Lost || target === DealStatus.Rejected;
+    if (stops && linkedUnit?.status === UnitStatus.Reserved && (prev === DealStatus.Reserved || prev === DealStatus.Contracted)) linkedUnit.status = UnitStatus.Available;
+    const client = store.leads.find((l) => l.summary.id === found.summary.leadId)?.summary;
+    if (client && !client.convertedDealId && !stops && target !== DealStatus.UnderReview) {
+      Object.assign(client, { status: LeadStatus.Converted, convertedDealId: found.summary.id, canBrokerEditCoreFields: false });
+    }
+    found.summary.responseDueAtUtc = null;
     found.summary.status = target;
     found.summary.statusReason = (body.reason as string) ?? null;
     found.summary.lastActivityAtUtc = now;

@@ -7,7 +7,7 @@ import { done, json, problem } from './respond';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-let rules: ClientRules = { protectionDays: 90, responseHours: 48 };
+let rules: ClientRules = { protectionDays: 90, responseHours: 24 };
 let followUps: (FollowUp & { persona: SampleState['persona'] })[] = [];
 let holds: UnitHold[] = [];
 

@@ -9,6 +9,7 @@ import { LocaleProvider, ToastProvider } from '@yallabroker/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { MarketplaceProjectPage } from './MarketplaceProjectPage';
+import { UpdatedNote } from './UpdatedNote';
 
 const SUMMARY_ONLY_DETAIL: MarketplaceProjectDetail = {
   summary: {
@@ -83,4 +84,10 @@ it('renders Summary Only models without leaking exact counts or unit codes', asy
   expect(screen.getByText('Summary Only')).toBeVisible();
   expect(screen.getByText('Available Unit Models (Summary Only)')).toBeVisible();
   expect(screen.queryByText('Available & Listed Units')).not.toBeInTheDocument();
+});
+
+it('tells a broker when the developer last changed a price', () => {
+  const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  render(<LocaleProvider><UpdatedNote at={twoHoursAgo} /></LocaleProvider>);
+  expect(screen.getByText('Updated: 2 hours ago')).toHaveAttribute('datetime', twoHoursAgo);
 });

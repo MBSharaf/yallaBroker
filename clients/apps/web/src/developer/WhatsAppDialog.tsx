@@ -3,14 +3,15 @@ import { catalogCopy } from '@yallabroker/core/copy';
 import { buttonClass, cn, GlassButton, Modal, SelectField, useLocale, useToast } from '@yallabroker/ui';
 import { useState } from 'react';
 import { QueryView } from '../session/QueryView';
+import { listingCopy } from './listingCopy';
 import { whatsAppQuery } from './queries';
 
-export function WhatsAppDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+export function WhatsAppDialog({ projectId, unit, onClose }: { projectId: string; unit?: { id: string; code: string }; onClose: () => void }) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
   const notify = useToast();
   const [language, setLanguage] = useState<string>(locale);
-  const message = useQuery(whatsAppQuery(projectId, language));
+  const message = useQuery(whatsAppQuery(projectId, language, unit?.id));
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(
       () => notify(t.whatsApp.copied),
@@ -18,7 +19,7 @@ export function WhatsAppDialog({ projectId, onClose }: { projectId: string; onCl
     );
 
   return (
-    <Modal open onClose={onClose} closeLabel={t.close} title={t.whatsApp.title} description={t.whatsApp.text}>
+    <Modal open onClose={onClose} closeLabel={t.close} title={unit ? listingCopy[locale].shareTitle(unit.code) : t.whatsApp.title} description={t.whatsApp.text}>
       <div className="flex flex-col gap-5">
         <SelectField
           label={t.whatsApp.language}

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDay, formatMoney, SavedTargetKind, UnitStatus, type MarketplaceProjectDetail } from '@yallabroker/core';
+import { formatDay, formatMoney, SavedTargetKind, UnitStatus, VisibilityMode, type MarketplaceProjectDetail } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { cn, GlassButton, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { buttonClass, cn, GlassButton, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
 import { FileText } from '@yallabroker/ui/icons';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -15,7 +15,9 @@ import { countByStatus, StatusBoxes } from '../spatial/unitStatus';
 import { marketCopy } from './copy';
 import { VisibilityBadges } from './MarketplaceBadges';
 import { AskButton, HeartButton, useSavedIds } from './MarketCards';
+import { projectShareUrl } from './shareLinks';
 import { projectDetailQuery } from './queries';
+import { UpdatedNote } from './UpdatedNote';
 
 export function MarketplaceProjectPage() {
   const { projectId = '' } = useParams();
@@ -61,6 +63,9 @@ function ProjectView({ project }: { project: MarketplaceProjectDetail }) {
           <div className="s-chips mt-auto pt-1">
             {can('pipeline.leads.create') && <GlassButton onClick={() => setRegistering(true)}>{t.register}</GlassButton>}
             <AskButton about={{ developerTenantId: summary.developerId, projectId: summary.id }} />
+            {can('marketplace.share_card') && (summary.visibilityMode === VisibilityMode.Public || summary.isSummaryOnly) && (
+              <a href={projectShareUrl(project, locale)} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'glass' })}>{t.send}</a>
+            )}
           </div>
         </div>
         <div className="s-card self-start">
@@ -73,6 +78,7 @@ function ProjectView({ project }: { project: MarketplaceProjectDetail }) {
               { label: t.delivery, value: summary.deliveryDate ? formatDay(summary.deliveryDate, locale) : t.noDate },
             ]}
           />
+          <UpdatedNote at={summary.updatedAtUtc} />
           {project.facilities && <p className="s-sub mt-3">{cat.facilities}: {project.facilities}</p>}
         </div>
         <figure className="s-shot m-0">

@@ -57,7 +57,7 @@ const MOCK_EG_BILLING_CATALOG = {
       startsAt: true,
       isHighlighted: false,
       grantsPlatformVip: false,
-      features: ['Unlimited Projects & Seats', 'ERP / CRM API Integration'],
+      features: ['Unlimited Projects & Seats', 'Dedicated Account Manager'],
       regionCode: 'EG',
       currencyCode: 'EGP',
       displayOriginalAmount: 64_000,

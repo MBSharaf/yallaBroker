@@ -2,6 +2,7 @@ import { PostStatus, ProjectStatus, SavedTargetKind, UnitStatus, VisibilityMode,
 import { PINTEREST_ARCHITECTURE, resolveProjectGallery, resolveProjectPhoto, resolveUnitPhoto } from '../spatial/demoMedia';
 import type { SampleState } from './data';
 import { done, json, pageOf, problem } from './respond';
+import { sharedLink } from './publicListing';
 import { OWN_DEVELOPER } from './seed';
 
 const community = (id: string, slug: string, nameEn: string, nameAr: string, descriptionEn: string, descriptionAr: string, coverImageUrl: string, displayOrder: number): CommunityDto => ({
@@ -21,12 +22,15 @@ const pinned = new Set<string>(['comm-new-cairo:post-1']);
 const savedProjects = new Set<string>(['p-sidi-cove']);
 const savedUnits = new Set<string>(['u-1']);
 
+const SAMPLE_COMMISSION_RATE = 3;
+
 interface Listed {
   developer: { id: string; name: string };
   project: Project;
 }
 
-const updatedAtUtc = new Date().toISOString();
+/** Every item was changed at another moment, as in a real market. */
+const changedAt = (id: string) => new Date(Date.now() - (([...id].reduce((sum, letter) => sum + letter.charCodeAt(0) * 7, 0) % 96) + 1) * 3_600_000).toISOString();
 
 /** The market as an approved VIP brokerage sees it: published projects of every developer. */
 function marketOf(state: SampleState) {
@@ -44,7 +48,7 @@ function marketOf(state: SampleState) {
     visibilityMode: p.visibilityMode, earlyAccessEndsAtUtc: p.earlyAccessEndsAtUtc,
     isPrivateVipAccess: p.visibilityMode === VisibilityMode.MyVipPartnersOnly, isEarlyAccessActive: p.visibilityMode === VisibilityMode.PlatformVipEarlyAccess, isSummaryOnly: p.visibilityMode === VisibilityMode.SummaryOnly,
     fromPrice: p.fromPrice, currencyCode: 'EGP', availableUnitsCount: p.visibilityMode === VisibilityMode.SummaryOnly ? null : p.availableCount,
-    activeOfferCount: offers.filter((offer) => offer.projectId === p.id).length, updatedAtUtc,
+    activeOfferCount: offers.filter((offer) => offer.projectId === p.id).length, updatedAtUtc: changedAt(p.id),
   });
   const unitCard = (u: Unit) => {
     const { developer, project: p } = listed.find((item) => item.project.id === u.projectId) as Listed;
@@ -54,7 +58,8 @@ function marketOf(state: SampleState) {
       price: u.price, currencyCode: 'EGP', downPayment: u.downPayment, status: u.status, visibilityMode: u.visibilityMode, earlyAccessEndsAtUtc: u.earlyAccessEndsAtUtc,
       isPrivateVipAccess: u.visibilityMode === VisibilityMode.MyVipPartnersOnly, isEarlyAccessActive: u.visibilityMode === VisibilityMode.PlatformVipEarlyAccess,
       hasActiveOffer: offers.some((offer) => offer.unitId === u.id || (offer.unitId === null && offer.projectId === u.projectId)),
-      updatedAtUtc, coverImageUrl: resolveUnitPhoto(u.id, u.projectId),
+      updatedAtUtc: changedAt(u.id), coverImageUrl: u.coverImageUrl ?? resolveUnitPhoto(u.id, u.projectId),
+      commission: { ratePercent: u.commissionPercent ?? SAMPLE_COMMISSION_RATE, amount: Math.round((u.price * (u.commissionPercent ?? SAMPLE_COMMISSION_RATE)) / 100), bonusAmount: 0 },
     };
   };
   const offerCard = (o: UnitOffer) => ({
@@ -199,12 +204,12 @@ export function handleSampleMarketplace(method: string, path: string, url: URL, 
       return json({
         developerName: card.developerName, projectName: p.name, city: p.city, district: p.district, unitType: unit.type, areaSqm: unit.areaSqm, bedrooms: unit.bedrooms, bathrooms: unit.bathrooms, floor: unit.floor, view: unit.view, finishing: unit.finishing,
         price: unit.price, currencyCode: 'EGP', downPayment: unit.downPayment, installmentYears: p.installmentYears, deliveryDate: p.deliveryDate, coverImageUrl: card.coverImageUrl,
-        shareTextAr: `*${p.name}* — ${card.developerName}\nالمساحة: ${unit.areaSqm} م²\nالسعر: ${unit.price.toLocaleString('en-US')} جنيه`,
-        shareTextEn: `*${p.name}* by ${card.developerName}\nArea: ${unit.areaSqm} sqm\nPrice: EGP ${unit.price.toLocaleString('en-US')}`,
+        shareTextAr: `*${p.name}* — ${card.developerName}\nالمساحة: ${unit.areaSqm} م²\nالسعر: ${unit.price.toLocaleString('en-US')} جنيه\n\nالصور والتفاصيل:\n${sharedLink('u', unit.id)}`,
+        shareTextEn: `*${p.name}* by ${card.developerName}\nArea: ${unit.areaSqm} sqm\nPrice: EGP ${unit.price.toLocaleString('en-US')}\n\nPhotos and details:\n${sharedLink('u', unit.id)}`,
       });
     }
     return json({
-      summary: card, description: unit.description, projectDeliveryDate: p.deliveryDate, projectDownPaymentPercent: p.downPaymentPercent, projectInstallmentYears: p.installmentYears,
+      summary: card, description: unit.description, projectDeliveryDate: p.deliveryDate, projectDownPaymentPercent: p.downPaymentPercent, projectInstallmentYears: unit.installmentYears ?? p.installmentYears,
       assets: [card.coverImageUrl, ...resolveProjectGallery(p.id)].map((photo, index) => ({ id: `${unit.id}-${index}`, role: 3, fileName: `${unit.code}.jpg`, contentType: 'image/jpeg', url: photo })),
       offers: market.offers.filter((offer) => offer.projectId === p.id && (offer.unitId === null || offer.unitId === unit.id)).map(market.offerCard),
     });

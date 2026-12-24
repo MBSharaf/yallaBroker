@@ -5,16 +5,19 @@ import { buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { documentCopy } from '../documents/copy';
+import { DealOfferDialog } from '../control/DealOfferDialog';
 import { HoldRequestDialog } from '../control/HoldRequestDialog';
 import { RegisterCilModal } from '../crm/RegisterCilModal';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { CommissionNote } from './CommissionNote';
 import { marketCopy } from './copy';
 import { InstallmentCard } from './InstallmentCard';
 import { VisibilityBadges } from './MarketplaceBadges';
 import { AskButton, HeartButton, useSavedIds } from './MarketCards';
 import { unitDetailQuery } from './queries';
+import { UpdatedNote } from './UpdatedNote';
 import { UnitShareCardModal } from './UnitShareCardModal';
 
 export function MarketplaceUnitPage() {
@@ -30,6 +33,7 @@ export function MarketplaceUnitPage() {
   const [sharing, setSharing] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [holding, setHolding] = useState(false);
+  const [offering, setOffering] = useState(false);
 
   return (
     <QueryView query={detail}>
@@ -76,6 +80,8 @@ export function MarketplaceUnitPage() {
                   <Link to={`/portal/marketplace/developers/${unit.developerId}`} className="s-link"><bdi>{unit.developerName}</bdi></Link>
                 </p>
                 <Pairs columns={4} items={facts} />
+                <CommissionNote commission={unit.commission} />
+                <UpdatedNote at={unit.updatedAtUtc} />
                 {(unit.finishing || unit.view || more.description) && (
                   <p className="mt-4 text-sm">{[unit.finishing, unit.view, more.description].filter(Boolean).join(comma)}</p>
                 )}
@@ -90,11 +96,14 @@ export function MarketplaceUnitPage() {
                 ))}
               </section>
               <div className="s-stack">
-                <InstallmentCard key={unit.id} price={unit.price} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />
+                <InstallmentCard key={unit.id} price={unit.price} downPayment={unit.downPayment} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />
                 <section className="s-card s-chips">
                   {can('pipeline.leads.create') && <GlassButton onClick={() => setRegistering(true)}>{t.register}</GlassButton>}
                   {can('pipeline.leads.create') && unit.status === UnitStatus.Available && (
-                    <GlassButton variant="glass" onClick={() => setHolding(true)}>{clientControlCopy[locale].holdAsk}</GlassButton>
+                    <>
+                      <GlassButton variant="glass" onClick={() => setOffering(true)}>{clientControlCopy[locale].offer}</GlassButton>
+                      <GlassButton variant="glass" onClick={() => setHolding(true)}>{clientControlCopy[locale].holdAsk}</GlassButton>
+                    </>
                   )}
                   <AskButton about={{ developerTenantId: unit.developerId, projectId: unit.projectId, unitId: unit.id }} />
                   {can('marketplace.share_card') && <GlassButton variant="glass" onClick={() => setSharing(true)}>{t.send}</GlassButton>}
@@ -105,6 +114,16 @@ export function MarketplaceUnitPage() {
             </div>
             {sharing && <UnitShareCardModal unitId={unit.id} onClose={() => setSharing(false)} />}
             {holding && <HoldRequestDialog unit={unit} onClose={() => setHolding(false)} />}
+            {offering && (
+              <DealOfferDialog
+                unit={unit}
+                onClose={() => setOffering(false)}
+                onRegister={() => {
+                  setOffering(false);
+                  setRegistering(true);
+                }}
+              />
+            )}
             {registering && (
               <RegisterCilModal
                 open

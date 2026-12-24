@@ -1,9 +1,11 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  canOfferDealFor,
   companyControl,
   crmApi,
   DEAL_STAGES_ORDERED,
+  DealStatus,
   errorMessage,
   formatAgo,
   formatCurrency,
@@ -12,8 +14,9 @@ import {
   LeadStatus,
   type DealStatusValue,
   type LeadStatusValue,
+  type LeadSummary,
 } from '@yallabroker/core';
-import { activityText, crmCopy } from '@yallabroker/core/copy';
+import { activityText, clientControlCopy, crmCopy } from '@yallabroker/core/copy';
 import {
   Avatar,
   GlassButton,
@@ -34,7 +37,8 @@ import {
 } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { ClientTiming } from '../control/ClientTiming';
+import { AnswerTime, ClientTiming } from '../control/ClientTiming';
+import { DealOfferDialog } from '../control/DealOfferDialog';
 import { ExcelButton } from '../control/ExcelButton';
 import { LeadFollowUps, MyFollowUps } from '../control/FollowUps';
 import { MoveClientsButton } from '../control/MoveClientsButton';
@@ -70,6 +74,7 @@ export function PipelinePage() {
   }
   const [selectedDealId, setSelectedDealId] = useState<string | null>(initialDealId);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [offeredLead, setOfferedLead] = useState<LeadSummary | null>(null);
 
   const pipeline = useQuery(
     crmPipelineQuery({
@@ -279,6 +284,7 @@ export function PipelinePage() {
                       {(ld) => {
                         const s = ld.summary;
                         const isEditing = editingLeadId === s.id;
+                        const hasOpenDeal = data.deals.items.some((deal) => deal.leadId === s.id && deal.status !== DealStatus.Lost && deal.status !== DealStatus.Rejected);
                         return (
                           <>
                             <div className="s-hd mb-0">
@@ -297,6 +303,9 @@ export function PipelinePage() {
                               <bdi dir="ltr">{s.referenceCode}</bdi>
                             </div>
                             <ClientTiming lead={s} />
+                            {can('pipeline.leads.create') && canOfferDealFor(s) && !hasOpenDeal && (
+                              <GlassButton type="button" className="self-start" onClick={() => setOfferedLead(s)}>{clientControlCopy[locale].offer}</GlassButton>
+                            )}
 
                             {s.rejectionReason && (
                               <Notice tone="danger">
@@ -469,6 +478,7 @@ export function PipelinePage() {
                             </div>
                             <span className="text-xs text-ink-soft">{formatDate(s.createdAtUtc, locale)}</span>
                           </div>
+                          <div className="s-chips empty:hidden"><AnswerTime dueAtUtc={s.responseDueAtUtc} /></div>
 
                           {dd.documents.length > 0 && (
                             <section className="flex flex-col gap-2">
@@ -559,6 +569,7 @@ export function PipelinePage() {
         )}
       </QueryView>
 
+      {offeredLead && <DealOfferDialog lead={offeredLead} onClose={() => setOfferedLead(null)} />}
       <RegisterCilModal
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}

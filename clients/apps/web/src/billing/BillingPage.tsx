@@ -12,7 +12,7 @@ import {
   type RegionalPlanItem,
 } from '@yallabroker/core';
 import { planFeatureText, publicPagesCopy } from '@yallabroker/core/copy';
-import { cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, TextField, useLocale } from '@yallabroker/ui';
+import { buttonClass, cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { Check, Minus, Plus } from '@yallabroker/ui/icons';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -202,9 +202,9 @@ function AddOns({ items, busy, onPay }: { items: RegionalPlanItem[]; busy: boole
                 <h3 className="font-semibold">{name}</h3>
                 <p className="s-sub">{formatCurrency(addOn.actualAmount, addOn.currencyCode, locale)} {t.each}</p>
               </div>
-              <button type="button" className="s-ico cursor-pointer" aria-label={t.less(name)} disabled={quantity === 0} onClick={() => set(quantity - 1)}><Minus aria-hidden className="size-4" /></button>
+              <button type="button" className={buttonClass({ variant: 'glass', size: 'icon' })} aria-label={t.less(name)} disabled={quantity === 0} onClick={() => set(quantity - 1)}><Minus aria-hidden className="size-4" /></button>
               <output aria-live="polite" className="w-7 text-center font-semibold tabular-nums">{quantity}</output>
-              <button type="button" className="s-ico cursor-pointer" aria-label={t.more(name)} onClick={() => set(quantity + 1)}><Plus aria-hidden className="size-4" /></button>
+              <button type="button" className={buttonClass({ variant: 'glass', size: 'icon' })} aria-label={t.more(name)} onClick={() => set(quantity + 1)}><Plus aria-hidden className="size-4" /></button>
             </li>
           );
         })}

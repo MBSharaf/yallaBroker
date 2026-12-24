@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { catalog, formatMoney, VisibilityMode, type Unit } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { buttonClass, GlassButton, Notice, Pairs, SelectField, TextField, useLocale } from '@yallabroker/ui';
-import { Bell, Building2 } from '@yallabroker/ui/icons';
+import { Bell, Building2, MessageCircle } from '@yallabroker/ui/icons';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { AskPriceApproval, NEEDS_APPROVAL } from '../control/AskPriceApproval';
@@ -10,10 +10,12 @@ import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { STATUS_COLOR, STATUS_ORDER } from '../spatial/unitStatus';
+import { listingCopy } from './listingCopy';
 import { UnitStatusPill } from './pills';
 import { projectStageCopy } from './projectStageCopy';
 import { DEVELOPER_KEY, offersQuery } from './queries';
 import { UnitHistoryList } from './UnitHistoryList';
+import { WhatsAppDialog } from './WhatsAppDialog';
 
 const EARLY_HOURS = [24, 48];
 
@@ -43,6 +45,7 @@ export function UnitPanel({ unit, onOpenAll }: UnitPanelProps) {
   const [status, setStatus] = useState(unit.status);
   const [price, setPrice] = useState(String(unit.price));
   const [mode, setMode] = useState(unit.visibilityMode);
+  const [sharing, setSharing] = useState(false);
   const [hours, setHours] = useState(EARLY_HOURS[0] ?? 24);
   const offer = (useQuery({ ...offersQuery, enabled: can('units.view') }).data ?? []).find((item) => item.unitId === unit.id && item.isActive);
 
@@ -135,12 +138,19 @@ export function UnitPanel({ unit, onOpenAll }: UnitPanelProps) {
         {can('units.offers.manage') && (
           <Link to={`/portal/offers?project=${unit.projectId}&unit=${unit.id}`} className={buttonClass({ variant: 'glass' })}>{t.offer}</Link>
         )}
+        {can('posts.whatsapp_broadcast') && (
+          <GlassButton variant="glass" onClick={() => setSharing(true)}>
+            <MessageCircle aria-hidden className="size-4" />
+            {listingCopy[locale].share}
+          </GlassButton>
+        )}
       </div>
       <p className="s-note"><Bell aria-hidden className="mt-0.5 size-4.5 shrink-0" />{t.notify}</p>
       <div>
         <h3 className="s-h3 mb-1">{t.lastChanges}</h3>
         <UnitHistoryList unit={unit} limit={3} />
       </div>
+      {sharing && <WhatsAppDialog projectId={unit.projectId} unit={unit} onClose={() => setSharing(false)} />}
     </section>
   );
 }

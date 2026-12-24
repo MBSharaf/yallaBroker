@@ -87,6 +87,7 @@ test('SC-05: the AI answers, then an employee takes over under their own name', 
   // The server refuses a take-over in the same moment as the AI saves its answer, so the answer comes first.
   await expect(owner.getByText(/^From live authorized inventory/).last()).toBeVisible({ timeout: 15_000 });
   await owner.getByRole('button', { name: 'Take over the chat' }).first().click();
+  await owner.getByRole('dialog', { name: 'You are joining this chat' }).getByRole('button', { name: 'Join the chat' }).click();
   await owner.getByPlaceholder('Type a message…').fill('This is Owner, I can help you.');
   await owner.getByRole('button', { name: 'Send', exact: true }).click();
   // The broker sees it without reloading.

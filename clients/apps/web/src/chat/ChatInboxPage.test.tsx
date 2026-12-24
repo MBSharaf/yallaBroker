@@ -202,6 +202,6 @@ describe('Phase 12 Web Chat & Developer Live Dashboard', () => {
     wrap(<DeveloperChatDashboardPage />, '/portal/chat/dashboard');
 
     expect(await screen.findByText('Broker requested custom 9-year installment schedule.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Take over|Answer/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Take over|Answer/ })).toHaveAttribute('href', '/portal/chat/conv-wait-1?join=1');
   });
 });

@@ -28,11 +28,13 @@ import {
   XCircle,
 } from '@yallabroker/ui/icons';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
+import { useUser } from '../session/session';
 import { CONVERSATION_STATE_TONE, conversationStateLabel, formatFileSize } from './chatStyles';
 import { chatMessagesQuery } from './queries';
+import { TakeoverDialog } from './TakeoverDialog';
 
 interface ChatThreadPaneProps {
   detail: ConversationDetail;
@@ -46,6 +48,10 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
   const { can } = usePermissions();
   const queryClient = useQueryClient();
   const { summary } = detail;
+  const user = useUser();
+  const [params] = useSearchParams();
+  // The popup that calls an employee leads here, so the next question is already open.
+  const [joining, setJoining] = useState(params.get('join') === '1');
 
   const [draft, setDraft] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
@@ -101,6 +107,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
   const takeoverMutation = useMutation({
     mutationFn: () => chatApi.takeover(summary.id, summary.rowVersion),
     onSuccess: invalidateConversation,
+    onSettled: () => setJoining(false),
   });
 
   const handbackMutation = useMutation({
@@ -237,7 +244,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
               size="sm"
               variant="primary"
               disabled={takeoverMutation.isPending}
-              onClick={() => takeoverMutation.mutate()}
+              onClick={() => setJoining(true)}
             >
               <Hand aria-hidden className="size-4" />
               {t.actions.takeover}
@@ -366,7 +373,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
                   size="sm"
                   variant="primary"
                   disabled={takeoverMutation.isPending}
-                  onClick={() => takeoverMutation.mutate()}
+                  onClick={() => setJoining(true)}
                 >
                   <Hand aria-hidden className="size-4" />
                   {t.actions.takeover}
@@ -425,6 +432,9 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
             </div>
           )}
         </form>
+      )}
+      {joining && developerMustTakeoverFirst && can('chat.takeover') && (
+        <TakeoverDialog employeeName={user.fullName} busy={takeoverMutation.isPending} onClose={() => setJoining(false)} onConfirm={() => takeoverMutation.mutate()} />
       )}
     </GlassCard>
   );

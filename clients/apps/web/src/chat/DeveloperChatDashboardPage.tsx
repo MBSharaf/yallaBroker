@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, ConversationState, formatAgo } from '@yallabroker/core';
+import { useQuery } from '@tanstack/react-query';
+import { ConversationState, formatAgo } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
-import { buttonClass, GlassButton, GlassCard, Kpis, Lines, useLocale, Who } from '@yallabroker/ui';
+import { buttonClass, GlassCard, Kpis, Lines, useLocale, Who } from '@yallabroker/ui';
 import { useMemo } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { developerKnowledgeQuery, developerReportQuery } from '../knowledge/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -32,8 +32,6 @@ export function DeveloperChatDashboardPage() {
   const t = chatCopy(locale);
   const own = copy[locale];
   const { can } = usePermissions();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const range = useMemo(() => {
     const to = new Date();
     return { fromUtc: new Date(to.getTime() - DAYS * 86_400_000).toISOString(), toUtc: to.toISOString() };
@@ -41,15 +39,6 @@ export function DeveloperChatDashboardPage() {
   const dashboard = useQuery(developerChatDashboardQuery);
   const chat = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data?.chat;
   const sources = useQuery({ ...developerKnowledgeQuery({ aiSourceOnly: true }), enabled: can('knowledge.view') }).data?.items;
-
-  const takeover = useMutation({
-    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: string }) => chatApi.takeover(id, rowVersion),
-    onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'developer-dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-      void navigate(`/portal/chat/${updated.id}`);
-    },
-  });
 
   const answered = chat ? chat.aiMessagesInPeriod + chat.humanDeveloperMessagesInPeriod : 0;
   const share = (count: number) => (answered > 0 ? (count / answered) * 100 : 0);
@@ -99,9 +88,7 @@ export function DeveloperChatDashboardPage() {
                       </p>
                       <div className="s-chips">
                         {item.state !== ConversationState.HumanActive && can('chat.takeover') ? (
-                          <GlassButton size="sm" disabled={takeover.isPending} onClick={() => takeover.mutate({ id: item.id, rowVersion: item.rowVersion })}>
-                            {t.dashboard.takeoverNow}
-                          </GlassButton>
+                          <Link to={`/portal/chat/${item.id}?join=1`} className={buttonClass({ size: 'sm' })}>{t.dashboard.takeoverNow}</Link>
                         ) : (
                           <Link to={`/portal/chat/${item.id}`} className={buttonClass({ variant: 'glass', size: 'sm' })}>{t.dashboard.openInbox}</Link>
                         )}

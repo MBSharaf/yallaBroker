@@ -30,6 +30,7 @@ import {
 } from '@yallabroker/ui/icons';
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useParams } from 'react-router';
+import { AnswerTime } from '../control/ClientTiming';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { dealStatusTone } from './crmStyles';
@@ -214,6 +215,7 @@ export function CrmDealsPage() {
                       </div>
                       <span className="text-xs text-ink-soft">{formatDate(summary.createdAtUtc, locale)}</span>
                     </div>
+                    <div className="s-chips empty:hidden"><AnswerTime dueAtUtc={summary.responseDueAtUtc} isDeveloper /></div>
 
                     <dl className="grid grid-cols-2 gap-3 rounded-panel border border-hairline bg-canvas p-4 text-sm sm:grid-cols-3">
                       <MetaField label={t.fields.brokerage} value={summary.brokerageName} />

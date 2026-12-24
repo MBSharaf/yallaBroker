@@ -19,9 +19,11 @@ import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { CommissionNote } from './CommissionNote';
 import { VisibilityBadges } from './MarketplaceBadges';
 import { marketCopy } from './copy';
 import { MARKETPLACE_KEY, savedQuery } from './queries';
+import { UpdatedNote } from './UpdatedNote';
 
 /** What the signed-in broker saved. Empty for someone who may not save. */
 export function useSavedIds() {
@@ -106,6 +108,8 @@ export function UnitCard({ unit, isSaved, compared = false, onCompare }: UnitCar
       </div>
       <h2 className="text-sm font-medium">{facts.join(locale === 'ar' ? '، ' : ', ')}</h2>
       <p className="s-sub"><bdi>{unit.projectName}</bdi>{locale === 'ar' ? '، ' : ', '}{unit.district}{locale === 'ar' ? '، ' : ', '}{unit.city}</p>
+      <CommissionNote commission={unit.commission} />
+      <UpdatedNote at={unit.updatedAtUtc} />
       <div className="s-chips mt-auto pt-3.5">
         <Link to={`/portal/marketplace/units/${unit.id}`} aria-label={`${t.details}: ${unit.code}`} className={buttonClass()}>{t.details}</Link>
         {onCompare && (
@@ -158,6 +162,7 @@ export function ProjectCard({ project, isSaved, isAd = false, onOpen }: { projec
           { label: t.payment, value: t.terms(project.downPaymentPercent, project.installmentYears) },
         ]}
       />
+      <UpdatedNote at={project.updatedAtUtc} />
       <div className="s-chips mt-auto pt-4">
         <Link to={`/portal/marketplace/projects/${project.id}`} onClick={onOpen} aria-label={`${t.building}: ${project.name}`} className={buttonClass()}>
           {project.isSummaryOnly ? t.details : t.building}

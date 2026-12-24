@@ -1,33 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { companyControl, formatDate, formatMoney, LOG_AREAS, type CompanyLogItem, type Locale, type LogArea } from '@yallabroker/core';
-import { catalogCopy, companyControlCopy } from '@yallabroker/core/copy';
+import { companyControl, formatDate, LOG_AREAS, type CompanyLogItem, type LogArea } from '@yallabroker/core';
+import { companyControlCopy, companyLogValues } from '@yallabroker/core/copy';
 import { EmptyState, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { ScrollText } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { QueryView } from '../session/QueryView';
-
-const MONEY = new Set(['Price', 'NewPrice', 'CurrentPrice', 'Amount', 'SalesValue', 'OfferPrice']);
-
-/** The changed values that have a name people know. Ids and internal fields are left out. */
-function valuesOf(json: string | null, item: CompanyLogItem, locale: Locale) {
-  let values: unknown;
-  try {
-    values = json ? JSON.parse(json) : null;
-  } catch {
-    return '';
-  }
-  if (typeof values !== 'object' || values === null) return '';
-  const names = companyControlCopy[locale].logValues;
-  return Object.entries(values as Record<string, unknown>)
-    .filter(([key, value]) => key in names && (typeof value === 'string' || typeof value === 'number'))
-    // Only the numbers of a unit's status have words here.
-    .filter(([key]) => key !== 'Status' || item.entityType === 'Unit')
-    .map(([key, value]) => {
-      const text = MONEY.has(key) ? formatMoney(Number(value), locale) : key === 'Status' ? (catalogCopy[locale].unitStatus[value as 1] ?? String(value)) : String(value);
-      return `${names[key]}: ${text}`;
-    })
-    .join(' · ');
-}
 
 export function CompanyLogPage() {
   const { locale } = useLocale();
@@ -71,8 +48,8 @@ export function CompanyLogPage() {
 function LogRow({ item }: { item: CompanyLogItem }) {
   const { locale } = useLocale();
   const t = companyControlCopy[locale];
-  const before = valuesOf(item.before, item, locale);
-  const after = valuesOf(item.after, item, locale);
+  const before = companyLogValues(item.before, item, locale);
+  const after = companyLogValues(item.after, item, locale);
   return (
     <li>
       <span className="min-w-0">

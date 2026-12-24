@@ -25,11 +25,11 @@ export function LeadFollowUps({ leadId }: { leadId: string }) {
       {plan.error && <Notice tone="danger">{plan.error}</Notice>}
       <form
         key={items.length}
-        className="grid grid-cols-[1fr_auto] items-end gap-2"
+        className="flex flex-wrap items-end gap-2"
         onSubmit={onFields<'title' | 'due'>(({ title, due }) => plan.run({ title, dueAtUtc: new Date(due).toISOString() }))}
       >
-        <TextField name="title" className="col-span-2" label={t.followUpWhat} maxLength={200} required />
-        <TextField name="due" type="datetime-local" dir="ltr" label={t.followUpWhen} min={toLocalInput(now)} defaultValue={toLocalInput(now + DAY)} required />
+        <TextField name="title" className="w-full" label={t.followUpWhat} maxLength={200} required />
+        <TextField name="due" className="min-w-0 flex-1 basis-44" type="datetime-local" dir="ltr" label={t.followUpWhen} min={toLocalInput(now)} defaultValue={toLocalInput(now + DAY)} required />
         <GlassButton type="submit" variant="glass" disabled={plan.busy}>{t.followUpAdd}</GlassButton>
       </form>
       {items.length === 0 ? <p className="text-xs text-ink-soft">{t.followUpsEmpty}</p> : <FollowUpList items={items} />}
