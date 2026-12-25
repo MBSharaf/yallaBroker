@@ -1,4 +1,4 @@
-import { BillingAudienceType, InvitationStatus, SubscriptionStatus, type AdminBillingSummary, type AdminSubscription, type BillingRegionCode, type CompanyUsage, type DeveloperCampaign } from '@yallabroker/core';
+import { BillingAudienceType, CompanyPlanState, CompanyStatus, CompanyType, InvitationStatus, SubscriptionStatus, type AdminBillingSummary, type AdminSubscription, type BillingRegionCode, type CompanyUsage, type CompanyUsageRow, type DeveloperCampaign } from '@yallabroker/core';
 import { SAMPLE_USERS, type SampleState } from './data';
 import { planOf, subscriptionOf } from './billing';
 import { sampleCampaigns } from './platformAdmin';
@@ -49,7 +49,32 @@ function usage(state: SampleState): CompanyUsage {
   return {
     planCode: sub.planCode, hasPaidPlan: true, maxSeats: plan?.seats ?? null, maxProjects: sub.planCode === 'DEV_STARTER' ? 2 : sub.planCode === 'DEV_GROWTH' ? 6 : null,
     monthlyAiMessages: developer ? (sub.planCode === 'DEV_STARTER' ? 5_000 : sub.planCode === 'DEV_GROWTH' ? 15_000 : 40_000) : null, aiMessagesUsedThisMonth: developer ? 3_180 : 0, purchasedAiMessages: sub.extraAiMessagesBalance,
+    worksUntilUtc: null, isStopped: false, state: CompanyPlanState.Paid, usedSeats: developer ? state.members.length : brokerageMembers(state).length, usedProjects: developer ? state.projects.length : 0,
   };
+}
+
+export function companyUsage(state: SampleState, url: URL): CompanyUsageRow[] {
+  const [type, plan, search] = [url.searchParams.get('type'), url.searchParams.get('state'), url.searchParams.get('search') ?? ''];
+  const month = url.searchParams.get('month')?.slice(0, 7) ?? '';
+  const isThisMonth = month === new Date().toISOString().slice(0, 7);
+  return state.companies
+    .filter((company) => company.status === CompanyStatus.Approved || company.status === CompanyStatus.Suspended)
+    .map((company, index): CompanyUsageRow => {
+      const subscription = adminSubscriptions().find((item) => item.companyId === company.id);
+      const developer = company.companyType === CompanyType.Developer;
+      const paid = subscription?.status === SubscriptionStatus.Active ? subscription : null;
+      const planCode = paid?.planCode ?? (developer ? (subscription?.planCode ?? 'DEV_STARTER') : 'BRK_FREE');
+      const shown = planOf(planCode);
+      return {
+        companyId: company.id, companyName: company.name, companyType: company.companyType, planCode, planNameEn: shown?.nameEn ?? null, planNameAr: shown?.nameAr ?? null,
+        state: paid ? CompanyPlanState.Paid : developer ? CompanyPlanState.Stopped : CompanyPlanState.Free,
+        monthlyAmount: paid?.monthlyAmount ?? null, currencyCode: paid?.currencyCode ?? null, endsAtUtc: paid?.currentPeriodEndUtc ?? null,
+        usedSeats: 3 + index, maxSeats: shown?.seats ?? null, addedSeats: index % 3,
+        usedProjects: developer ? 2 : 0, maxProjects: planCode === 'DEV_STARTER' ? 2 : planCode === 'DEV_GROWTH' ? 6 : null, addedProjects: developer ? index % 2 : 0,
+        aiMessages: developer ? (isThisMonth ? 3_180 : 4_410) + index * 37 : 0, monthlyAiMessages: planCode === 'DEV_STARTER' ? 5_000 : planCode === 'DEV_GROWTH' ? 15_000 : developer ? 40_000 : null, purchasedAiMessages: 0,
+      };
+    })
+    .filter((row) => (!type || row.companyType === Number(type)) && (!plan || row.state === Number(plan)) && row.companyName.includes(search));
 }
 
 function campaigns(): DeveloperCampaign[] {
@@ -76,6 +101,7 @@ export function handleSampleExtra(method: string, path: string, url: URL, state:
       const status = url.searchParams.get('status');
       return json(pageOf(adminSubscriptions().filter((item) => !status || item.status === Number(status)), url, 50));
     }
+    if (path === '/admin/billing/companies') return json(pageOf(companyUsage(state, url), url, 25));
     if (path === '/developer/campaigns') return json(campaigns());
     if (path === '/developer/reach') return json({ followingCompanies: 3, followingBrokers: 27, reachableBrokers: 64 });
   }

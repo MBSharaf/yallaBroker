@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import Search from 'lucide-react-native/icons/search';
 import UserPlus from 'lucide-react-native/icons/user-plus';
 import { View } from 'react-native';
+import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
 import { FollowUpList } from '../../control/FollowUps';
 import { followUpsQuery } from '../../control/queries';
 import { useLocale, useTr } from '../../session/locale';
@@ -36,7 +37,7 @@ export default function BrokerHomeTabScreen() {
       tab="main"
       title={tr('Home', 'الرئيسية')}
       subtitle={overview.data?.companyName}
-      onRefresh={() => Promise.all([queryClient.invalidateQueries({ queryKey: ['brokerage'] }), queryClient.invalidateQueries({ queryKey: followUpsQuery().queryKey })])}
+      onRefresh={() => Promise.all([queryClient.invalidateQueries({ queryKey: ['brokerage'] }), queryClient.invalidateQueries({ queryKey: BILLING_KEY }), queryClient.invalidateQueries({ queryKey: followUpsQuery().queryKey })])}
       refreshing={overview.isRefetching}
     >
       <QueryView query={overview}>
@@ -62,6 +63,7 @@ export default function BrokerHomeTabScreen() {
             </Card>
             <Grid>
               <Reminders />
+              <MyPlanCard />
               <News data={data} />
               <Developers data={data} />
               {data.teamSummary && <TeamCard summary={data.teamSummary} />}

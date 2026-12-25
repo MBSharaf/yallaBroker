@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -178,6 +179,126 @@ public sealed partial class BillingAndPaymobApiTests
         await using var scope = SystemScope();
         var usage = await scope.ServiceProvider.GetRequiredService<BillingDbContext>().TenantAiUsages.AsNoTracking().SingleAsync(u => u.TenantId == companyId);
         usage.PurchasedBalance.ShouldBe(4_999);
+    }
+
+    [Fact]
+    public async Task DeveloperWhosePlanEnded_KeepsItForThreeDays_ThenStopsUntilItPays()
+    {
+        var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("DEV_GROWTH"));
+        var onSale = await CreateProjectAsync(developer);
+        var draft = await CreateProjectAsync(developer);
+        (await SetProjectStatusAsync(developer, onSale.Id, ProjectStatus.Published)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var unit = (await (await PostUnitAsync(developer, onSale.Id)).Content.ReadFromJsonAsync<UnitDto>())!;
+        var roleId = await AgentRoleIdAsync(developer);
+        var email = $"late.{NewTag()}@billing-test.io";
+        (await InviteAsync(developer, roleId, email)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await factory.DeliverOutboxAsync();
+        var token = factory.Emails.TokenFor(email, "accept-invitation");
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("ADDON_AI_5K"));
+
+        await EndPlanAsync(companyId, daysAgo: 2);
+        var grace = await UsageAsync(developer);
+        (grace.IsStopped, grace.HasPaidPlan, grace.PlanCode, grace.MaxProjects).ShouldBe((false, false, "DEV_GROWTH", 6));
+        grace.WorksUntilUtc!.Value.ShouldBe(DateTime.UtcNow.AddDays(1), TimeSpan.FromMinutes(5));
+        await CreateProjectAsync(developer);
+        (await ConsumeAiMessageAsync(companyId)).ShouldBeTrue();
+
+        await EndPlanAsync(companyId, daysAgo: 4);
+        (await UsageAsync(developer)).IsStopped.ShouldBeTrue();
+        (await ErrorCodeAsync(await PostProjectAsync(developer))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await SetProjectStatusAsync(developer, draft.Id, ProjectStatus.Published))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await PostUnitAsync(developer, onSale.Id))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await UploadSheetAsync(developer, onSale.Id))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await developer.PostAsJsonAsync("/api/v1/developer/posts", new SavePostRequest("News", "Text", PostType.NewProject)))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await developer.PostAsJsonAsync("/api/v1/developer/offers", new SaveOfferRequest(onSale.Id, null, "Offer", "Text", 5m, null, null, DateTime.UtcNow)))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await InviteAsync(developer, roleId))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await factory.CreateClient().PostAsJsonAsync($"{Invitations}/accept", new AcceptInvitationRequest(token, StrongPass, "Late", "+201009998877")))).ShouldBe("PLAN_REQUIRED");
+        (await ErrorCodeAsync(await developer.PostAsJsonAsync(Checkout, new CreatePaymobCheckoutRequest("ADDON_SEAT_DEV")))).ShouldBe("PLAN_REQUIRED");
+        (await ConsumeAiMessageAsync(companyId)).ShouldBeFalse();
+
+        // What brokers already see stays correct: the developer can still read, change prices, and take a project off sale.
+        (await developer.GetAsync(Projects)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await developer.PatchAsJsonAsync($"/api/v1/developer/units/{unit.Id}/price", new SetPriceRequest(unit.Price + 1m, unit.RowVersion))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await SetProjectStatusAsync(developer, onSale.Id, ProjectStatus.Draft)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("DEV_GROWTH"));
+        await CreateProjectAsync(developer);
+        (await ConsumeAiMessageAsync(companyId)).ShouldBeTrue();
+        (await UsageAsync(developer)).PurchasedAiMessages.ShouldBe(5_000);
+    }
+
+    [Fact]
+    public async Task DeveloperThatNeverPaid_StopsThreeDaysAfterApproval_AndAnAdminCanStartIt()
+    {
+        var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        (await UsageAsync(developer)).IsStopped.ShouldBeFalse();
+        await CreateProjectAsync(developer);
+
+        await SetApprovedAsync(companyId, DateTime.UtcNow.AddDays(-4));
+        (await ErrorCodeAsync(await PostProjectAsync(developer))).ShouldBe("PLAN_REQUIRED");
+
+        var admin = await LoginAsync(AdminEmail, NewTag(), AdminPass);
+        (await admin.PostAsJsonAsync($"/api/v1/admin/billing/companies/{companyId}/plan", new GrantPlanRequest("DEV_STARTER", 1, "Paid by bank"))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await CreateProjectAsync(developer);
+    }
+
+    [Fact]
+    public async Task AdminUsageTable_ShouldShowWhatEachCompanyUsed_ByMonth()
+    {
+        var (developerId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("DEV_STARTER"));
+        await CreateProjectAsync(developer);
+        var deleted = await CreateProjectAsync(developer);
+        (await developer.DeleteAsync($"{Projects}/{deleted.Id}")).IsSuccessStatusCode.ShouldBeTrue();
+        (await InviteAsync(developer, await AgentRoleIdAsync(developer))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // Messages of the plan and purchased ones count together, also when they come at the same moment.
+        (await ConsumeAiMessageAsync(developerId)).ShouldBeTrue();
+        await UseUpAllowanceExceptAsync(developerId, remaining: 1);
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("ADDON_AI_5K"));
+        (await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ConsumeAiMessageAsync(developerId)))).ShouldAllBe(allowed => allowed);
+        var (stoppedId, _) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        await SetApprovedAsync(stoppedId, DateTime.UtcNow.AddDays(-4));
+        var (brokerageId, broker) = await RegisterApproveAndLoginAsync(CompanyType.Brokerage, "SA", NewTag());
+
+        var admin = await LoginAsync(AdminEmail, NewTag(), AdminPass);
+        var row = await UsageRowAsync(admin, developerId);
+        (row.PlanCode, row.State, row.MonthlyAmount, row.CurrencyCode).ShouldBe(("DEV_STARTER", CompanyPlanState.Paid, 11_400m, "EGP"));
+        (row.UsedSeats, row.MaxSeats, row.AddedSeats).ShouldBe((2, 10, 1));
+        (row.UsedProjects, row.MaxProjects, row.AddedProjects).ShouldBe((1, 2, 2));
+        (row.AiMessages, row.MonthlyAiMessages, row.PurchasedAiMessages).ShouldBe((6, 5_000, 4_996));
+        row.EndsAtUtc.ShouldBe((await SubscriptionAsync(developer)).CurrentPeriodEndUtc);
+
+        var lastMonth = DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM-01", CultureInfo.InvariantCulture);
+        var before = await UsageRowAsync(admin, developerId, $"&month={lastMonth}");
+        (before.AiMessages, before.AddedProjects, before.AddedSeats, before.UsedProjects).ShouldBe((0, 0, 0, 1));
+
+        (await UsageRowAsync(admin, stoppedId, "&state=3")).State.ShouldBe(CompanyPlanState.Stopped);
+        var free = await UsageRowAsync(admin, brokerageId, "&type=2&state=4");
+        (free.PlanCode, free.UsedSeats, free.MaxSeats, free.MaxProjects).ShouldBe(("BRK_FREE", 1, 3, null));
+
+        var company = (await admin.GetFromJsonAsync<AdminCompanyBillingDto>($"/api/v1/admin/billing/companies/{developerId}"))!;
+        (company.Usage.UsedSeats, company.Usage.UsedProjects).ShouldBe((2, 1));
+        company.AiMonths.ShouldHaveSingleItem().Messages.ShouldBe(6);
+
+        var file = await admin.GetAsync("/api/v1/admin/billing/companies/export?lang=ar");
+        file.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await file.Content.ReadAsByteArrayAsync()).Take(2).ShouldBe("PK"u8.ToArray());
+        (await broker.GetAsync("/api/v1/admin/billing/companies")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await broker.GetAsync("/api/v1/admin/billing/companies/export")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task BrokerageWithoutAPaidPlan_KeepsItsFreePlan()
+    {
+        var (companyId, broker) = await RegisterApproveAndLoginAsync(CompanyType.Brokerage, "EG", NewTag());
+        await BuyAsync(broker, new CreatePaymobCheckoutRequest("BRK_PRO"));
+        await EndPlanAsync(companyId, daysAgo: 30);
+
+        var usage = await UsageAsync(broker);
+        (usage.PlanCode, usage.IsStopped, usage.WorksUntilUtc).ShouldBe(("BRK_FREE", false, null));
+        (await InviteAsync(broker, await AgentRoleIdAsync(broker))).StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     [Fact]
@@ -395,6 +516,53 @@ public sealed partial class BillingAndPaymobApiTests
         var body = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.ShouldBeFalse(body);
         return JsonDocument.Parse(body).RootElement.GetProperty("errorCode").GetString();
+    }
+
+    private static async Task<CompanyUsageRowDto> UsageRowAsync(HttpClient admin, Guid companyId, string filter = "")
+    {
+        for (var page = 1; ; page++)
+        {
+            var answer = (await admin.GetFromJsonAsync<Platform.Shared.Primitives.PagedResult<CompanyUsageRowDto>>(
+                $"/api/v1/admin/billing/companies?pageSize=100&page={page}{filter}"))!;
+            if (answer.Items.SingleOrDefault(r => r.CompanyId == companyId) is { } row)
+            {
+                return row;
+            }
+
+            answer.Items.ShouldNotBeEmpty("The company is not in the table.");
+        }
+    }
+
+    private static async Task<CompanyUsageDto> UsageAsync(HttpClient client)
+        => (await client.GetFromJsonAsync<CompanyUsageDto>("/api/v1/billing/usage"))!;
+
+    private static Task<HttpResponseMessage> SetProjectStatusAsync(HttpClient developer, Guid projectId, ProjectStatus status)
+        => developer.PostAsJsonAsync($"{Projects}/{projectId}/status", new SetProjectStatusRequest(status));
+
+    private static Task<HttpResponseMessage> PostUnitAsync(HttpClient developer, Guid projectId)
+        => developer.PostAsJsonAsync("/api/v1/developer/units", new CreateUnitRequest(projectId, $"U-{NewTag()}", UnitType.Apartment, 100m, 1_000_000m));
+
+    private static Task<HttpResponseMessage> UploadSheetAsync(HttpClient developer, Guid projectId)
+        => developer.PostAsync(
+            $"{Projects}/{projectId}/price-sheet-imports",
+            new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("Unit Code,Price\nA-1,100")), "file", "units.csv" } });
+
+    private async Task EndPlanAsync(Guid companyId, int daysAgo)
+    {
+        await using var scope = SystemScope();
+        var end = DateTime.UtcNow.AddDays(-daysAgo);
+        await scope.ServiceProvider.GetRequiredService<BillingDbContext>().TenantSubscriptions
+            .Where(s => s.TenantId == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.CurrentPeriodEndUtc, end));
+        await RunMaintenanceAsync(TimeSpan.Zero);
+    }
+
+    private async Task SetApprovedAsync(Guid companyId, DateTime approvedAt)
+    {
+        await using var scope = SystemScope();
+        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Companies
+            .Where(c => c.Id == companyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.VerifiedAtUtc, approvedAt));
     }
 
     private AsyncServiceScope SystemScope()

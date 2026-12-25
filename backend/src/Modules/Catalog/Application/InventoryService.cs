@@ -142,7 +142,13 @@ public sealed class InventoryService(
     {
         var tenantId = tenant.TenantId!.Value;
         await using var projectLimit = await db.LockCompanyAsync(tenantId, "project-limit", ct);
-        if ((await entitlements.GetAsync(tenantId, ct)).MaxProjects is { } maxProjects
+        var plan = await entitlements.GetAsync(tenantId, ct);
+        if (plan.IsStopped)
+        {
+            return PlanErrors.PlanRequired;
+        }
+
+        if (plan.MaxProjects is { } maxProjects
             && await db.Projects.CountAsync(p => p.TenantId == tenantId, ct) >= maxProjects)
         {
             return CatalogErrors.ProjectLimitReached(maxProjects);
@@ -183,6 +189,12 @@ public sealed class InventoryService(
         if (project.HiddenReason is not null && status == ProjectStatus.Published)
         {
             return CatalogErrors.ProjectHiddenByPlatform;
+        }
+
+        if (status == ProjectStatus.Published && project.Status != status
+            && await entitlements.FindStopAsync(project.TenantId, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         if (project.Status != status)
@@ -276,6 +288,11 @@ public sealed class InventoryService(
         if (projectStatus is null)
         {
             return CatalogErrors.ProjectNotFound;
+        }
+
+        if (await entitlements.FindStopAsync(tenant.TenantId!.Value, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         var unit = Unit.Create(tenant.TenantId!.Value, request.ProjectId, request.ToDetails(), request.Price);

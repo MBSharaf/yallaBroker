@@ -24,7 +24,8 @@ public sealed class PostService(
     CatalogDbContext db,
     ITenantContext tenant,
     IDateTimeProvider clock,
-    IPermissionEvaluator permissions) : IPostService
+    IPermissionEvaluator permissions,
+    ICompanyEntitlementReader entitlements) : IPostService
 {
     private const int MaxListSize = 200;
 
@@ -55,6 +56,11 @@ public sealed class PostService(
         if (linked.IsFailure)
         {
             return linked.Error;
+        }
+
+        if (await entitlements.FindStopAsync(tenant.TenantId!.Value, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         var post = Post.Create(tenant.TenantId!.Value, request.ToDetails());
@@ -118,6 +124,12 @@ public sealed class PostService(
         if (request.Status == PostStatus.Scheduled && (request.ScheduledForUtc is null || request.ScheduledForUtc.Value <= now))
         {
             return CatalogErrors.InvalidSchedule;
+        }
+
+        if (request.Status is PostStatus.Published or PostStatus.Scheduled
+            && await entitlements.FindStopAsync(post.TenantId, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         var before = new { post.Status, post.ScheduledForUtc };

@@ -13,6 +13,7 @@ export * from './knowledge';
 export * from './listing';
 export * from './market';
 export * from './marketplace';
+export * from './myPlan';
 export * from './notifications';
 export * from './onboarding';
 export * from './platformAdmin';

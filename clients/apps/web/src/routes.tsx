@@ -236,6 +236,12 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/AdminSubscriptionsPage')).AdminSubscriptionsPage,
       }),
       pageRoute({
+        path: 'usage',
+        page: 'adminUsage',
+        permission: 'platform.billing.view',
+        load: async () => (await import('./admin/AdminUsagePage')).AdminUsagePage,
+      }),
+      pageRoute({
         path: 'prices',
         page: 'adminPrices',
         permission: 'platform.billing.view',

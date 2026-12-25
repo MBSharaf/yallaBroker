@@ -1,7 +1,7 @@
 import type { Locale } from '@yallabroker/core';
 
 const en = {
-  billing: 'Subscription and use', freeLimits: 'Free limits', until: (date: string) => `Until ${date}`, seats: 'Employees allowed', projects: 'Projects allowed', messages: 'Assistant messages this month', extraMessages: 'Extra messages left', unlimited: 'No limit',
+  billing: 'Subscription and use', until: (date: string) => `Until ${date}`, seats: 'Employees', projects: 'Projects', messages: 'Assistant messages this month', extraMessages: 'Extra messages left',
   givePlan: 'Give or extend a plan', givePlanText: 'The same plan gets more months. Another plan starts today, and the unused days are carried over by their value.', plan: 'Plan', months: 'Months', reason: 'Reason (kept in the log)', giveMessages: 'Add messages', giveMessagesText: 'They are added to the extra messages of the company and do not end with the month.', count: 'How many messages', give: 'Apply', given: 'Done. The change is in the log.', close: 'Close',
   payments: 'Payments', noPayments: 'This company has not paid anything yet.', paymentStatus: { 1: 'Waiting', 2: 'Paid', 3: 'Failed', 4: 'Refunded' } as Record<number, string>, receipt: 'Receipt', date: 'Date', item: 'For', amount: 'Amount', status: 'Status',
   users: 'People of the company', owner: 'Owner', lastLogin: (date: string) => `Last sign-in ${date}`, never: 'Never signed in', userStatus: { 1: 'Works', 2: 'Stopped by the company', 3: 'Deleted', 4: 'Blocked' } as Record<number, string>, block: 'Block', unblock: 'Unblock', blockTitle: (name: string) => `Block ${name}`, blockText: 'They are signed out everywhere at once. Only the platform team can undo it.', noUsers: 'Nobody yet.',
@@ -14,7 +14,7 @@ const en = {
 };
 
 const ar: typeof en = {
-  billing: 'الاشتراك والاستهلاك', freeLimits: 'الحدود المجانية', until: (date) => `لحد ${date}`, seats: 'عدد الموظفين المسموح', projects: 'عدد المشروعات المسموح', messages: 'رسايل المساعد الشهر ده', extraMessages: 'رسايل إضافية باقية', unlimited: 'من غير حد',
+  billing: 'الاشتراك والاستهلاك', until: (date) => `لحد ${date}`, seats: 'الموظفين', projects: 'المشروعات', messages: 'رسايل المساعد الشهر ده', extraMessages: 'رسايل إضافية باقية',
   givePlan: 'إدي أو مد باقة', givePlanText: 'نفس الباقة بيتزود عليها شهور. باقة تانية بتبدأ من النهارده، والأيام الباقية بتتحسب بقيمتها.', plan: 'الباقة', months: 'عدد الشهور', reason: 'السبب (بيتسجل في السجل)', giveMessages: 'زود رسايل', giveMessagesText: 'بتتضاف على الرسايل الإضافية للشركة، ومابتخلصش مع الشهر.', count: 'كام رسالة', give: 'نفّذ', given: 'تم، والتغيير اتسجل في السجل.', close: 'إغلاق',
   payments: 'المدفوعات', noPayments: 'الشركة دي لسه مادفعتش حاجة.', paymentStatus: { 1: 'مستنية', 2: 'مدفوعة', 3: 'فشلت', 4: 'رجعت' }, receipt: 'إيصال', date: 'التاريخ', item: 'مقابل', amount: 'المبلغ', status: 'الحالة',
   users: 'ناس الشركة', owner: 'المالك', lastLogin: (date) => `آخر دخول ${date}`, never: 'مادخلش قبل كده', userStatus: { 1: 'شغال', 2: 'الشركة وقفته', 3: 'ممسوح', 4: 'موقوف مننا' }, block: 'وقّفه', unblock: 'رجّعه', blockTitle: (name) => `إيقاف ${name}`, blockText: 'هيخرج من كل الأجهزة فورًا، ومحدش يقدر يرجّعه غير إدارة المنصة.', noUsers: 'مفيش حد لسه.',

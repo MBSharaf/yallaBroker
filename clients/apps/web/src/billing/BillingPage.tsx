@@ -4,33 +4,30 @@ import {
   CompanyType,
   formatBillingRegionLabel,
   formatCurrency,
+  formatDate,
   formatDay,
   PaymentTransactionStatus,
   SubscriptionStatus,
-  type CompanyUsage,
   type PaymentTransaction,
   type RegionalPlanItem,
 } from '@yallabroker/core';
-import { planFeatureText, publicPagesCopy } from '@yallabroker/core/copy';
+import { limitWarning, myPlanCopy, planFeatureText, planUseLines, publicPagesCopy } from '@yallabroker/core/copy';
 import { buttonClass, cn, DataTable, GlassButton, GlassCard, Lines, Notice, StatusPill, TextField, useLocale } from '@yallabroker/ui';
 import { Check, Minus, Plus } from '@yallabroker/ui/icons';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { onFields } from '../account/onFields';
-import { projectsQuery } from '../developer/queries';
 import { documentCopy } from '../documents/copy';
-import { usePermissions } from '../portal/permissions';
 import { planCatalogQuery, subscriptionQuery } from '../portal/SideMenu';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
 import { useAction } from '../session/useAction';
-import { membersQuery } from '../team/queries';
 import { billingCopy } from './copy';
+import { usageQuery } from './MyPlanCard';
 import { useCheckout } from './useCheckout';
 import { useNow } from '../session/useNow';
 
 const DAY = 86_400_000;
-const NEAR_LIMIT = 85;
 const MAX_QUANTITY = 20;
 const PAYMENT_TONE = { 1: 'gold', 2: 'success', 3: 'danger', 4: 'neutral' } as const;
 
@@ -39,8 +36,6 @@ interface Discount {
   percentOff: number;
   planCode: string | null;
 }
-
-const usageQuery = { queryKey: ['billing', 'usage'] as const, queryFn: billingApi.getUsage };
 
 export function BillingPage() {
   const { locale } = useLocale();
@@ -68,6 +63,7 @@ export function BillingPage() {
         return (
           <div className="s-row">
             {checkout.error && <Notice tone="danger">{checkout.error}</Notice>}
+            <PlanWarning />
             <section className="s-hero slim">
               <div className="s-hero-text">
                 <p className="s-sub">{active ? t.plan(nameOf(active.planCode)) : isBrokerage ? t.free : t.noPlan}</p>
@@ -139,45 +135,26 @@ export function BillingPage() {
   );
 }
 
+function PlanWarning() {
+  const { locale } = useLocale();
+  const t = billingCopy[locale];
+  const usage = useQuery(usageQuery).data;
+  if (usage?.isStopped) return <Notice tone="danger">{t.stopped}</Notice>;
+  return usage?.worksUntilUtc ? <Notice tone="gold">{t.worksUntil(formatDate(usage.worksUntilUtc, locale))}</Notice> : null;
+}
+
 function Usage({ isBrokerage }: { isBrokerage: boolean }) {
   const { locale } = useLocale();
   const t = billingCopy[locale];
-  const { can } = usePermissions();
   const usage = useQuery(usageQuery).data;
-  const people = useQuery({ ...membersQuery(''), enabled: can('team.view') }).data;
-  const projects = useQuery({ ...projectsQuery, enabled: !isBrokerage && can('projects.view') }).data;
   if (!usage) return <div className="s-card" aria-busy />;
-
-  const line = (label: string, used: number | undefined, max: number | null) => ({
-    label,
-    value: used === undefined ? '—' : t.of(used.toLocaleString('en-US'), max === null ? t.unlimited : max.toLocaleString('en-US')),
-    percent: used === undefined || max === null || max === 0 ? 0 : (used / max) * 100,
-  });
-  const lines = [
-    ...(isBrokerage ? [] : [line(t.messages, usage.aiMessagesUsedThisMonth, usage.monthlyAiMessages)]),
-    line(t.people, countPeople(people), usage.maxSeats),
-    ...(isBrokerage ? [] : [line(t.projects, projects?.length, usage.maxProjects)]),
-  ];
+  const limit = limitWarning(usage, !isBrokerage);
   return (
     <div className="s-card">
       <h2 className="s-h2 mb-3">{t.usage}</h2>
-      <Lines items={lines} />
-      <UsageNote usage={usage} near={lines.some(({ percent }) => percent >= NEAR_LIMIT)} />
+      <Lines items={planUseLines(usage, !isBrokerage, locale)} />
+      <p className="s-note mt-3">{limit ? myPlanCopy[locale][limit] : t.enough}</p>
     </div>
-  );
-}
-
-const countPeople = (people: unknown) =>
-  Array.isArray(people) ? people.length : (people as { totalCount?: number } | undefined)?.totalCount;
-
-function UsageNote({ usage, near }: { usage: CompanyUsage; near: boolean }) {
-  const { locale } = useLocale();
-  const t = billingCopy[locale];
-  return (
-    <p className="s-note mt-3">
-      {near ? t.nearly : t.enough}
-      {usage.purchasedAiMessages > 0 && ` ${t.extra(usage.purchasedAiMessages.toLocaleString('en-US'))}`}
-    </p>
   );
 }
 

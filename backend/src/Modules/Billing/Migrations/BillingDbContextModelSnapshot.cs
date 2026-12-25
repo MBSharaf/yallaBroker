@@ -541,6 +541,51 @@ namespace Platform.Modules.Billing.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Platform.Modules.Billing.Domain.TenantAiMonth", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Messages")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MonthKey")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "MonthKey")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_TenantAiMonths_Tenant_Month");
+
+                    b.ToTable("TenantAiMonths", "bil");
+                });
+
             modelBuilder.Entity("Platform.Modules.Billing.Domain.TenantAiUsage", b =>
                 {
                     b.Property<Guid>("Id")

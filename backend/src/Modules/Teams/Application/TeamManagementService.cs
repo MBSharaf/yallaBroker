@@ -627,7 +627,13 @@ public sealed class TeamManagementService(
         bool countPendingInvitations,
         CancellationToken cancellationToken)
     {
-        if ((await entitlements.GetAsync(tenantId, cancellationToken)).MaxSeats is not { } maxSeats)
+        var plan = await entitlements.GetAsync(tenantId, cancellationToken);
+        if (plan.IsStopped)
+        {
+            return PlanErrors.PlanRequired;
+        }
+
+        if (plan.MaxSeats is not { } maxSeats)
         {
             return null;
         }

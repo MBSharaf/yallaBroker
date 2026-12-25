@@ -3,6 +3,7 @@ import { formatAgo, formatMoney, type Project, type RecentChange } from '@yallab
 import { buttonClass, cn, EmptyState, Meter, useLocale } from '@yallabroker/ui';
 import { FolderKanban } from '@yallabroker/ui/icons';
 import { Link } from 'react-router';
+import { MyPlanCard } from '../billing/MyPlanCard';
 import { developerReportQuery } from '../knowledge/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
@@ -50,6 +51,7 @@ export function OverviewPage() {
             {can('chat.view') && <Need count={overview.data?.waitingForHumanConversations ?? 0} title={t.chats} text={t.chatsText} action={t.chatsAction} to="/portal/chat" />}
             {can('units.view') && <Need count={ending} title={t.offers} text={t.offersText} action={t.offersAction} to="/portal/offers" />}
           </section>
+          <MyPlanCard />
           {items.length > 0 && (
             <section>
               <div className="s-hd px-1.5">

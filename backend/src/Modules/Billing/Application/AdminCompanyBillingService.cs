@@ -11,7 +11,9 @@ using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Billing.Application;
 
-public sealed record AdminCompanyBillingDto(CompanyUsageDto Usage, AdminSubscriptionDto? Subscription, IReadOnlyList<PaymentTransactionDto> Payments);
+public sealed record AdminCompanyBillingDto(CompanyUsageDto Usage, AdminSubscriptionDto? Subscription, IReadOnlyList<PaymentTransactionDto> Payments, IReadOnlyList<AiMonthDto> AiMonths);
+
+public sealed record AiMonthDto(DateOnly Month, int Messages);
 
 public sealed record GrantPlanRequest(string PlanCode, int Months, string Reason);
 
@@ -72,6 +74,7 @@ public sealed class AdminCompanyBillingService(
 {
     private const int MaxPayments = 50;
     private const int ExportMonths = 12;
+    private const int ShownAiMonths = 12;
     private const int MaxExportedPayments = 20_000;
 
     public async Task<AdminCompanyBillingDto> GetAsync(Guid companyId, CancellationToken ct = default)
@@ -92,6 +95,12 @@ public sealed class AdminCompanyBillingService(
             .Take(MaxPayments)
             .Select(PaymobCheckoutService.TransactionProjection)
             .ToListAsync(ct);
+        var months = await db.TenantAiMonths.AsNoTracking()
+            .Where(m => m.TenantId == companyId)
+            .OrderByDescending(m => m.MonthKey)
+            .Take(ShownAiMonths)
+            .Select(m => new { m.MonthKey, m.Messages })
+            .ToListAsync(ct);
         return new AdminCompanyBillingDto(
             usage,
             subscription is null
@@ -100,7 +109,8 @@ public sealed class AdminCompanyBillingService(
                     subscription.Row.Id, companyId, null, subscription.Row.PlanCode, subscription.Plan?.NameEn, subscription.Plan?.NameAr,
                     subscription.Row.RegionCode, subscription.Row.CurrencyCode, subscription.Row.LockedActualAmount,
                     subscription.Row.Status, subscription.Row.CurrentPeriodEndUtc),
-            payments);
+            payments,
+            months.Select(m => new AiMonthDto(new DateOnly(m.MonthKey / 100, m.MonthKey % 100, 1), m.Messages)).ToList());
     }
 
     public async Task<Result<AdminCompanyBillingDto>> GrantPlanAsync(Guid companyId, GrantPlanRequest request, CancellationToken ct = default)

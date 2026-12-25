@@ -6,6 +6,7 @@ using Platform.Infrastructure.Spreadsheets;
 using Platform.Modules.Billing.Application;
 using Platform.Modules.Billing.Domain;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
 using Platform.Shared.Security;
 
 namespace Platform.Modules.Billing.Endpoints;
@@ -105,6 +106,10 @@ internal static class BillingEndpoints
 
         admin.MapGet("/companies/{companyId:guid}", async (Guid companyId, IAdminCompanyBillingService svc, CancellationToken ct)
             => Results.Ok(await svc.GetAsync(companyId, ct)));
+        admin.MapGet("/companies", async (DateOnly? month, CompanyType? type, CompanyPlanState? state, string? search, int? page, int? pageSize, ICompanyUsageReportService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListAsync(new CompanyUsageFilter(month, type, state, search), page ?? 1, pageSize ?? 25, ct)));
+        admin.MapGet("/companies/export", async (DateOnly? month, CompanyType? type, CompanyPlanState? state, string? search, string? lang, ICompanyUsageReportService svc, CancellationToken ct)
+            => Results.File(await svc.ExportAsync(new CompanyUsageFilter(month, type, state, search), lang != "en", ct), Workbook.ContentType, "yallabroker-company-usage.xlsx"));
         admin.MapGet("/revenue/export", async (string? lang, IAdminCompanyBillingService svc, CancellationToken ct)
             => Results.File(await svc.ExportRevenueAsync(lang != "en", ct), Workbook.ContentType, "yallabroker-revenue.xlsx"));
         admin.MapGet("/discount-codes", async (IDiscountCodeService svc, CancellationToken ct) => Results.Ok(await svc.ListAsync(ct)));

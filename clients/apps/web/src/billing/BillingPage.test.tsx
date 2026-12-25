@@ -298,3 +298,25 @@ it('shows a refunded payment as refunded, not as pending', async () => {
   renderPortal('/billing/success?tx=tx-9', DEVELOPER_USER);
   expect(await screen.findByText('The money was returned')).toBeVisible();
 });
+
+it.each([
+  [{ isStopped: true, worksUntilUtc: '2026-12-01T00:00:00Z' }, /Your account is paused/],
+  [{ isStopped: false, worksUntilUtc: '2999-01-02T00:00:00Z' }, /You can keep working until/],
+])('warns a developer without a running plan', async (state, warning) => {
+  vi.spyOn(billingApi, 'getPricing').mockResolvedValue(EG_CATALOG);
+  vi.spyOn(billingApi, 'getSubscription').mockResolvedValue(null);
+  vi.spyOn(billingApi, 'listTransactions').mockResolvedValue(NO_TRANSACTIONS);
+  vi.spyOn(api, 'get').mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/billing/usage'
+        ? { planCode: 'DEV_STARTER', hasPaidPlan: false, maxSeats: 10, maxProjects: 2, monthlyAiMessages: 5_000, aiMessagesUsedThisMonth: 0, purchasedAiMessages: 0, usedSeats: 4, usedProjects: 1, ...state }
+        : path.startsWith('/team/my-permissions')
+          ? { dataScope: 1, isCompanyOwner: true, effectivePermissions: ['billing.manage'] }
+          : [],
+    ),
+  );
+  renderPortal('/portal/billing', DEVELOPER_USER);
+  expect(await screen.findByText(warning)).toBeVisible();
+  expect(screen.getByText('4 of 10')).toBeVisible();
+  expect(screen.getByText('1 of 2')).toBeVisible();
+});

@@ -1,7 +1,7 @@
-import { AdminUserStatus, PaymentTransactionStatus, ProjectStatus, SubscriptionStatus, type AdminCompanyBilling, type AdminCompanyUser, type CompanyNote, type DiscountCode, type ModeratableProject, type PaymentTransaction } from '@yallabroker/core';
+import { AdminUserStatus, CompanyPlanState, PaymentTransactionStatus, ProjectStatus, SubscriptionStatus, type AdminCompanyBilling, type AdminCompanyUser, type CompanyNote, type DiscountCode, type ModeratableProject, type PaymentTransaction } from '@yallabroker/core';
 import { changeSamplePrice, planOf } from './billing';
 import type { SampleState } from './data';
-import { adminSubscriptions } from './extra';
+import { adminSubscriptions, companyUsage } from './extra';
 import { json, problem } from './respond';
 
 const DAY = 86_400_000;
@@ -28,9 +28,10 @@ function billingOf(companyId: string): AdminCompanyBilling {
     paymobIntentionId: null, paymobTransactionId: `2874${index}0913`, failureReason: null, createdAtUtc: at(-12 - index * 30), completedAtUtc: at(-12 - index * 30),
   });
   const billing: AdminCompanyBilling = {
-    usage: { planCode: subscription?.planCode ?? 'FREE', hasPaidPlan: subscription !== null, maxSeats: plan?.seats ?? 1, maxProjects: null, monthlyAiMessages: subscription ? 15_000 : 0, aiMessagesUsedThisMonth: subscription ? 3_180 : 0, purchasedAiMessages: 0 },
+    usage: { planCode: subscription?.planCode ?? 'FREE', hasPaidPlan: subscription !== null, maxSeats: plan?.seats ?? 1, maxProjects: null, monthlyAiMessages: subscription ? 15_000 : 0, aiMessagesUsedThisMonth: subscription ? 3_180 : 0, purchasedAiMessages: 0, worksUntilUtc: null, isStopped: false, state: subscription ? CompanyPlanState.Paid : CompanyPlanState.Free, usedSeats: 3, usedProjects: 2 },
     subscription,
     payments: subscription ? [payment(0), payment(1), payment(2)] : [],
+    aiMonths: subscription ? [3_180, 4_410, 3_905].map((messages, index) => ({ month: at(-index * 30).slice(0, 10), messages })) : [],
   };
   billings.set(companyId, billing);
   return billing;
@@ -54,6 +55,10 @@ export function handleSampleAdminControl(method: string, path: string, url: URL,
   if (path === '/admin/billing/revenue/export') {
     const rows = adminSubscriptions().map((item) => [item.companyName, item.planCode, item.monthlyAmount, item.currencyCode].join(','));
     return new Response(`\uFEFF${['company,plan,monthly,currency', ...rows].join('\r\n')}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
+  }
+  if (path === '/admin/billing/companies/export') {
+    const rows = companyUsage(state, url).map((item) => [item.companyName, item.planCode, item.usedSeats, item.usedProjects, item.aiMessages].join(','));
+    return new Response(`\uFEFF${['company,plan,employees,projects,messages', ...rows].join('\r\n')}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
   }
   if (path === '/admin/billing/discount-codes') {
     if (method === 'GET') return json(sampleDiscountCodes);

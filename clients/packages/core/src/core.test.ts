@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
+import { billingApi } from './billing';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
 import { formatAgo, formatClock, formatCurrency, formatRegionName, initialsOf } from './format';
@@ -16,6 +17,18 @@ beforeEach(() => {
   configureApi({ baseUrl: 'http://api', headers: () => ({}), refresh, onSignedOut });
 });
 afterEach(() => vi.resetAllMocks());
+
+it('says which plan limit was reached', () => {
+  expect(errorMessage(new ApiError('SEAT_LIMIT_REACHED'), 'ar')).toContain('الموظفين');
+  expect(errorMessage(new ApiError('PROJECT_LIMIT_REACHED'), 'ar')).toContain('المشروعات');
+  expect(errorMessage(new ApiError('PROJECT_LIMIT_REACHED'), 'en')).toContain('projects');
+  expect(errorMessage(new ApiError('PLAN_REQUIRED'), 'ar')).toContain('اشتراك');
+});
+
+it('reads the empty answer for a company that never had a plan as no subscription', async () => {
+  fetchMock.mockResolvedValueOnce(new Response('', { status: 200 }));
+  await expect(billingApi.getSubscription()).resolves.toBeNull();
+});
 
 it('renews an expired session once and repeats the request', async () => {
   fetchMock.mockResolvedValueOnce(unauthenticated());

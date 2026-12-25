@@ -342,6 +342,11 @@ function WebhookDeliveryList({
               </td>
               <td className="py-2.5 text-ink-soft">
                 {d.lastHttpStatusCode ?? '—'} · {d.lastLatencyMs ?? 0}ms
+                {d.lastError && (
+                  <p dir="auto" className="mt-1 max-w-md break-all">
+                    {d.lastError}
+                  </p>
+                )}
               </td>
               <td className="py-2.5">
                 {d.attemptCount}/{d.maxAttempts}

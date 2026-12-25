@@ -149,6 +149,41 @@ export function generateBillingIdempotencyKey(planCode: string): string {
   return `yb-${planCode.toLowerCase()}-${rand}`;
 }
 
+/** Grace: a developer without a running plan that still has days to pay. */
+export const CompanyPlanState = { Paid: 1, Grace: 2, Stopped: 3, Free: 4 } as const;
+export type CompanyPlanStateValue = (typeof CompanyPlanState)[keyof typeof CompanyPlanState];
+
+/** One company in the platform team's table. The added numbers and the messages belong to the chosen month. */
+export interface CompanyUsageRow {
+  companyId: string;
+  companyName: string;
+  companyType: number;
+  planCode: string;
+  planNameEn: string | null;
+  planNameAr: string | null;
+  state: CompanyPlanStateValue;
+  monthlyAmount: number | null;
+  currencyCode: string | null;
+  endsAtUtc: string | null;
+  usedSeats: number;
+  maxSeats: number | null;
+  addedSeats: number;
+  usedProjects: number;
+  maxProjects: number | null;
+  addedProjects: number;
+  aiMessages: number;
+  monthlyAiMessages: number | null;
+  purchasedAiMessages: number;
+}
+
+export interface CompanyUsageFilter {
+  /** The first day of the month, as 2026-12-01. */
+  month?: string;
+  type?: number;
+  state?: CompanyPlanStateValue;
+  search?: string;
+}
+
 /** What the company may use and what it used. A null limit means unlimited. */
 export interface CompanyUsage {
   planCode: string;
@@ -158,6 +193,13 @@ export interface CompanyUsage {
   monthlyAiMessages: number | null;
   aiMessagesUsedThisMonth: number;
   purchasedAiMessages: number;
+  /** A developer without a running plan stops adding anything new at this time. */
+  worksUntilUtc: string | null;
+  isStopped: boolean;
+  state: CompanyPlanStateValue;
+  /** Working employees and open invitations. */
+  usedSeats: number;
+  usedProjects: number;
 }
 
 export interface AdminSubscription {
@@ -188,6 +230,8 @@ export interface AdminCompanyBilling {
   usage: CompanyUsage;
   subscription: AdminSubscription | null;
   payments: PaymentTransaction[];
+  /** Newest first. */
+  aiMonths: { month: string; messages: number }[];
 }
 
 export interface DiscountCode {
@@ -206,6 +250,9 @@ export interface DiscountCode {
 export type DiscountCodeInput = Pick<DiscountCode, 'code' | 'percentOff' | 'planCode' | 'maxUses' | 'startsAtUtc' | 'endsAtUtc'>;
 
 export const adminBillingApi = {
+  companyUsage: (params: CompanyUsageFilter & { page?: number; pageSize?: number }) =>
+    api.get<Page<CompanyUsageRow>>(`/admin/billing/companies${query({ ...params })}`),
+  exportCompanyUsage: (params: CompanyUsageFilter, lang: string) => api.file(`/admin/billing/companies/export${query({ ...params, lang })}`),
   company: (companyId: string) => api.get<AdminCompanyBilling>(`/admin/billing/companies/${companyId}`),
   /** The same plan adds months. Another plan starts now, and the unused time is carried over by its value. */
   grantPlan: (companyId: string, body: { planCode: string; months: number; reason: string }) =>
@@ -230,8 +277,9 @@ export const billingApi = {
     );
   },
 
-  getSubscription() {
-    return api.get<TenantSubscription | null>('/billing/subscription');
+  /** Null for a company that never had a plan. The server then answers with an empty body. */
+  async getSubscription() {
+    return (await api.get<TenantSubscription | undefined>('/billing/subscription')) ?? null;
   },
 
   getUsage() {

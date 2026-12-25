@@ -7,7 +7,10 @@ public static class BillingPlanCodes
     public const string AiTopUp = "ADDON_AI_5K";
     public const int AiTopUpMessages = 5_000;
 
-    /// <summary>Limits of a company that has no paid plan, or whose plan ended.</summary>
+    /// <summary>How long a developer keeps working after the approval, or after its plan ended, before it must pay.</summary>
+    public const int GraceDays = 3;
+
+    /// <summary>Limits of a brokerage without a paid plan, and of a developer that has not paid yet.</summary>
     public const string DefaultBrokerage = "BRK_FREE";
     public const string DefaultDeveloper = "DEV_STARTER";
 

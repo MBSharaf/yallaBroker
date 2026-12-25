@@ -9,6 +9,7 @@ import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
 import { ADMIN_BILLING_KEY, companyBillingQuery, regionPricesQuery } from './billingQueries';
 import { controlCopy } from './controlCopy';
+import { usageCopy } from './usageCopy';
 
 const REGIONS = ['EG', 'SA', 'AE'];
 const regionOf = (countryCode = '') => (REGIONS.includes(countryCode) ? countryCode : 'INTL') as BillingRegionCode;
@@ -39,23 +40,34 @@ export function CompanyBillingCard({ company }: { company: CompanyDetail }) {
   );
 }
 
-function BillingFacts({ data: { usage, subscription, payments }, companyId }: { data: AdminCompanyBilling; companyId: string }) {
+function BillingFacts({ data: { usage, subscription, payments, aiMonths }, companyId }: { data: AdminCompanyBilling; companyId: string }) {
   const { locale } = useLocale();
   const t = controlCopy[locale];
-  const limit = (value: number | null) => value ?? t.unlimited;
+  const use = usageCopy[locale];
+  const usedOf = (used: number, max: number | null) => use.of(used.toLocaleString('en-US'), max === null ? use.unlimited : max.toLocaleString('en-US'));
   const planName = (locale === 'ar' ? subscription?.planNameAr : subscription?.planNameEn) ?? usage.planCode;
   return (
     <div className="flex flex-col gap-5">
       <Lines
         ruled
         items={[
-          { label: t.plan, value: usage.hasPaidPlan && subscription ? `${planName} · ${t.until(formatDay(subscription.currentPeriodEndUtc, locale))}` : t.freeLimits },
-          { label: t.seats, value: limit(usage.maxSeats) },
-          { label: t.projects, value: limit(usage.maxProjects) },
-          { label: t.messages, value: `${usage.aiMessagesUsedThisMonth} / ${limit(usage.monthlyAiMessages)}` },
+          { label: t.plan, value: usage.hasPaidPlan && subscription ? `${planName} · ${t.until(formatDay(subscription.currentPeriodEndUtc, locale))}` : `${planName} · ${use.states[usage.state]}${usage.worksUntilUtc ? ` · ${t.until(formatDay(usage.worksUntilUtc, locale))}` : ''}` },
+          { label: t.seats, value: usedOf(usage.usedSeats, usage.maxSeats) },
+          { label: t.projects, value: usedOf(usage.usedProjects, usage.maxProjects) },
+          { label: t.messages, value: usedOf(usage.aiMessagesUsedThisMonth, usage.monthlyAiMessages) },
           { label: t.extraMessages, value: usage.purchasedAiMessages },
         ]}
       />
+      {usage.monthlyAiMessages !== null && (
+        <section>
+          <h4 className="mb-2 text-sm font-semibold">{use.history}</h4>
+          {aiMonths.length === 0 ? (
+            <p className="s-sub">{use.noHistory}</p>
+          ) : (
+            <Lines ruled items={aiMonths.map(({ month, messages }) => ({ label: month.slice(0, 7), value: messages.toLocaleString('en-US') }))} />
+          )}
+        </section>
+      )}
       <section>
         <h4 className="mb-2 text-sm font-semibold">{t.payments}</h4>
         {payments.length === 0 ? (

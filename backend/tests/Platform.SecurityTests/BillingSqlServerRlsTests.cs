@@ -1,5 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Billing.Domain;
@@ -137,6 +139,38 @@ public sealed class BillingSqlServerRlsTests : IAsyncLifetime
         await using var verifyA = Open(Brokerage(tenantA, userA));
         (await verifyA.PaymentTransactions.CountAsync(t => t.Id == txAId)).ShouldBe(1);
         (await verifyA.TenantSubscriptions.SingleAsync(s => s.Id == subAId)).LockedActualAmount.ShouldBe(11_400m);
+    }
+
+    [Fact]
+    public async Task AiMonths_StayWithTheirCompany_AndTheUpgradeKeepsTheRunningMonth()
+    {
+        var tenantA = Guid.CreateVersion7();
+        var tenantB = Guid.CreateVersion7();
+        await using (var db = Open(SystemContext()))
+        {
+            // Go back to the version before the table, with a company that already used messages, and upgrade again.
+            await db.GetService<IMigrator>().MigrateAsync("AdminBillingControl");
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO [bil].[TenantAiUsages] ([Id],[TenantId],[MonthKey],[UsedThisMonth],[PurchasedBalance],[CreatedAtUtc],[IsDeleted])
+                VALUES (NEWID(), @p0, 202612, 7, 0, SYSUTCDATETIME(), 0)
+                """,
+                new SqlParameter("@p0", tenantA));
+            await db.Database.MigrateAsync();
+        }
+
+        await using (var dbA = Open(Brokerage(tenantA, Guid.CreateVersion7())))
+        {
+            var month = await dbA.TenantAiMonths.SingleAsync();
+            (month.MonthKey, month.Messages).ShouldBe((202612, 7));
+        }
+
+        await using var dbB = Open(Brokerage(tenantB, Guid.CreateVersion7()));
+        (await dbB.TenantAiMonths.IgnoreQueryFilters().CountAsync()).ShouldBe(0);
+        (await dbB.Database.ExecuteSqlRawAsync("UPDATE [bil].[TenantAiMonths] SET [Messages] = 0")).ShouldBe(0);
+        await Should.ThrowAsync<SqlException>(() => dbB.Database.ExecuteSqlRawAsync(
+            "INSERT INTO [bil].[TenantAiMonths] ([Id],[TenantId],[MonthKey],[Messages],[CreatedAtUtc],[IsDeleted]) VALUES (NEWID(), @p0, 202611, 1, SYSUTCDATETIME(), 0)",
+            new SqlParameter("@p0", tenantA)));
     }
 
     private BillingDbContext Open(TenantContext ctx)

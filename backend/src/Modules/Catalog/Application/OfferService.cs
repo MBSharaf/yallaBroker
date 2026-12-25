@@ -3,6 +3,7 @@ using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Catalog.Application;
@@ -20,7 +21,8 @@ public sealed class OfferService(
     CatalogDbContext db,
     ITenantContext tenant,
     IDateTimeProvider clock,
-    PriceGuard priceGuard) : IOfferService
+    PriceGuard priceGuard,
+    ICompanyEntitlementReader entitlements) : IOfferService
 {
     private const int MaxListSize = 200;
 
@@ -50,6 +52,11 @@ public sealed class OfferService(
         if (request.UnitId.HasValue && !await db.Units.AsNoTracking().AnyAsync(u => u.Id == request.UnitId.Value && u.ProjectId == request.ProjectId, ct))
         {
             return CatalogErrors.UnitNotFound;
+        }
+
+        if (await entitlements.FindStopAsync(tenant.TenantId!.Value, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         if (await priceGuard.CheckOfferAsync(request.ProjectId, request.UnitId, request.DiscountPercent, request.DiscountAmount, request.OfferPrice, ct) is { } refused)

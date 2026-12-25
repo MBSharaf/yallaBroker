@@ -510,6 +510,25 @@ public sealed class TenantSubscription : BaseEntity, ITenantOwned, IHasRowVersio
     }
 }
 
+/// <summary>All AI messages of one developer in one month, from the plan and from purchased credits. Kept for the accounts.</summary>
+public sealed class TenantAiMonth : BaseEntity, ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    /// <summary>UTC month as yyyyMM.</summary>
+    public int MonthKey { get; private set; }
+    public int Messages { get; private set; }
+
+    private TenantAiMonth() { }
+
+    public static TenantAiMonth Create(Guid tenantId, int monthKey, DateTime utcNow) => new()
+    {
+        TenantId = tenantId,
+        MonthKey = monthKey,
+        Messages = 1,
+        CreatedAtUtc = utcNow
+    };
+}
+
 /// <summary>AI messages of one developer: what was used this month, and purchased credits that never expire.</summary>
 public sealed class TenantAiUsage : BaseEntity, ITenantOwned
 {

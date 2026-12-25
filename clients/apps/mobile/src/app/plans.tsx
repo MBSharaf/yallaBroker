@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BillingAudienceType,
   CompanyType,
@@ -17,6 +17,7 @@ import {
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { BILLING_KEY, MyPlanCard, pricingQuery, subscriptionQuery } from '../billing/MyPlanCard';
 import { useLocale } from '../session/locale';
 import { useCurrentUser, useSession } from '../session/session';
 import { Button } from '../ui/Button';
@@ -82,6 +83,7 @@ const copy = {
 
 export default function PlansScreen() {
   const { locale } = useLocale();
+  const queryClient = useQueryClient();
   const { signedIn } = useSession();
   const user = useCurrentUser().data;
   const t = copy[locale];
@@ -90,17 +92,8 @@ export default function PlansScreen() {
     selectedTab ?? (user?.companyType === CompanyType.Brokerage ? 'brokerage' : 'developer');
   const [payError, setPayError] = useState<string | null>(null);
 
-  const query = useQuery({
-    queryKey: ['billing', 'pricing', 'mobile'] as const,
-    queryFn: () => billingApi.getPricing(),
-    staleTime: 5 * 60_000,
-  });
-
-  const subQuery = useQuery({
-    queryKey: ['billing', 'subscription', 'mobile'] as const,
-    queryFn: () => billingApi.getSubscription(),
-    enabled: signedIn && Boolean(user?.companyId),
-  });
+  const query = useQuery(pricingQuery);
+  const subQuery = useQuery({ ...subscriptionQuery, enabled: signedIn && Boolean(user?.companyId) });
 
   const canPay = signedIn && Boolean(user?.companyId);
   const permissions = useQuery({ queryKey: ['my-permissions'], queryFn: team.myPermissions, enabled: canPay });
@@ -148,7 +141,7 @@ export default function PlansScreen() {
       subtitle={t.subtitle}
       action={<LocaleButton />}
       onRefresh={async () => {
-        await Promise.all([query.refetch(), canPay ? subQuery.refetch() : Promise.resolve()]);
+        await queryClient.invalidateQueries({ queryKey: BILLING_KEY });
       }}
       refreshing={query.isRefetching}
     >
@@ -157,7 +150,9 @@ export default function PlansScreen() {
         {query.data?.isGeoLocked && <Pill tone="success" label={t.kycLocked} />}
       </View>
 
-      {canPay && subscription && subscription.status !== SubscriptionStatus.Active && (
+      {mayPay && <MyPlanCard withButton={false} />}
+
+      {canPay && !mayPay && subscription && subscription.status !== SubscriptionStatus.Active && (
         <Card>
           <Txt>
             {t.ended} {formatDate(subscription.currentPeriodEndUtc, locale)}
@@ -165,7 +160,7 @@ export default function PlansScreen() {
         </Card>
       )}
 
-      {canPay && subscription?.status === SubscriptionStatus.Active && (
+      {canPay && !mayPay && subscription?.status === SubscriptionStatus.Active && (
         <Card hero>
           <Txt look="small" color={colors.slate600}>
             {t.activePlan}

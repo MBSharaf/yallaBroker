@@ -588,11 +588,11 @@ public sealed class ChatConversationService(
             .AnyAsync(c => c.TenantId == developerTenantId && !c.IsDeleted && c.IsEnabled, ct);
     }
 
-    /// <summary>The developer's AI allowance is spent. The broker still gets an answer, from a person.</summary>
+    /// <summary>The developer's AI allowance is spent, or its plan ended. The broker still gets an answer, from a person.</summary>
     private async Task<bool> HandToSalesTeamAsync(Guid conversationId, DateTime now, CancellationToken ct)
     {
         var conversation = await db.Conversations.FirstAsync(c => c.Id == conversationId, ct);
-        conversation.RequestHumanEscalation("AI message allowance is used up.", now);
+        conversation.RequestHumanEscalation("The AI assistant is paused.", now);
         db.AddOutboxEvent(new ChatNotificationOutboxDomainEvent(new ChatNotificationOutboxPayload(
             Guid.CreateVersion7(),
             now,
@@ -603,10 +603,10 @@ public sealed class ChatConversationService(
             NotifyDeveloperSupportTeam: true,
             IsHumanReply: false,
             IsHighPriority: true,
-            TitleEn: "AI messages used up: a broker is waiting",
-            TitleAr: "رصيد رسائل المساعد الذكي خلص، وفيه وسيط مستني رد",
-            BodyEn: $"Reply to {conversation.BrokerageName}. Add AI messages from Billing to turn the assistant back on.",
-            BodyAr: $"رد على {conversation.BrokerageName}. تقدر تزود رسائل المساعد من صفحة الاشتراكات والدفع.",
+            TitleEn: "The AI assistant is paused: a broker is waiting",
+            TitleAr: "المساعد الذكي متوقف، وفيه وسيط مستني رد",
+            BodyEn: $"Reply to {conversation.BrokerageName}. The AI messages are used up or the plan ended. Turn the assistant back on from Billing.",
+            BodyAr: $"رد على {conversation.BrokerageName}. رسائل المساعد خلصت أو الاشتراك انتهى. رجّعه من صفحة الاشتراك.",
             DeepLink: $"/portal/chat/{conversation.Id}")), conversation.DeveloperTenantId);
         await db.SaveChangesAsync(ct);
 

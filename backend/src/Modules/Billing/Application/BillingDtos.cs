@@ -1,4 +1,5 @@
 using Platform.Modules.Billing.Domain;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Billing.Application;
@@ -118,4 +119,9 @@ public sealed record CompanyUsageDto(
     int? MaxProjects,
     int? MonthlyAiMessages,
     int AiMessagesUsedThisMonth,
-    int PurchasedAiMessages);
+    int PurchasedAiMessages,
+    DateTime? WorksUntilUtc,
+    bool IsStopped,
+    CompanyPlanState State,
+    int UsedSeats,
+    int UsedProjects);

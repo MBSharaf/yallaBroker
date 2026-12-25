@@ -173,12 +173,13 @@
 | `GET` | `/health/live` & `/health/ready` | Internal / Infra | فحص جاهزية API وSQL Server وRedis وStorage |
 | `GET/POST` | `/api/v1/admin/support/tickets` و`/{id}` و`/{id}/messages` و`/{id}/solve` | `platform.support.manage` | تذاكر كل الشركات، والرد عليها وقفلها. الرد بيوصل للشركة كإشعار |
 | `GET` | `/api/v1/admin/billing/summary` و`/subscriptions` | `platform.billing.view` | أعداد الاشتراكات والدخل لكل شهر، وقائمة المشتركين |
+| `GET` | `/api/v1/admin/billing/companies` و`/companies/export` | `platform.billing.view` | كل الشركات بباقتها واستهلاكها في شهر (`month=2026-12-01`)، مع فلتر `type` و`state` (1 مدفوعة، 2 في المهلة، 3 متوقفة، 4 مجانية) و`search`. رسايل كل شهر محفوظة في `bil.TenantAiMonths` |
 
 ### 2.9 الدعم والاستخدام والتقييم
 | Method | Endpoint | الصلاحية | الوظيفة والضوابط |
 | :--- | :--- | :--- | :--- |
 | `GET/POST` | `/api/v1/support/tickets` و`/{id}` و`/{id}/messages` | أي موظف في شركة | تذاكر الشركة وفتح تذكرة والرد. اسم موظف المنصة مابيظهرش للشركة |
-| `GET` | `/api/v1/billing/usage` | `billing.manage` | حدود الباقة واللي اتستخدم من رسايل المساعد |
+| `GET` | `/api/v1/billing/usage` | `billing.manage` | حدود الباقة واللي اتستخدم من رسايل المساعد. المطور من غير باقة شغالة: `worksUntilUtc` آخر ميعاد (3 أيام بعد القبول أو بعد انتهاء الباقة)، وبعده `isStopped` وأي إضافة جديدة بترجع `409 PLAN_REQUIRED` |
 | `PUT` | `/api/v1/chat/conversations/{id}/rating` | `broker_chat.send` | البروكر صاحب المحادثة بيقيّم الردود من 1 لـ5 |
 | `GET` | `/api/v1/developer/campaigns` | `projects.view` | إعلانات المطور ومشاهداتها يوم بيوم |
 | `GET` | `/api/v1/developer/reach` | `projects.view` | عدد المتابعين، وعدد البروكرز اللي ممكن يشوفوا إعلان |

@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalog, crmApi, formatAgo, formatMoney, LeadStatus, PriceApprovalStatus, UnitHoldStatus } from '@yallabroker/core';
 import { catalogCopy, companyControlCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import { View } from 'react-native';
+import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
 import { approvalsQuery, CRM_KEY, holdsQuery } from '../../control/queries';
 import { UnitStatusPill } from '../../developer/pills';
 import { DEVELOPER_KEY } from '../../developer/queries';
@@ -26,10 +27,11 @@ export default function OverviewScreen() {
   const { locale } = useLocale();
   const tr = useTr();
   const t = catalogCopy[locale];
+  const queryClient = useQueryClient();
   const { can } = usePermissions();
   const overview = useQuery({ queryKey: [...DEVELOPER_KEY, 'overview'], queryFn: catalog.overview });
   return (
-    <Screen wide tab="main" title={tr('Home', 'الرئيسية')} onRefresh={overview.refetch} refreshing={overview.isRefetching}>
+    <Screen wide tab="main" title={tr('Home', 'الرئيسية')} onRefresh={() => Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: BILLING_KEY })])} refreshing={overview.isRefetching}>
       <QueryView query={overview}>
         {(data) => (
           <>
@@ -49,6 +51,7 @@ export default function OverviewScreen() {
             </Card>
             <Grid>
               <Waiting />
+              <MyPlanCard />
               <Card style={{ gap: 4 }}>
                 <Txt look="heading">{t.overview.recent}</Txt>
                 {data.recentChanges.length === 0 && <Txt look="small" color={colors.slate600}>{t.overview.noRecent}</Txt>}

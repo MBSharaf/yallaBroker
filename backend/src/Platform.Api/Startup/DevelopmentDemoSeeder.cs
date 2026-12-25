@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Billing.Application;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Modules.Identity.Domain;
@@ -93,6 +94,10 @@ internal static class DevelopmentDemoSeeder
         await provisioner.ProvisionCompanyDefaultsAsync(devCompany.Id, CompanyType.Developer, devOwner.Id, devOwner.FullName, devOwner.Email, devOwner.PhoneNumber);
         await provisioner.ProvisionCompanyDefaultsAsync(vipBrokerage.Id, CompanyType.Brokerage, vipBrokerOwner.Id, vipBrokerOwner.FullName, vipBrokerOwner.Email, vipBrokerOwner.PhoneNumber);
         await provisioner.ProvisionCompanyDefaultsAsync(stdBrokerage.Id, CompanyType.Brokerage, stdBrokerOwner.Id, stdBrokerOwner.FullName, stdBrokerOwner.Email, stdBrokerOwner.PhoneNumber);
+
+        // Without a plan the demo developer would stop after a few days.
+        await services.GetRequiredService<IAdminCompanyBillingService>()
+            .GrantPlanAsync(devCompany.Id, new GrantPlanRequest("DEV_GROWTH", 12, "Demo data"));
 
         // 5. Developer Profile, Projects, Units, Dual VIP Partners, Grants, Posts & Offers
         var profile = CompanyProfile.Create(devCompany.Id);

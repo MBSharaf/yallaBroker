@@ -5,6 +5,7 @@ using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Catalog.Application.Import;
@@ -36,6 +37,7 @@ public sealed class ImportService(
     IDateTimeProvider clock,
     IValidator<UnitDetails> detailsValidator,
     PriceGuard priceGuard,
+    ICompanyEntitlementReader entitlements,
     IColumnMappingAdvisor? mappingAdvisor = null) : IImportService
 {
 
@@ -44,6 +46,11 @@ public sealed class ImportService(
         if (!await db.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, ct))
         {
             return CatalogErrors.ProjectNotFound;
+        }
+
+        if (await entitlements.FindStopAsync(tenant.TenantId!.Value, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         var read = SheetReader.Read(fileName, content);
@@ -146,6 +153,11 @@ public sealed class ImportService(
         if (import.Status != ImportStatus.PreviewReady)
         {
             return Closed;
+        }
+
+        if (await entitlements.FindStopAsync(import.TenantId, ct) is { } stopped)
+        {
+            return stopped;
         }
 
         if (!skipErrors && import.Rows.Any(r => r.Kind == ImportRowKind.Error))

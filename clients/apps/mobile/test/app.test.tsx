@@ -323,6 +323,12 @@ it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pu
         },
       }));
     }
+    if (url.includes('/auth/me')) return Promise.resolve(json(200, { userId: 'u-brk', companyId: 'c-brk', companyName: 'Nile Horizon Properties', companyType: 2, companyStatus: 3, permissions: [] }));
+    if (url.includes('/my-permissions')) return Promise.resolve(json(200, { dataScope: 1, isCompanyOwner: true, effectivePermissions: ['billing.manage'] }));
+    if (url.includes('/billing/usage')) {
+      return Promise.resolve(json(200, { planCode: 'BRK_FREE', hasPaidPlan: false, maxSeats: 5, maxProjects: null, monthlyAiMessages: null, aiMessagesUsedThisMonth: 0, purchasedAiMessages: 0, worksUntilUtc: null, isStopped: false, state: 4, usedSeats: 2, usedProjects: 0 }));
+    }
+    if (url.includes('/billing/subscription')) return Promise.resolve(json(200, null));
     return Promise.resolve(json(200, {}));
   });
 
@@ -331,6 +337,9 @@ it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pu
   expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy();
   expect(screen.getByText('Team Activity Overview')).toBeTruthy();
   expect(screen.getByText('Omar Tarek · East Cairo')).toBeTruthy();
+  await waitFor(() => expect(screen.getByText('My subscription')).toBeTruthy());
+  expect(screen.getByText('2 of 5')).toBeTruthy();
+  expect(screen.queryByText('Projects')).toBeNull();
 });
 
 it('renders Mobile Chat tab for Developer with live AI pulse and 1-tap Human Takeover', async () => {
@@ -978,4 +987,33 @@ it('mobile PlansScreen renders 4-region pricing with -25% anchor and launches Pa
   expect(captured[0]?.planCode).toBe('BRK_VIP');
   expect(captured[0]).not.toHaveProperty('amount');
   expect(captured[0]).not.toHaveProperty('currency');
+});
+
+it('tells a developer without a running plan that the account is paused', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'access-dev');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh-dev');
+  fetchMock.mockImplementation((url) => {
+    if (url.includes('/auth/me')) {
+      return Promise.resolve(json(200, {
+        userId: 'u-dev-1', email: 'dev@palm.eg', fullName: 'Karim Dev', actorType: 1, companyId: 'c-dev-1', companyName: 'Palm',
+        companyType: 1, companyStatus: 3, isPlatformVip: false, platformRole: null, permissions: [],
+      }));
+    }
+    if (url.includes('/my-permissions')) {
+      return Promise.resolve(json(200, { dataScope: 1, isCompanyOwner: true, effectivePermissions: ['billing.manage'] }));
+    }
+    if (url.includes('/billing/usage')) {
+      return Promise.resolve(json(200, { planCode: 'DEV_STARTER', hasPaidPlan: false, maxSeats: 10, maxProjects: 2, monthlyAiMessages: 5_000, aiMessagesUsedThisMonth: 40, purchasedAiMessages: 0, worksUntilUtc: '2026-12-01T00:00:00Z', isStopped: true, state: 3, usedSeats: 4, usedProjects: 2 }));
+    }
+    if (url.includes('/billing/subscription')) return Promise.resolve(json(200, null));
+    return Promise.resolve(json(200, {
+      resolvedRegion: 'EG', currencyCode: 'EGP', currencySymbol: 'EGP', isGeoLocked: true, resolutionSource: 'KycCompanyCountry',
+      developerPlans: [], brokeragePlans: [], addOns: [], launchBoosts: [],
+    }));
+  });
+
+  await open(<PlansScreen />);
+  await waitFor(() => expect(screen.getByText(/Your account is paused/)).toBeTruthy());
+  expect(screen.getByText('4 of 10')).toBeTruthy();
+  expect(screen.getByText('40 of 5,000')).toBeTruthy();
 });

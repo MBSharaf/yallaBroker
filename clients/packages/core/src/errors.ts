@@ -283,6 +283,18 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'This file was already saved or discarded.',
     ar: 'تم حفظ هذا الملف أو تجاهله من قبل.',
   },
+  PLAN_REQUIRED: {
+    en: 'The company has no running plan, so nothing new can be added. The account owner can pay from the Plan & Billing page.',
+    ar: 'اشتراك الشركة غير مفعّل، لذلك لا يمكن إضافة جديد. يستطيع صاحب الحساب الدفع من صفحة الاشتراك.',
+  },
+  SEAT_LIMIT_REACHED: {
+    en: 'Your plan has no free seat for another employee. Upgrade the plan or add a seat.',
+    ar: 'وصلت لأقصى عدد الموظفين في باقتك. رقِّ الباقة أو أضف مقعدًا.',
+  },
+  PROJECT_LIMIT_REACHED: {
+    en: 'Your plan has no room for more projects. Upgrade the plan to add more.',
+    ar: 'وصلت لأقصى عدد المشروعات في باقتك. رقِّ الباقة لإضافة المزيد.',
+  },
   SPONSORED_PUSH_DAILY_LIMIT_REACHED: {
     en: 'Anti-Spam daily limit reached for Sponsored Launch Boost pushes today.',
     ar: 'تم الوصول للحد اليومي المسموح لإشعارات الإطلاق المميزة اليوم (حماية منع الإزعاج).',

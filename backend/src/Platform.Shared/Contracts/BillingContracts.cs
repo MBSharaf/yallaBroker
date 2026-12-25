@@ -1,3 +1,5 @@
+using Platform.Shared.Primitives;
+
 namespace Platform.Shared.Contracts;
 
 /// <summary>
@@ -14,13 +16,49 @@ public interface ICompanyVipActivationBridge
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>What a company may use right now. A null limit means unlimited.</summary>
+public enum CompanyPlanState : byte
+{
+    Paid = 1,
+    /// <summary>A developer without a running plan that still has days to pay.</summary>
+    Grace = 2,
+    Stopped = 3,
+    /// <summary>A brokerage on the free plan.</summary>
+    Free = 4
+}
+
+/// <summary>
+/// What a company may use right now. A null limit means unlimited. A developer without a running plan keeps
+/// working until <paramref name="WorksUntilUtc"/>. After that it is stopped: it can see and correct what it has, and add nothing.
+/// </summary>
 public sealed record CompanyEntitlements(
     string PlanCode,
-    bool HasPaidPlan,
+    CompanyPlanState State,
     int? MaxSeats,
     int? MaxProjects,
-    int? MonthlyAiMessages);
+    int? MonthlyAiMessages,
+    DateTime? WorksUntilUtc)
+{
+    public bool HasPaidPlan => State == CompanyPlanState.Paid;
+    public bool IsStopped => State == CompanyPlanState.Stopped;
+}
+
+/// <summary>What counts against the plan now, and what was added in one month.</summary>
+public sealed record CompanyCount(int Used, int Added)
+{
+    public static readonly CompanyCount None = new(0, 0);
+}
+
+/// <summary>Owned by Teams. Employees and open invitations of one company, or of all companies when the id is null.</summary>
+public interface ICompanySeatCounter
+{
+    Task<IReadOnlyDictionary<Guid, CompanyCount>> CountAsync(Guid? companyId, DateOnly addedInMonth, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Owned by Catalog. Projects of one company, or of all companies when the id is null.</summary>
+public interface ICompanyProjectCounter
+{
+    Task<IReadOnlyDictionary<Guid, CompanyCount>> CountAsync(Guid? companyId, DateOnly addedInMonth, CancellationToken cancellationToken = default);
+}
 
 /// <summary>Owned by Billing. Other modules ask it before they add a seat or a project.</summary>
 public interface ICompanyEntitlementReader
@@ -28,10 +66,18 @@ public interface ICompanyEntitlementReader
     Task<CompanyEntitlements> GetAsync(Guid companyId, CancellationToken cancellationToken = default);
 }
 
+public static class PlanErrors
+{
+    public static readonly Error PlanRequired = Error.Conflict("PLAN_REQUIRED", "The company has no running plan. Pay for a plan to continue.");
+
+    public static async Task<Error?> FindStopAsync(this ICompanyEntitlementReader entitlements, Guid companyId, CancellationToken cancellationToken)
+        => (await entitlements.GetAsync(companyId, cancellationToken)).IsStopped ? PlanRequired : null;
+}
+
 /// <summary>Owned by Billing. Counts each broker message handed to a developer's AI agent.</summary>
 public interface IAiMessageQuota
 {
-    /// <summary>Takes one message from the monthly allowance, then from purchased credits. False when both are spent.</summary>
+    /// <summary>Takes one message from the monthly allowance, then from purchased credits. False when both are spent, or when the company is stopped.</summary>
     Task<bool> TryConsumeAsync(Guid developerTenantId, CancellationToken cancellationToken = default);
 }
 
@@ -62,10 +108,16 @@ public sealed record CompanyBillingProfile(
     string ContactPersonName,
     string OfficialEmail,
     string PhoneNumber,
-    string Address);
+    string Address,
+    DateTime? ApprovedAtUtc);
+
+public sealed record ListedCompany(Guid Id, CompanyBillingProfile Profile);
 
 /// <summary>Owned by Identity. The company facts Billing needs for limits and invoices.</summary>
 public interface ICompanyBillingProfileReader
 {
     Task<CompanyBillingProfile?> GetAsync(Guid companyId, CancellationToken cancellationToken = default);
+
+    /// <summary>Companies that were approved, the suspended ones included.</summary>
+    Task<IReadOnlyList<ListedCompany>> ListAsync(Abstractions.CompanyType? type, string? search, CancellationToken cancellationToken = default);
 }

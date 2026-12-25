@@ -44,6 +44,7 @@ public sealed class OutboundWebhookDispatcher(
 {
     public const string HttpClientName = "ChatAiWebhook";
     private const int BatchSize = 20;
+    private const int ReplyCharsKept = 500;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<Guid?> DispatchEventAsync(
@@ -177,7 +178,7 @@ public sealed class OutboundWebhookDispatcher(
             req.Headers.Add(ChatWebhookHeaders.IdempotencyKey, delivery.IdempotencyKey);
             req.Headers.Add(ChatWebhookHeaders.CorrelationId, delivery.CorrelationId);
 
-            using var response = await client.SendAsync(req, timeoutCts.Token);
+            using var response = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
             sw.Stop();
 
             var statusCode = (int)response.StatusCode;
@@ -188,7 +189,7 @@ public sealed class OutboundWebhookDispatcher(
             }
 
             var retryable = IsRetryableStatus(statusCode);
-            var errMsg = $"Remote webhook returned HTTP {statusCode} ({response.ReasonPhrase}).";
+            var errMsg = $"Remote webhook returned HTTP {statusCode} ({response.ReasonPhrase}). {await ReadReplyStartAsync(response, timeoutCts.Token)}";
             await RecordFailureAsync(delivery.Id, statusCode, (int)sw.ElapsedMilliseconds, errMsg, retryable, ct);
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
@@ -250,6 +251,15 @@ public sealed class OutboundWebhookDispatcher(
             delivery.MarkFailure(statusCode, latencyMs, error, isRetryable, clock.UtcNow);
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>The first part of the refusal, so the developer's team can see why. Only that much is read.</summary>
+    private static async Task<string> ReadReplyStartAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+        var buffer = new char[ReplyCharsKept];
+        var length = await reader.ReadBlockAsync(buffer, ct);
+        return new string(buffer, 0, length);
     }
 
     private static bool IsRetryableStatus(int statusCode)

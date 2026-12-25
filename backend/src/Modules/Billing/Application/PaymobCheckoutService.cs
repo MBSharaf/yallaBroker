@@ -145,6 +145,13 @@ public sealed class PaymobCheckoutService(
         }
 
         var isBoost = regionalPrice.Plan.AudienceType == BillingAudienceType.LaunchBoost;
+        if ((isBoost || regionalPrice.Plan.AudienceType == BillingAudienceType.AddOn)
+            && await entitlements.FindStopAsync(tenantId, ct) is { } stopped)
+        {
+            // A stopped company cannot use an extra, so it must not pay for one before the plan.
+            return stopped;
+        }
+
         var maxQuantity = regionalPrice.Plan.AudienceType switch
         {
             BillingAudienceType.LaunchBoost => 1,

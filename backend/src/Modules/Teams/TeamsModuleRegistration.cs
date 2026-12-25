@@ -51,6 +51,7 @@ public static class TeamsModuleRegistration
         services.AddScoped<IRoleBuilderService, RoleAndPermissionBuilderService>();
         services.AddScoped<IBrokerageTeamScopeReader, BrokerageTeamScopeReader>();
         services.AddScoped<IDeveloperSupportAudienceReader, DeveloperSupportAudienceReader>();
+        services.AddScoped<ICompanySeatCounter, CompanySeatCounter>();
         services.AddScoped<ICrmAudienceReader, CrmAudienceReader>();
 
         services.AddScoped<IOutboxEventHandler, InvitationEmailHandler>();

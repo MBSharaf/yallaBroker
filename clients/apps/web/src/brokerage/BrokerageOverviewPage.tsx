@@ -4,6 +4,7 @@ import { activityText, formatTimeRemaining } from '@yallabroker/core/copy';
 import { Bars, buttonClass, DataTable, EmptyState, Funnel, Pairs, StatusPill, useLocale, Who } from '@yallabroker/ui';
 import { Building2 } from '@yallabroker/ui/icons';
 import { Link } from 'react-router';
+import { MyPlanCard } from '../billing/MyPlanCard';
 import { commissionsRecordsQuery } from '../commissions/queries';
 import { crmPipelineQuery } from '../crm/queries';
 import { Need } from '../developer/OverviewPage';
@@ -39,6 +40,7 @@ export function BrokerageOverviewPage() {
               <Need count={data.mySavedUnitsCount + data.mySavedProjectsCount} title={t.saved} text={t.savedText} action={t.savedAction} to="/portal/saved" />
             )}
           </section>
+          <MyPlanCard />
           <section className="s-row s-g3">
             {can('pipeline.commissions.view') && <CommissionBars />}
             {mayRegister && <ClientsJourney />}
