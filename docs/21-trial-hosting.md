@@ -79,23 +79,42 @@ bash deploy.sh
 
 ## 7. تطبيق الموبايل
 
-**آيفون:** نسخة التطبيق محتاجة حساب Apple Developer مدفوع. لحد ما يبقى موجود، يفتحوا لينك الموقع من Safari. الموقع مظبوط على الموبايل.
+**أندرويد:** ملف APK بيتبني لوحده على GitHub (`.github/workflows/android-apk.yml`) مع كل تعديل في التطبيق على `main`. بيتسطّب ويتفتح على موبايل وهمي الأول، ولو نجح بينزل هنا:
+https://github.com/MBSharaf/yallaBroker/releases/download/android-latest/yallabroker.apk
 
-**أندرويد:** ملف APK يتبعت للناس على طول، من غير متجر. بعد ما لينك الموقع يطلع:
+المطور وشركة التسويق بينزّلوه من **تنزيل التطبيق** في القائمة الجانبية للموقع.
 
-1. اعمل حساب مجاني على https://expo.dev.
-2. من فولدر `clients/apps/mobile` شغّل الأوامر دي بالترتيب:
+- اللينك عام: أي حد معاه يقدر ينزّل الملف، لكنه مايقدرش يدخل من غير حساب.
+- النسخة دي للتجربة وموقّعة بمفتاح Android التجريبي المعروف للكل. قبل الإطلاق الحقيقي لازم مفتاح خاص.
+
+**آيفون:** مفيش ملف يتسطّب مباشرة. محتاج حساب Apple Developer (99 دولار في السنة) والتوزيع بـ TestFlight. المجاني: افتح الموقع من Safari ثم **مشاركة** ثم **إضافة إلى الشاشة الرئيسية**، ومن غير إشعارات.
+
+### إشعارات أندرويد (لسه ماتعملتش)
+
+كله مجاني ومن غير كارت. الباسوردات والمفاتيح تكتبها بنفسك.
+
+1. اعمل حساب على https://expo.dev.
+2. من فولدر `clients/apps/mobile`:
 
 ```powershell
 npx eas-cli login
-npx eas-cli init
-npx eas-cli env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://LINK-الموقع --visibility plaintext
-npx eas-cli build --platform android --profile trial
 ```
 
-3. لما يخلص بيطلع لينك. افتحه من الموبايل ونزّل التطبيق.
+```powershell
+npx eas-cli init
+```
 
-**إشعارات التليفون:** أمر `init` بيدي التطبيق رقمه. وأندرويد محتاج كمان مشروع Firebase مجاني، ومفتاحه يتحط بأمر `npx eas-cli credentials`. من غيره الإشعارات بتظهر جوه التطبيق بس.
+3. في https://console.firebase.google.com اعمل مشروع (من غير Google Analytics)، ثم **Add app** ثم Android، بالاسم `com.yallabroker.app`. نزّل ملف `google-services.json` وحطه في `clients/apps/mobile`.
+4. من **Project settings** ثم **Service accounts** ثم **Generate new private key**. الملف ده سري: **ماتحطهوش في فولدر المشروع** ولا تبعته في شات.
+5. ارفعه لـ Expo:
+
+```powershell
+npx eas-cli credentials
+```
+
+اختار Android ثم `production` ثم **Google Service Account** ثم **FCM V1**، واختار ملف المفتاح.
+
+6. بلّغ Claude: يضيف `android.googleServicesFile` في `app.json`، ويبني APK جديد، ويرفع السيرفر (`Push__ExpoEnabled` متظبط في `deploy.ps1`).
 
 ## للمبرمجين
 

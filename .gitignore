@@ -41,3 +41,6 @@ App_Data/
 
 # FTP server and login of the trial host
 infra/monsterasp/site.local.json
+
+# Firebase private keys (google-services.json is the public app config and is committed)
+*firebase-adminsdk*.json

@@ -113,6 +113,8 @@ try {
         Database__MigrateOnStartup       = 'true'
         # The host has no CDN to name the visitor's country, so prices are chosen by asking api.country.is about the address.
         GeoIp__EnableExternalLookup      = 'true'
+        # Phone notifications go out through Expo's free push service.
+        Push__ExpoEnabled                = 'true'
         PLATFORM_ADMIN_EMAIL             = $adminEmail
         PLATFORM_ADMIN_PASSWORD          = $adminPassword
     }

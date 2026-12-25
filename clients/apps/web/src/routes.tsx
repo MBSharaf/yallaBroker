@@ -117,6 +117,11 @@ const signedInRoutes: RouteObject[] = [
     load: async () => (await import('./account/SecurityPage')).SecurityPage,
   }),
   pageRoute({
+    path: '/account/app',
+    page: 'getApp',
+    load: async () => (await import('./account/GetAppPage')).GetAppPage,
+  }),
+  pageRoute({
     path: '/billing/success',
     page: 'billingReturn',
     load: async () => {

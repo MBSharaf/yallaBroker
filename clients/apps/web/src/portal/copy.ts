@@ -104,6 +104,7 @@ const en = {
     billing: 'Plan & Billing',
     billingReturn: 'Payment Check',
     security: 'Account Security',
+    getApp: 'Get the app',
     support: 'Support',
   },
 };
@@ -214,6 +215,7 @@ const ar: typeof en = {
     billing: 'الاشتراك',
     billingReturn: 'مراجعة الدفع',
     security: 'أمان الحساب',
+    getApp: 'تنزيل التطبيق',
     support: 'الدعم',
   },
 };

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "626446737915",
+    "project_id": "yallabroker",
+    "storage_bucket": "yallabroker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:626446737915:android:50b7ca88915a96e8292b5e",
+        "android_client_info": {
+          "package_name": "com.yallabroker.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyArLyHCPzu4aPuKQIgB8_SI7u8lhC9nywo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

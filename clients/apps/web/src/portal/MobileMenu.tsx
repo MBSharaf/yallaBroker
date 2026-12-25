@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { useSignOut } from '../session/session';
 import { portalCopy, type GroupId, type PageId } from './copy';
 import type { NavGroup } from './navigation';
-import { MenuBrand, PlanCard, type NavBadges } from './SideMenu';
+import { AppLink, MenuBrand, PlanCard, type NavBadges } from './SideMenu';
 
 const BAR_ITEMS = 4;
 
@@ -16,10 +16,11 @@ interface MobileMenuProps {
   activePage?: PageId;
   badges: NavBadges;
   showPlan: boolean;
+  showApp: boolean;
 }
 
 /** The bar at the bottom of a phone: the four main sections, and a button that slides the whole menu in from the side. */
-export function MobileMenu({ groups, activeGroup, activePage, badges, showPlan }: MobileMenuProps) {
+export function MobileMenu({ groups, activeGroup, activePage, badges, showPlan, showApp }: MobileMenuProps) {
   const { locale } = useLocale();
   const t = portalCopy[locale];
   const signOut = useSignOut();
@@ -90,6 +91,7 @@ export function MobileMenu({ groups, activeGroup, activePage, badges, showPlan }
               </div>
             );
           })}
+          {showApp && <AppLink onClick={() => setOpen(false)} />}
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline px-1 pt-3">
             <ThemeToggle />
             <LocaleToggle />

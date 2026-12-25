@@ -11,10 +11,11 @@
     "ios": { "bundleIdentifier": "com.yallabroker.app", "supportsTablet": true },
     "android": {
       "package": "com.yallabroker.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": { "foregroundImage": "./assets/adaptive-foreground.png", "monochromeImage": "./assets/adaptive-mono.png", "backgroundColor": "#8FF9D1" }
     },
     "web": { "bundler": "metro", "output": "single" },
-    "extra": { "supportsRTL": true },
+    "extra": { "supportsRTL": true, "eas": { "projectId": "c1814fad-f742-4d0b-ba00-33754eab184c" } },
     "plugins": [
       "expo-router",
       "expo-secure-store",

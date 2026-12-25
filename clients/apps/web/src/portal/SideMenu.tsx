@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { billingApi, SubscriptionStatus } from '@yallabroker/core';
 import { BrandMark, useLocale } from '@yallabroker/ui';
-import { Link } from 'react-router';
+import { Smartphone } from '@yallabroker/ui/icons';
+import { Link, useLocation } from 'react-router';
 import { brand } from '../brand';
 import { useUser } from '../session/session';
 import { portalCopy, type GroupId } from './copy';
@@ -87,16 +88,29 @@ export function PlanCard() {
   );
 }
 
-interface SideMenuProps extends MenuLinksProps {
-  showPlan: boolean;
+export function AppLink({ onClick }: { onClick?: () => void }) {
+  const { locale } = useLocale();
+  const { pathname } = useLocation();
+  return (
+    <Link to="/account/app" className="s-nav" aria-current={pathname === '/account/app' ? 'page' : undefined} onClick={onClick}>
+      <Smartphone aria-hidden className="size-5 shrink-0" />
+      {portalCopy[locale].pages.getApp}
+    </Link>
+  );
 }
 
-export function SideMenu({ showPlan, ...links }: SideMenuProps) {
+interface SideMenuProps extends MenuLinksProps {
+  showPlan: boolean;
+  showApp: boolean;
+}
+
+export function SideMenu({ showPlan, showApp, ...links }: SideMenuProps) {
   const { locale } = useLocale();
   return (
     <nav className="s-side" aria-label={portalCopy[locale].navLabel}>
       <MenuBrand />
       <MenuLinks {...links} groups={links.groups.filter((group) => !group.hidden)} />
+      {showApp && <AppLink />}
       {showPlan && <PlanCard />}
     </nav>
   );

@@ -69,7 +69,7 @@ function PortalLayout() {
         ? t.pages[pageId]
         : area;
   const showPlan = !isAdmin && can('billing.manage');
-  const menu = { groups, activeGroup: place?.group.id, badges, showPlan };
+  const menu = { groups, activeGroup: place?.group.id, badges, showPlan, showApp: !isAdmin };
 
   return (
     <div className="s-app">
