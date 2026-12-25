@@ -120,7 +120,8 @@ test('the owner manages the team, in Arabic too', async ({ page }) => {
 
   await page.getByRole('button', { name: /Salma Adel/ }).click();
   await expect(page.getByText('Permissions', { exact: true }).filter({ visible: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Team', exact: true }).click();
+  // The menu screen underneath has a "Team" button too: take the one of the open screen.
+  await button(page, 'Team').click();
   await expect(page.getByRole('button', { name: /: Allow$/ }).first()).toBeVisible();
   await shot(page, 'member');
   await pressToLeave(button(page, 'Back'));
