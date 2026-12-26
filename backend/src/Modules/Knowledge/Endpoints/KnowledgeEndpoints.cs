@@ -244,7 +244,8 @@ public static class KnowledgeEndpoints
         // ===== Enterprise Reports & Safe Audited CSV Export (FR-28) =====
         var reports = v1Group.MapGroup("/reports")
             .WithTags("Enterprise Reports")
-            .RequireAuthorization("ApprovedCompanyOnly");
+            .RequireAuthorization("ApprovedCompanyOnly")
+            .RequirePlanFeature(PlanFeatures.Reports);
 
         reports.MapGet("/developer", async (
             DateTime? fromUtc,

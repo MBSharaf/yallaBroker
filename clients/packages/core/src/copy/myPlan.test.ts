@@ -25,7 +25,8 @@ it('tells the price, the renewal day and every limit of a running plan', () => {
 it('warns before the end, at a limit, and when nothing is paid', () => {
   expect(describe({}, '2026-12-28T10:00:00Z')).toMatchObject({ warning: { tone: 'gold', text: expect.stringContaining('ends soon') }, action: 'Pay now' });
   expect(describe({ usedProjects: 2 }).warning?.text).toContain('reached a limit');
-  expect(describe({ aiMessagesUsedThisMonth: 4_400 }).warning?.text).toContain('close to a limit');
+  expect(describe({ aiMessagesUsedThisMonth: 4_000 }).warning?.text).toContain('close to a limit');
+  expect(describe({ aiMessagesUsedThisMonth: 3_999 }).warning).toBeUndefined();
   expect(describe({ aiMessagesUsedThisMonth: 5_000, purchasedAiMessages: 300 })).toMatchObject({ warning: undefined, lines: expect.arrayContaining([{ label: 'Extra messages left', value: '300' }]) });
   expect(describe({ state: CompanyPlanState.Grace, worksUntilUtc: '2026-12-27T10:00:00Z' })).toMatchObject({ facts: [], warning: { tone: 'gold' }, action: 'Pay now' });
   expect(describe({ state: CompanyPlanState.Stopped, worksUntilUtc: '2026-12-20T10:00:00Z' }).warning).toMatchObject({ tone: 'danger', text: expect.stringContaining('paused') });

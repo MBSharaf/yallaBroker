@@ -45,8 +45,8 @@ async function openApp(browser: Browser, email: string, home: RegExp, password =
 
 test.beforeAll(async ({ request, browser }) => {
   test.setTimeout(120_000);
-  developerId = await approvedCompany(request, 1, developer, developerOwner);
-  await approvedCompany(request, 2, `Coast Brokers ${tag}`, brokerOwner);
+  developerId = await approvedCompany(request, 1, developer, developerOwner, 'EG', 'DEV_GROWTH');
+  await approvedCompany(request, 2, `Coast Brokers ${tag}`, brokerOwner, 'EG', 'BRK_BUSINESS');
   const headers = await bearer(request, developerOwner, PASSWORD);
   const created = await request.post(`${V1}/developer/projects`, {
     headers, data: { name: project, type: 1, city: 'Matrouh', district: 'North Coast', downPaymentPercent: 10, installmentYears: 8 },

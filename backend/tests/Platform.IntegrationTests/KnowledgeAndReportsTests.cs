@@ -417,6 +417,7 @@ public sealed class KnowledgeAndReportsTests(FoundationWebApplicationFactory fac
             await identityDb.SaveChangesAsync();
         }
 
+        await factory.GrantPlanWithFeaturesAsync(created.CompanyId, type);
         var authed = await LoginMobileAsync(ownerEmail, StrongPass, $"knw-{tag}");
         return (created.CompanyId, authed);
     }

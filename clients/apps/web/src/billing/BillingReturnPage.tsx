@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { billingApi, formatCurrency, formatDate, PaymentTransactionStatus, type Locale } from '@yallabroker/core';
 import { buttonClass, GlassButton, GlassCard, Lines, Notice, useLocale } from '@yallabroker/ui';
 import { CheckCircle2, Clock, XCircle } from '@yallabroker/ui/icons';
@@ -32,9 +32,15 @@ export function BillingReturnPage({ mode }: { mode: 'success' | 'failed' }) {
   const t = COPY[locale];
   const [params] = useSearchParams();
   const id = params.get('tx')?.trim() ?? '';
+  const queryClient = useQueryClient();
   const payment = useQuery({
     queryKey: ['billing', 'transaction', id],
-    queryFn: () => billingApi.getTransactionById(id),
+    queryFn: async () => {
+      const tx = await billingApi.getTransactionById(id);
+      // A new plan opens other features.
+      if (tx.status === PaymentTransactionStatus.Succeeded) void queryClient.invalidateQueries({ queryKey: ['my-permissions'] });
+      return tx;
+    },
     enabled: id !== '',
     refetchInterval: (query) => (query.state.data?.status === PaymentTransactionStatus.Pending ? 2_500 : false),
   });

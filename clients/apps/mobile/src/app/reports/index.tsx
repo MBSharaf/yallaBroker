@@ -3,6 +3,7 @@ import { CompanyType, formatMoney, reportsApi } from '@yallabroker/core';
 import { knowledgeCopy } from '@yallabroker/core/copy';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { withPlanFeature } from '../../billing/PlanGate';
 import { useLocale } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
 import { Card } from '../../ui/Card';
@@ -24,7 +25,9 @@ function lastDays(days: RangeKey) {
   return { fromUtc: new Date(to - Number(days) * DAY).toISOString(), toUtc: new Date(to).toISOString() };
 }
 
-export default function MobileReportsScreen() {
+export default withPlanFeature('reports', { en: 'Reports', ar: 'التقارير' }, MobileReportsScreen);
+
+function MobileReportsScreen() {
   const { locale } = useLocale();
   const t = knowledgeCopy[locale].reports;
   const user = useCurrentUser().data;

@@ -136,4 +136,5 @@ public sealed record MyPermissionsResponse(
     DataScope DataScope,
     Guid? TeamId,
     bool IsCompanyOwner,
-    IReadOnlyList<string> EffectivePermissions);
+    IReadOnlyList<string> EffectivePermissions,
+    IReadOnlyList<string> LockedFeatures);

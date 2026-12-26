@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.Brokerage.Application;
+using Platform.Shared.Contracts;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Brokerage.Endpoints;
@@ -25,7 +26,8 @@ public static class BrokerageEndpoints
 
         group.MapGet("/team-activity", async (Guid? userId, int? limit, IBrokerageWorkspaceService svc, HttpContext http, CancellationToken ct)
             => (await svc.GetTeamActivityAsync(userId, limit ?? 25, ct)).ToHttpResult(http))
-            .RequireAuthorization(P.PolicyNameFor(P.Team.ActivityView));
+            .RequireAuthorization(P.PolicyNameFor(P.Team.ActivityView))
+            .RequirePlanFeature(PlanFeatures.TeamSupervision);
 
         group.MapGet("/profile", async (IBrokerageProfileService svc, HttpContext http, CancellationToken ct)
             => (await svc.GetProfileAsync(ct)).ToHttpResult(http))

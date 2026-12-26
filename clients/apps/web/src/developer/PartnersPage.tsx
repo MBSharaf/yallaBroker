@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { onFields } from '../account/onFields';
 import { developerReportQuery } from '../knowledge/queries';
+import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useAction } from '../session/useAction';
@@ -19,13 +20,14 @@ export function PartnersPage() {
   const { locale } = useLocale();
   const t = catalogCopy[locale].partners;
   const own = developerCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
+  const closed = locked('vip_partners');
   const [show, setShow] = useState<'all' | 'vip' | 'rest'>('all');
   const now = useNow();
   const range = { fromUtc: new Date(now - YEAR).toISOString() };
   const partners = useQuery(partnersQuery);
   const reach = useQuery({ queryKey: ['developer', 'reach'], queryFn: developerAds.reach, enabled: can('projects.view') }).data;
-  const active = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data?.crm.topBrokerages ?? [];
+  const active = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') && !locked('reports') }).data?.crm.topBrokerages ?? [];
   const add = useAction(catalog.addPartner, { done: t.added, refresh: [DEVELOPER_KEY] });
   const remove = useAction(catalog.removePartner, { done: t.removed, refresh: [DEVELOPER_KEY] });
   const error = add.error ?? remove.error;
@@ -46,8 +48,9 @@ export function PartnersPage() {
               ]}
             />
             {error && <Notice tone="danger">{error}</Notice>}
-            <div className="s-row s-g53">
-              <GlassCard>
+            {/* Partners from a bigger plan stay listed, so their access can still be ended. */}
+            <div className={closed ? 's-row' : 's-row s-g53'}>
+              {closed ? <UpgradeCard feature="vip_partners" /> : <GlassCard>
                 <div className="s-hd">
                   <h2 className="s-h2">{own.strongest}</h2>
                   <div className="s-chips">
@@ -83,7 +86,7 @@ export function PartnersPage() {
                     ]}
                   />
                 )}
-              </GlassCard>
+              </GlassCard>}
               <div className="s-stack">
                 <section className="s-card s-deep flex flex-col gap-3">
                   <div>
@@ -101,7 +104,7 @@ export function PartnersPage() {
                   </ul>
                   <Link to="/portal/projects" className={`${buttonClass()} self-start`}>{own.setUnits}</Link>
                 </section>
-                <FindCompany isVip={isVip} busy={add.busy} onAdd={add.run} />
+                {!closed && <FindCompany isVip={isVip} busy={add.busy} onAdd={add.run} />}
               </div>
             </div>
           </div>

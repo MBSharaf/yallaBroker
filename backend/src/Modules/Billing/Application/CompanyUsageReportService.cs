@@ -36,6 +36,8 @@ public sealed record CompanyUsageFilter(DateOnly? Month = null, CompanyType? Typ
 public interface ICompanyUsageReportService
 {
     Task<PagedResult<CompanyUsageRowDto>> ListAsync(CompanyUsageFilter filter, int page, int pageSize, CancellationToken ct = default);
+    /// <summary>Every approved company, as it is in the running month.</summary>
+    Task<IReadOnlyList<CompanyUsageRowDto>> ListAllAsync(CancellationToken ct = default);
     Task<byte[]> ExportAsync(CompanyUsageFilter filter, bool arabic, CancellationToken ct = default);
 }
 
@@ -57,6 +59,9 @@ public sealed class CompanyUsageReportService(
         var rows = await RowsAsync(filter, ct);
         return new PagedResult<CompanyUsageRowDto>(rows.Skip((page - 1) * pageSize).Take(pageSize).ToList(), rows.Count, page, pageSize);
     }
+
+    public async Task<IReadOnlyList<CompanyUsageRowDto>> ListAllAsync(CancellationToken ct = default)
+        => await RowsAsync(new CompanyUsageFilter(), ct);
 
     public async Task<byte[]> ExportAsync(CompanyUsageFilter filter, bool arabic, CancellationToken ct = default)
     {

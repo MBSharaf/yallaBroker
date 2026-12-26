@@ -31,8 +31,10 @@ for (const { country, price, elsewhere, width } of REGIONS) {
     const page = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'X-Test-Country': elsewhere } })).newPage();
     await signIn(page, owner);
     await page.waitForURL(/\/portal\/brokerage$/);
-
-    await page.goto('/portal/billing');
+    await page.goto('/portal/reports');
+    await expect(page.getByRole('heading', { name: 'Upgrade your plan' })).toBeVisible();
+    await expectSoundLayout(page);
+    await page.getByRole('link', { name: 'See the plans' }).click();
     await expect(page.getByText(price).first()).toBeVisible();
     await page.getByRole('button', { name: 'Choose this plan: Pro' }).click();
 
@@ -47,6 +49,9 @@ for (const { country, price, elsewhere, width } of REGIONS) {
     await expect(page.getByRole('main').getByText('Pro plan').first()).toBeVisible();
     await expect(page.getByText('Your plan', { exact: true })).toBeVisible();
     await expectSoundLayout(page);
+    await page.goto('/portal/reports');
+    await expect(page.getByRole('combobox', { name: /Date Range|Period/i })).toBeVisible();
+    await page.goto('/portal/billing');
 
     await setLocale(page, 'ar');
     await page.reload();

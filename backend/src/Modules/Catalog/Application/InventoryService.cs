@@ -404,6 +404,11 @@ public sealed class InventoryService(
             return CatalogErrors.ProjectNotFound;
         }
 
+        if (await FindPartnersLockAsync(request.Mode, ct) is { } locked)
+        {
+            return locked;
+        }
+
         var changed = await ChangeVisibilityAsync(project, request, ct);
         if (changed.IsFailure)
         {
@@ -431,6 +436,11 @@ public sealed class InventoryService(
         if (unit is null)
         {
             return CatalogErrors.UnitNotFound;
+        }
+
+        if (await FindPartnersLockAsync(request.Mode, ct) is { } locked)
+        {
+            return locked;
         }
 
         var changed = await ChangeVisibilityAsync(unit, request, ct);
@@ -474,6 +484,11 @@ public sealed class InventoryService(
         if (hasStatus && !await HasAsync(P.Units.StatusEdit, ct))
         {
             return CatalogErrors.Forbidden;
+        }
+
+        if (hasVisibility && await FindPartnersLockAsync(request.VisibilityMode!.Value, ct) is { } locked)
+        {
+            return locked;
         }
 
         var distinctIds = request.UnitIds.Distinct().ToList();
@@ -557,6 +572,11 @@ public sealed class InventoryService(
         var saved = await SaveAsync(CatalogErrors.UnitCodeTaken, CatalogErrors.UnitChanged, ct);
         return saved.IsSuccess ? new BulkUpdateUnitsResult(units.Count, units.Select(u => u.Id).ToList()) : saved.Error;
     }
+
+    private Task<Error?> FindPartnersLockAsync(VisibilityMode mode, CancellationToken ct)
+        => mode == VisibilityMode.MyVipPartnersOnly
+            ? entitlements.FindLockAsync(tenant.TenantId!.Value, PlanFeatures.VipPartners, ct)
+            : Task.FromResult<Error?>(null);
 
     private async Task<Result> ChangeVisibilityAsync(IVisibleItem item, SetVisibilityRequest request, CancellationToken ct)
     {

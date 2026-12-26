@@ -20,7 +20,8 @@ interface RoleEditorProps {
 export function RoleEditor({ role, catalog, onSaved, onDeleted }: RoleEditorProps) {
   const { locale } = useLocale();
   const t = teamCopy[locale];
-  const { can, isOwner } = usePermissions();
+  const { can, isOwner, locked } = usePermissions();
+  const closed = locked('custom_permissions');
   const [granted, setGranted] = useState<ReadonlySet<string>>(() => new Set(role?.permissions));
   const [deleting, setDeleting] = useState(false);
 
@@ -35,9 +36,9 @@ export function RoleEditor({ role, catalog, onSaved, onDeleted }: RoleEditorProp
   });
 
   // The API refuses changes to a role that holds more than the editor does.
-  const editable = role
+  const editable = !closed && (role
     ? can('roles.edit') && (!role.isOwnerRole || isOwner) && role.permissions.every(can)
-    : can('roles.create');
+    : can('roles.create'));
 
   const toggle = (keys: string[], on: boolean) =>
     setGranted((current) => {
@@ -63,7 +64,7 @@ export function RoleEditor({ role, catalog, onSaved, onDeleted }: RoleEditorProp
         )}
       >
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        {!editable && <Notice tone="gold">{t.roleEditor.readOnly}</Notice>}
+        {!editable && !closed && <Notice tone="gold">{t.roleEditor.readOnly}</Notice>}
         <fieldset disabled={!editable} className="grid gap-5 sm:grid-cols-2">
           <TextField
             name="name"

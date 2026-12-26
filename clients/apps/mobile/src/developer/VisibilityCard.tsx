@@ -1,6 +1,7 @@
 import { VisibilityMode } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { useState } from 'react';
+import { UpgradeCard } from '../billing/PlanGate';
 import { useLocale } from '../session/locale';
 import { usePermissions } from '../session/permissions';
 import { useAction } from '../session/useAction';
@@ -20,10 +21,11 @@ interface VisibilityCardProps {
 export function VisibilityCard({ item, onSave }: VisibilityCardProps) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const [mode, setMode] = useState(item.visibilityMode);
   const [hours, setHours] = useState(24);
   const early = mode === VisibilityMode.PlatformVipEarlyAccess;
+  const closed = mode === VisibilityMode.MyVipPartnersOnly && mode !== item.visibilityMode && locked('vip_partners');
   const save = useAction(() => onSave(mode, early ? hours : undefined), { refresh: [DEVELOPER_KEY] });
   const modes = Object.values(VisibilityMode).filter(
     (value) =>
@@ -44,7 +46,8 @@ export function VisibilityCard({ item, onSave }: VisibilityCardProps) {
       <Choices label={t.visibility} value={mode} onChange={setMode} options={modes.map((value) => ({ value, label: t.visibilityModes[value]?.title ?? '' }))} />
       <Txt look="small" color={colors.slate600}>{t.visibilityModes[mode]?.text}</Txt>
       {early && <Choices label={t.duration} value={hours} onChange={setHours} options={[24, 48].map((value) => ({ value, label: t.hours(value) }))} />}
-      <Button variant="glass" label={t.save} busy={save.busy} disabled={mode === item.visibilityMode && !early} onPress={() => save.run()} />
+      {closed && <UpgradeCard feature="vip_partners" />}
+      <Button variant="glass" label={t.save} busy={save.busy} disabled={closed || mode === item.visibilityMode && !early} onPress={() => save.run()} />
     </Card>
   );
 }

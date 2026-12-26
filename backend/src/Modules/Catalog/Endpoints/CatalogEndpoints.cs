@@ -9,6 +9,7 @@ using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Application.Import;
 using Platform.Modules.Catalog.Domain;
 using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Catalog.Endpoints;
@@ -53,11 +54,13 @@ internal static class CatalogEndpoints
         dev.MapPost("/price-approvals/{id:guid}/decision", async (Guid id, DecidePriceApprovalRequest request, IPriceApprovalService svc, HttpContext http, CancellationToken ct)
             => (await svc.DecideAsync(id, request, ct)).ToHttpResult(http)).ValidateRequest<DecidePriceApprovalRequest>().Needs(P.Units.PriceApprove);
 
+        // The list and the removal stay open, so a smaller plan can still end the access it gave.
         dev.MapGet("/vip-partners", async (IDeveloperService svc, CancellationToken ct) => Results.Ok(await svc.PartnersAsync(ct))).Needs(P.Visibility.VipPartnersManage);
         dev.MapGet("/vip-partners/search", async (string? name, IDeveloperService svc, CancellationToken ct)
-            => Results.Ok(await svc.SearchBrokeragesAsync(name, ct))).Needs(P.Visibility.VipPartnersManage);
+            => Results.Ok(await svc.SearchBrokeragesAsync(name, ct))).Needs(P.Visibility.VipPartnersManage).RequirePlanFeature(PlanFeatures.VipPartners);
         dev.MapPost("/vip-partners", async (AddVipPartnerRequest request, IDeveloperService svc, HttpContext http, CancellationToken ct)
-            => (await svc.AddPartnerAsync(request.BrokerageId, ct)).ToHttpResult(http)).ValidateRequest<AddVipPartnerRequest>().Needs(P.Visibility.VipPartnersManage);
+            => (await svc.AddPartnerAsync(request.BrokerageId, ct)).ToHttpResult(http)).ValidateRequest<AddVipPartnerRequest>().Needs(P.Visibility.VipPartnersManage)
+            .RequirePlanFeature(PlanFeatures.VipPartners);
         dev.MapDelete("/vip-partners/{id:guid}", async (Guid id, IDeveloperService svc, CancellationToken ct) =>
         {
             await svc.RemovePartnerAsync(id, ct);

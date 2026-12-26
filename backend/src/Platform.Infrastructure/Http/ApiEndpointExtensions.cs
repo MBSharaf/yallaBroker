@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Shared.Abstractions;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Infrastructure.Http;
@@ -34,6 +36,18 @@ public static class ApiEndpointExtensions
 
             return Error.Validation("VALIDATION_FAILED", "One or more validation errors occurred.", errors)
                 .ToProblemResult(context.HttpContext);
+        });
+
+    /// <summary>Refuses companies whose plan does not include the feature. Works on one route or on a group.</summary>
+    public static TBuilder RequirePlanFeature<TBuilder>(this TBuilder endpoints, string feature) where TBuilder : IEndpointConventionBuilder
+        => endpoints.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            var services = http.RequestServices;
+            return services.GetRequiredService<ITenantContext>().TenantId is { } companyId
+                && await services.GetRequiredService<ICompanyEntitlementReader>().FindLockAsync(companyId, feature, http.RequestAborted) is { } locked
+                    ? locked.ToProblemResult(http)
+                    : await next(context);
         });
 
     public static ProblemDetails CreateProblemDetails(this Error error, HttpContext httpContext, string? correlationId = null)

@@ -3,6 +3,7 @@ import { catalogCopy } from '@yallabroker/core/copy';
 import { GlassButton, Notice, RoleCards, SelectField, useLocale } from '@yallabroker/ui';
 import { Crown, Eye, ListFilter, Users } from '@yallabroker/ui/icons';
 import { useState } from 'react';
+import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { useAction } from '../session/useAction';
 import { DEVELOPER_KEY } from './queries';
@@ -25,10 +26,11 @@ interface VisibilityFormProps {
 export function VisibilityForm({ item, note, onSave, onDone }: VisibilityFormProps) {
   const { locale } = useLocale();
   const t = catalogCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const [mode, setMode] = useState(String(item.visibilityMode));
   const [hours, setHours] = useState(String(DURATIONS[0]));
   const early = Number(mode) === VisibilityMode.PlatformVipEarlyAccess;
+  const closed = Number(mode) === VisibilityMode.MyVipPartnersOnly && Number(mode) !== item.visibilityMode && locked('vip_partners');
   const save = useAction(() => onSave(Number(mode), early ? Number(hours) : undefined), {
     done: t.visibilitySaved,
     refresh: [DEVELOPER_KEY],
@@ -67,8 +69,9 @@ export function VisibilityForm({ item, note, onSave, onDone }: VisibilityFormPro
           options={DURATIONS.map((value) => ({ value: String(value), label: t.hours(value) }))}
         />
       )}
+      {closed && <UpgradeCard feature="vip_partners" />}
       {note && <p className="text-sm text-ink-soft">{note}</p>}
-      <GlassButton disabled={save.busy} onClick={() => save.run()}>{t.save}</GlassButton>
+      <GlassButton disabled={save.busy || closed} onClick={() => save.run()}>{t.save}</GlassButton>
     </div>
   );
 }

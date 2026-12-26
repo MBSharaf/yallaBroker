@@ -167,6 +167,12 @@ public sealed class PostService(
             return CatalogErrors.Forbidden;
         }
 
+        if (request.Mode == VisibilityMode.MyVipPartnersOnly
+            && await entitlements.FindLockAsync(tenant.TenantId!.Value, PlanFeatures.VipPartners, ct) is { } locked)
+        {
+            return locked;
+        }
+
         var before = new { post.VisibilityMode, post.EarlyAccessEndsAtUtc };
         post.SetVisibility(request.Mode, earlyAccess ? clock.UtcNow.AddHours(request.DurationHours!.Value) : null);
         db.AddAuditEntry(clock, new AuditEntry("VISIBILITY_CHANGED", nameof(Post), post.Id.ToString(),

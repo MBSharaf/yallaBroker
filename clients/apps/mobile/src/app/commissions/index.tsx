@@ -4,6 +4,7 @@ import { commissionsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import Wallet from 'lucide-react-native/icons/wallet';
 import { View } from 'react-native';
+import { withPlanFeature } from '../../billing/PlanGate';
 import { useLocale, useTr } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
 import { Card } from '../../ui/Card';
@@ -24,7 +25,9 @@ const toneOf = (status: number): Tone =>
         ? 'gold'
         : 'neutral';
 
-export default function MobileCommissionsScreen() {
+export default withPlanFeature('commissions', { en: 'Commissions', ar: 'العمولات' }, MobileCommissionsScreen);
+
+function MobileCommissionsScreen() {
   const { locale } = useLocale();
   const tr = useTr();
   const t = commissionsCopy[locale];

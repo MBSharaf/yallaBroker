@@ -23,6 +23,7 @@ it('says which plan limit was reached', () => {
   expect(errorMessage(new ApiError('PROJECT_LIMIT_REACHED'), 'ar')).toContain('المشروعات');
   expect(errorMessage(new ApiError('PROJECT_LIMIT_REACHED'), 'en')).toContain('projects');
   expect(errorMessage(new ApiError('PLAN_REQUIRED'), 'ar')).toContain('اشتراك');
+  expect(errorMessage(new ApiError('PLAN_FEATURE_LOCKED'), 'ar')).toContain('رقّي باقتك');
 });
 
 it('reads the empty answer for a company that never had a plan as no subscription', async () => {

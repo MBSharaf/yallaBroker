@@ -46,6 +46,11 @@ public abstract class CompanyApiTests(FoundationWebApplicationFactory factory)
 
         var admin = await AdminAsync("Super Admin");
         (await admin.PostAsync($"/api/v1/admin/companies/{company.CompanyId}/approve", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        if (type == CompanyType.Developer)
+        {
+            await Factory.GrantPlanWithFeaturesAsync(company.CompanyId, type);
+        }
+
         return company;
     }
 

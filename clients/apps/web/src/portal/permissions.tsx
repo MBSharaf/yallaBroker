@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { team } from '@yallabroker/core';
+import { team, type PlanFeature } from '@yallabroker/core';
 import { GlassCard, useLocale } from '@yallabroker/ui';
 import type { ReactNode } from 'react';
 import { portalCopy } from './copy';
@@ -15,10 +15,14 @@ export const myPermissionsQuery = queryOptions({
  * While loading, nothing is allowed yet.
  */
 export function usePermissions() {
-  const { data } = useQuery(myPermissionsQuery);
+  const { data, isPending } = useQuery(myPermissionsQuery);
   return {
     loading: data === undefined,
+    /** Still waiting for the first answer. False when it failed. */
+    checking: isPending,
     can: (key: string) => data?.effectivePermissions.includes(key) ?? false,
+    /** True when the company's plan does not include the feature. */
+    locked: (feature: PlanFeature) => data?.lockedFeatures?.includes(feature) ?? false,
     dataScope: data?.dataScope ?? 0,
     isOwner: data?.isCompanyOwner ?? false,
   };

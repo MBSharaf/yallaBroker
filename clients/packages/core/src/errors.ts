@@ -287,6 +287,10 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'The company has no running plan, so nothing new can be added. The account owner can pay from the Plan & Billing page.',
     ar: 'اشتراك الشركة غير مفعّل، لذلك لا يمكن إضافة جديد. يستطيع صاحب الحساب الدفع من صفحة الاشتراك.',
   },
+  PLAN_FEATURE_LOCKED: {
+    en: 'Upgrade your plan. This feature is not included in the plan you have now.',
+    ar: 'رقّي باقتك. الميزة دي مش موجودة في باقتك الحالية.',
+  },
   SEAT_LIMIT_REACHED: {
     en: 'Your plan has no free seat for another employee. Upgrade the plan or add a seat.',
     ar: 'وصلت لأقصى عدد الموظفين في باقتك. رقِّ الباقة أو أضف مقعدًا.',

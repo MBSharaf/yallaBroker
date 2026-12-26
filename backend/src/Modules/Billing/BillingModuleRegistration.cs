@@ -86,6 +86,7 @@ public static class BillingModuleRegistration
         services.AddScoped<IValidator<CheckDiscountRequest>, CheckDiscountValidator>();
         services.AddScoped<IBillingFulfillmentService, BillingFulfillmentService>();
         services.AddScoped<CompanyEntitlementService>();
+        services.AddScoped<IPlanAlertService, PlanAlertService>();
         services.AddScoped<ICompanyUsageReportService, CompanyUsageReportService>();
         services.AddScoped<ICompanyEntitlementReader>(sp => sp.GetRequiredService<CompanyEntitlementService>());
         services.AddScoped<IAiMessageQuota>(sp => sp.GetRequiredService<CompanyEntitlementService>());

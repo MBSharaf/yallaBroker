@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { auth, CommissionStatus } from '@yallabroker/core';
 import { commissionsCopy, crmCopy, notificationsCopy, platformAdminCopy } from '@yallabroker/core/copy';
+import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import type { ReactNode } from 'react';
 import { Linking, Text } from 'react-native';
@@ -1016,4 +1017,19 @@ it('tells a developer without a running plan that the account is paused', async 
   await waitFor(() => expect(screen.getByText(/Your account is paused/)).toBeTruthy());
   expect(screen.getByText('4 of 10')).toBeTruthy();
   expect(screen.getByText('40 of 5,000')).toBeTruthy();
+});
+
+it('shows how to upgrade instead of a feature that the plan does not include', async () => {
+  await SecureStore.setItemAsync('yb-access-token', 'token');
+  await SecureStore.setItemAsync('yb-refresh-token', 'refresh');
+  global.fetch = ((url: string, init: RequestInit) =>
+    url.endsWith('/team/my-permissions')
+      ? Promise.resolve(json(200, { effectivePermissions: EVERY_PERMISSION, isCompanyOwner: true, lockedFeatures: ['reports', 'commissions'] }))
+      : fetchMock(url, init)) as unknown as typeof fetch;
+  fetchMock.mockImplementation(() => Promise.resolve(json(200, {})));
+  await open(<MobileReportsScreen />);
+  expect(await screen.findByText('Upgrade your plan')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'See the plans' }));
+  expect(router.push).toHaveBeenCalledWith('/plans');
+  expect(fetchMock.mock.calls.some(([url]) => url.includes('/reports/'))).toBe(false);
 });

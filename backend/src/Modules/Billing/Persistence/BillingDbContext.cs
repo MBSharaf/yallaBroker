@@ -18,6 +18,7 @@ public sealed class BillingDbContext(
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantAiUsage> TenantAiUsages => Set<TenantAiUsage>();
     public DbSet<TenantAiMonth> TenantAiMonths => Set<TenantAiMonth>();
+    public DbSet<PlanAlert> PlanAlerts => Set<PlanAlert>();
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -189,6 +190,17 @@ public sealed class BillingDbContext(
             entity.HasIndex(x => new { x.TenantId, x.MonthKey }).IsUnique().HasDatabaseName("UQ_TenantAiMonths_Tenant_Month");
         });
 
+        modelBuilder.Entity<PlanAlert>(entity =>
+        {
+            entity.ToTable("PlanAlerts", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AlertKey).HasMaxLength(PlanAlert.MaxKeyLength).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.TenantId, x.AlertKey }).IsUnique().HasDatabaseName("UQ_PlanAlerts_Tenant_Key");
+        });
+
         ApplyGlobalFilters(modelBuilder);
     }
 }
@@ -233,6 +245,22 @@ public static class BillingRlsScripts
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] AFTER INSERT,
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] AFTER UPDATE,
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] BEFORE DELETE;
+        """;
+
+    public const string AddPlanAlertsSql = """
+        ALTER SECURITY POLICY [sec].[BillingIsolationPolicy]
+            ADD FILTER PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[PlanAlerts],
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[PlanAlerts] AFTER INSERT,
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[PlanAlerts] AFTER UPDATE,
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[PlanAlerts] BEFORE DELETE;
+        """;
+
+    public const string RemovePlanAlertsSql = """
+        ALTER SECURITY POLICY [sec].[BillingIsolationPolicy]
+            DROP FILTER PREDICATE ON [bil].[PlanAlerts],
+            DROP BLOCK PREDICATE ON [bil].[PlanAlerts] AFTER INSERT,
+            DROP BLOCK PREDICATE ON [bil].[PlanAlerts] AFTER UPDATE,
+            DROP BLOCK PREDICATE ON [bil].[PlanAlerts] BEFORE DELETE;
         """;
 
     public const string CreateBillingRlsSql = """

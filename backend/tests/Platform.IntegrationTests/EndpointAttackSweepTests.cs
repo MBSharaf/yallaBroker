@@ -219,6 +219,8 @@ public sealed partial class EndpointAttackSweepTests(FoundationWebApplicationFac
             await db.SaveChangesAsync();
         }
 
+        await factory.GrantPlanWithFeaturesAsync(companyId, type);
+
         using var login = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
         {
             Content = JsonContent.Create(new LoginRequest(ownerEmail, StrongPass, tag)),

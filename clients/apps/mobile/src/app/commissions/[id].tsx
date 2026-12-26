@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { CommissionObjections } from '../../control/CommissionObjections';
 import { numberOrNull, textOrNull } from '../../developer/InputForm';
+import { withPlanFeature } from '../../billing/PlanGate';
 import { useLocale } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { useCurrentUser } from '../../session/session';
@@ -23,7 +24,9 @@ import { Txt } from '../../ui/Txt';
 const COMMISSIONS = ['mobile', 'commissions'];
 type Payment = (typeof CommissionPaymentMethod)[keyof typeof CommissionPaymentMethod];
 
-export default function MobileCommissionDetailScreen() {
+export default withPlanFeature('commissions', { en: 'Commissions', ar: 'العمولات' }, MobileCommissionDetailScreen);
+
+function MobileCommissionDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { locale } = useLocale();
   const t = commissionsCopy[locale];
