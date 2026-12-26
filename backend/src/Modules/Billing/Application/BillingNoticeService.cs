@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Platform.Modules.Billing.Domain;
 using Platform.Modules.Billing.Persistence;
 using Platform.Shared.Abstractions;
@@ -20,7 +21,8 @@ public sealed class BillingNoticeService(
     BillingDbContext db,
     CompanyUsageReportService report,
     TenantContext tenant,
-    IDateTimeProvider clock) : IBillingNoticeService
+    IDateTimeProvider clock,
+    ILogger<BillingNoticeService> logger) : IBillingNoticeService
 {
     private const int NearPercent = 80;
     private const int EndedNoticeDays = 30;
@@ -58,9 +60,17 @@ public sealed class BillingNoticeService(
                     continue;
                 }
 
-                if (await SendAsync(row.CompanyId, notice, sent, now, ct))
+                try
                 {
-                    count++;
+                    if (await SendAsync(row.CompanyId, notice, sent, now, ct))
+                    {
+                        count++;
+                    }
+                }
+                catch (DbUpdateException ex)
+                {
+                    // One company must not stop the others. The next run tries again.
+                    logger.LogWarning(ex, "The notice {NoticeKey} of company {CompanyId} was not saved.", notice.Key, row.CompanyId);
                 }
             }
         }

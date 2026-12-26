@@ -26,6 +26,7 @@ internal static class TeamsEndpoints
         team.MapGet("/my-permissions", async (
             ITenantContext tenantContext,
             IPermissionEvaluator evaluator,
+            ICompanyEntitlementReader entitlements,
             CancellationToken cancellationToken) =>
         {
             if (!tenantContext.UserId.HasValue)
@@ -45,6 +46,11 @@ internal static class TeamsEndpoints
                 return Results.Forbid();
             }
 
+            // Everyone in the company needs to know what the plan locks, not only who may pay.
+            var isCompany = tenantContext.CompanyType is CompanyType.Developer or CompanyType.Brokerage;
+            var lockedFeatures = isCompany && set.TenantId is { } companyId
+                ? (await entitlements.GetAsync(companyId, cancellationToken)).LockedFeatures
+                : [];
             return Results.Ok(new MyPermissionsResponse(
                 set.UserId,
                 set.TenantId,
@@ -53,7 +59,8 @@ internal static class TeamsEndpoints
                 set.DataScope,
                 set.TeamId,
                 set.IsCompanyOwner,
-                set.Permissions.OrderBy(k => k).ToList()));
+                set.Permissions.OrderBy(k => k).ToList(),
+                lockedFeatures));
         })
         .RequireAuthorization()
         .WithName("GetMyEffectivePermissions");
@@ -265,6 +272,7 @@ internal static class TeamsEndpoints
                 .ToCreatedResult(r => $"/api/v1/team/roles/{r.Id}", httpContext))
         .ValidateRequest<CreateRoleRequest>()
         .RequireAuthorization(P.PolicyNameFor(P.Roles.Create))
+        .RequirePlanFeature(PlanFeatures.CustomPermissions)
         .WithName("CreateCompanyRole");
 
         team.MapPut("/roles/{roleId:guid}", async (
@@ -276,6 +284,7 @@ internal static class TeamsEndpoints
             (await svc.UpdateRoleAsync(roleId, request, httpContext.GetClientIp(), cancellationToken)).ToHttpResult(httpContext))
         .ValidateRequest<UpdateRoleRequest>()
         .RequireAuthorization(P.PolicyNameFor(P.Roles.Edit))
+        .RequirePlanFeature(PlanFeatures.CustomPermissions)
         .WithName("UpdateCompanyRole");
 
         team.MapDelete("/roles/{roleId:guid}", async (
@@ -296,6 +305,7 @@ internal static class TeamsEndpoints
             (await svc.SetPermissionOverridesAsync(membershipId, request, httpContext.GetClientIp(), cancellationToken)).ToHttpResult(httpContext))
         .ValidateRequest<SetPermissionOverridesRequest>()
         .RequireAuthorization(P.PolicyNameFor(P.Roles.AssignPermissions))
+        .RequirePlanFeature(PlanFeatures.CustomPermissions)
         .WithName("SetMemberPermissionOverrides");
     }
 }

@@ -24,8 +24,8 @@ let owner: Page;
 
 test.beforeAll(async ({ request, browser }) => {
   test.setTimeout(120_000);
-  developerId = await approvedCompany(request, 1, developer, developerOwner);
-  await approvedCompany(request, 2, brokerage, brokerOwner);
+  developerId = await approvedCompany(request, 1, developer, developerOwner, 'EG', 'DEV_GROWTH');
+  await approvedCompany(request, 2, brokerage, brokerOwner, 'EG', 'BRK_BUSINESS');
 
   const headers = await bearer(request, developerOwner, PASSWORD);
   const created = await request.post(`${V1}/developer/projects`, {

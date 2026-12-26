@@ -11,6 +11,7 @@ import { Need } from '../developer/OverviewPage';
 import { lastMonths, monthKey } from '../developer/home/months';
 import { AskButton } from '../marketplace/MarketCards';
 import { projectsSearchQuery } from '../marketplace/queries';
+import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -22,7 +23,8 @@ const SHOWN = 4;
 export function BrokerageOverviewPage() {
   const { locale } = useLocale();
   const t = brokerHomeCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
+  const teamClosed = can('team.activity.view') && locked('team_supervision');
   const overview = useQuery(brokerageOverviewQuery);
   const mayRegister = can('pipeline.leads.view');
   const updates = useQuery({ ...crmPipelineQuery({ leadStatus: LeadStatus.UpdateRequested }), enabled: mayRegister }).data?.leads.totalCount ?? 0;
@@ -44,9 +46,9 @@ export function BrokerageOverviewPage() {
           <section className="s-row s-g3">
             {can('pipeline.commissions.view') && <CommissionBars />}
             {mayRegister && <ClientsJourney />}
-            {data.teamSummary ? <TeamTable team={data.teamSummary} /> : <Activity items={data.myRecentActivity} />}
+            {data.teamSummary ? <TeamTable team={data.teamSummary} /> : teamClosed ? <UpgradeCard feature="team_supervision" /> : <Activity items={data.myRecentActivity} />}
           </section>
-          {data.teamSummary && <Activity items={data.teamSummary.recentActivity} />}
+          {(data.teamSummary || teamClosed) && <Activity items={data.teamSummary?.recentActivity ?? data.myRecentActivity} />}
         </>
       )}
     </QueryView>

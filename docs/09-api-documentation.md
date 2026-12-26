@@ -84,7 +84,7 @@
 | `DELETE` | `/api/v1/team/members/{id}` | `team.delete` | حذف منطقي آمن + طرد فوري + الاحتفاظ الكامل بـ`AuditLogs` |
 | `GET/POST/PUT/DELETE` | `/api/v1/team/roles` | `roles.*` | إدارة الأدوار الجاهزة والمخصصة ومفاتيح صلاحياتها |
 | `PUT` | `/api/v1/team/members/{id}/permission-overrides` | `roles.assign_permissions` | تطبيق منح/سحب استثنائي لموظف محدد (`Anti-Escalation`!) |
-| `GET` | `/api/v1/team/my-permissions` & `/permissions/catalog` | Authenticated | صلاحياتي الفعلية، وكتالوج الصلاحيات |
+| `GET` | `/api/v1/team/my-permissions` & `/permissions/catalog` | Authenticated | صلاحياتي الفعلية، ومميزات مش في باقة الشركة (`lockedFeatures`)، وكتالوج الصلاحيات |
 | `GET/POST/PUT/DELETE` | `/api/v1/team/groups` | `team.*` | الفرق الفرعية |
 | `GET` | `/api/v1/team/members/{id}/activity` | `team.activity.view` | عرض نشاط الموظف داخل الشركة |
 
@@ -185,6 +185,16 @@
 | `PUT` | `/api/v1/chat/conversations/{id}/rating` | `broker_chat.send` | البروكر صاحب المحادثة بيقيّم الردود من 1 لـ5 |
 | `GET` | `/api/v1/developer/campaigns` | `projects.view` | إعلانات المطور ومشاهداتها يوم بيوم |
 | `GET` | `/api/v1/developer/reach` | `projects.view` | عدد المتابعين، وعدد البروكرز اللي ممكن يشوفوا إعلان |
+
+**مميزات مقفولة حسب الباقة** (المصدر: `PlanFeatures.cs`). الرد `409 PLAN_FEATURE_LOCKED`، والبيانات القديمة بتفضل محفوظة:
+
+| الميزة | مقفولة على | المقفول |
+| :--- | :--- | :--- |
+| `commissions` | `DEV_STARTER` | كل `/commissions` للمطور |
+| `vip_partners` | `DEV_STARTER` | البحث عن شريك وإضافته، ووضع "شركاء VIP بتوعك" لمشروع أو وحدة أو منشور أو ملف. عرض القايمة والمسح مفتوحين |
+| `reports` | `DEV_STARTER`، `BRK_FREE` | كل `/reports` |
+| `team_supervision` | `BRK_FREE` | `/brokerage/team-activity`، وملخص الفريق في `/brokerage/overview` |
+| `custom_permissions` | `BRK_FREE`، `BRK_PRO` | عمل وتعديل الأدوار، واستثناءات صلاحيات موظف |
 
 ### 2.10 خطة التحكم (المستند 20)
 

@@ -6,6 +6,7 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
+import { UpgradeCard } from '../../billing/PlanGate';
 import { useLocale } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { useAction } from '../../session/useAction';
@@ -29,7 +30,7 @@ export default function MemberScreen() {
 function Member({ member }: { member: MemberDetail }) {
   const { locale } = useLocale();
   const t = teamCopy[locale];
-  const { can, isOwner } = usePermissions();
+  const { can, isOwner, locked } = usePermissions();
   const active = member.status === MembershipStatus.Active;
   const mayTouch = !member.isCompanyOwner || isOwner;
   const act = useAction((action: () => Promise<void>) => action(), { refresh: [['team']] });
@@ -63,7 +64,7 @@ function Member({ member }: { member: MemberDetail }) {
           />
         )}
       </Card>
-      {can('roles.assign_permissions') && <Permissions member={member} />}
+      {can('roles.assign_permissions') && (locked('custom_permissions') ? <UpgradeCard feature="custom_permissions" /> : <Permissions member={member} />)}
     </>
   );
 }

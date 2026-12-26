@@ -40,6 +40,7 @@ public sealed record CompanyEntitlements(
 {
     public bool HasPaidPlan => State == CompanyPlanState.Paid;
     public bool IsStopped => State == CompanyPlanState.Stopped;
+    public IReadOnlyList<string> LockedFeatures => PlanFeatures.LockedOn(PlanCode);
 }
 
 /// <summary>What counts against the plan now, and what was added in one month.</summary>

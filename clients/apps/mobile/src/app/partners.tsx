@@ -3,8 +3,10 @@ import { catalog } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { UpgradeCard } from '../billing/PlanGate';
 import { DEVELOPER_KEY } from '../developer/queries';
 import { useLocale } from '../session/locale';
+import { usePermissions } from '../session/permissions';
 import { useAction } from '../session/useAction';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -18,6 +20,7 @@ export default function PartnersScreen() {
   const { locale } = useLocale();
   const t = catalogCopy[locale].partners;
   const partners = useQuery({ queryKey: [...DEVELOPER_KEY, 'partners'], queryFn: catalog.partners });
+  const closed = usePermissions().locked('vip_partners');
   const [name, setName] = useState('');
   const results = useQuery({ queryKey: [...DEVELOPER_KEY, 'brokerages', name], queryFn: () => catalog.searchBrokerages(name), enabled: name.length > 1 });
   const add = useAction(catalog.addPartner, { refresh: [DEVELOPER_KEY] });
@@ -27,6 +30,7 @@ export default function PartnersScreen() {
   return (
     <Screen title={t.title} subtitle={t.text}>
       {error && <Notice tone="danger">{error}</Notice>}
+      {closed && <UpgradeCard feature="vip_partners" />}
       <Card>
         <QueryView query={partners}>
           {(items) => (items.length === 0 ? <Txt color={colors.slate600}>{t.none}</Txt> : items.map((partner) => (
@@ -34,13 +38,13 @@ export default function PartnersScreen() {
           )))}
         </QueryView>
       </Card>
-      <Card>
+      {!closed && <Card>
         <Field label={t.search} hint={t.searchHint} returnKeyType="search" onSubmitEditing={(event) => setName(event.nativeEvent.text.trim())} />
         {results.data?.length === 0 && <Txt color={colors.slate600}>{t.noResults}</Txt>}
         {results.data?.filter((company) => !isPartner(company.id)).map((company) => (
           <Row key={company.id} name={company.name} vip={company.isPlatformVip} action={t.add} busy={add.busy} onPress={() => add.run(company.id)} />
         ))}
-      </Card>
+      </Card>}
     </Screen>
   );
 }

@@ -28,6 +28,7 @@ vi.mock('../session/session', () => ({
 vi.mock('../portal/permissions', () => ({
   usePermissions: () => ({
     can: () => true,
+    locked: () => false,
   }),
 }));
 

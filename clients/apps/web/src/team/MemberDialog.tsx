@@ -2,6 +2,7 @@ import { Tabs } from '@base-ui/react/tabs';
 import { useQuery } from '@tanstack/react-query';
 import { teamCopy } from '@yallabroker/core/copy';
 import { Modal, SegmentedTabs, useLocale } from '@yallabroker/ui';
+import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { MemberActivityList } from './MemberActivityList';
@@ -17,7 +18,7 @@ interface MemberDialogProps {
 export function MemberDialog({ membershipId, onClose }: MemberDialogProps) {
   const { locale } = useLocale();
   const t = teamCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const member = useQuery(memberQuery(membershipId));
   const tabs = [
     { value: 'profile', label: t.member.profile },
@@ -44,7 +45,7 @@ export function MemberDialog({ membershipId, onClose }: MemberDialogProps) {
               <MemberProfileForm member={data} onClose={onClose} />
             </Tabs.Panel>
             <Tabs.Panel value="permissions" className="mt-6">
-              <OverridesForm member={data} />
+              {locked('custom_permissions') ? <UpgradeCard feature="custom_permissions" /> : <OverridesForm member={data} />}
             </Tabs.Panel>
             <Tabs.Panel value="activity" className="mt-6">
               <MemberActivityList membershipId={membershipId} />

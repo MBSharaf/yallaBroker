@@ -4,10 +4,15 @@ export const DataScope = { Own: 1, Team: 2, Company: 3 } as const;
 export const MembershipStatus = { Active: 1, Deactivated: 2 } as const;
 export const InvitationStatus = { Pending: 1, Accepted: 2, Cancelled: 3, Expired: 4 } as const;
 
+/** Features that some plans do not include. The same names as on the server. */
+export type PlanFeature = 'commissions' | 'vip_partners' | 'reports' | 'team_supervision' | 'custom_permissions';
+
 export interface MyPermissions {
   dataScope: number;
   isCompanyOwner: boolean;
   effectivePermissions: string[];
+  /** What the company's plan does not include. Left out by a server that is older than the app. */
+  lockedFeatures?: PlanFeature[];
 }
 
 export interface PermissionItem {

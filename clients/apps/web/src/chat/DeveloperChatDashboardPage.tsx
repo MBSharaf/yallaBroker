@@ -31,13 +31,13 @@ export function DeveloperChatDashboardPage() {
   const { locale } = useLocale();
   const t = chatCopy(locale);
   const own = copy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const range = useMemo(() => {
     const to = new Date();
     return { fromUtc: new Date(to.getTime() - DAYS * 86_400_000).toISOString(), toUtc: to.toISOString() };
   }, []);
   const dashboard = useQuery(developerChatDashboardQuery);
-  const chat = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data?.chat;
+  const chat = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') && !locked('reports') }).data?.chat;
   const sources = useQuery({ ...developerKnowledgeQuery({ aiSourceOnly: true }), enabled: can('knowledge.view') }).data?.items;
 
   const answered = chat ? chat.aiMessagesInPeriod + chat.humanDeveloperMessagesInPeriod : 0;

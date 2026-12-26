@@ -312,6 +312,7 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
             await identityDb.SaveChangesAsync();
         }
 
+        await factory.GrantPlanWithFeaturesAsync(created.CompanyId, type);
         var authed = await LoginMobileAsync(ownerEmail, StrongPass, $"dev-{tag}");
         return (created.CompanyId, authed);
     }

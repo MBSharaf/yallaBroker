@@ -249,6 +249,7 @@ public sealed class CommissionsEngineTests(FoundationWebApplicationFactory facto
             await identityDb.SaveChangesAsync();
         }
 
+        await factory.GrantPlanWithFeaturesAsync(created.CompanyId, type);
         var authed = await LoginMobileAsync(ownerEmail, StrongPass, $"com-{tag}");
         return (created.CompanyId, authed);
     }

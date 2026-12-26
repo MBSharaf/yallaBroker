@@ -22,7 +22,8 @@ public static class CommissionEndpoints
     {
         var group = v1Group.MapGroup("/commissions")
             .WithTags("Commissions — Plans, Rules, Records & Payouts")
-            .RequireAuthorization("ApprovedCompanyOnly");
+            .RequireAuthorization("ApprovedCompanyOnly")
+            .RequirePlanFeature(PlanFeatures.Commissions);
 
         // ===== PLANS & RULES (Developer Only) =====
         group.MapGet("/plans", async (

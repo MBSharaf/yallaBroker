@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
 import { FollowUpList } from '../../control/FollowUps';
 import { followUpsQuery } from '../../control/queries';
+import { UpgradeCard } from '../../billing/PlanGate';
 import { useLocale, useTr } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { Button } from '../../ui/Button';
@@ -28,7 +29,7 @@ export default function BrokerHomeTabScreen() {
   const tr = useTr();
   const t = brokerageCopy[locale];
   const queryClient = useQueryClient();
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const overview = useQuery({ queryKey: ['brokerage', 'overview'], queryFn: () => brokerageApi.overview() });
   const mayRegister = can('pipeline.leads.create');
   return (
@@ -67,6 +68,7 @@ export default function BrokerHomeTabScreen() {
               <News data={data} />
               <Developers data={data} />
               {data.teamSummary && <TeamCard summary={data.teamSummary} />}
+              {can('team.activity.view') && locked('team_supervision') && <UpgradeCard feature="team_supervision" />}
               <Activity data={data} />
             </Grid>
           </>

@@ -5,6 +5,7 @@ import { FolderKanban } from '@yallabroker/ui/icons';
 import { Link } from 'react-router';
 import { MyPlanCard } from '../billing/MyPlanCard';
 import { developerReportQuery } from '../knowledge/queries';
+import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -23,13 +24,13 @@ const SHOWN_PROJECTS = 3;
 export function OverviewPage() {
   const { locale } = useLocale();
   const t = homeCopy[locale];
-  const { can } = usePermissions();
+  const { can, locked } = usePermissions();
   const overview = useQuery(overviewQuery);
   const projects = useQuery(projectsQuery);
   const offers = useQuery({ ...offersQuery, enabled: can('units.view') });
   const now = useNow();
   const range = { fromUtc: new Date(now - REPORT_DAYS * DAY).toISOString() };
-  const report = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') }).data;
+  const report = useQuery({ ...developerReportQuery(range), enabled: can('reports.view') && !locked('reports') }).data;
   const ending = (offers.data ?? []).filter((offer) => {
     const left = offer.endsAtUtc ? Date.parse(offer.endsAtUtc) - now : Infinity;
     return offer.isActive && left > 0 && left <= WEEK;
@@ -68,9 +69,10 @@ export function OverviewPage() {
             {report && <JourneyCard report={report} />}
             {report && <AssistantCard report={report} />}
           </section>
+          {can('reports.view') && locked('reports') && <UpgradeCard feature="reports" />}
           <section className="s-row s-g53">
             {report && <CompaniesCard report={report} />}
-            {can('commissions.view') && <CommissionsCard />}
+            {can('commissions.view') && !locked('commissions') && <CommissionsCard />}
           </section>
           <section className="s-row s-g53">
             <ChangesCard changes={overview.data?.recentChanges ?? []} />

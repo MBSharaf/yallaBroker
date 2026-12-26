@@ -38,6 +38,7 @@ public sealed class KnowledgeCenterService(
     IVipPartnerMembershipReader vipReader,
     IDeveloperSupportAudienceReader staffLookup,
     IObjectStorage storage,
+    ICompanyEntitlementReader entitlements,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IKnowledgeCenterService
 {
@@ -88,6 +89,12 @@ public sealed class KnowledgeCenterService(
         }
 
         var devId = tenantContext.TenantId.Value;
+        if (request.VisibilityMode == KnowledgeVisibilityMode.MyVipPartnersOnly
+            && await entitlements.FindLockAsync(devId, PlanFeatures.VipPartners, ct) is { } locked)
+        {
+            return locked;
+        }
+
         var resolvedLinks = await ResolveProjectAndUnitAsync(devId, request.ProjectId, request.UnitId, ct);
         if (resolvedLinks.IsFailure)
         {
@@ -168,6 +175,13 @@ public sealed class KnowledgeCenterService(
         if (doc is null)
         {
             return Error.NotFound("KNOWLEDGE_DOC_NOT_FOUND", "Knowledge document not found.");
+        }
+
+        if (request.VisibilityMode == KnowledgeVisibilityMode.MyVipPartnersOnly
+            && doc.VisibilityMode != request.VisibilityMode
+            && await entitlements.FindLockAsync(devId, PlanFeatures.VipPartners, ct) is { } locked)
+        {
+            return locked;
         }
 
         var resolvedLinks = await ResolveProjectAndUnitAsync(devId, request.ProjectId, request.UnitId, ct);

@@ -1,9 +1,10 @@
-import { homeAreaOf, type HomeArea } from '@yallabroker/core';
+import { homeAreaOf, type HomeArea, type PlanFeature } from '@yallabroker/core';
 import type { PolicyId } from '@yallabroker/core/copy';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { NotFoundPage } from './NotFoundPage';
 import type { PageId } from './portal/copy';
+import { PlanGate } from './portal/PlanGate';
 import { RequirePermission } from './portal/permissions';
 import { RouteErrorFallback } from './session/RouteErrorFallback';
 import { HOME_PATH, RequireUser, useUser } from './session/session';
@@ -19,23 +20,26 @@ interface PageRoute {
   path?: string;
   page: PageId;
   permission?: string;
+  /** Not in every plan. Without it the page shows how to upgrade. */
+  feature?: PlanFeature;
   load: () => Promise<() => ReactNode>;
 }
 
 /** A lazily loaded portal page. Its title comes from `portal/copy`. */
-const pageRoute = ({ path, page, permission, load }: PageRoute): RouteObject => ({
+const pageRoute = ({ path, page, permission, feature, load }: PageRoute): RouteObject => ({
   ...(path === undefined ? { index: true } : { path }),
   handle: { page },
   lazy: async () => {
     const Page = await load();
+    const Gated = () => (feature ? <PlanGate feature={feature}><Page /></PlanGate> : <Page />);
     return {
       Component: () =>
         permission ? (
           <RequirePermission permission={permission}>
-            <Page />
+            <Gated />
           </RequirePermission>
         ) : (
-          <Page />
+          <Gated />
         ),
     };
   },
@@ -428,6 +432,7 @@ const signedInRoutes: RouteObject[] = [
       pageRoute({
         path: 'commissions/statement',
         page: 'statement',
+        feature: 'commissions',
         load: async () => (await import('./documents/StatementPage')).StatementPage,
       }),
       pageRoute({
@@ -492,6 +497,7 @@ const signedInRoutes: RouteObject[] = [
       pageRoute({
         path: 'commissions',
         page: 'commissions',
+        feature: 'commissions',
         load: async () => (await import('./commissions/CommissionsPage')).CommissionsPage,
       }),
       pageRoute({
@@ -503,6 +509,7 @@ const signedInRoutes: RouteObject[] = [
         path: 'reports',
         page: 'reports',
         permission: 'reports.view',
+        feature: 'reports',
         load: async () => (await import('./reports/ReportsPage')).ReportsPage,
       }),
       pageRoute({

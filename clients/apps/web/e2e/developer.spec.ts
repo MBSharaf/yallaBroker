@@ -13,8 +13,8 @@ let projectUrl = '';
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000);
-  await approvedCompany(request, 1, `Palm Homes ${tag}`, owner);
-  await approvedCompany(request, 2, brokerage, `broker.${tag}@example.com`);
+  await approvedCompany(request, 1, `Palm Homes ${tag}`, owner, 'EG', 'DEV_GROWTH');
+  await approvedCompany(request, 2, brokerage, `broker.${tag}@example.com`, 'EG', 'BRK_BUSINESS');
 });
 
 async function openProject(page: Page) {

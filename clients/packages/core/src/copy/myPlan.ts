@@ -4,7 +4,8 @@ import { formatCurrency, formatDay } from '../format';
 
 const DAY = 86_400_000;
 const ENDS_SOON_DAYS = 7;
-const NEAR_LIMIT = 85;
+/** The same step at which the server sends its first warning. */
+const NEAR_LIMIT = 80;
 
 const en = {
   title: 'My subscription',

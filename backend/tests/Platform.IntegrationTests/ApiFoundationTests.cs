@@ -91,6 +91,10 @@ public class FoundationWebApplicationFactory : WebApplicationFactory<Program>, I
         await db.SaveChangesAsync();
     }
 
+    /// <summary>A plan that holds every feature the price page sells, for tests that are not about plans.</summary>
+    public Task GrantPlanWithFeaturesAsync(Guid companyId, CompanyType type)
+        => GrantPlanAsync(companyId, type == CompanyType.Developer ? "DEV_GROWTH" : "BRK_BUSINESS");
+
     public async Task InitializeAsync()
     {
         await _sqlServer.StartAsync();

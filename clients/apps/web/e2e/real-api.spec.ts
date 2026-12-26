@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
 import { emailFolder } from '../../../e2e/test-api';
 import { expect, test } from '../../../e2e/test';
-import { checkPages, expectCompanyHome, PASSWORD, openSection, signIn, signInAdmin } from './api';
+import { checkPages, expectCompanyHome, grantPlan, PASSWORD, openSection, signIn, signInAdmin } from './api';
 import { LOCALES } from './viewports';
 
 /** Phases 6 and 7 against the real API and database that `e2e/test-api.ts` starts. */
@@ -75,7 +75,7 @@ test('the emailed link confirms the address', async ({ page }) => {
   await expect(page.getByText('Your email is confirmed.')).toBeVisible();
 });
 
-test('an administrator rejects, the owner corrects, the administrator approves', async ({ browser }) => {
+test('an administrator rejects, the owner corrects, the administrator approves', async ({ browser, request }) => {
   const admin = await (await browser.newContext()).newPage();
   await signInAdmin(admin);
   await admin.waitForURL(/\/admin$/);
@@ -113,6 +113,8 @@ test('an administrator rejects, the owner corrects, the administrator approves',
   await expect(admin.getByText('Approved')).toBeVisible();
   await admin.getByRole('switch', { name: 'VIP company' }).click();
   await expect(admin.getByText('VIP', { exact: true })).toBeVisible();
+  // The next test builds a role, which the free plan does not include.
+  await grantPlan(request, /[0-9a-f-]{36}/.exec(admin.url())?.[0] ?? '', 'BRK_BUSINESS');
 
   await page.reload();
   await expectCompanyHome(page);

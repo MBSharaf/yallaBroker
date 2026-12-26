@@ -142,6 +142,8 @@ export default function PlansScreen() {
       action={<LocaleButton />}
       onRefresh={async () => {
         await queryClient.invalidateQueries({ queryKey: BILLING_KEY });
+        // A new plan opens other features.
+        await queryClient.invalidateQueries({ queryKey: ['my-permissions'] });
       }}
       refreshing={query.isRefetching}
     >

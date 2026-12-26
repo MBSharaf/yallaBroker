@@ -69,8 +69,15 @@ export async function bearer(request: APIRequestContext, email: string, password
   return { ...PHONE, Authorization: `Bearer ${accessToken}` };
 }
 
-/** An approved company made through the API, so that a test starts at what it is about. */
-export async function approvedCompany(request: APIRequestContext, companyType: 1 | 2, name: string, ownerEmail: string, countryCode = 'EG') {
+/** Gives a company a paid plan, as the platform team does. */
+export async function grantPlan(request: APIRequestContext, companyId: string, planCode: string) {
+  const admin = await bearer(request, ADMIN_EMAIL, adminPassword());
+  const granted = await request.post(`${V1}/admin/billing/companies/${companyId}/plan`, { headers: admin, data: { planCode, months: 1, reason: 'Browser test' } });
+  expect(granted.status()).toBe(200);
+}
+
+/** An approved company made through the API, so that a test starts at what it is about. Without a plan code it has not paid. */
+export async function approvedCompany(request: APIRequestContext, companyType: 1 | 2, name: string, ownerEmail: string, countryCode = 'EG', planCode?: string) {
   const registered = await request.post(`${V1}/onboarding/companies/register`, {
     data: {
       companyName: name, legalName: name, companyType, countryCode, commercialRegisterNo: `CR-${ownerEmail}`, taxCardNo: '1',
@@ -99,5 +106,6 @@ export async function approvedCompany(request: APIRequestContext, companyType: 1
   const admin = await bearer(request, ADMIN_EMAIL, adminPassword());
   const approved = await request.post(`${V1}/admin/companies/${companyId}/approve`, { headers: admin });
   expect(approved.status()).toBe(204);
+  if (planCode) await grantPlan(request, companyId, planCode);
   return companyId;
 }

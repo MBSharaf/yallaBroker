@@ -29,6 +29,7 @@ public sealed class BrokerageWorkspaceService(
     IChatMetricsReader chatMetricsReader,
     ICrmMetricsReader crmMetricsReader,
     IPermissionEvaluator permissionEvaluator,
+    ICompanyEntitlementReader entitlements,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IBrokerageWorkspaceService
 {
@@ -63,7 +64,8 @@ public sealed class BrokerageWorkspaceService(
         var myActivity = await LoadActivityTimelineAsync(tenantId, [userId], new Dictionary<Guid, string> { [userId] = myName }, limit: 10, ct);
 
         BrokerageTeamSummaryDto? teamSummary = null;
-        if (canViewTeamActivity && effectiveScope != DataScope.Own)
+        if (canViewTeamActivity && effectiveScope != DataScope.Own
+            && await entitlements.FindLockAsync(tenantId, PlanFeatures.TeamSupervision, ct) is null)
         {
             teamSummary = await BuildTeamSummaryAsync(tenantId, userId, effectiveScope, effective!.TeamId, filterUserId: null, limit: 15, ct);
         }

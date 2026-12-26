@@ -10,6 +10,7 @@ export * from './companyControl';
 export * from './companyLog';
 export * from './crm';
 export * from './knowledge';
+export * from './upgrade';
 export * from './listing';
 export * from './market';
 export * from './marketplace';
