@@ -89,6 +89,10 @@ internal static class DatabaseStartup
                 "billing-maintenance",
                 svc => svc.RunMaintenanceAsync(CancellationToken.None),
                 Cron.Minutely);
+            recurring.AddOrUpdate<IBillingNoticeService>(
+                "billing-notices",
+                svc => svc.SendDueAsync(CancellationToken.None),
+                "*/15 * * * *");
             recurring.AddOrUpdate<IOutboundWebhookDispatcher>(
                 "chat-process-webhook-retries",
                 svc => svc.ProcessDueRetriesAsync(CancellationToken.None),

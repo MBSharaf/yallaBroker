@@ -510,6 +510,22 @@ public sealed class TenantSubscription : BaseEntity, ITenantOwned, IHasRowVersio
     }
 }
 
+/// <summary>A notice that already went out to a company, so it is not repeated.</summary>
+public sealed class SentNotice : BaseEntity, ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public string Key { get; private set; } = string.Empty;
+
+    private SentNotice() { }
+
+    public static SentNotice Create(Guid tenantId, string key, DateTime utcNow) => new()
+    {
+        TenantId = tenantId,
+        Key = key,
+        CreatedAtUtc = utcNow
+    };
+}
+
 /// <summary>All AI messages of one developer in one month, from the plan and from purchased credits. Kept for the accounts.</summary>
 public sealed class TenantAiMonth : BaseEntity, ITenantOwned
 {

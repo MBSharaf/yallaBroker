@@ -17,6 +17,7 @@ public sealed class BillingDbContext(
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<TenantAiUsage> TenantAiUsages => Set<TenantAiUsage>();
+    public DbSet<SentNotice> SentNotices => Set<SentNotice>();
     public DbSet<TenantAiMonth> TenantAiMonths => Set<TenantAiMonth>();
     public DbSet<DiscountCode> DiscountCodes => Set<DiscountCode>();
 
@@ -189,6 +190,17 @@ public sealed class BillingDbContext(
             entity.HasIndex(x => new { x.TenantId, x.MonthKey }).IsUnique().HasDatabaseName("UQ_TenantAiMonths_Tenant_Month");
         });
 
+        modelBuilder.Entity<SentNotice>(entity =>
+        {
+            entity.ToTable("SentNotices", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Key).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.TenantId, x.Key }).IsUnique().HasDatabaseName("UQ_SentNotices_Tenant_Key");
+        });
+
         ApplyGlobalFilters(modelBuilder);
     }
 }
@@ -233,6 +245,22 @@ public static class BillingRlsScripts
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] AFTER INSERT,
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] AFTER UPDATE,
             DROP BLOCK PREDICATE ON [bil].[TenantAiMonths] BEFORE DELETE;
+        """;
+
+    public const string AddSentNoticesSql = """
+        ALTER SECURITY POLICY [sec].[BillingIsolationPolicy]
+            ADD FILTER PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[SentNotices],
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[SentNotices] AFTER INSERT,
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[SentNotices] AFTER UPDATE,
+            ADD BLOCK PREDICATE [sec].[fn_SingleTenantPredicate]([TenantId]) ON [bil].[SentNotices] BEFORE DELETE;
+        """;
+
+    public const string RemoveSentNoticesSql = """
+        ALTER SECURITY POLICY [sec].[BillingIsolationPolicy]
+            DROP FILTER PREDICATE ON [bil].[SentNotices],
+            DROP BLOCK PREDICATE ON [bil].[SentNotices] AFTER INSERT,
+            DROP BLOCK PREDICATE ON [bil].[SentNotices] AFTER UPDATE,
+            DROP BLOCK PREDICATE ON [bil].[SentNotices] BEFORE DELETE;
         """;
 
     public const string CreateBillingRlsSql = """

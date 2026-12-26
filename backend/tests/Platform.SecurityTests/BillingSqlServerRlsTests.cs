@@ -171,6 +171,9 @@ public sealed class BillingSqlServerRlsTests : IAsyncLifetime
         await Should.ThrowAsync<SqlException>(() => dbB.Database.ExecuteSqlRawAsync(
             "INSERT INTO [bil].[TenantAiMonths] ([Id],[TenantId],[MonthKey],[Messages],[CreatedAtUtc],[IsDeleted]) VALUES (NEWID(), @p0, 202611, 1, SYSUTCDATETIME(), 0)",
             new SqlParameter("@p0", tenantA)));
+        await Should.ThrowAsync<SqlException>(() => dbB.Database.ExecuteSqlRawAsync(
+            "INSERT INTO [bil].[SentNotices] ([Id],[TenantId],[Key],[CreatedAtUtc],[IsDeleted]) VALUES (NEWID(), @p0, 'x', SYSUTCDATETIME(), 0)",
+            new SqlParameter("@p0", tenantA)));
     }
 
     private BillingDbContext Open(TenantContext ctx)

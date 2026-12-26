@@ -14,6 +14,7 @@ using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Marketplace.Application;
+using Platform.Modules.Notifications.Application;
 using Platform.Modules.Marketplace.Domain;
 using Platform.Modules.Marketplace.Persistence;
 using Platform.Modules.Teams.Application;
@@ -290,6 +291,37 @@ public sealed partial class BillingAndPaymobApiTests
     }
 
     [Fact]
+    public async Task Notices_ShouldWarnTheOwnerBeforeThePlanEnds_AtTheLimits_AndWhenItStops_OnceEach()
+    {
+        var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        await BuyAsync(developer, new CreatePaymobCheckoutRequest("DEV_STARTER"));
+        await CreateProjectAsync(developer);
+        await CreateProjectAsync(developer);
+        (await ConsumeAiMessageAsync(companyId)).ShouldBeTrue();
+        await UseUpAllowanceExceptAsync(companyId, remaining: 900);
+
+        // A month is still left: only the limits speak. 2 of 2 projects, and 82% of the messages.
+        (await NoticesAsync(developer)).ShouldBe(
+            ["You are close to the limit of assistant messages of this month", "You reached the limit of projects"], ignoreOrder: true);
+
+        await EndPlanAsync(companyId, daysAgo: -2);
+        var soon = await NoticesAsync(developer);
+        soon.ShouldContain("Your plan ends soon");
+        // A new paid period starts the limit notices again, so only the ending one is counted here.
+        soon.Count(t => t == "Your plan ends soon").ShouldBe(1);
+
+        await EndPlanAsync(companyId, daysAgo: 1);
+        (await NoticesAsync(developer)).ShouldContain("Pay for a plan to keep working");
+        await EndPlanAsync(companyId, daysAgo: 4);
+        (await NoticesAsync(developer)).ShouldContain("Your account is paused");
+
+        var before = (await NoticesAsync(developer)).Count;
+        (await NoticesAsync(developer)).Count.ShouldBe(before);
+        var page = (await developer.GetFromJsonAsync<NotificationPageResponse>("/api/v1/notifications?pageSize=50"))!;
+        page.Items.Single(n => n.TitleEn == "Your account is paused").DeepLink.ShouldBe("/portal/billing");
+    }
+
+    [Fact]
     public async Task BrokerageWithoutAPaidPlan_KeepsItsFreePlan()
     {
         var (companyId, broker) = await RegisterApproveAndLoginAsync(CompanyType.Brokerage, "EG", NewTag());
@@ -531,6 +563,19 @@ public sealed partial class BillingAndPaymobApiTests
 
             answer.Items.ShouldNotBeEmpty("The company is not in the table.");
         }
+    }
+
+    /// <summary>Sends what is due and returns the titles the owner now has from billing.</summary>
+    private async Task<List<string>> NoticesAsync(HttpClient owner)
+    {
+        await using (var scope = SystemScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IBillingNoticeService>().SendDueAsync();
+        }
+
+        await factory.DeliverOutboxAsync();
+        var page = (await owner.GetFromJsonAsync<NotificationPageResponse>("/api/v1/notifications?pageSize=50"))!;
+        return page.Items.Where(n => n.DeepLink == "/portal/billing").Select(n => n.TitleEn).ToList();
     }
 
     private static async Task<CompanyUsageDto> UsageAsync(HttpClient client)

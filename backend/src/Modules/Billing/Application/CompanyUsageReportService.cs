@@ -98,7 +98,7 @@ public sealed class CompanyUsageReportService(
         return new DateOnly(day.Year, day.Month, 1);
     }
 
-    private async Task<List<CompanyUsageRowDto>> RowsAsync(CompanyUsageFilter filter, CancellationToken ct)
+    internal async Task<List<CompanyUsageRowDto>> RowsAsync(CompanyUsageFilter filter, CancellationToken ct)
     {
         using var bypass = tenant.BeginTemporarySystemBypass();
         var now = clock.UtcNow;
