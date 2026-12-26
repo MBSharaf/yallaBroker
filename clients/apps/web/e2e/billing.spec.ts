@@ -34,7 +34,7 @@ for (const { country, price, elsewhere, width } of REGIONS) {
     await page.goto('/portal/reports');
     await expect(page.getByRole('heading', { name: 'Upgrade your plan' })).toBeVisible();
     await expectSoundLayout(page);
-    await page.getByRole('link', { name: 'See the plans' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'See the plans' }).click();
     await expect(page.getByText(price).first()).toBeVisible();
     await page.getByRole('button', { name: 'Choose this plan: Pro' }).click();
 
