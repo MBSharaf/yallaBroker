@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File infra\monsterasp\deploy.ps1
 ```
 
 - الملفات المرفوعة بتتحفظ على نفس السيرفر في `App_Data`. ماتمسحش الفولدر ده.
-- الإيميلات مش بتتبعت. كل إيميل بيتحفظ كملف في `wwwroot/App_Data/emails`، وتفتحه من File manager.
+- الإيميلات: السكربت بيسألك عن إيميل الإرسال (Gmail و App password، أو `smtp.hostinger.com`). لو سبته فاضي، كل إيميل بيتحفظ كملف في `wwwroot/App_Data/emails`. لتغييره بعدين شغّل السكربت بـ `-Email`.
 - باقي الملف تحت خاص بـ Azure، لو رجعنا له.
 
 ## 1. افتح الحسابات

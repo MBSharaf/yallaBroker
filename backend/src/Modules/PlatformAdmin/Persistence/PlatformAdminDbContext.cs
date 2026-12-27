@@ -18,6 +18,7 @@ public sealed class PlatformAdminDbContext(
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<CompanyNote> CompanyNotes => Set<CompanyNote>();
+    public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -142,6 +143,24 @@ public sealed class PlatformAdminDbContext(
             entity.Property(x => x.Body).HasMaxLength(CompanyNote.MaxLength).IsRequired();
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.HasIndex(x => new { x.CompanyId, x.CreatedAtUtc }).HasDatabaseName("IX_CompanyNotes_Company_CreatedAt");
+        });
+
+        modelBuilder.Entity<ContactRequest>(entity =>
+        {
+            entity.ToTable("ContactRequests", schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.Reference).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.FullName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.PhoneNumber).HasMaxLength(50);
+            entity.Property(x => x.CompanyName).HasMaxLength(200);
+            entity.Property(x => x.Topic).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.HandledByName).HasMaxLength(200);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.HandledAtUtc).HasColumnType(dt);
+            entity.HasIndex(x => new { x.Status, x.CreatedAtUtc }).HasDatabaseName("IX_ContactRequests_Status_CreatedAt");
         });
 
         ApplyGlobalFilters(modelBuilder);

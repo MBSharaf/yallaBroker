@@ -53,6 +53,7 @@ public static class PlatformAdminModuleRegistration
         services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddScoped<ISupportQueueService, SupportQueueService>();
         services.AddScoped<IContactMessageService, ContactMessageService>();
+        services.AddScoped<IContactRequestService, ContactRequestService>();
         services.AddScoped<ICompanyNoteService, CompanyNoteService>();
         services.AddScoped<IValidator<WriteCompanyNoteRequest>, WriteCompanyNoteValidator>();
         services.AddScoped<AnnouncementSender>();

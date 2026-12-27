@@ -3,10 +3,12 @@ using System.Net.Mail;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
-using Platform.Infrastructure.Persistence;
+using Platform.Modules.PlatformAdmin.Domain;
+using Platform.Modules.PlatformAdmin.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
 using Platform.Shared.Contracts;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.PlatformAdmin.Application;
 
@@ -58,25 +60,30 @@ public interface IContactMessageService
     Task<ContactMessageReceipt> ReceiveAsync(SendContactMessageRequest request, CancellationToken ct = default);
 }
 
-/// <summary>Saves the message in the outbox first, so a mail server that is down does not lose it.</summary>
-public sealed class ContactMessageService(PlatformDbContext db, IOutboxPublisher outbox, IDateTimeProvider clock) : IContactMessageService
+/// <summary>Saves the request for the admin page, then emails it: a mail server that is down does not lose it.</summary>
+public sealed class ContactMessageService(PlatformAdminDbContext db, IDateTimeProvider clock) : IContactMessageService
 {
     public async Task<ContactMessageReceipt> ReceiveAsync(SendContactMessageRequest request, CancellationToken ct = default)
     {
         var id = Guid.CreateVersion7();
         var reference = $"YB-{id.ToString("N")[^8..].ToUpperInvariant()}";
-        await outbox.EnqueueAsync(
-            new ContactMessageReceivedDomainEvent(
-                id,
-                reference,
-                request.FullName.Trim(),
-                request.Email,
-                request.PhoneNumber?.Trim(),
-                request.CompanyName?.Trim(),
-                request.Topic,
-                request.Message.Trim(),
-                clock.UtcNow),
-            cancellationToken: ct);
+        var saved = ContactRequest.Receive(
+            id,
+            reference,
+            request.FullName.Trim(),
+            request.Email,
+            request.PhoneNumber?.Trim(),
+            request.CompanyName?.Trim(),
+            request.Topic,
+            request.Message.Trim(),
+            clock.UtcNow);
+        db.ContactRequests.Add(saved);
+        db.AddOutboxEvent(new ContactMessageReceivedDomainEvent(
+            id, reference, saved.FullName, saved.Email, saved.PhoneNumber, saved.CompanyName, saved.Topic, saved.Message, saved.CreatedAtUtc));
+        db.AddOutboxEvent(new PlatformTeamAlertDomainEvent(
+            Guid.CreateVersion7(), clock.UtcNow, PlatformPermissions.PlatformAdmin.SupportManage,
+            "New contact request", "طلب تواصل جديد",
+            $"{saved.FullName} {saved.PhoneNumber}".Trim(), "/admin/requests", nameof(ContactRequest), saved.Id));
         await db.SaveChangesAsync(ct);
         return new ContactMessageReceipt(reference);
     }

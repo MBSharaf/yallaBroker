@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { api } from './client';
+import { api, query } from './client';
 
 /** The same list as ContactTopics in the API. */
 export const CONTACT_TOPICS = ['sales', 'support', 'billing', 'privacy', 'complaint', 'other'] as const;
@@ -33,4 +33,32 @@ export const contact = {
       phoneNumber: phoneNumber || null,
       companyName: companyName || null,
     }),
+};
+
+export const ContactRequestStatus = { New: 1, Done: 2 } as const;
+export type ContactRequestStatusValue = (typeof ContactRequestStatus)[keyof typeof ContactRequestStatus];
+
+export interface ContactRequest {
+  id: string;
+  reference: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string | null;
+  companyName: string | null;
+  topic: ContactTopic;
+  message: string;
+  status: ContactRequestStatusValue;
+  createdAtUtc: string;
+  handledAtUtc: string | null;
+  handledByName: string | null;
+}
+
+export interface ContactRequestList {
+  requests: { items: ContactRequest[]; totalCount: number };
+  newCount: number;
+}
+
+export const adminContactApi = {
+  list: (status?: ContactRequestStatusValue) => api.get<ContactRequestList>(`/admin/contact-requests${query({ status, pageSize: 100 })}`),
+  setDone: (id: string, done: boolean) => api.post(`/admin/contact-requests/${id}/${done ? 'done' : 'reopen'}`),
 };

@@ -228,6 +228,12 @@ const signedInRoutes: RouteObject[] = [
         load: async () => (await import('./admin/AdminSupportPage')).AdminSupportPage,
       }),
       pageRoute({
+        path: 'requests',
+        page: 'adminRequests',
+        permission: 'platform.support.manage',
+        load: async () => (await import('./admin/AdminRequestsPage')).AdminRequestsPage,
+      }),
+      pageRoute({
         path: 'support/:ticketId',
         page: 'adminSupport',
         permission: 'platform.support.manage',

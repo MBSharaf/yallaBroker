@@ -7,6 +7,8 @@ param(
     [string]$FtpHost,
     [string]$FtpUser,
     [switch]$SkipBuild,
+    # Ask for the sending mailbox again, to change it or its password.
+    [switch]$Email,
     # Upload the website's files only, for example after a change to the pages.
     [switch]$WebOnly
 )
@@ -94,6 +96,22 @@ try {
     $jwt = $old['JWT_SIGNING_KEY']; if (-not $jwt) { $jwt = New-Key }
     $aiKey = $old['AI_WEBHOOK_MASTER_ENCRYPTION_KEY']; if (-not $aiKey) { $aiKey = New-Key }
 
+    # The mailbox the platform sends from. Gmail needs an "app password"; Hostinger is smtp.hostinger.com.
+    $smtpHost = $old['SMTP_HOST']
+    $smtpUser = $old['SMTP_USER']
+    $smtpPassword = $old['SMTP_PASSWORD']
+    if ($Email -or -not $smtpHost) {
+        $smtpUser = "$(Read-Host 'Email address that sends the invitations (Enter = do not send emails yet)')".Trim()
+        $smtpHost = $null
+        if ($smtpUser) {
+            $smtpHost = "$(Read-Host 'SMTP server (Enter = smtp.gmail.com)')".Trim()
+            if (-not $smtpHost) { $smtpHost = 'smtp.gmail.com' }
+            $smtpPassword = Read-Secret 'Password of that mailbox (Gmail: the 16-letter app password)'
+            # Google shows the app password in groups; the spaces are not part of it.
+            if ($smtpHost -eq 'smtp.gmail.com') { $smtpPassword = $smtpPassword -replace '\s', '' }
+        }
+    }
+
     $settings = [ordered]@{
         # "Staging" keeps every production protection, and allows disk storage and simulated payments for a trial.
         ASPNETCORE_ENVIRONMENT           = 'Staging'
@@ -117,6 +135,14 @@ try {
         Push__ExpoEnabled                = 'true'
         PLATFORM_ADMIN_EMAIL             = $adminEmail
         PLATFORM_ADMIN_PASSWORD          = $adminPassword
+    }
+
+    if ($smtpHost) {
+        $settings['SMTP_HOST'] = $smtpHost
+        $settings['SMTP_PORT'] = '587'
+        $settings['SMTP_USER'] = $smtpUser
+        $settings['SMTP_PASSWORD'] = $smtpPassword
+        $settings['EMAIL_FROM'] = $smtpUser
     }
 
     [xml]$web = Get-Content "$out\web.config" -Raw

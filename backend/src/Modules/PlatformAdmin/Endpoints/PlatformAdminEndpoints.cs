@@ -63,6 +63,17 @@ internal static class PlatformAdminEndpoints
             => (await svc.SolveAsync(ticketId, ct)).ToHttpResult(http))
             .Needs(P.PlatformAdmin.SupportManage);
 
+        var requests = admin.MapGroup("/contact-requests").WithTags("Platform Admin — Contact Requests");
+        requests.MapGet("/", async (ContactRequestStatus? status, int? page, int? pageSize, IContactRequestService svc, CancellationToken ct)
+            => Results.Ok(await svc.ListAsync(status, page ?? 1, pageSize ?? 50, ct)))
+            .Needs(P.PlatformAdmin.SupportManage);
+        requests.MapPost("/{requestId:guid}/done", async (Guid requestId, IContactRequestService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SetDoneAsync(requestId, done: true, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.SupportManage);
+        requests.MapPost("/{requestId:guid}/reopen", async (Guid requestId, IContactRequestService svc, HttpContext http, CancellationToken ct)
+            => (await svc.SetDoneAsync(requestId, done: false, ct)).ToHttpResult(http))
+            .Needs(P.PlatformAdmin.SupportManage);
+
         // 1. Live Platform Analytics (Zero Mock Data)
         admin.MapGet("/analytics/overview", async (IPlatformAnalyticsService svc, CancellationToken ct)
             => Results.Ok(await svc.GetOverviewAsync(ct)))

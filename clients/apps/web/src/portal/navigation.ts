@@ -179,7 +179,10 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   { id: 'ads', icon: Megaphone, pages: [{ id: 'adminCampaigns', path: '/admin/campaigns', permission: 'platform.campaigns.view' }] },
-  { id: 'support', icon: Headset, pages: [{ id: 'adminSupport', path: '/admin/support', permission: 'platform.support.manage' }] },
+  { id: 'support', icon: Headset, pages: [
+      { id: 'adminSupport', path: '/admin/support', permission: 'platform.support.manage' },
+      { id: 'adminRequests', path: '/admin/requests', permission: 'platform.support.manage' },
+    ] },
   {
     id: 'communities',
     icon: Globe,
