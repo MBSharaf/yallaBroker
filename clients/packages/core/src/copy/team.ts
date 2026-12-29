@@ -1,3 +1,4 @@
+import { AR_NOUNS, countAr } from '../format';
 import { DataScope } from '../team';
 import { type Locale } from '../errors';
 
@@ -85,6 +86,7 @@ const en = {
   },
   modules: {
     company: 'Company profile',
+    billing: 'Billing',
     team: 'Team',
     roles: 'Roles',
     reports: 'Reports',
@@ -108,7 +110,7 @@ const ar: typeof en = {
   tabs: { label: 'أجزاء الفريق', members: 'الموظفين', invitations: 'الدعوات', groups: 'الفرق' },
   search: 'دور بالاسم أو الإيميل أو الوظيفة',
   searchButton: 'دور',
-  invite: 'ادعي موظف',
+  invite: 'دعوة موظف',
   noMembers: 'مفيش موظف بالبحث ده.',
   name: 'الاسم',
   email: 'الإيميل',
@@ -133,7 +135,7 @@ const ar: typeof en = {
   cancel: 'إلغاء',
   save: 'احفظ',
   saved: 'اتحفظ.',
-  inviteTitle: 'ادعي موظف',
+  inviteTitle: 'دعوة موظف',
   inviteText: 'هنبعتله لينك يختار منه كلمة السر. اللينك شغال 7 أيام.',
   sendInvite: 'ابعت الدعوة',
   invited: 'الدعوة اتبعتت.',
@@ -149,7 +151,7 @@ const ar: typeof en = {
   description: 'الوصف',
   leader: 'قائد الفريق',
   noLeader: 'من غير قائد',
-  people: (count) => `${count} موظف`,
+  people: (count) => countAr(count, AR_NOUNS.employee),
   edit: 'عدّل',
   delete: 'امسح',
   groupDeleted: 'الفريق اتمسح.',
@@ -161,7 +163,7 @@ const ar: typeof en = {
     activity: 'النشاط',
     noActivity: 'مفيش نشاط لسه.',
     roleRequired: 'اختار دور واحد على الأقل.',
-    deactivate: 'وقف الحساب',
+    deactivate: 'وقّف الحساب',
     reactivate: 'رجّع الحساب',
     remove: 'امسح',
     deactivateText: 'هيخرج من كل الأجهزة حالًا. تقدر ترجعه في أي وقت.',
@@ -176,7 +178,7 @@ const ar: typeof en = {
     newRole: 'دور جديد',
     ready: 'جاهز',
     custom: 'من عندك',
-    permissions: (count) => `${count} صلاحية`,
+    permissions: (count) => `الصلاحيات: ${count}`,
     name: 'اسم الدور',
     description: 'الوصف',
     selectAll: 'الكل',
@@ -187,13 +189,14 @@ const ar: typeof en = {
   },
   modules: {
     company: 'ملف الشركة',
+    billing: 'الاشتراك',
     team: 'الفريق',
     roles: 'الأدوار',
     reports: 'التقارير',
     audit: 'السجل',
     projects: 'المشروعات',
     units: 'الوحدات',
-    visibility: 'مين يشوف وVIP',
+    visibility: 'مين يشوف الوحدات',
     posts: 'المنشورات والرسايل',
     leads: 'العملاء',
     deals: 'الصفقات',

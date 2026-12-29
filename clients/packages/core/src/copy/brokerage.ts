@@ -185,7 +185,7 @@ export const brokerageCopy: Record<Locale, BrokerageLocaleCopy> = {
         projectsDiscovered: 'المشروعات المتاحة',
         savedItems: 'المحفوظات',
         unreadAlerts: 'إشعارات جديدة',
-        myLeads: 'عملائي (CIL)',
+        myLeads: 'عملائي',
         myDeals: 'صفقاتي',
         activeOffers: 'عروض شغالة',
       },
@@ -210,7 +210,7 @@ export const brokerageCopy: Record<Locale, BrokerageLocaleCopy> = {
       },
     },
     workspace: {
-      title: 'مساحتي الشخصية (Broker)',
+      title: 'مساحتي الشخصية',
       subtitle: 'المطورين اللي بتتابعهم، والمشروعات والوحدات المحفوظة، وإشعاراتك، وآخر شغلك.',
       tabs: {
         followed: 'مطورين بتتابعهم',

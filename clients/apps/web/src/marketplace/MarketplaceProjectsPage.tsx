@@ -72,7 +72,7 @@ export function MarketplaceProjectsPage() {
           <GlassButton size="sm" variant="glass" aria-pressed={earlyOnly} onClick={() => setEarlyOnly(!earlyOnly)}>{t.filters.earlyAccessOnly}</GlassButton>
         </div>
       </div>
-      <QueryView query={projects}>
+      <QueryView query={projects} shape="cards">
         {(page) =>
           page.items.length === 0 ? (
             <EmptyState title={t.empty.projects} />

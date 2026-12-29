@@ -29,7 +29,9 @@ public sealed record CompanyUsageRowDto(
     int AddedProjects,
     int AiMessages,
     int? MonthlyAiMessages,
-    int PurchasedAiMessages);
+    int PurchasedAiMessages,
+    DateTime? StartsAtUtc,
+    DateTime? LastPaidAtUtc);
 
 public sealed record CompanyUsageFilter(DateOnly? Month = null, CompanyType? Type = null, CompanyPlanState? State = null, string? Search = null);
 
@@ -72,7 +74,8 @@ public sealed class CompanyUsageReportService(
                     T("Currency", "العملة"), T("Ends", "بينتهي"), T("Employees", "الموظفين"), T("Employees allowed", "الموظفين المسموح"),
                     T("Employees added this month", "موظفين اتضافوا في الشهر"), T("Projects", "المشروعات"), T("Projects allowed", "المشروعات المسموح"),
                     T("Projects added this month", "مشروعات اتضافت في الشهر"), T("Assistant messages", "رسايل المساعد"),
-                    T("Messages a month in the plan", "رسايل الباقة في الشهر"), T("Extra messages left", "رسايل إضافية باقية")
+                    T("Messages a month in the plan", "رسايل الباقة في الشهر"), T("Extra messages left", "رسايل إضافية باقية"),
+                    T("Started", "بدأ"), T("Paid on", "اتدفع يوم")
                 ],
                 rows.Select(r => (IReadOnlyList<object?>)
                 [
@@ -84,10 +87,11 @@ public sealed class CompanyUsageReportService(
                         CompanyPlanState.Paid => T("Paid", "مدفوعة"),
                         CompanyPlanState.Grace => T("Days to pay", "في المهلة"),
                         CompanyPlanState.Stopped => T("Stopped", "متوقفة"),
+                        CompanyPlanState.Trial => T("Free trial", "شهر تجربة"),
                         _ => T("Free", "مجانية")
                     },
                     r.MonthlyAmount, r.CurrencyCode, r.EndsAtUtc, r.UsedSeats, Limit(r.MaxSeats), r.AddedSeats, r.UsedProjects, Limit(r.MaxProjects),
-                    r.AddedProjects, r.AiMessages, Limit(r.MonthlyAiMessages), r.PurchasedAiMessages
+                    r.AddedProjects, r.AiMessages, Limit(r.MonthlyAiMessages), r.PurchasedAiMessages, r.StartsAtUtc, r.LastPaidAtUtc
                 ]).ToList())
         ], arabic);
     }
@@ -118,6 +122,14 @@ public sealed class CompanyUsageReportService(
         var messages = await db.TenantAiMonths.AsNoTracking().Where(m => m.MonthKey == monthKey).ToDictionaryAsync(m => m.TenantId, m => m.Messages, ct);
         var purchased = await db.TenantAiUsages.AsNoTracking().ToDictionaryAsync(u => u.TenantId, u => u.PurchasedBalance, ct);
 
+        // The latest money received for each plan. A plan given by the platform team has none.
+        var payments = await db.PaymentTransactions.AsNoTracking()
+            .Where(t => t.Status == PaymentTransactionStatus.Succeeded && t.CompletedAtUtc != null)
+            .GroupBy(t => new { t.TenantId, t.PlanCode })
+            .Select(g => new { g.Key.TenantId, g.Key.PlanCode, At = g.Max(t => t.CompletedAtUtc) })
+            .ToListAsync(ct);
+        var paidOn = payments.ToDictionary(p => (p.TenantId, p.PlanCode), p => p.At);
+
         return listed
             .Select(company =>
             {
@@ -133,7 +145,9 @@ public sealed class CompanyUsageReportService(
                     id, company.Profile.Name, company.Profile.CompanyType, limits.PlanCode, plan?.NameEn, plan?.NameAr, limits.State,
                     paid?.LockedActualAmount, paid?.CurrencyCode, paid?.CurrentPeriodEndUtc ?? limits.WorksUntilUtc,
                     seat.Used, limits.MaxSeats, seat.Added, project.Used, limits.MaxProjects, project.Added,
-                    messages.GetValueOrDefault(id), limits.MonthlyAiMessages, purchased.GetValueOrDefault(id));
+                    messages.GetValueOrDefault(id), limits.MonthlyAiMessages, purchased.GetValueOrDefault(id),
+                    paid?.CurrentPeriodStartUtc ?? limits.TrialStartedAtUtc,
+                    paid is null ? null : paidOn.GetValueOrDefault((id, paid.PlanCode)));
             })
             .Where(row => filter.State is null || row.State == filter.State)
             .OrderBy(row => row.CompanyName, StringComparer.CurrentCultureIgnoreCase)

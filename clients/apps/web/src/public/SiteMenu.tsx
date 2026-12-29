@@ -28,7 +28,7 @@ export function LookButtons() {
       <button type="button" lang={other} aria-label={otherLanguage.label} className="pub-round" onClick={() => setLocale(other)}>
         {otherLanguage.short}
       </button>
-      <button type="button" aria-label={themeLabel} className="pub-round" onClick={toggleTheme}>
+      <button type="button" aria-label={themeLabel} className="pub-round yb-ic-swap" onClick={toggleTheme}>
         <Icon aria-hidden className="pub-icon" />
       </button>
     </>
@@ -60,7 +60,7 @@ export function SiteMenu() {
         button.current?.focus();
       }}
     >
-      <summary ref={button} aria-label={t.menu}>
+      <summary ref={button} aria-label={t.menu} className="yb-ic-swap">
         <Icon aria-hidden className="pub-icon" />
       </summary>
       <div

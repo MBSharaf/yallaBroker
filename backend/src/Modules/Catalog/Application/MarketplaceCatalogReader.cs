@@ -5,6 +5,7 @@ using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
+using Platform.Shared.Primitives;
 using SharedPaged = Platform.Shared.Primitives;
 
 namespace Platform.Modules.Catalog.Application;
@@ -476,9 +477,9 @@ public sealed class MarketplaceCatalogReader(
 
         var priceFormatted = s.Price.ToString("N0", CultureInfo.InvariantCulture);
         var roomsEn = s.Bedrooms.HasValue ? $"{s.Bedrooms} BR" : "";
-        var roomsAr = s.Bedrooms.HasValue ? $"{s.Bedrooms} غرف" : "";
+        var roomsAr = s.Bedrooms is { } bedrooms ? ArabicCount.Rooms(bedrooms) : "";
         var installmentsEn = detail.ProjectInstallmentYears.HasValue ? $" · Up to {detail.ProjectInstallmentYears} yrs installments" : "";
-        var installmentsAr = detail.ProjectInstallmentYears.HasValue ? $" · تقسيط حتى {detail.ProjectInstallmentYears} سنوات" : "";
+        var installmentsAr = detail.ProjectInstallmentYears is { } years ? $" · تقسيط لحد {ArabicCount.Years(years)}" : "";
 
         // Only a unit that everyone may see has a page to link to.
         var isOpen = await PublicListing.OpenUnits(db.Units.AsNoTracking().IgnoreQueryFilters()).AnyAsync(u => u.Id == unitId && !u.IsDeleted, ct);
@@ -488,7 +489,7 @@ public sealed class MarketplaceCatalogReader(
 
         // Strictly buyer-facing: ZERO unit code if sensitive? Actually unit type/specs/price only, ZERO internal IDs, ZERO commission, ZERO VIP labels.
         var shareTextEn = $"{s.ProjectName} by {s.DeveloperName}\n{s.District}, {s.City}\n{(UnitType)s.UnitType} · {s.AreaSqm:N0} sqm{(roomsEn.Length > 0 ? " · " + roomsEn : "")}\nPrice: {s.CurrencyCode} {priceFormatted}{installmentsEn}{linkEn}";
-        var shareTextAr = $"*{s.ProjectName}* — {s.DeveloperName}\n{s.District}، {s.City}\nالمساحة: {s.AreaSqm:N0} م²{(roomsAr.Length > 0 ? " · " + roomsAr : "")}\nالسعر: {priceFormatted} {s.CurrencyCode}{installmentsAr}{linkAr}";
+        var shareTextAr = $"*{s.ProjectName}* من {s.DeveloperName}\n{s.District}، {s.City}\nالمساحة: {s.AreaSqm:N0} م²{(roomsAr.Length > 0 ? " · " + roomsAr : "")}\nالسعر: {priceFormatted} {s.CurrencyCode}{installmentsAr}{linkAr}";
 
         return new MarketplaceUnitShareCard(
             s.DeveloperName,

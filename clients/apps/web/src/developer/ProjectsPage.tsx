@@ -52,7 +52,7 @@ export function ProjectsPage() {
 
   return (
     <div className="s-row">
-      <QueryView query={projects}>
+      <QueryView query={projects} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title={t.noProjects} icon={<FolderKanban className="size-7" />}>{buttons}</EmptyState>

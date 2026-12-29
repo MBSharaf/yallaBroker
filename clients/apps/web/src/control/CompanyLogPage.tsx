@@ -25,7 +25,7 @@ export function CompanyLogPage() {
           </GlassButton>
         ))}
       </div>
-      <QueryView query={log}>
+      <QueryView query={log} shape="table">
         {({ items, pageSize, totalCount }) =>
           items.length === 0 ? (
             <EmptyState title={t.logEmpty} text={t.logEmptyText} icon={<ScrollText className="size-7" />} />

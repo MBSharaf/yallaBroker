@@ -32,7 +32,7 @@ export function CompanyReview({ companyId }: { companyId: string }) {
     // The document links expire after 10 minutes.
     refetchInterval: 8 * 60_000,
   });
-  return <QueryView query={company}>{(data) => <CompanyFile company={data} />}</QueryView>;
+  return <QueryView query={company} shape="page">{(data) => <CompanyFile company={data} />}</QueryView>;
 }
 
 function CompanyFile({ company }: { company: CompanyDetail }) {

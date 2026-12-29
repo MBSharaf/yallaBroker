@@ -1,3 +1,4 @@
+import { AR_NOUNS, countAr } from '../format';
 const en = {
   neutralityBadge: 'The platform takes no share of any sale',
   overview: {
@@ -144,17 +145,17 @@ const ar: typeof en = {
   neutralityBadge: 'المنصة مابتاخدش نسبة من أي بيعة',
   overview: {
     activeCompanies: 'شركة شغالة',
-    activeSplit: (devs, broks, vip) => `${devs} مطور · ${broks} شركة تسويق (${vip} VIP)`,
+    activeSplit: (devs, broks, vip) => `المطورين: ${devs} · شركات التسويق: ${broks} (منها VIP: ${vip})`,
     publishedInventory: 'وحدات في السوق',
-    inventorySplit: (projects, units, available) => `${projects} مشروع · ${available} / ${units} وحدة متاحة`,
+    inventorySplit: (projects, units, available) => `المشروعات: ${projects} · الوحدات المتاحة: ${available} من ${units}`,
     liveActivity: 'المحادثات والصفقات',
-    activitySplit: (chats, leads, deals) => `${chats} محادثة، ${leads} عميل، ${deals} صفقة`,
+    activitySplit: (chats, leads, deals) => `محادثات: ${chats}، عملاء: ${leads}، صفقات: ${deals}`,
     campaignsPulse: 'الإعلانات',
     campaignsSplit: (active, impressions, clicks) =>
-      `${active} إعلان شغال، ${impressions.toLocaleString()} مشاهدة، ${clicks.toLocaleString()} ضغطة`,
+      `إعلانات شغالة: ${active}، مشاهدات: ${impressions.toLocaleString('en-US')}، ضغطات: ${clicks.toLocaleString('en-US')}`,
     dlqAlert: (dlq, outbox) =>
       dlq > 0 || outbox > 0
-        ? `${dlq + outbox} رسالة ماوصلتش`
+        ? `رسايل ماوصلتش: ${dlq + outbox}`
         : 'كل حاجة شغالة',
     activity7dTitle: 'آخر 7 أيام',
     quickLinks: 'اختصارات',
@@ -183,10 +184,10 @@ const ar: typeof en = {
     ctr: 'ضغطوا من اللي شافوا',
     activate: 'شغّله',
     pause: 'وقّفه',
-    end: 'انهيه',
+    end: 'إنهاء',
     sendPush: 'ابعت الإشعار',
-    paidPushes: (count: number) => (count === 1 ? 'إشعار واحد' : count === 2 ? 'إشعاران' : `${count} إشعارات`),
-    paidPin: (isPinned: boolean) => `منشور مثبّت في المجتمع (${isPinned ? 'تم تثبيته' : 'لم يُثبَّت بعد'})`,
+    paidPushes: (count: number) => countAr(count, AR_NOUNS.push),
+    paidPin: (isPinned: boolean) => `منشور مثبّت في المجتمع (${isPinned ? 'اتثبت' : 'لسه ماتثبتش'})`,
     paidByCustomer: 'مدفوع من العميل',
     pushHeadlineEn: 'عنوان الإشعار بالإنجليزي (اختياري)',
     pushHeadlineAr: 'عنوان الإشعار بالعربي (اختياري)',
@@ -224,7 +225,7 @@ const ar: typeof en = {
     publishBtn: 'انشر',
     deleteBtn: 'شيله',
     audiences: { 1: 'كل الشركات', 2: 'المطورين بس', 3: 'شركات التسويق بس' },
-    severities: { 1: 'معلومة', 2: 'هام', 3: 'صيانة' },
+    severities: { 1: 'معلومة', 2: 'مهم', 3: 'صيانة' },
   },
   staff: {
     staffTab: 'فريق المنصة',
@@ -235,7 +236,7 @@ const ar: typeof en = {
     role: 'الدور',
     password: 'أول كلمة سر',
     createAdmin: 'اعمل الحساب',
-    deactivate: 'وقف الحساب',
+    deactivate: 'وقّف الحساب',
     reactivate: 'رجّع الحساب',
     active: 'شغال',
     inactive: 'واقف',
@@ -247,7 +248,7 @@ const ar: typeof en = {
     deleteRole: 'امسح الدور',
     systemBadge: 'دور أساسي',
     superBadge: 'المالك',
-    assignedCount: (n) => `${n} شخص`,
+    assignedCount: (n) => countAr(n, AR_NOUNS.person),
   },
   system: {
     healthTitle: 'حالة النظام',
@@ -259,11 +260,11 @@ const ar: typeof en = {
       database: 'البيانات والملفات',
       storage: (name: string) => `الملفات: ${name}`,
       outbox: 'الرسايل الخارجة',
-      processed: (count: number) => `${count} اتبعتت النهاردة`,
-      waiting: (pending: number, failed: number) => `${pending} مستنية، ${failed} فشلت`,
+      processed: (count: number) => `اللي اتبعت النهارده: ${count}`,
+      waiting: (pending: number, failed: number) => `مستنية: ${pending}، فشلت: ${failed}`,
       webhooks: 'مساعدين الشركات الخاصين',
-      webhookFailures: (stopped: number, retrying: number) => `${stopped} ماوصلتش، ${retrying} بنحاول تاني`,
-      deliveries: (count: number) => `${count} رسالة في المجموع`,
+      webhookFailures: (stopped: number, retrying: number) => `ماوصلتش: ${stopped}، بنحاول تاني: ${retrying}`,
+      deliveries: (count: number) => `كل الرسايل: ${count}`,
     },
     settingsTitle: 'إعدادات المنصة',
     replayBtn: 'ابعتها تاني',
@@ -275,7 +276,7 @@ const ar: typeof en = {
     settingSaved: 'اتحفظ.',
     statusHealthy: 'شغال',
     statusDegraded: 'محتاج مراجعة',
-    statusUnhealthy: 'واقع',
+    statusUnhealthy: 'مش شغال',
   },
 };
 

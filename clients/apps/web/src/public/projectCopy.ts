@@ -1,3 +1,5 @@
+import { AR_NOUNS, countAr } from '@yallabroker/core';
+
 const ar = {
   from: 'الأسعار تبدأ من',
   locked: 'باقي التفاصيل للشركات المسجلة',
@@ -16,7 +18,7 @@ const ar = {
   missingUnit: 'الوحدة دي [مش متاحة]',
   photo: (index: number) => `صورة ${index}`,
   money: (amount: number) => `${amount.toLocaleString('en-US')} جنيه`,
-  years: (count: number) => `${count} سنين`,
+  years: (count: number) => countAr(count, AR_NOUNS.year),
   facts: { area: 'المساحة', rooms: 'الغرف', bathrooms: 'الحمامات', floor: 'الدور', view: 'الإطلالة', finishing: 'التشطيب', down: 'المقدم', years: 'التقسيط', delivery: 'التسليم' },
 };
 

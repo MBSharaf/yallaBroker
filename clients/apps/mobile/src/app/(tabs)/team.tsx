@@ -30,7 +30,7 @@ export default function TeamScreen() {
       action={can('team.invite') && <Button small icon={UserPlus} label={t.invite} onPress={() => router.push('/invite')} />}
     >
       {!loading && !allowed && (
-        <Notice tone="gold">{locale === 'ar' ? 'ليست لديك صلاحية لعرض الفريق.' : 'You do not have access to the team.'}</Notice>
+        <Notice tone="gold">{locale === 'ar' ? 'الصفحة دي مش من صلاحياتك.' : 'You do not have access to the team.'}</Notice>
       )}
       {allowed && (
         <QueryView query={members}>

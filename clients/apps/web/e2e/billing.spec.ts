@@ -26,9 +26,11 @@ for (const { country, price, elsewhere, width } of REGIONS) {
 
   test(`a company from ${country} pays the price of its own country at ${width}px and gets the plan`, async ({ request, browser }) => {
     test.setTimeout(90_000);
+    // A card that is still fading in has too little contrast for a moment.
+    const reducedMotion = 'reduce';
     const owner = `pay.${country.toLowerCase()}.${tag}@example.com`;
     await approvedCompany(request, 2, `Pay ${country} ${tag}`, owner, country);
-    const page = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'X-Test-Country': elsewhere } })).newPage();
+    const page = await (await browser.newContext({ viewport, reducedMotion, extraHTTPHeaders: { 'X-Test-Country': elsewhere } })).newPage();
     await signIn(page, owner);
     await page.waitForURL(/\/portal\/brokerage$/);
     await page.goto('/portal/reports');

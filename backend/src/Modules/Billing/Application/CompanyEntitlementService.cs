@@ -38,9 +38,9 @@ public sealed class CompanyEntitlementService(
         return LimitsOf(company, state, plan, await CountExtraSeatsAsync(companyId, now, cancellationToken));
     }
 
-    internal sealed record PlanState(string PlanCode, CompanyPlanState State, DateTime? WorksUntilUtc);
+    internal sealed record PlanState(string PlanCode, CompanyPlanState State, DateTime? WorksUntilUtc, DateTime? TrialStartedAtUtc = null);
 
-    /// <summary>Brokerages fall back to their free plan. Developers have none, so they get a few days to pay.</summary>
+    /// <summary>Brokerages fall back to their free plan. A developer gets a free first month, then a few days to pay.</summary>
     internal static PlanState StateOf(CompanyBillingProfile company, string? subscribedPlan, SubscriptionStatus? status, DateTime? endUtc, DateTime now)
     {
         if (subscribedPlan is not null && status == SubscriptionStatus.Active && endUtc > now)
@@ -53,7 +53,14 @@ public sealed class CompanyEntitlementService(
             return new PlanState(BillingPlanCodes.DefaultBrokerage, CompanyPlanState.Free, null);
         }
 
-        var worksUntil = (endUtc ?? company.ApprovedAtUtc)?.AddDays(BillingPlanCodes.GraceDays);
+        // A company that ever had a plan has used its first month.
+        var trialEnd = subscribedPlan is null ? company.ApprovedAtUtc?.AddMonths(BillingPlanCodes.TrialMonths) : null;
+        if (trialEnd > now)
+        {
+            return new PlanState(BillingPlanCodes.TrialDeveloper, CompanyPlanState.Trial, trialEnd, company.ApprovedAtUtc);
+        }
+
+        var worksUntil = (endUtc ?? trialEnd)?.AddDays(BillingPlanCodes.GraceDays);
         return new PlanState(
             subscribedPlan ?? BillingPlanCodes.DefaultDeveloper,
             worksUntil <= now ? CompanyPlanState.Stopped : CompanyPlanState.Grace,
@@ -67,7 +74,8 @@ public sealed class CompanyEntitlementService(
             plan?.GetIncludedSeatsForRegion(BillingRegions.NormalizeToSupportedRegion(company.CountryCode)) + extraSeats,
             plan?.IncludedProjects,
             plan?.IncludedAiMessages,
-            state.WorksUntilUtc);
+            state.WorksUntilUtc,
+            state.TrialStartedAtUtc);
 
     /// <summary>The company's limits and how much of them is used.</summary>
     public async Task<CompanyUsageDto> GetUsageAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -96,7 +104,8 @@ public sealed class CompanyEntitlementService(
             limits.IsStopped,
             limits.State,
             seatCount.GetValueOrDefault(companyId)?.Used ?? 0,
-            projectCount.GetValueOrDefault(companyId)?.Used ?? 0);
+            projectCount.GetValueOrDefault(companyId)?.Used ?? 0,
+            limits.TrialStartedAtUtc);
     }
 
     public Task<int> CountExtraSeatsAsync(Guid companyId, DateTime now, CancellationToken cancellationToken)

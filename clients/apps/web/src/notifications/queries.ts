@@ -1,4 +1,4 @@
-import { queryOptions, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adminBoostPush,
   connectNotificationsHub,
@@ -6,10 +6,12 @@ import {
   notificationsApi,
   NotificationPriority,
   NotificationType,
+  withPending,
   type NotificationTypeValue,
 } from '@yallabroker/core';
 import { useLocale, useToast } from '@yallabroker/ui';
 import { useEffect } from 'react';
+import { usePending } from '../session/useAction';
 
 export const NOTIFICATIONS_KEY = ['notifications'] as const;
 export const UNREAD_COUNT_KEY = ['notifications', 'unread-count'] as const;
@@ -42,6 +44,14 @@ export const followStatusQuery = queryOptions({
   queryKey: ['marketplace', 'follows', 'status'],
   queryFn: () => followsApi.status(),
 });
+
+export const FOLLOW_QUEUE = ['follow'];
+
+/** The developers that the broker follows, with the button pressed a moment ago. */
+export function useFollowedIds(enabled: boolean) {
+  const { data } = useQuery({ ...followStatusQuery, enabled });
+  return withPending(data?.followedDeveloperIds ?? [], usePending(FOLLOW_QUEUE));
+}
 
 export const adminBoostQuotaQuery = queryOptions({
   queryKey: ADMIN_BOOST_QUOTA_KEY,

@@ -142,7 +142,7 @@ export type Icon = ComponentType<IconProps>;
 
 /** One look for every icon of the app: Hugeicons (free set, MIT), thin rounded lines in the text colour. */
 function makeIcon(name: string, shape: IconShape): Icon {
-  function SvgIcon({ size = 24, strokeWidth = 1.6, ...props }: IconProps) {
+  function SvgIcon({ size = 24, strokeWidth = 1.6, className, ...props }: IconProps) {
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -154,10 +154,17 @@ function makeIcon(name: string, shape: IconShape): Icon {
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
+        className={className ? `yb-ic ${className}` : 'yb-ic'}
+        data-ic={name}
         {...props}
       >
-        {/* The width of the whole icon wins over the one that each line brings. */}
-        {shape.map(([tag, { key, ...attributes }]) => createElement(tag, { ...attributes, strokeWidth: undefined, key }))}
+        {/* The group and its lines move on hover (styles/icon-motion.css). `pathLength` lets a line draw itself. */}
+        <g>
+          {/* The width of the whole icon wins over the one that each line brings. */}
+          {shape.map(([tag, { key, ...attributes }]) =>
+            createElement(tag, { ...attributes, strokeWidth: undefined, pathLength: 1, key }),
+          )}
+        </g>
       </svg>
     );
   }

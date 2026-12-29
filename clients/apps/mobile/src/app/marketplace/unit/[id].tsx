@@ -13,7 +13,7 @@ import { HoldRequestSheet } from '../../../control/HoldRequestSheet';
 import { OfferClientSheet } from '../../../control/OfferClientSheet';
 import { Calculator } from '../../../market/Calculator';
 import { CommissionNote } from '../../../market/CommissionNote';
-import { Gallery } from '../../../market/Gallery';
+import { eachOnce, Thumbs } from '../../../market/Gallery';
 import { HeartButton } from '../../../market/HeartButton';
 import { UpdatedNote } from '../../../market/UpdatedNote';
 import { MARKET_KEY, useAskAssistant, useSavedIds, useShareUnit } from '../../../market/useMarket';
@@ -24,8 +24,8 @@ import { Button } from '../../../ui/Button';
 import { Card } from '../../../ui/Card';
 import { Facts } from '../../../ui/Facts';
 import { Notice, Pill } from '../../../ui/Pill';
+import { BigFigure, Glass, OnPhoto } from '../../../ui/Scene';
 import { QueryView, Screen } from '../../../ui/Screen';
-import { colors } from '../../../ui/theme';
 import { Txt } from '../../../ui/Txt';
 
 /** Everything a broker needs about one unit: photos, price, terms, commission, and what to do next. */
@@ -39,30 +39,31 @@ export default function MarketplaceUnitScreen() {
   const detail = useQuery({ queryKey: [...MARKET_KEY, 'unit', id], queryFn: () => marketplace.unit(id), staleTime: 0 });
   const savedIds = useSavedIds();
   const summary = detail.data?.summary;
+  const [chosen, setChosen] = useState(0);
+  const photos = detail.data ? eachOnce([...detail.data.assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url), detail.data.summary.coverImageUrl]) : [];
   return (
     <Screen
       title={summary ? `${cat.unitTypes[summary.unitType] ?? cat.unit}${comma}${summary.projectName}` : cat.unit}
       subtitle={summary && [summary.district, summary.city].join(comma)}
+      scene={photos[chosen] ?? null}
       onRefresh={detail.refetch}
       refreshing={detail.isRefetching}
     >
-      <QueryView query={detail}>
+      <QueryView query={detail} shape="photo">
         {({ summary: unit, ...more }) => (
           <>
-            <Card style={{ padding: 12 }}>
-              <View>
-                <Gallery photos={[...more.assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url), unit.coverImageUrl]} label={`${unit.projectName}, ${unit.code}`} />
-                <View style={{ position: 'absolute', top: 10, start: 10, end: 62, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  <Pill tone={unit.status === UnitStatus.Available ? 'success' : 'neutral'} label={cat.unitStatus[unit.status] ?? ''} />
-                  <VisibilityPills item={unit} />
-                </View>
-                <HeartButton kind={SavedTargetKind.Unit} id={unit.id} name={unit.code} isSaved={savedIds.has(unit.id)} />
+            <OnPhoto>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingEnd: 56 }}>
+                <Pill tone={unit.status === UnitStatus.Available ? 'success' : 'neutral'} label={cat.unitStatus[unit.status] ?? ''} />
+                <VisibilityPills item={unit} />
               </View>
-              <View style={{ gap: 6, paddingHorizontal: 4, paddingBottom: 4 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <Txt look="title" accessibilityRole="text">{formatMoney(unit.price, locale)}</Txt>
-                  <Txt code bold color={colors.slate600}>{unit.code}</Txt>
-                </View>
+              <BigFigure label={t.price} value={formatMoney(unit.price, locale)} />
+              <HeartButton kind={SavedTargetKind.Unit} id={unit.id} name={unit.code} isSaved={savedIds.has(unit.id)} />
+            </OnPhoto>
+            <Glass>
+              <Thumbs photos={photos} chosen={chosen} onChoose={setChosen} />
+              <View style={{ gap: 4 }}>
+                <Txt code bold>{unit.code}</Txt>
                 <UpdatedNote exact at={unit.updatedAtUtc} />
                 <CommissionNote commission={unit.commission} />
               </View>
@@ -82,7 +83,7 @@ export default function MarketplaceUnitScreen() {
                   {[`${offer.title}${offer.offerPrice === null ? '' : `: ${formatMoney(offer.offerPrice, locale)}`}`, offer.endsAtUtc && t.ends(formatDay(offer.endsAtUtc, locale))].filter(Boolean).join(comma)}
                 </Notice>
               ))}
-            </Card>
+            </Glass>
             <Actions unit={unit} />
             <Calculator key={unit.id} price={unit.price} downPayment={unit.downPayment} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />
           </>

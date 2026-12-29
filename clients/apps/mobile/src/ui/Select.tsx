@@ -2,6 +2,7 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { feel } from './feel';
 import { Sheet } from './Sheet';
 import { colors, radius } from './theme';
 import { Txt } from './Txt';
@@ -35,6 +36,7 @@ export function Select<Value extends string | number>({ label, value, options, o
               accessibilityState={{ checked: option.value === value }}
               accessibilityLabel={option.label}
               onPress={() => {
+                feel('pick');
                 onChange(option.value);
                 setOpen(false);
               }}

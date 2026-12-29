@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { DealStatus, formatAgo, formatMoney, LeadStatus, type BrokerageOverview, type MarketplaceProjectCard } from '@yallabroker/core';
+import { DealStatus, formatAgo, formatMoney, LeadStatus, resolveUrl, type BrokerageOverview, type MarketplaceProjectCard } from '@yallabroker/core';
 import { activityText, formatTimeRemaining } from '@yallabroker/core/copy';
-import { Bars, buttonClass, DataTable, EmptyState, Funnel, Pairs, StatusPill, useLocale, Who } from '@yallabroker/ui';
+import { Bars, BigFigure, buttonClass, DataTable, EmptyState, Funnel, Pairs, StatusPill, useLocale, Who } from '@yallabroker/ui';
 import { Building2 } from '@yallabroker/ui/icons';
 import { Link } from 'react-router';
 import { MyPlanCard } from '../billing/MyPlanCard';
@@ -15,6 +15,7 @@ import { UpgradeCard } from '../portal/PlanGate';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { Scene } from '../spatial/Scene';
 import { brokerHomeCopy } from './home/copy';
 import { brokerageOverviewQuery } from './queries';
 
@@ -31,7 +32,7 @@ export function BrokerageOverviewPage() {
   const viewings = useQuery({ ...crmPipelineQuery({ dealStatus: DealStatus.Viewing }), enabled: mayRegister }).data?.deals.totalCount ?? 0;
 
   return (
-    <QueryView query={overview}>
+    <QueryView query={overview} shape="page">
       {(data) => (
         <>
           <MarketHero overview={data} />
@@ -67,31 +68,35 @@ function MarketHero({ overview }: { overview: BrokerageOverview }) {
     return <EmptyState title={t.noProjects} text={t.noProjectsText} icon={<Building2 className="size-7" />} />;
   }
   return (
-    <section className="s-hero slim" aria-busy={!project}>
+    <section className="s-hero s-cine slim" aria-busy={!project}>
+      <Scene src={project?.coverImageUrl && resolveUrl(project.coverImageUrl)} />
       <div className="s-hero-text">
         {project && (
           <>
-            <StatusPill tone={project.isEarlyAccessActive ? 'vip' : 'success'}>{project.isEarlyAccessActive ? 'VIP' : t.newest}</StatusPill>
-            <div>
-              <h2 className="s-title">{project.isEarlyAccessActive ? t.early(project.name) : <bdi>{project.name}</bdi>}</h2>
-              <p className="s-sub mt-1">
-                {project.isEarlyAccessActive && project.earlyAccessEndsAtUtc
-                  ? t.earlyText(formatTimeRemaining(project.earlyAccessEndsAtUtc, locale) ?? '')
-                  : `${project.district}${locale === 'ar' ? '، ' : ', '}${project.city}`}
-              </p>
+            <div className="s-hero-top">
+              <StatusPill tone={project.isEarlyAccessActive ? 'vip' : 'success'}>{project.isEarlyAccessActive ? 'VIP' : t.newest}</StatusPill>
+              <div>
+                <h2 className="s-title">{project.isEarlyAccessActive ? t.early(project.name) : <bdi>{project.name}</bdi>}</h2>
+                <p className="s-sub mt-1">
+                  {project.isEarlyAccessActive && project.earlyAccessEndsAtUtc
+                    ? t.earlyText(formatTimeRemaining(project.earlyAccessEndsAtUtc, locale) ?? '')
+                    : `${project.district}${locale === 'ar' ? '، ' : ', '}${project.city}`}
+                </p>
+              </div>
+              {project.fromPrice !== null && <BigFigure label={t.from} value={formatMoney(project.fromPrice, locale, true)} />}
             </div>
-            <Pairs
-              columns={3}
-              className="w-full"
-              items={[
-                { label: t.units, value: project.availableUnitsCount ?? t.noNumber },
-                { label: t.from, value: project.fromPrice === null ? t.noNumber : formatMoney(project.fromPrice, locale, true) },
-                { label: t.offers, value: project.activeOfferCount },
-              ]}
-            />
-            <div className="s-chips mt-auto pt-1">
-              <Link to={`/portal/marketplace/projects/${project.id}`} className={buttonClass()}>{t.seeUnits}</Link>
-              <AskButton about={{ developerTenantId: project.developerId, projectId: project.id }} />
+            <div className="s-hero-glass">
+              <Pairs
+                className="w-full"
+                items={[
+                  { label: t.units, value: project.availableUnitsCount ?? t.noNumber },
+                  { label: t.offers, value: project.activeOfferCount },
+                ]}
+              />
+              <div className="s-chips mt-auto pt-1">
+                <Link to={`/portal/marketplace/projects/${project.id}`} className={buttonClass()}>{t.seeUnits}</Link>
+                <AskButton about={{ developerTenantId: project.developerId, projectId: project.id }} />
+              </div>
             </div>
           </>
         )}

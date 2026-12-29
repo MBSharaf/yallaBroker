@@ -87,7 +87,7 @@ export default function AdminBoostTabScreen() {
 
   return (
     <Screen tab="main"
-      title={tr('Launch Boost & Ops', 'الحملات والنظام')}
+      title={tr('Launch Boost & Ops', 'الإعلانات والنظام')}
       onRefresh={onRefresh}
       refreshing={campaigns.isRefetching || health.isRefetching}
     >
@@ -95,13 +95,13 @@ export default function AdminBoostTabScreen() {
         <Button
           small
           variant={section === 'campaigns' ? 'primary' : 'glass'}
-          label={tr('Campaigns', 'الحملات')}
+          label={tr('Campaigns', 'الإعلانات')}
           onPress={() => setSection('campaigns')}
         />
         <Button
           small
           variant={section === 'system' ? 'primary' : 'glass'}
-          label={tr('Health & Audit', 'النظام والتدقيق')}
+          label={tr('Health & Audit', 'النظام والسجل')}
           onPress={() => setSection('system')}
         />
       </View>

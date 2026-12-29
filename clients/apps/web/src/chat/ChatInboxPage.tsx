@@ -96,7 +96,7 @@ export function ChatInboxPage() {
           <GlassButton
             size="sm"
             variant="primary"
-            disabled={!selectedDevId || startMutation.isPending}
+            busy={startMutation.isPending} disabled={!selectedDevId}
             onClick={() => startMutation.mutate(selectedDevId)}
           >
             <MessageSquare aria-hidden className="size-4" />
@@ -194,7 +194,7 @@ export function ChatInboxPage() {
               <ArrowRight aria-hidden className="size-4 ltr:rotate-180" />
               {t.title}
             </Link>
-            <QueryView query={detailQuery}>
+            <QueryView query={detailQuery} shape="thread">
               {(detail) => (
                 <ChatThreadPane key={detail.summary.id} detail={detail} t={t} isDeveloper={isDeveloper} typingUser={typingUser} />
               )}

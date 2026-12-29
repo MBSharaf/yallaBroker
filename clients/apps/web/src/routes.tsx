@@ -1,5 +1,6 @@
 import { homeAreaOf, type HomeArea, type PlanFeature } from '@yallabroker/core';
 import type { PolicyId } from '@yallabroker/core/copy';
+import { Skeleton } from '@yallabroker/ui';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router';
 import { NotFoundPage } from './NotFoundPage';
@@ -551,13 +552,7 @@ const signedInRoutes: RouteObject[] = [
 ];
 
 function RouteLoadingFallback() {
-  return (
-    <div role="status" className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
-      <span className="h-12 w-1/3 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
-      <span className="h-12 w-full animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
-      <span className="h-12 w-2/3 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
-    </div>
-  );
+  return <div className="mx-auto max-w-5xl p-4"><Skeleton shape="page" label="Loading" /></div>;
 }
 
 export const routes: RouteObject[] = [

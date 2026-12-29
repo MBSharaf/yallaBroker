@@ -28,7 +28,7 @@ export default function PublicProjectDeepLinkScreen() {
   if (signedIn && user.data?.companyType === CompanyType.Brokerage && user.data.companyStatus === CompanyStatus.Approved) return <Redirect href={`/marketplace/project/${projectId}`} />;
   return (
     <Screen wide noBack={!signedIn} title={project.data?.name ?? names.projects} subtitle={project.data && `${project.data.developerName} · ${project.data.district} · ${project.data.city}`} action={<LocaleButton />}>
-      <QueryView query={project}>
+      <QueryView query={project} shape="page">
         {(data) => (
           <>
             <Grid>

@@ -1,8 +1,10 @@
-import { useLocale } from '@yallabroker/ui';
+import { burst, useLocale } from '@yallabroker/ui';
 import { WhatsAppButton } from './contacts';
 import { siteCopy } from './copy';
 import { TextLink } from './parts';
 import { PageHead } from './SiteFrame';
+
+const celebrate = (element: Element | null) => burst(element, 'confetti');
 
 /** What a visitor sees after a message or a call request reached the platform. */
 export function SentView({ reference }: { reference: string }) {
@@ -10,7 +12,7 @@ export function SentView({ reference }: { reference: string }) {
   const { sent: t, openWhatsapp } = siteCopy[locale];
   return (
     <PageHead title={t.title} lead={t.lead} view="above">
-      <p role="status" className="mt-4 font-semibold">
+      <p ref={celebrate} role="status" className="mt-4 font-semibold">
         {t.reference} <bdi className="pub-num">{reference}</bdi>
       </p>
       <div className="pub-actions">

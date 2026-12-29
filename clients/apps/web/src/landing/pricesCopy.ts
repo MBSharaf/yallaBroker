@@ -14,6 +14,7 @@ const ar = {
   title: 'أسعار [واضحة]',
   lead: 'اشتراك شهري ثابت، و0% عمولة على البيع. وتجديد الاشتراك بإيدك انت.',
   plansTitle: 'الباقات',
+  trial: 'عرض للمطورين: أول شهر مجاني بكل المميزات، من غير دفع.',
   offer: {
     off: 'خصم',
     title: 'عرض الإطلاق على كل الباقات',
@@ -70,6 +71,7 @@ const en: typeof ar = {
   title: 'Clear [prices]',
   lead: 'A fixed monthly subscription and 0% commission on sales. You renew it yourself.',
   plansTitle: 'Plans',
+  trial: 'For developers: your first month is free, with every feature and no payment.',
   offer: {
     off: 'off',
     title: 'Launch offer on every plan',

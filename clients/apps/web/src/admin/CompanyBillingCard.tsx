@@ -46,12 +46,19 @@ function BillingFacts({ data: { usage, subscription, payments, aiMonths }, compa
   const use = usageCopy[locale];
   const usedOf = (used: number, max: number | null) => use.of(used.toLocaleString('en-US'), max === null ? use.unlimited : max.toLocaleString('en-US'));
   const planName = (locale === 'ar' ? subscription?.planNameAr : subscription?.planNameEn) ?? usage.planCode;
+  const running = usage.hasPaidPlan ? subscription : null;
+  const startedAt = running?.currentPeriodStartUtc ?? usage.trialStartedAtUtc;
+  const endsAt = running?.currentPeriodEndUtc ?? usage.worksUntilUtc;
+  const paidOn = running && payments.find((payment) => payment.status === 2 && payment.planCode === running.planCode)?.completedAtUtc;
   return (
     <div className="flex flex-col gap-5">
       <Lines
         ruled
         items={[
-          { label: t.plan, value: usage.hasPaidPlan && subscription ? `${planName} · ${t.until(formatDay(subscription.currentPeriodEndUtc, locale))}` : `${planName} · ${use.states[usage.state]}${usage.worksUntilUtc ? ` · ${t.until(formatDay(usage.worksUntilUtc, locale))}` : ''}` },
+          { label: t.plan, value: `${planName} · ${use.states[usage.state]}` },
+          { label: use.starts, value: startedAt ? formatDay(startedAt, locale) : '—' },
+          { label: use.ends, value: endsAt ? formatDay(endsAt, locale) : '—' },
+          { label: use.paid, value: paidOn ? use.paidOn(formatDay(paidOn, locale)) : use.notPaid },
           { label: t.seats, value: usedOf(usage.usedSeats, usage.maxSeats) },
           { label: t.projects, value: usedOf(usage.usedProjects, usage.maxProjects) },
           { label: t.messages, value: usedOf(usage.aiMessagesUsedThisMonth, usage.monthlyAiMessages) },

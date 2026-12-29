@@ -16,7 +16,7 @@ export function TakeoverDialog({ employeeName, busy, onClose, onConfirm }: Takeo
     <Modal open onClose={onClose} closeLabel={catalogCopy[locale].close} title={t.title} description={t.text(employeeName)}>
       <p className="mb-5 text-sm">{t.back}</p>
       <div className="s-chips">
-        <GlassButton type="button" disabled={busy} onClick={onConfirm}>{t.confirm}</GlassButton>
+        <GlassButton type="button" busy={busy} onClick={onConfirm}>{t.confirm}</GlassButton>
         <GlassButton type="button" variant="glass" onClick={onClose}>{t.cancel}</GlassButton>
       </div>
     </Modal>

@@ -181,7 +181,7 @@
 | Method | Endpoint | الصلاحية | الوظيفة والضوابط |
 | :--- | :--- | :--- | :--- |
 | `GET/POST` | `/api/v1/support/tickets` و`/{id}` و`/{id}/messages` | أي موظف في شركة | تذاكر الشركة وفتح تذكرة والرد. اسم موظف المنصة مابيظهرش للشركة |
-| `GET` | `/api/v1/billing/usage` | `billing.manage` | حدود الباقة واللي اتستخدم من رسايل المساعد. المطور من غير باقة شغالة: `worksUntilUtc` آخر ميعاد (3 أيام بعد القبول أو بعد انتهاء الباقة)، وبعده `isStopped` وأي إضافة جديدة بترجع `409 PLAN_REQUIRED` |
+| `GET` | `/api/v1/billing/usage` | `billing.manage` | حدود الباقة واللي اتستخدم من رسايل المساعد. المطور من غير باقة شغالة: `worksUntilUtc` آخر ميعاد (المطور الجديد: شهر تجربة من القبول بكل المميزات `state=5`، وبعده 3 أيام؛ أو 3 أيام بعد انتهاء الباقة)، وبعده `isStopped` وأي إضافة جديدة بترجع `409 PLAN_REQUIRED` |
 | `PUT` | `/api/v1/chat/conversations/{id}/rating` | `broker_chat.send` | البروكر صاحب المحادثة بيقيّم الردود من 1 لـ5 |
 | `GET` | `/api/v1/developer/campaigns` | `projects.view` | إعلانات المطور ومشاهداتها يوم بيوم |
 | `GET` | `/api/v1/developer/reach` | `projects.view` | عدد المتابعين، وعدد البروكرز اللي ممكن يشوفوا إعلان |

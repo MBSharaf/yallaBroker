@@ -260,7 +260,7 @@ public sealed class InboundAiWebhookService(
                     IsHumanReply: false,
                     IsHighPriority: false,
                     TitleEn: $"{config.AssistantDisplayNameEn} replied",
-                    TitleAr: $"ردّ {config.AssistantDisplayNameAr}",
+                    TitleAr: $"{config.AssistantDisplayNameAr} رد عليك",
                     BodyEn: Truncate(payload.TextContent!, 160),
                     BodyAr: Truncate(payload.TextContent!, 160),
                     DeepLink: $"/portal/chat/{conversation.Id}")), verifiedDevId);
@@ -279,12 +279,12 @@ public sealed class InboundAiWebhookService(
                     IsHumanReply: false,
                     IsHighPriority: true,
                     TitleEn: $"Human assistance requested — {conversation.BrokerageName}",
-                    TitleAr: $"طلب تدخل بشري — {conversation.BrokerageName}",
+                    TitleAr: $"بروكر من {conversation.BrokerageName} عايز يكلم موظف",
                     BodyEn: string.IsNullOrWhiteSpace(payload.EscalationReason)
                         ? $"{conversation.BrokerDisplayName} needs a sales advisor in {conversation.ContextProjectName ?? conversation.DeveloperName}."
                         : payload.EscalationReason.Trim(),
                     BodyAr: string.IsNullOrWhiteSpace(payload.EscalationReason)
-                        ? $"{conversation.BrokerDisplayName} يحتاج تدخل موظف مبيعات في {conversation.ContextProjectName ?? conversation.DeveloperName}."
+                        ? $"{conversation.BrokerDisplayName} محتاج موظف مبيعات بخصوص {conversation.ContextProjectName ?? conversation.DeveloperName}."
                         : payload.EscalationReason.Trim(),
                     DeepLink: $"/portal/chat/{conversation.Id}")), verifiedDevId);
             }

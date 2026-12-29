@@ -44,7 +44,7 @@ const ar = {
       sales: 'الانضمام والباقات',
       support: 'مساعدة تقنية',
       billing: 'المدفوعات والاسترجاع',
-      privacy: 'الخصوصية والبيانات',
+      privacy: 'الخصوصية والبيانات الشخصية',
       complaint: 'شكوى أو بلاغ',
       other: 'موضوع تاني',
     } satisfies Record<ContactTopic, string>,

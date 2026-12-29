@@ -17,7 +17,8 @@ const describe = (usage: Partial<CompanyUsage>, end = '2027-01-10T10:00:00Z', is
 it('tells the price, the renewal day and every limit of a running plan', () => {
   const plan = describe({});
   expect(plan.facts[0]).toContain('11,400');
-  expect(plan.facts[1]).toContain('16 days left');
+  expect(plan.facts[1]).toContain('Started on');
+  expect(plan.facts[2]).toContain('16 days left');
   expect(plan.lines.map(({ value }) => value)).toEqual(['4 of 10', '1 of 2', '1,200 of 5,000']);
   expect([plan.state, plan.warning, plan.action]).toEqual(['Active', undefined, 'Details']);
 });
@@ -36,4 +37,10 @@ it('shows a brokerage its employees only, and no end date on the free plan', () 
   const plan = describe({ state: CompanyPlanState.Free, planCode: 'BRK_FREE', maxSeats: 5 }, undefined, false);
   expect(plan.lines).toHaveLength(1);
   expect([plan.facts, plan.action]).toEqual([['Free, with no end date.'], 'See the plans']);
+});
+
+it('says the first month is free, with its start and end', () => {
+  const plan = describe({ state: CompanyPlanState.Trial, hasPaidPlan: false, worksUntilUtc: '2027-01-10T10:00:00Z', trialStartedAtUtc: '2026-12-10T10:00:00Z' });
+  expect(plan.facts).toEqual([expect.stringContaining('free'), expect.stringContaining('Started on'), expect.stringContaining('16 days left')]);
+  expect([plan.state, plan.warning, plan.action]).toEqual(['Free trial', undefined, 'See the plans']);
 });

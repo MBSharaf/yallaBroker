@@ -9,7 +9,11 @@ const NEAR_LIMIT = 80;
 
 const en = {
   title: 'My subscription',
-  states: { 1: 'Active', 2: 'Not paid', 3: 'Paused', 4: 'Free' },
+  states: { 1: 'Active', 2: 'Not paid', 3: 'Paused', 4: 'Free', 5: 'Free trial' },
+  trial: 'Your first month is free, with every feature.',
+  trialEndsSoon: 'Your free month ends soon. Choose a plan before that day.',
+  started: (date: string) => `Started on ${date}`,
+  ends: (date: string, days: number) => `Ends on ${date} (${days === 1 ? '1 day left' : `${days} days left`})`,
   price: (price: string) => `${price} a month`,
   renews: (date: string, days: number) => `Renews on ${date} (${days === 1 ? '1 day left' : `${days} days left`})`,
   free: 'Free, with no end date.',
@@ -26,7 +30,11 @@ const en = {
 
 const ar: typeof en = {
   title: 'اشتراكي',
-  states: { 1: 'شغال', 2: 'لسه مادفعتش', 3: 'متوقف', 4: 'مجاني' },
+  states: { 1: 'شغال', 2: 'لسه مادفعتش', 3: 'متوقف', 4: 'مجاني', 5: 'شهر تجربة' },
+  trial: 'أول شهر ليك مجاني، بكل المميزات.',
+  trialEndsSoon: 'شهر التجربة قرب يخلص. اختار باقة قبل اليوم ده.',
+  started: (date) => `بدأ يوم ${date}`,
+  ends: (date, days) => `بينتهي يوم ${date} (${days === 1 ? 'باقي يوم واحد' : days === 2 ? 'باقي يومين' : `باقي ${days} ${days >= 3 && days <= 10 ? 'أيام' : 'يوم'}`})`,
   price: (price) => `${price} في الشهر`,
   renews: (date, days) => `ميعاد التجديد ${date} (${days === 1 ? 'باقي يوم واحد' : days === 2 ? 'باقي يومين' : `باقي ${days} ${days >= 3 && days <= 10 ? 'أيام' : 'يوم'}`})`,
   free: 'مجانية، ومالهاش ميعاد انتهاء.',
@@ -98,7 +106,11 @@ export function describeMyPlan(
   const t = myPlanCopy[locale];
   const lines = planUseLines(usage, isDeveloper, locale);
   const paid = usage.state === CompanyPlanState.Paid ? subscription : null;
-  const days = paid ? Math.max(1, Math.ceil((Date.parse(paid.currentPeriodEndUtc) - now) / DAY)) : null;
+  const trialEnd = usage.state === CompanyPlanState.Trial ? usage.worksUntilUtc : null;
+  const until = paid?.currentPeriodEndUtc ?? trialEnd;
+  const days = until ? Math.max(1, Math.ceil((Date.parse(until) - now) / DAY)) : null;
+  const startedAt = paid?.currentPeriodStartUtc ?? (trialEnd ? usage.trialStartedAtUtc : null);
+  const started = startedAt ? [t.started(formatDay(startedAt, locale))] : [];
   const endsSoon = days !== null && days <= ENDS_SOON_DAYS;
   const mustPay = usage.state === CompanyPlanState.Grace || usage.state === CompanyPlanState.Stopped || endsSoon;
   const limit = limitWarning(usage, isDeveloper);
@@ -106,21 +118,23 @@ export function describeMyPlan(
   const warning = ((): MyPlan['warning'] => {
     if (usage.state === CompanyPlanState.Stopped) return { tone: 'danger', text: t.stopped };
     if (usage.state === CompanyPlanState.Grace) return { tone: 'gold', text: t.worksUntil(formatDay(usage.worksUntilUtc ?? new Date(now).toISOString(), locale)) };
-    if (endsSoon) return { tone: 'gold', text: t.endsSoon };
+    if (endsSoon) return { tone: 'gold', text: trialEnd ? t.trialEndsSoon : t.endsSoon };
     return limit && { tone: limit === 'full' ? 'danger' : 'gold', text: t[limit] };
   })();
 
   return {
     state: t.states[usage.state],
-    tone: ({ 1: 'success', 2: 'gold', 3: 'danger', 4: 'neutral' } as const)[usage.state],
+    tone: ({ 1: 'success', 2: 'gold', 3: 'danger', 4: 'neutral', 5: 'success' } as const)[usage.state],
     facts: paid
-      ? [t.price(formatCurrency(paid.lockedActualAmount, paid.currencyCode, locale)), t.renews(formatDay(paid.currentPeriodEndUtc, locale), days ?? 1)]
-      : usage.state === CompanyPlanState.Free
+      ? [t.price(formatCurrency(paid.lockedActualAmount, paid.currencyCode, locale)), ...started, t.renews(formatDay(paid.currentPeriodEndUtc, locale), days ?? 1)]
+      : trialEnd
+        ? [t.trial, ...started, t.ends(formatDay(trialEnd, locale), days ?? 1)]
+        : usage.state === CompanyPlanState.Free
         ? [t.free]
         : [],
     warning,
     lines,
-    action: mustPay ? t.pay : usage.state === CompanyPlanState.Free ? t.plans : t.details,
+    action: trialEnd ? t.plans : mustPay ? t.pay : usage.state === CompanyPlanState.Free ? t.plans : t.details,
     mustPay,
   };
 }

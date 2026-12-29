@@ -1,6 +1,6 @@
 /** Headings of the signed-out pages as the website shows them. The other texts are shared with the app. */
 const ar = {
-  signInTitle: 'أهلًا [برجوعك]',
+  signInTitle: 'أهلًا بيك [من تاني]',
   signInText: 'ادخل على حساب شركتك.',
   signIn: 'دخول',
   forgot: 'نسيت كلمة السر؟',

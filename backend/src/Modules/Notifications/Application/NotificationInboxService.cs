@@ -29,23 +29,23 @@ public sealed class NotificationInboxService(
 {
     private static readonly (NotificationType Type, string Category, string LabelEn, string LabelAr)[] PreferenceCatalog =
     [
-        (NotificationType.VipEarlyAccess, "vip", "VIP Early Access Launches", "إطلاقات VIP المبكرة"),
-        (NotificationType.PrivateVipInventory, "vip", "Private VIP Partner Units", "وحدات شركاء VIP الخاصين"),
-        (NotificationType.SponsoredLaunchBoost, "marketplace", "Featured Launch Boosts", "إعلانات الإطلاقات المميزة"),
+        (NotificationType.VipEarlyAccess, "vip", "VIP Early Access Launches", "مشروعات قبل السوق لشركات VIP"),
+        (NotificationType.PrivateVipInventory, "vip", "Private VIP Partner Units", "وحدات لشركاء VIP بس"),
+        (NotificationType.SponsoredLaunchBoost, "marketplace", "Featured Launch Boosts", "إعلانات المشروعات"),
         (NotificationType.NewProjectPublished, "inventory", "New Projects", "المشروعات الجديدة"),
         (NotificationType.NewUnitPublished, "inventory", "New Units", "الوحدات الجديدة"),
-        (NotificationType.UnitPriceUpdated, "inventory", "Unit Price Updates", "تحديثات أسعار الوحدات"),
-        (NotificationType.UnitStatusChanged, "inventory", "Unit Availability Changes", "تغيّر حالة الوحدات"),
+        (NotificationType.UnitPriceUpdated, "inventory", "Unit Price Updates", "تغيير أسعار الوحدات"),
+        (NotificationType.UnitStatusChanged, "inventory", "Unit Availability Changes", "تغيير حالة الوحدات"),
         (NotificationType.SpecialOfferPublished, "inventory", "Special Offers", "العروض الخاصة"),
-        (NotificationType.NewDeveloperPost, "marketplace", "Developer Posts & News", "منشورات وأخبار المطورين"),
-        (NotificationType.NewChatMessage, "chat", "New Chat Messages", "رسائل المحادثات الجديدة"),
-        (NotificationType.HumanReply, "chat", "Human Agent Replies", "ردود الموظف البشري"),
+        (NotificationType.NewDeveloperPost, "marketplace", "Developer Posts & News", "منشورات المطورين وأخبارهم"),
+        (NotificationType.NewChatMessage, "chat", "New Chat Messages", "رسايل المحادثات الجديدة"),
+        (NotificationType.HumanReply, "chat", "Human Agent Replies", "ردود الموظفين"),
         (NotificationType.LeadAccepted, "pipeline", "Lead Accepted", "قبول عميل"),
         (NotificationType.LeadRejected, "pipeline", "Lead Rejected", "رفض عميل"),
         (NotificationType.LeadUpdated, "pipeline", "Lead Updates", "تحديثات العملاء"),
-        (NotificationType.DealStatusChanged, "pipeline", "Deal Status Changes", "تغيّر حالة الصفقات"),
+        (NotificationType.DealStatusChanged, "pipeline", "Deal Status Changes", "تغيير حالة الصفقات"),
         (NotificationType.NewInvitation, "account", "Team Invitations", "دعوات الفريق"),
-        (NotificationType.CompanyApproval, "account", "Company Verification Updates", "تحديثات توثيق الشركة")
+        (NotificationType.CompanyApproval, "account", "Company Verification Updates", "مراجعة الشركة")
     ];
 
     public async Task<NotificationPageResponse> ListAsync(

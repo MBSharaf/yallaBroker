@@ -291,7 +291,7 @@ export function CrmLeadsPage() {
                           type="button"
                           variant="primary"
                           size="sm"
-                          disabled={reviewMutation.isPending}
+                          busy={reviewMutation.isPending}
                           onClick={() =>
                             reviewMutation.mutate({ id: summary.id, decision: LeadReviewDecision.Accept })
                           }
@@ -305,7 +305,7 @@ export function CrmLeadsPage() {
                           type="button"
                           variant="glass"
                           size="sm"
-                          disabled={reviewMutation.isPending}
+                          busy={reviewMutation.isPending}
                           onClick={() =>
                             reviewMutation.mutate({ id: summary.id, decision: LeadReviewDecision.UnderReview })
                           }
@@ -360,7 +360,7 @@ export function CrmLeadsPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          disabled={archiveMutation.isPending}
+                          busy={archiveMutation.isPending}
                           onClick={() => archiveMutation.mutate(summary.id)}
                         >
                           <Trash2 aria-hidden className="size-4" />
@@ -430,7 +430,7 @@ export function CrmLeadsPage() {
                           type="button"
                           variant="glass"
                           size="sm"
-                          disabled={!assigneeId || assignMutation.isPending}
+                          busy={assignMutation.isPending} disabled={!assigneeId}
                           onClick={() => assignMutation.mutate({ id: summary.id, employeeUserId: assigneeId })}
                         >
                           {t.developerCrm.actions.assignSave}
@@ -557,7 +557,7 @@ export function CrmLeadsPage() {
                           <GlassButton type="button" variant="ghost" onClick={() => setConvertOpen(false)}>
                             {t.registerForm.cancel}
                           </GlassButton>
-                          <GlassButton type="submit" variant="primary" disabled={convertMutation.isPending}>
+                          <GlassButton type="submit" variant="primary" busy={convertMutation.isPending}>
                             {t.developerCrm.actions.confirmConvert}
                           </GlassButton>
                         </div>

@@ -23,7 +23,9 @@ public enum CompanyPlanState : byte
     Grace = 2,
     Stopped = 3,
     /// <summary>A brokerage on the free plan.</summary>
-    Free = 4
+    Free = 4,
+    /// <summary>A new developer in the free first month, with everything open.</summary>
+    Trial = 5
 }
 
 /// <summary>
@@ -36,7 +38,8 @@ public sealed record CompanyEntitlements(
     int? MaxSeats,
     int? MaxProjects,
     int? MonthlyAiMessages,
-    DateTime? WorksUntilUtc)
+    DateTime? WorksUntilUtc,
+    DateTime? TrialStartedAtUtc = null)
 {
     public bool HasPaidPlan => State == CompanyPlanState.Paid;
     public bool IsStopped => State == CompanyPlanState.Stopped;

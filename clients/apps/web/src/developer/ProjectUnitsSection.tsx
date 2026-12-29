@@ -86,7 +86,7 @@ export function ProjectUnitsSection({ project, onPick }: ProjectUnitsSectionProp
         />
         <GlassButton type="submit" variant="glass">{t.searchButton}</GlassButton>
       </form>
-      <QueryView query={units}>
+      <QueryView query={units} shape="table">
         {({ items, totalCount }) => {
           const pages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
           return items.length === 0 ? (

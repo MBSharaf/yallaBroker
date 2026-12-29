@@ -27,7 +27,7 @@ export function CommunitiesPage() {
           </button>
         ))}
       </div>
-      <QueryView query={feed}>
+      <QueryView query={feed} shape="cards">
         {(page) =>
           page.items.length === 0 ? (
             <EmptyState title={t.empty.feed} />

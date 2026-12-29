@@ -7,7 +7,7 @@ import {
   type RegisterLeadPayload,
 } from '@yallabroker/core';
 import { clientControlCopy, crmCopy } from '@yallabroker/core/copy';
-import { GlassButton, Modal, Notice, StatusPill, useLocale, useToast } from '@yallabroker/ui';
+import { burst, GlassButton, Modal, Notice, StatusPill, useLocale, useToast } from '@yallabroker/ui';
 import { Check, CheckCircle2, Copy, ShieldCheck } from '@yallabroker/ui/icons';
 import { useState, type FormEvent } from 'react';
 import { developersQuery, projectDetailQuery, projectsSearchQuery } from '../marketplace/queries';
@@ -21,6 +21,8 @@ export interface RegisterCilModalProps {
   defaultUnitId?: string;
   onIssued?: (receipt: CilReceipt) => void;
 }
+
+const celebrate = (element: Element | null) => burst(element, 'confetti');
 
 export function RegisterCilModal({
   open,
@@ -117,7 +119,7 @@ export function RegisterCilModal({
     >
       {receipt ? (
         <div className="flex flex-col gap-4">
-          <div className="rounded-panel border border-emerald-deep/30 bg-mint-tint/40 p-5">
+          <div ref={celebrate} className="rounded-panel border border-emerald-deep/30 bg-mint-tint/40 p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <StatusPill tone="success">
                 <ShieldCheck aria-hidden className="size-3.5" />
@@ -303,7 +305,7 @@ export function RegisterCilModal({
             <GlassButton type="button" variant="ghost" onClick={handleClose}>
               {t.registerForm.cancel}
             </GlassButton>
-            <GlassButton type="submit" variant="primary" disabled={submit.isPending}>
+            <GlassButton type="submit" variant="primary" busy={submit.isPending}>
               {submit.isPending ? t.registerForm.submitting : t.registerForm.submit}
             </GlassButton>
           </div>

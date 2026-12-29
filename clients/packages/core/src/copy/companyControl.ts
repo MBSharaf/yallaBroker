@@ -134,7 +134,7 @@ const ar: typeof en = {
   targetRemove: 'امسح الهدف',
   targetsEmpty: 'مفيش أهداف الشهر ده',
   targetsEmptyText: 'حدد هدف، والتقدم هيتملى لوحده مع كل صفقة بتتباع.',
-  targetProgress: (done, goal) => `${done} من ${goal} صفقات`,
+  targetProgress: (done, goal) => `الصفقات: ${done} من ${goal}`,
   targetReached: 'اتحقق',
 
   priceLimit: 'حد الخصم',

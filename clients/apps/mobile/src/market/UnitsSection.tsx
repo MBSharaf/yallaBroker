@@ -49,7 +49,7 @@ export function UnitsSection({ search }: { search: string }) {
         <Txt look="small" color={colors.slate600} style={{ flex: 1 }}>{units.data?.pages[0] ? own.found(units.data.pages[0].totalCount) : ''}</Txt>
         <Button small variant={active > 0 ? 'primary' : 'glass'} icon={SlidersHorizontal} label={active > 0 ? tr(`Filters (${active})`, `فلتر (${active})`) : tr('Filters', 'فلتر')} onPress={() => setChoosing(true)} />
       </View>
-      <QueryView query={units}>
+      <QueryView query={units} shape="cards">
         {({ pages }) => {
           const items = pages.flatMap((page) => page.items);
           return items.length === 0 ? (

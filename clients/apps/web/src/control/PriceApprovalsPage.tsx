@@ -21,7 +21,7 @@ export function PriceApprovalsPage() {
   return (
     <div className="s-row">
       <PriceLimitCard />
-      <QueryView query={approvals}>
+      <QueryView query={approvals} shape="table">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title={t.approvalsEmpty} text={t.approvalsEmptyText} icon={<BadgeCheck className="size-7" />} />

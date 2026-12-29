@@ -35,7 +35,7 @@ export function StatementPage() {
   const isDeveloper = user.companyType === CompanyType.Developer;
   const records = useQuery({ queryKey: ['commissions', 'statement'], queryFn: allRecords });
   return (
-    <QueryView query={records}>
+    <QueryView query={records} shape="table">
       {(all) => {
         const partners = new Map(all.map((record) => (isDeveloper ? [record.brokerageTenantId, record.brokerageName] : [record.developerTenantId, record.developerName])));
         const chosen = params.get('company') ?? partners.keys().next().value ?? '';

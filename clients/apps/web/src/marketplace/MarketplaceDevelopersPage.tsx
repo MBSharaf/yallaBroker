@@ -4,7 +4,7 @@ import { Avatar, buttonClass, EmptyState, Pairs, TextField, useLocale } from '@y
 import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router';
 import { FollowDeveloperButton } from '../notifications/FollowDeveloperButton';
-import { followStatusQuery } from '../notifications/queries';
+import { useFollowedIds } from '../notifications/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -18,12 +18,12 @@ export function MarketplaceDevelopersPage() {
   const { can } = usePermissions();
   const [search, setSearch] = useState('');
   const developers = useQuery(developersQuery(useDeferredValue(search.trim())));
-  const followed = useQuery({ ...followStatusQuery, enabled: can('marketplace.follow.manage') }).data?.followedDeveloperIds ?? [];
+  const followed = useFollowedIds(can('marketplace.follow.manage'));
 
   return (
     <div className="s-row">
       <TextField label={t.tabs.developers} type="search" placeholder={t.filters.searchDevelopers} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-lg" />
-      <QueryView query={developers}>
+      <QueryView query={developers} shape="cards">
         {(page) =>
           page.items.length === 0 ? (
             <EmptyState title={t.empty.developers} />
@@ -47,7 +47,7 @@ export function MarketplaceDevelopersPage() {
                     ]}
                   />
                   <div className="s-chips mt-auto">
-                    <FollowDeveloperButton developerId={developer.id} isFollowing={followed.includes(developer.id)} />
+                    <FollowDeveloperButton developerId={developer.id} isFollowing={followed.has(developer.id)} />
                     <Link to={`/portal/marketplace/developers/${developer.id}`} aria-label={`${own.open}: ${developer.name}`} className={buttonClass({ variant: 'glass' })}>
                       {own.open}
                     </Link>

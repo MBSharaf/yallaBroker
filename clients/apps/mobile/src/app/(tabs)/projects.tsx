@@ -30,7 +30,7 @@ export default function ProjectsScreen() {
       refreshing={projects.isRefetching}
       action={can('projects.create') && <Button small icon={Plus} label={t.newProject} onPress={() => router.push('/project-form')} />}
     >
-      <QueryView query={projects}>
+      <QueryView query={projects} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <Txt color={colors.slate600}>{t.noProjects}</Txt>

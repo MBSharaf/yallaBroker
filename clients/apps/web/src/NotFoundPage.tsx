@@ -4,9 +4,9 @@ import { Link } from 'react-router';
 const copy = {
   notFound: {
     en: { title: 'Page not found', text: 'The link may be old or mistyped.' },
-    ar: { title: 'الصفحة غير موجودة', text: 'قد يكون الرابط قديمًا أو به خطأ.' },
+    ar: { title: 'الصفحة دي مش موجودة', text: 'ممكن اللينك يكون قديم أو فيه غلطة.' },
   },
-  home: { en: 'Back to home', ar: 'العودة للرئيسية' },
+  home: { en: 'Back to home', ar: 'ارجع للرئيسية' },
 };
 
 export function NotFoundPage() {

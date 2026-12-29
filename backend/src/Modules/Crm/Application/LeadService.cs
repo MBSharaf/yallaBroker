@@ -191,9 +191,9 @@ public sealed class LeadService(
                 developerTenantId, brokerageTenantId,
                 TargetUserId: null, TargetTenantId: developerTenantId, NotifyDeveloperLeadTeam: true, IsHighPriority: true,
                 TitleEn: $"New Lead (CIL) {referenceCode} — {brokerageName}",
-                TitleAr: $"عميل جديد ({referenceCode}) — {brokerageName}",
+                TitleAr: $"عميل جديد {referenceCode} من {brokerageName}",
                 BodyEn: $"{brokerDisplayName} registered {lead.CustomerFullName} for {projectName}.",
-                BodyAr: $"سجّل {brokerDisplayName} العميل {lead.CustomerFullName} على مشروع {projectName}.",
+                BodyAr: $"{brokerDisplayName} سجل العميل {lead.CustomerFullName} على مشروع {projectName}.",
                 DeepLink: $"/portal/crm/leads/{lead.Id}",
                 EntityType: nameof(Lead), EntityId: lead.Id)), developerTenantId);
         }
@@ -316,9 +316,9 @@ public sealed class LeadService(
             NotifyDeveloperLeadTeam: !lead.AssignedEmployeeUserId.HasValue,
             IsHighPriority: false,
             TitleEn: $"Lead {lead.ReferenceCode} updated by {lead.BrokerageName}",
-            TitleAr: $"تحديث بيانات العميل {lead.ReferenceCode} من {lead.BrokerageName}",
+            TitleAr: $"{lead.BrokerageName} حدّثت بيانات العميل {lead.ReferenceCode}",
             BodyEn: $"{actorName} updated lead details for {lead.CustomerFullName}.",
-            BodyAr: $"قام {actorName} بتحديث بيانات العميل {lead.CustomerFullName}.",
+            BodyAr: $"{actorName} حدّث بيانات العميل {lead.CustomerFullName}.",
             DeepLink: $"/portal/crm/leads/{lead.Id}",
             EntityType: nameof(Lead), EntityId: lead.Id)), lead.DeveloperTenantId);
 
@@ -417,9 +417,9 @@ public sealed class LeadService(
                 lead.Accept(now);
                 notifKind = CrmNotificationKind.LeadAccepted;
                 titleEn = $"Lead {lead.ReferenceCode} accepted by {lead.DeveloperName}";
-                titleAr = $"تم قبول العميل {lead.ReferenceCode} من {lead.DeveloperName}";
+                titleAr = $"{lead.DeveloperName} قبلت العميل {lead.ReferenceCode}";
                 bodyEn = $"{lead.CustomerFullName} ({lead.ProjectName}) was accepted. Core customer fields are now locked.";
-                bodyAr = $"تم قبول العميل {lead.CustomerFullName} على مشروع {lead.ProjectName}.";
+                bodyAr = $"العميل {lead.CustomerFullName} اتقبل على مشروع {lead.ProjectName}.";
                 summary = $"{actorName} accepted CIL {lead.ReferenceCode}.";
                 break;
             case LeadReviewDecision.Reject:
@@ -427,7 +427,7 @@ public sealed class LeadService(
                 lead.Reject(request.ReasonOrMessage!, now);
                 notifKind = CrmNotificationKind.LeadRejected;
                 titleEn = $"Lead {lead.ReferenceCode} rejected by {lead.DeveloperName}";
-                titleAr = $"تم رفض العميل {lead.ReferenceCode} من {lead.DeveloperName}";
+                titleAr = $"{lead.DeveloperName} رفضت العميل {lead.ReferenceCode}";
                 bodyEn = $"Reason: {request.ReasonOrMessage!.Trim()}";
                 bodyAr = $"السبب: {request.ReasonOrMessage!.Trim()}";
                 summary = $"{actorName} rejected CIL {lead.ReferenceCode}: {request.ReasonOrMessage!.Trim()}";
@@ -445,9 +445,9 @@ public sealed class LeadService(
                 lead.MarkUnderReview(now);
                 notifKind = CrmNotificationKind.LeadUpdated;
                 titleEn = $"Lead {lead.ReferenceCode} is under review";
-                titleAr = $"العميل {lead.ReferenceCode} قيد المراجعة";
+                titleAr = $"العميل {lead.ReferenceCode} تحت المراجعة";
                 bodyEn = $"{lead.DeveloperName} started reviewing {lead.CustomerFullName}.";
-                bodyAr = $"بدأت {lead.DeveloperName} مراجعة بيانات العميل {lead.CustomerFullName}.";
+                bodyAr = $"{lead.DeveloperName} بدأت تراجع بيانات العميل {lead.CustomerFullName}.";
                 summary = $"{actorName} moved {lead.ReferenceCode} to Under Review.";
                 break;
         }

@@ -13,7 +13,7 @@ export function MarketplaceOffersPage() {
   const own = marketCopy[locale];
   const offers = useQuery(offersListQuery);
   return (
-    <QueryView query={offers}>
+    <QueryView query={offers} shape="cards">
       {(page) =>
         page.items.length === 0 ? (
           <EmptyState title={marketplaceCopy[locale].empty.offers} />

@@ -1,3 +1,4 @@
+import { AR_NOUNS, countAr } from '../format';
 import type { Locale } from '../errors';
 
 export function formatTimeRemaining(endsAtUtc: string, locale: Locale, now = Date.now()): string | null {
@@ -7,7 +8,7 @@ export function formatTimeRemaining(endsAtUtc: string, locale: Locale, now = Dat
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (locale === 'ar') {
-    return hours > 0 ? `متبقي ${hours} س ${minutes} د` : `متبقي ${minutes} دقيقة`;
+    return hours > 0 ? `باقي ${hours} س و${minutes} د` : `باقي ${countAr(minutes, AR_NOUNS.minute)}`;
   }
   return hours > 0 ? `${hours}h ${minutes}m left` : `${minutes}m left`;
 }
@@ -75,8 +76,6 @@ const en = {
     openWhatsApp: 'Share on WhatsApp',
     copied: 'Buyer card copied',
     copyBlocked: 'Clipboard permission blocked',
-    savedAdded: 'Added to Saved',
-    savedRemoved: 'Removed from Saved',
     createCommunity: 'New Community',
     archive: 'Archive',
     backToMarketplace: 'Back to Marketplace',
@@ -127,7 +126,7 @@ const ar: typeof en = {
   verifiedVipBadge: 'شركة VIP',
   privatePartnerBadge: 'شريك VIP للمطور',
   earlyAccessBadge: 'ليك قبل السوق',
-  summaryOnlyBadge: 'ملخص فقط',
+  summaryOnlyBadge: 'ملخص بس',
   featuredBadge: 'إعلان',
   pinnedBadge: 'مثبّت',
   tabs: {
@@ -166,7 +165,7 @@ const ar: typeof en = {
     maxPrice: 'أعلى سعر',
     bedrooms: 'الغرف',
     anyBedrooms: 'أي عدد غرف',
-    offersOnly: 'العروض فقط',
+    offersOnly: 'العروض بس',
     earlyAccessOnly: 'اللي ليك قبل السوق',
     sortNewest: 'الأحدث',
     sortPriceAsc: 'الأرخص الأول',
@@ -186,8 +185,6 @@ const ar: typeof en = {
     openWhatsApp: 'ابعت على واتساب',
     copied: 'اتنسخ',
     copyBlocked: 'المتصفح مش سامح بالنسخ',
-    savedAdded: 'اتحفظت عندك',
-    savedRemoved: 'اتشالت من المحفوظات',
     createCommunity: 'مجتمع جديد',
     archive: 'للأرشيف',
     backToMarketplace: 'رجوع للسوق',
@@ -200,7 +197,7 @@ const ar: typeof en = {
     downPayment: 'المقدم',
     installments: 'التقسيط',
     delivery: 'التسليم',
-    years: (y: number) => `${y} سنوات`,
+    years: (y: number) => countAr(y, AR_NOUNS.year),
   },
   empty: {
     projects: 'مفيش مشروعات بالبحث ده.',
@@ -223,14 +220,14 @@ const ar: typeof en = {
     order: 'الترتيب',
     archived: 'في الأرشيف',
     active: 'شغال',
-    postsCount: (n: number) => `${n} منشور`,
+    postsCount: (n: number) => countAr(n, AR_NOUNS.post),
   },
-  projectsCount: (n: number) => `${n} مشروع`,
-  offersCount: (n: number) => `${n} عرض`,
-  availableUnits: (n: number) => `${n} وحدة متاحة`,
+  projectsCount: (n: number) => countAr(n, AR_NOUNS.project),
+  offersCount: (n: number) => countAr(n, AR_NOUNS.offer),
+  availableUnits: (n: number) => countAr(n, AR_NOUNS.availableUnit),
   fromPrice: 'يبدأ من',
   areaSqm: (a: number) => `${a.toLocaleString('en-US')} م²`,
-  rooms: (b: number) => `${b} غرف`,
+  rooms: (b: number) => countAr(b, AR_NOUNS.room),
   updated: 'آخر تحديث',
 };
 

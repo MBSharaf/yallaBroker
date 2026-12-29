@@ -293,7 +293,7 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   SEAT_LIMIT_REACHED: {
     en: 'Your plan has no free seat for another employee. Upgrade the plan or add a seat.',
-    ar: 'وصلت لأقصى عدد الموظفين في باقتك. رقِّ الباقة أو أضف مقعدًا.',
+    ar: 'وصلت لأقصى عدد الموظفين في باقتك. رقِّ الباقة أو أضف موظفًا زيادة.',
   },
   PROJECT_LIMIT_REACHED: {
     en: 'Your plan has no room for more projects. Upgrade the plan to add more.',
@@ -301,11 +301,11 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   SPONSORED_PUSH_DAILY_LIMIT_REACHED: {
     en: 'Anti-Spam daily limit reached for Sponsored Launch Boost pushes today.',
-    ar: 'تم الوصول للحد اليومي المسموح لإشعارات الإطلاق المميزة اليوم (حماية منع الإزعاج).',
+    ar: 'وصلت إشعارات الإعلانات إلى حدها اليومي. حاول غدًا.',
   },
   CAMPAIGN_NOT_ACTIVE: {
     en: 'This campaign must be active and within its schedule before sending a Launch Boost push.',
-    ar: 'يجب أن تكون الحملة نشطة وضمن موعدها قبل إرسال إشعار الإطلاق المميز.',
+    ar: 'يجب أن يكون الإعلان شغالًا وفي موعده قبل إرسال الإشعار.',
   },
   NOTIFICATION_NOT_FOUND: {
     en: 'Notification was not found.',
@@ -313,15 +313,15 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   DATA_SCOPE_FORBIDDEN: {
     en: 'This employee is outside your authorized team data scope.',
-    ar: 'هذا الموظف خارج نطاق البيانات المسموح لك بمشاهدته.',
+    ar: 'ليست لديك صلاحية لرؤية بيانات هذا الموظف.',
   },
   TAKEOVER_REQUIRED: {
     en: 'Take over the conversation from the AI assistant before sending a human reply.',
-    ar: 'استلم المحادثة من المساعد الذكي أولاً قبل إرسال رد بشري.',
+    ar: 'استلم المحادثة من المساعد الذكي أولًا حتى تستطيع الرد.',
   },
   TAKEOVER_CONFLICT: {
     en: 'Another colleague just claimed this conversation. Reload to see the current owner.',
-    ar: 'استلم زميل آخر هذه المحادثة للتو. حدّث الصفحة لعرض الموظف المسؤول حالياً.',
+    ar: 'استلم زميل آخر هذه المحادثة للتو. حدّث الصفحة لتعرف من استلمها.',
   },
   CONVERSATION_CLOSED: {
     en: 'This conversation is closed and cannot receive new messages.',
@@ -333,19 +333,19 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   INVALID_FILE_SIGNATURE: {
     en: 'The uploaded file content does not match its file type and was rejected.',
-    ar: 'محتوى الملف المرفوع لا يطابق نوعه وتم رفضه لأسباب أمنية.',
+    ar: 'محتوى الملف لا يطابق نوعه، فلم نقبله حفاظًا على الأمان.',
   },
   WEBHOOK_URL_REQUIRED: {
     en: 'Enter a valid HTTPS webhook URL or enable the built-in sandbox.',
-    ar: 'أدخل رابط Webhook صحيح يبدأ بـ HTTPS أو فعّل المساعد التجريبي المدمج.',
+    ar: 'أدخل رابطًا صحيحًا يبدأ بـ https، أو استخدم مساعد المنصة الجاهز.',
   },
   LEAD_CORE_LOCKED: {
     en: 'Core client fields are locked after the developer decision. You can still post follow-up notes.',
-    ar: 'تم قفل البيانات الأساسية للعميل بعد قرار المطور. يمكنك الاستمرار في إضافة ملاحظات المتابعة.',
+    ar: 'تم قفل بيانات العميل الأساسية بعد قرار المطور. يمكنك إضافة ملاحظات فقط.',
   },
   INTERNAL_NOTES_DEVELOPER_ONLY: {
     en: 'Internal developer notes can only be created by the developer team.',
-    ar: 'الملاحظات الداخلية السرية متاحة لفريق المطور العقاري فقط.',
+    ar: 'الملاحظات الداخلية متاحة لفريق المطور فقط.',
   },
   UNIT_ALREADY_LOCKED: {
     en: 'This unit is already reserved or sold by another deal. Choose another available unit.',
@@ -381,15 +381,15 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   COMMISSION_NOT_PAYABLE: {
     en: 'Approve the commission before recording a payout.',
-    ar: 'يجب اعتماد العمولة أولاً قبل تسجيل أي دفعة صرف.',
+    ar: 'يجب الموافقة على العمولة أولًا قبل تسجيل أي دفعة.',
   },
   PAYMENT_EXCEEDS_REMAINING: {
     en: 'Payout amount cannot exceed the remaining commission balance.',
-    ar: 'لا يمكن تسجيل دفعة أكبر من الرصيد المتبقي للعمولة.',
+    ar: 'الدفعة أكبر من المبلغ المتبقي من العمولة.',
   },
   COMMISSION_HAS_PAYMENTS: {
     en: 'Cannot cancel a commission record that already has recorded payouts.',
-    ar: 'لا يمكن إلغاء عمولة تم تسجيل دفعات صرف عليها بالفعل.',
+    ar: 'لا يمكن إلغاء عمولة عليها دفعات مسجلة.',
   },
   COMMISSION_CLOSED: {
     en: 'Paid or cancelled commissions cannot be modified.',
@@ -409,7 +409,7 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
   },
   KNOWLEDGE_FILE_NOT_FOUND: {
     en: 'No verified file is attached to this knowledge item yet.',
-    ar: 'لا يوجد ملف موثق مرفق بهذا العنصر بعد.',
+    ar: 'لا يوجد ملف مرفق هنا بعد.',
   },
   FILE_TOO_LARGE: {
     en: 'The selected file exceeds the maximum allowed size limit.',

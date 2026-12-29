@@ -168,7 +168,7 @@ const MASTER_CATALOG: SeedPlan[] = [
     startsAt: false,
     isHighlighted: true,
     grantsPlatformVip: true,
-    features: ['40 Broker Seats', '48h Platform إطلاق مبكر', 'Verified VIP Company Badge', 'Priority Early Launch Push'],
+    features: ['40 Broker Seats', '48h Platform VIP Early Access', 'Verified VIP Company Badge', 'Priority Early Launch Push'],
     prices: {
       EG: { orig: 15_200, actual: 11_400, badge: '-25%' },
       SA: { orig: 2_650, actual: 1_990, badge: '-25%' },

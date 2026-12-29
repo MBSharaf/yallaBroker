@@ -6,6 +6,7 @@ using Platform.Modules.Notifications.Domain;
 using Platform.Modules.Notifications.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
+using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Notifications.Application;
 
@@ -89,9 +90,9 @@ public sealed class CatalogNotificationFanOutService(
                 NotificationType.VipEarlyAccess,
                 NotificationPriority.High,
                 TitleEn: $"⚡ VIP Early Access: {context.ProjectName}",
-                TitleAr: $"⚡ إطلاق مبكر VIP: {context.ProjectName}",
+                TitleAr: $"⚡ قبل السوق لشركات VIP: {context.ProjectName}",
                 BodyEn: $"{context.DeveloperName} opened VIP Early Access on {context.ProjectName} ({hoursLeft}h exclusive window before public release).",
-                BodyAr: $"أطلقت {context.DeveloperName} وصولاً مبكراً لباقة VIP في مشروع {context.ProjectName} (حصرية لمدة {hoursLeft} ساعة قبل السوق العام).",
+                BodyAr: $"{context.DeveloperName} فتحت مشروع {context.ProjectName} لشركات VIP الأول. الباقي هيشوفه بعد {ArabicCount.Hours(hoursLeft)}.",
                 DeepLink: deepLink,
                 EntityType: payload.UnitId.HasValue ? "Unit" : "Project",
                 EntityId: payload.UnitId ?? context.ProjectId,
@@ -121,9 +122,9 @@ public sealed class CatalogNotificationFanOutService(
                 NotificationType.PrivateVipInventory,
                 NotificationPriority.High,
                 TitleEn: $"Private VIP Partner Release: {context.ProjectName}",
-                TitleAr: $"وحدات حصرية لشركاء VIP: {context.ProjectName}",
+                TitleAr: $"وحدات ليك كشريك VIP: {context.ProjectName}",
                 BodyEn: $"{context.DeveloperName} shared exclusive private-partner inventory in {context.ProjectName}.",
-                BodyAr: $"شاركت {context.DeveloperName} مخزوناً حصرياً لشركاء VIP الخاصين في مشروع {context.ProjectName}.",
+                BodyAr: $"{context.DeveloperName} فتحت وحدات لشركاء VIP بتوعها في مشروع {context.ProjectName}.",
                 DeepLink: deepLink,
                 EntityType: payload.UnitId.HasValue ? "Unit" : "Project",
                 EntityId: payload.UnitId ?? context.ProjectId,
@@ -220,7 +221,7 @@ public sealed class CatalogNotificationFanOutService(
         1 => ("Available", "متاحة"),
         2 => ("Reserved", "محجوزة"),
         3 => ("Sold", "اتباعت"),
-        4 => ("Suspended", "موقوفة مؤقتًا"),
+        4 => ("Suspended", "موقوفة"),
         _ => null
     };
 
@@ -229,12 +230,12 @@ public sealed class CatalogNotificationFanOutService(
         if (isSummaryOnly || StatusName(payload.NewStatus) is not { } status)
         {
             return ($"{ctx.DeveloperName} updated unit availability in {ctx.ProjectName}.",
-                $"حدّثت {ctx.DeveloperName} حالة توفر الوحدات في مشروع {ctx.ProjectName}.");
+                $"{ctx.DeveloperName} حدّثت المتاح في مشروع {ctx.ProjectName}.");
         }
 
         return string.IsNullOrWhiteSpace(ctx.SafeUnitCode)
             ? ($"{payload.UnitCount} units in {ctx.ProjectName} are now {status.En}.",
-                $"{payload.UnitCount} وحدات في مشروع {ctx.ProjectName} حالتها دلوقتي: {status.Ar}.")
+                $"{ArabicCount.Units(payload.UnitCount)} في مشروع {ctx.ProjectName}، والحالة دلوقتي: {status.Ar}.")
             : ($"Unit {ctx.SafeUnitCode} in {ctx.ProjectName} is now {status.En}.",
                 $"الوحدة {ctx.SafeUnitCode} في مشروع {ctx.ProjectName} حالتها دلوقتي: {status.Ar}.");
     }
@@ -259,33 +260,33 @@ public sealed class CatalogNotificationFanOutService(
                 $"New Project: {ctx.ProjectName}",
                 $"مشروع جديد: {ctx.ProjectName}",
                 $"{ctx.DeveloperName} published {ctx.ProjectName} on the marketplace.",
-                $"نشرت {ctx.DeveloperName} مشروع {ctx.ProjectName} في السوق العقاري."),
+                $"{ctx.DeveloperName} نشرت مشروع {ctx.ProjectName} في السوق."),
 
             "public" => (
                 payload.UnitCount > 0 ? NotificationType.NewUnitPublished : NotificationType.NewProjectPublished,
                 $"Now Open to Marketplace: {ctx.ProjectName}",
-                $"متاح الآن في السوق العام: {ctx.ProjectName}",
+                $"ظهر في السوق: {ctx.ProjectName}",
                 $"{ctx.DeveloperName}'s inventory in {ctx.ProjectName} is now open to all approved brokerages.",
-                $"أصبح مخزون {ctx.DeveloperName} في مشروع {ctx.ProjectName} متاحاً الآن لجميع شركات التسويق المعتمدة."),
+                $"وحدات {ctx.DeveloperName} في مشروع {ctx.ProjectName} بقت ظاهرة لكل شركات التسويق."),
 
             "unit_created" => (
                 NotificationType.NewUnitPublished,
                 $"New Unit in {ctx.ProjectName}",
                 $"وحدة جديدة في {ctx.ProjectName}",
                 $"{ctx.DeveloperName} listed new inventory in {ctx.ProjectName}{unitSuffixEn}.",
-                $"أضافت {ctx.DeveloperName} وحدة جديدة في مشروع {ctx.ProjectName}{unitSuffixAr}."),
+                $"{ctx.DeveloperName} ضافت وحدة جديدة في مشروع {ctx.ProjectName}{unitSuffixAr}."),
 
             PricesChanged => (
                 NotificationType.UnitPriceUpdated,
                 $"Price Update: {ctx.ProjectName}",
-                $"تحديث أسعار: {ctx.ProjectName}",
+                $"أسعار جديدة: {ctx.ProjectName}",
                 $"{ctx.DeveloperName} updated pricing in {ctx.ProjectName}{unitSuffixEn}.",
-                $"حدّثت {ctx.DeveloperName} الأسعار في مشروع {ctx.ProjectName}{unitSuffixAr}."),
+                $"{ctx.DeveloperName} غيّرت الأسعار في مشروع {ctx.ProjectName}{unitSuffixAr}."),
 
             StatusChanged => (
                 NotificationType.UnitStatusChanged,
                 $"Availability Updated: {ctx.ProjectName}",
-                $"تحديث توفر الوحدات: {ctx.ProjectName}",
+                $"المتاح اتغير: {ctx.ProjectName}",
                 StatusBody(ctx, payload, isSummaryOnly).En,
                 StatusBody(ctx, payload, isSummaryOnly).Ar),
 
@@ -294,28 +295,28 @@ public sealed class CatalogNotificationFanOutService(
                 $"Closed: {ctx.ProjectName}",
                 $"مشروع {ctx.ProjectName} اتقفل",
                 $"{ctx.DeveloperName} took {ctx.ProjectName} off the marketplace.",
-                $"{ctx.DeveloperName} شالت مشروع {ctx.ProjectName} من السوق العقاري."),
+                $"{ctx.DeveloperName} شالت مشروع {ctx.ProjectName} من السوق."),
 
             "offer" => (
                 NotificationType.SpecialOfferPublished,
                 $"Special Offer: {ctx.ProjectName}",
                 $"عرض خاص: {ctx.ProjectName}",
                 $"{ctx.DeveloperName} launched a new special offer on {ctx.ProjectName}.",
-                $"أطلقت {ctx.DeveloperName} عرضاً خاصاً جديداً على مشروع {ctx.ProjectName}."),
+                $"{ctx.DeveloperName} نزّلت عرض جديد على مشروع {ctx.ProjectName}."),
 
             "post" => (
                 NotificationType.NewDeveloperPost,
                 $"New Update from {ctx.DeveloperName}",
-                $"تحديث جديد من {ctx.DeveloperName}",
+                $"منشور جديد من {ctx.DeveloperName}",
                 $"{ctx.DeveloperName} published a new post on {ctx.ProjectName}.",
-                $"نشرت {ctx.DeveloperName} منشوراً جديداً حول مشروع {ctx.ProjectName}."),
+                $"{ctx.DeveloperName} نشرت منشور جديد عن مشروع {ctx.ProjectName}."),
 
             _ => (
                 NotificationType.NewActivity,
                 $"Update on {ctx.ProjectName}",
                 $"تحديث في {ctx.ProjectName}",
                 $"{ctx.DeveloperName} posted an update on {ctx.ProjectName}.",
-                $"أضافت {ctx.DeveloperName} تحديثاً على مشروع {ctx.ProjectName}.")
+                $"{ctx.DeveloperName} حدّثت مشروع {ctx.ProjectName}.")
         };
     }
 }
@@ -374,9 +375,9 @@ public sealed class CompanyApprovalNotificationHandler(
             NotificationType.CompanyApproval,
             NotificationPriority.High,
             TitleEn: "Company Account Approved",
-            TitleAr: "تمت الموافقة على حساب شركتك",
+            TitleAr: "شركتك اتقبلت",
             BodyEn: $"{payload.CompanyName} has been verified and activated. Your workspace is ready.",
-            BodyAr: $"تم توثيق وتفعيل حساب {payload.CompanyName} بنجاح. مساحة العمل الخاصة بك جاهزة الآن.",
+            BodyAr: $"حساب {payload.CompanyName} اتفعّل وجاهز. ادخل وابدأ شغلك.",
             DeepLink: "/portal",
             EntityType: "Company",
             EntityId: payload.CompanyId,

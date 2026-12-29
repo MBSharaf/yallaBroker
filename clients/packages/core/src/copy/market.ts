@@ -1,8 +1,9 @@
+import { AR_NOUNS, countAr } from '../format';
 /** Texts that the website and the phone app share. */
 const en = {
   details: 'Details', compare: 'Compare', compared: 'In the comparison', ask: 'Ask the assistant', register: 'Register a client',
   save: 'Save', unsave: 'Remove from saved', building: 'See the building', open: 'Open', yours: 'For you as a VIP partner',
-  available: 'Available', from: 'Starts at', payment: 'Payment', delivery: 'Delivery', noNumber: 'Ask the developer', noDate: 'Not set yet',
+  available: 'Available', from: 'Starts at', price: 'Price', payment: 'Payment', delivery: 'Delivery', noNumber: 'Ask the developer', noDate: 'Not set yet',
   terms: (down: number | null, years: number | null) =>
     [down === null ? '' : `${down}% down`, years === null ? '' : `${years} years`].filter(Boolean).join(', ') || 'Ask the developer',
   floor: (floor: string) => `floor ${floor}`,
@@ -26,12 +27,12 @@ const en = {
 const ar: typeof en = {
   details: 'التفاصيل', compare: 'قارن', compared: 'في المقارنة', ask: 'اسأل المساعد', register: 'سجل عميل',
   save: 'احفظ', unsave: 'شيل من المحفوظات', building: 'شوف المبنى', open: 'افتح', yours: 'ليك كشريك VIP',
-  available: 'متاح', from: 'يبدأ من', payment: 'السداد', delivery: 'التسليم', noNumber: 'اسأل المطور', noDate: 'لسه ماتحددش',
+  available: 'متاح', from: 'يبدأ من', price: 'السعر', payment: 'السداد', delivery: 'التسليم', noNumber: 'اسأل المطور', noDate: 'لسه ماتحددش',
   terms: (down, years) =>
-    [down === null ? '' : `مقدم ${down}%`, years === null ? '' : `تقسيط ${years} سنين`].filter(Boolean).join(' و') || 'اسأل المطور',
+    [down === null ? '' : `مقدم ${down}%`, years === null ? '' : `تقسيط ${countAr(years, AR_NOUNS.year)}`].filter(Boolean).join(' و') || 'اسأل المطور',
   floor: (floor) => `الدور ${floor}`,
-  found: (count) => `${count.toLocaleString('en-US')} وحدة`,
-  foundProjects: (count) => `${count.toLocaleString('en-US')} مشروع`,
+  found: (count) => countAr(count, AR_NOUNS.unit),
+  foundProjects: (count) => countAr(count, AR_NOUNS.project),
   sort: 'رتب', more: 'شوف أكتر',
   compareTitle: 'مقارنة الوحدات', compareHint: (count) => `اخترت ${count} من 3`, compareNow: 'قارنهم', clear: 'امسح',
   rows: { price: 'السعر', perMeter: 'سعر المتر', area: 'المساحة', rooms: 'الغرف', floor: 'الدور', project: 'المشروع', finishing: 'التشطيب' },

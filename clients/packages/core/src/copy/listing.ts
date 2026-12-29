@@ -1,3 +1,4 @@
+import { AR_NOUNS, countAr } from '../format';
 /** Texts for uploading and sharing units, on the website and in the phone app. */
 const en = {
   upload: 'Upload an Excel sheet',
@@ -29,13 +30,13 @@ const ar: typeof en = {
   template: 'نزّل شيت جاهز',
   columns: 'الملف ممكن يبقى فيه: كود الوحدة، السعر، المساحة، النوع، الغرف، الدور، المقدم، سنوات التقسيط، عمولة البروكر، الحالة، ولينكات الصور.',
   byAi: 'الذكاء الاصطناعي قرا أعمدة الملف',
-  bySystem: 'الأعمدة اتقرت أوتوماتيك',
-  photos: (count) => (count === '1' ? 'صورة واحدة' : `${count} صور`),
+  bySystem: 'الأعمدة اتقرت لوحدها',
+  photos: (count) => countAr(Number(count), AR_NOUNS.photo),
   photosTitle: 'صور المشروع (اختياري)',
   photosText: 'عندك طريقتين وتقدر تستخدم الاتنين: حط لينكات الصور في شيت الإكسل، أو ارفع هنا صور أو ملف PDF. كل صفحة في الـPDF هتبقى صورة.',
   photosButton: 'اختار صور أو PDF',
   photosBusy: (done, total) => `بنرفع ${done} من ${total}`,
-  photosDone: (count) => `${count} صورة اتضافت للمشروع.`,
+  photosDone: (count) => `الصور اللي اتضافت للمشروع: ${count}.`,
   photosFailed: 'الملف ده مش مقروء. جرب ملف تاني.',
   share: 'ابعتها واتساب',
   shareTitle: (code) => `ابعت الوحدة ${code} واتساب`,

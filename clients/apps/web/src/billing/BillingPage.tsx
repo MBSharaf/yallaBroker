@@ -6,6 +6,7 @@ import {
   formatCurrency,
   formatDate,
   formatDay,
+  CompanyPlanState,
   PaymentTransactionStatus,
   SubscriptionStatus,
   type PaymentTransaction,
@@ -50,7 +51,7 @@ export function BillingPage() {
   const now = useNow();
 
   return (
-    <QueryView query={catalog}>
+    <QueryView query={catalog} shape="page">
       {(prices) => {
         const plans = isBrokerage ? prices.brokeragePlans : prices.developerPlans;
         const nameOf = (code: string) => {
@@ -140,6 +141,9 @@ function PlanWarning() {
   const t = billingCopy[locale];
   const usage = useQuery(usageQuery).data;
   if (usage?.isStopped) return <Notice tone="danger">{t.stopped}</Notice>;
+  if (usage?.state === CompanyPlanState.Trial && usage.worksUntilUtc) {
+    return <Notice tone="gold">{`${myPlanCopy[locale].trial} ${myPlanCopy[locale].started(formatDay(usage.trialStartedAtUtc ?? usage.worksUntilUtc, locale))} · ${formatDay(usage.worksUntilUtc, locale)}`}</Notice>;
+  }
   return usage?.worksUntilUtc ? <Notice tone="gold">{t.worksUntil(formatDate(usage.worksUntilUtc, locale))}</Notice> : null;
 }
 
@@ -191,7 +195,7 @@ function AddOns({ items, busy, onPay }: { items: RegionalPlanItem[]; busy: boole
           <p className="s-sub">{t.total}</p>
           <p className="s-big">{formatCurrency((item?.actualAmount ?? 0) * chosen.quantity, items[0]?.currencyCode ?? 'EGP', locale)}</p>
         </div>
-        <GlassButton disabled={busy || !item || chosen.quantity === 0} onClick={() => onPay(chosen)}>{t.pay}</GlassButton>
+        <GlassButton busy={busy} disabled={!item || chosen.quantity === 0} onClick={() => onPay(chosen)}>{t.pay}</GlassButton>
       </div>
       <p className="s-sub mt-1">{t.oneAtATime}</p>
     </GlassCard>
@@ -205,7 +209,7 @@ function Payments({ nameOf }: { nameOf: (code: string) => string }) {
   return (
     <GlassCard>
       <h2 className="s-h2 mb-2">{t.invoices}</h2>
-      <QueryView query={payments}>
+      <QueryView query={payments} shape="table">
         {({ items }) =>
           items.length === 0 ? (
             <p className="s-sub py-4">{t.noInvoices}</p>

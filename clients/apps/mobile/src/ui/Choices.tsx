@@ -1,5 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import { Button } from './Button';
+import { feel } from './feel';
 import { Txt } from './Txt';
 
 interface ChoicesProps<Value> {
@@ -14,7 +15,10 @@ interface ChoicesProps<Value> {
 /** Pick one of a few options. */
 export function Choices<Value extends string | number>({ label, value, options, onChange, line = false }: ChoicesProps<Value>) {
   const buttons = options.map((option) => (
-    <Button key={option.value} small selected={option.value === value} variant={option.value === value ? 'primary' : 'glass'} label={option.label} onPress={() => onChange(option.value)} />
+    <Button key={option.value} small selected={option.value === value} variant={option.value === value ? 'primary' : 'glass'} label={option.label} onPress={() => {
+      if (option.value !== value) feel('pick');
+      onChange(option.value);
+    }} />
   ));
   if (line) {
     return (

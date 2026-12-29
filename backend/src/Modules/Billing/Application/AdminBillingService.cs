@@ -18,7 +18,8 @@ public sealed record AdminSubscriptionDto(
     string CurrencyCode,
     decimal MonthlyAmount,
     SubscriptionStatus Status,
-    DateTime CurrentPeriodEndUtc);
+    DateTime CurrentPeriodEndUtc,
+    DateTime CurrentPeriodStartUtc);
 
 /// <param name="Month">First day of the UTC month.</param>
 public sealed record MonthlyRevenueDto(DateOnly Month, string CurrencyCode, decimal Amount);
@@ -99,7 +100,7 @@ public sealed class AdminBillingService(
             .Take(pageSize)
             .Select(s => new
             {
-                s.Id, s.TenantId, s.PlanCode, s.RegionCode, s.CurrencyCode, s.LockedActualAmount, s.Status, s.CurrentPeriodEndUtc,
+                s.Id, s.TenantId, s.PlanCode, s.RegionCode, s.CurrencyCode, s.LockedActualAmount, s.Status, s.CurrentPeriodEndUtc, s.CurrentPeriodStartUtc,
                 Plan = db.PricingPlans.Where(p => p.Id == s.PricingPlanId).Select(p => new { p.NameEn, p.NameAr }).FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -108,7 +109,7 @@ public sealed class AdminBillingService(
         var items = rows
             .Select(r => new AdminSubscriptionDto(
                 r.Id, r.TenantId, names.GetValueOrDefault(r.TenantId), r.PlanCode, r.Plan?.NameEn, r.Plan?.NameAr,
-                r.RegionCode, r.CurrencyCode, r.LockedActualAmount, r.Status, r.CurrentPeriodEndUtc))
+                r.RegionCode, r.CurrencyCode, r.LockedActualAmount, r.Status, r.CurrentPeriodEndUtc, r.CurrentPeriodStartUtc))
             .ToList();
         return new PagedResult<AdminSubscriptionDto>(items, total, page, pageSize);
     }

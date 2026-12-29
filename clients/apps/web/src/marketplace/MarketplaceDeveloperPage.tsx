@@ -4,7 +4,7 @@ import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { Avatar, EmptyState, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { Link, useParams } from 'react-router';
 import { FollowDeveloperButton } from '../notifications/FollowDeveloperButton';
-import { followStatusQuery } from '../notifications/queries';
+import { useFollowedIds } from '../notifications/queries';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -20,12 +20,12 @@ export function MarketplaceDeveloperPage() {
   const { can } = usePermissions();
   const profile = useQuery(developerProfileQuery(developerId));
   const savedIds = useSavedIds();
-  const followed = useQuery({ ...followStatusQuery, enabled: can('marketplace.follow.manage') }).data?.followedDeveloperIds ?? [];
+  const followed = useFollowedIds(can('marketplace.follow.manage'));
 
   return (
     <div className="s-row">
       <Link to="/portal/marketplace/developers" className="s-pill s-sm justify-self-start">{own.back}</Link>
-      <QueryView query={profile}>
+      <QueryView query={profile} shape="page">
         {(developer) => {
           const available = developer.projects.reduce((sum, project) => sum + (project.availableUnitsCount ?? 0), 0);
           return (
@@ -46,7 +46,7 @@ export function MarketplaceDeveloperPage() {
                       </div>
                     </div>
                     <div className="s-chips">
-                      <FollowDeveloperButton developerId={developer.id} isFollowing={followed.includes(developer.id)} />
+                      <FollowDeveloperButton developerId={developer.id} isFollowing={followed.has(developer.id)} />
                       <AskButton about={{ developerTenantId: developer.id }} />
                     </div>
                   </div>

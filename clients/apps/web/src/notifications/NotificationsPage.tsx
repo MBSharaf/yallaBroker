@@ -2,11 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CompanyType,
   followsApi,
+  readInstantly,
+  withPending,
   formatDate,
   notificationsApi,
   NotificationType,
   type NotificationItem,
   type NotificationPreference,
+  type Toggle,
   type UpdateNotificationPreferenceItem,
 } from '@yallabroker/core';
 import { notificationsCopy } from '@yallabroker/core/copy';
@@ -17,9 +20,10 @@ import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
-import { useAction } from '../session/useAction';
+import { useAction, usePending } from '../session/useAction';
 import {
   followedDevelopersQuery,
+  FOLLOW_QUEUE,
   FOLLOWS_KEY,
   NOTIFICATIONS_KEY,
   notificationPreferencesQuery,
@@ -44,13 +48,14 @@ export function NotificationsPage() {
     ...followedDevelopersQuery,
     enabled: tab === 'following' && isBrokerage && can('marketplace.view'),
   });
+  const followPresses = usePending(FOLLOW_QUEUE);
   const preferences = useQuery({
     ...notificationPreferencesQuery,
     enabled: tab === 'preferences',
   });
 
   const markAllRead = useAction(() => notificationsApi.markAllRead(), {
-    done: t.actions.markAllRead,
+    instant: { key: NOTIFICATIONS_KEY, change: (data) => readInstantly(data) },
     refresh: [NOTIFICATIONS_KEY],
   });
 
@@ -120,8 +125,10 @@ export function NotificationsPage() {
 
       {tab === 'following' && isBrokerage && (
         <QueryView query={following}>
-          {(devs) =>
-            devs.length === 0 ? (
+          {(all) => {
+            const ids = withPending(all.map((dev) => dev.developerId), followPresses);
+            const devs = all.filter((dev) => ids.has(dev.developerId));
+            return devs.length === 0 ? (
               <GlassCard>
                 <p className="py-10 text-center text-ink-soft">{t.empty.following}</p>
               </GlassCard>
@@ -136,8 +143,8 @@ export function NotificationsPage() {
                   />
                 ))}
               </div>
-            )
-          }
+            );
+          }}
         </QueryView>
       )}
 
@@ -156,6 +163,8 @@ function NotificationCard({ item }: { item: NotificationItem }) {
   const navigate = useNavigate();
 
   const markRead = useAction((id: string) => notificationsApi.markRead(id), {
+    instant: { key: NOTIFICATIONS_KEY, change: readInstantly },
+    toastError: true,
     refresh: [NOTIFICATIONS_KEY],
   });
 
@@ -222,7 +231,6 @@ function NotificationCard({ item }: { item: NotificationItem }) {
           <GlassButton
             size="sm"
             variant="ghost"
-            disabled={markRead.busy}
             onClick={() => markRead.run(item.id)}
           >
             {t.actions.markRead}
@@ -250,8 +258,9 @@ function FollowedDeveloperCard({
 }) {
   const { locale } = useLocale();
   const t = notificationsCopy[locale];
-  const unfollow = useAction((id: string) => followsApi.unfollow(id), {
-    done: t.actions.unfollowedToast,
+  const unfollow = useAction(({ id }: Toggle) => followsApi.unfollow(id), {
+    queue: FOLLOW_QUEUE,
+    toastError: true,
     refresh: [FOLLOWS_KEY],
   });
 
@@ -272,8 +281,7 @@ function FollowedDeveloperCard({
           size="sm"
           variant="ghost"
           className="text-danger"
-          disabled={unfollow.busy}
-          onClick={() => unfollow.run(developerId)}
+          onClick={() => unfollow.run({ id: developerId, on: false })}
         >
           <UserMinus aria-hidden className="size-4" />
           {t.actions.unfollow}

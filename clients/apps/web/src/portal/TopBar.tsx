@@ -1,11 +1,10 @@
 import { Menu as Dropdown } from '@base-ui/react/menu';
-import { useQuery } from '@tanstack/react-query';
 import { catalog, CompanyType, homeAreaOf, initialsOf } from '@yallabroker/core';
 import { useLocale, useTheme, useToast } from '@yallabroker/ui';
-import { Bell, Headset, LogOut, Moon, Search, ShieldCheck, Sun } from '@yallabroker/ui/icons';
+import { Headset, LogOut, Moon, Search, ShieldCheck, Sun } from '@yallabroker/ui/icons';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { unreadCountQuery } from '../notifications/queries';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { useSignOut, useUser } from '../session/session';
 import { portalCopy } from './copy';
 
@@ -52,7 +51,7 @@ function ProfileMenu() {
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Positioner sideOffset={8} align="end" className="z-50">
-          <Dropdown.Popup className="yb-glass-card min-w-52 p-2 text-ink outline-none">
+          <Dropdown.Popup className="yb-glass-card min-w-52 origin-(--transform-origin) p-2 text-ink outline-none transition-[opacity,scale] duration-250 ease-(--yb-out) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0 motion-reduce:transition-none">
             <div className="border-b border-hairline px-3 pt-1 pb-2 text-sm">
               <p className="font-medium">{user.fullName}</p>
               <p className="truncate text-xs text-ink-soft" dir="ltr">{user.email}</p>
@@ -77,7 +76,6 @@ export function TopBar({ title, supportPath }: { title: string; supportPath: str
   const t = portalCopy[locale];
   const { theme, toggleTheme } = useTheme();
   const search = useSearch();
-  const unread = useQuery(unreadCountQuery).data?.unreadCount ?? 0;
   const next = locale === 'ar' ? 'en' : 'ar';
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -99,15 +97,8 @@ export function TopBar({ title, supportPath }: { title: string; supportPath: str
           className="h-10.5 w-full rounded-full bg-surface ps-10 pe-4 text-sm shadow-[inset_0_0_0_1px_var(--s-rim)] placeholder:text-ink-soft"
         />
       </form>
-      <Link
-        to="/notifications"
-        className="s-pill s-ico"
-        aria-label={unread > 0 ? `${t.pages.notifications}: ${unread > 99 ? '99+' : unread}` : t.pages.notifications}
-      >
-        <Bell aria-hidden className="size-5" />
-        {unread > 0 && <span aria-hidden className="s-dot-new">{unread > 99 ? '99+' : unread}</span>}
-      </Link>
-      <button type="button" className="s-pill s-ico max-[900px]:hidden" aria-label={theme === 'dark' ? t.light : t.dark} onClick={toggleTheme}>
+      <NotificationBell label={t.pages.notifications} />
+      <button type="button" className="s-pill s-ico yb-ic-swap max-[900px]:hidden" aria-label={theme === 'dark' ? t.light : t.dark} onClick={toggleTheme}>
         {theme === 'dark' ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
       </button>
       <button type="button" lang={next} className="s-pill s-ico font-semibold max-[900px]:hidden" aria-label={next === 'ar' ? 'العربية' : 'EN, English'} onClick={() => setLocale(next)}>

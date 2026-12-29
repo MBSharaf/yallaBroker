@@ -191,7 +191,7 @@ export function KnowledgeDetailPanel({
             <GlassButton
               size="sm"
               onClick={() => downloadMutation.mutate(undefined)}
-              disabled={downloadMutation.isPending}
+              busy={downloadMutation.isPending}
             >
               <Download aria-hidden className="me-1.5 size-4" />
               {t.downloadFile}
@@ -240,7 +240,7 @@ export function KnowledgeDetailPanel({
               size="sm"
               variant={summary.isAiSourceEnabled ? 'ghost' : 'primary'}
               onClick={() => toggleAiMutation.mutate()}
-              disabled={toggleAiMutation.isPending}
+              busy={toggleAiMutation.isPending}
             >
               <Bot aria-hidden className="me-1.5 size-4" />
               {summary.isAiSourceEnabled ? t.toggleAiOff : t.toggleAiOn}
@@ -260,7 +260,7 @@ export function KnowledgeDetailPanel({
                 size="sm"
                 variant="ghost"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploadFileMutation.isPending}
+                busy={uploadFileMutation.isPending}
               >
                 <Upload aria-hidden className="me-1.5 size-4" />
                 {t.uploadFile}
@@ -282,7 +282,7 @@ export function KnowledgeDetailPanel({
                   size="sm"
                   variant="ghost"
                   onClick={() => statusMutation.mutate(KnowledgeDocumentStatus.Active)}
-                  disabled={statusMutation.isPending}
+                  busy={statusMutation.isPending}
                 >
                   <CheckCircle2 aria-hidden className="me-1.5 size-4" />
                   {t.statuses[KnowledgeDocumentStatus.Active]}
@@ -296,7 +296,7 @@ export function KnowledgeDetailPanel({
               size="sm"
               variant="danger"
               onClick={() => deleteMutation.mutate()}
-              disabled={deleteMutation.isPending}
+              busy={deleteMutation.isPending}
               className="ms-auto"
             >
               <Trash2 aria-hidden className="me-1.5 size-4" />
@@ -339,7 +339,7 @@ export function KnowledgeDetailPanel({
                     size="sm"
                     variant="ghost"
                     onClick={() => downloadMutation.mutate(ver.versionNumber)}
-                    disabled={downloadMutation.isPending}
+                    busy={downloadMutation.isPending}
                   >
                     <FileText aria-hidden className="me-1 size-3.5" />
                     {t.downloadFile}

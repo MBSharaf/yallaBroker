@@ -53,11 +53,16 @@ test('SC-03 and SC-04: a broker finds the project, saves it, follows the develop
   await broker.goto(`/portal/marketplace/projects/${projectId}`);
   await expect(broker.getByRole('heading', { name: project }).first()).toBeVisible();
   await expect(broker.getByText('LG-1').first()).toBeVisible();
+  // The heart and the follow button answer before the server does, and a page that is left drops its requests.
+  const saved = broker.waitForResponse((response) => response.url().includes('/marketplace/saved') && response.request().method() === 'POST');
   await broker.getByRole('main').getByRole('button', { name: `Save: ${project}` }).click();
+  expect((await saved).ok()).toBe(true);
   await expect(broker.getByRole('button', { name: `Remove from saved: ${project}` })).toBeVisible();
 
   await broker.goto(`/portal/marketplace/developers/${developerId}`);
+  const followed = broker.waitForResponse((response) => response.url().includes('/marketplace/follows/') && response.request().method() === 'POST');
   await broker.getByRole('button', { name: 'Follow', exact: true }).click();
+  expect((await followed).ok()).toBe(true);
   await expect(broker.getByRole('button', { name: /Following|Unfollow/ })).toBeVisible();
   await broker.goto('/portal/saved');
   await expect(broker.getByText(project).first()).toBeVisible();

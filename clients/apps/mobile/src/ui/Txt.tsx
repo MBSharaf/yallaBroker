@@ -2,11 +2,13 @@ import { Text, type TextProps } from 'react-native';
 import { useLocale } from '../session/locale';
 import { colors } from './theme';
 
+/** Five sizes of text, and `figure` for the one number that a screen is about. */
 const looks = {
-  title: { fontSize: 21, lineHeight: 34 },
-  heading: { fontSize: 17, lineHeight: 28 },
-  body: { fontSize: 15, lineHeight: 25 },
-  small: { fontSize: 13, lineHeight: 21 },
+  figure: { fontSize: 56, lineHeight: 76 },
+  title: { fontSize: 24, lineHeight: 36 },
+  heading: { fontSize: 18, lineHeight: 28 },
+  body: { fontSize: 15, lineHeight: 24 },
+  small: { fontSize: 13, lineHeight: 20 },
 } as const;
 
 const FONTS = {

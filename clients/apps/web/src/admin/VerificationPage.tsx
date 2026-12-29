@@ -24,7 +24,7 @@ export function VerificationPage() {
   const queue = useQuery({ queryKey: ['companies', 'waiting'], queryFn: waiting });
 
   return (
-    <QueryView query={queue}>
+    <QueryView query={queue} shape="table">
       {(items) => {
         const current = items.find((company) => company.id === chosen) ?? items[0];
         return !current ? (

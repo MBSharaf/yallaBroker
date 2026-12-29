@@ -31,7 +31,7 @@ export function ProjectPage() {
           ))}
         </div>
       )}
-      <QueryView query={project}>{(data) => <ProjectView key={data.id} project={data} />}</QueryView>
+      <QueryView query={project} shape="page">{(data) => <ProjectView key={data.id} project={data} />}</QueryView>
     </>
   );
 }
@@ -48,7 +48,7 @@ function ProjectView({ project }: { project: Project }) {
     <>
       <ProjectHeader project={project} />
       {project.hiddenReason && <Notice tone="danger">{developerCopy[locale].hiddenByPlatform(project.hiddenReason)}</Notice>}
-      <QueryView query={units}>
+      <QueryView query={units} shape="page">
         {(items) => (
           <div className="s-row s-proj" aria-label={projectStageCopy[locale].stageLabel}>
             <ProjectStage project={project} units={items} selectedId={selected?.id} onPick={pick} />

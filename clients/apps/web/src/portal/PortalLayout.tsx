@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { admin, CompanyStatus, CompanyType, homeAreaOf } from '@yallabroker/core';
-import { useLocale } from '@yallabroker/ui';
+import { Glide, useLocale } from '@yallabroker/ui';
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { ApplicationLayout } from '../application/ApplicationLayout';
 import { brand } from '../brand';
@@ -82,6 +82,7 @@ function PortalLayout() {
         <TopBar title={title} supportPath={isAdmin ? '/admin/support' : '/portal/support'} />
         {place && place.group.pages.length > 1 && (
           <nav aria-label={t.sectionLabel} className="s-tabs">
+            <Glide />
             {place.group.pages.map((page) => (
               <Link key={page.id} to={page.path} aria-current={page.id === place.page.id ? 'page' : undefined}>
                 {t.pages[page.id]}

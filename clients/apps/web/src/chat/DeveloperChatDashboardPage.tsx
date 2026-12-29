@@ -44,7 +44,7 @@ export function DeveloperChatDashboardPage() {
   const share = (count: number) => (answered > 0 ? (count / answered) * 100 : 0);
 
   return (
-    <QueryView query={dashboard}>
+    <QueryView query={dashboard} shape="page">
       {(data) => (
         <div className="s-row">
           <div className="s-hd mb-0">

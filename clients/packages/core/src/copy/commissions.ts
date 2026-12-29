@@ -162,7 +162,7 @@ const ar: typeof en = {
     markEligible: 'بقت مستحقة',
     approve: 'وافق عليها',
     recordPayment: 'سجل دفعة',
-    cancelCommission: 'الغي العمولة',
+    cancelCommission: 'إلغاء العمولة',
     savePlan: 'احفظ',
     saveRule: 'ضيف النسبة',
     createRecord: 'سجل العمولة',

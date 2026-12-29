@@ -230,7 +230,7 @@ function AgentSettingsForm({ config, rotateMutation }: AgentSettingsFormProps) {
           )}
 
           <div>
-            <GlassButton type="submit" variant="primary" size="sm" disabled={saveMutation.isPending}>
+            <GlassButton type="submit" variant="primary" size="sm" busy={saveMutation.isPending}>
               <Save aria-hidden className="size-4" />
               {t.agentSettings.saveButton}
             </GlassButton>
@@ -253,7 +253,7 @@ function AgentSettingsForm({ config, rotateMutation }: AgentSettingsFormProps) {
           type="button"
           variant="glass"
           size="sm"
-          disabled={rotateMutation.isPending}
+          busy={rotateMutation.isPending}
           onClick={() => {
             setCopiedSecret(false);
             rotateMutation.mutate();
@@ -357,7 +357,7 @@ function WebhookDeliveryList({
                   <GlassButton
                     size="sm"
                     variant="glass"
-                    disabled={replayMutation.isPending}
+                    busy={replayMutation.isPending}
                     onClick={() => replayMutation.mutate(d.id)}
                   >
                     <RotateCcw aria-hidden className="size-3.5" />

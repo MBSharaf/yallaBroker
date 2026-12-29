@@ -29,7 +29,7 @@ export function ReasonDialog({ kind, busy, error, onClose, onConfirm }: ReasonDi
         {error && <Notice tone="danger">{error}</Notice>}
         <TextField name="reason" label={t.detail.reason} minLength={5} maxLength={1000} required autoFocus />
         {rejecting && <CheckboxField name="again" label={t.detail.allowResubmission} defaultChecked />}
-        <GlassButton type="submit" variant="danger" disabled={busy}>
+        <GlassButton type="submit" variant="danger" busy={busy}>
           {rejecting ? t.detail.reject : t.detail.suspend}
         </GlassButton>
       </form>

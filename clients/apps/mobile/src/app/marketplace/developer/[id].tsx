@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { followsApi, formatCurrency, marketplace } from '@yallabroker/core';
+import { useQuery } from '@tanstack/react-query';
+import { formatCurrency, marketplace } from '@yallabroker/core';
 import { marketplaceCopy, notificationsCopy } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useFollowedIds, useToggleFollow } from '../../../market/useMarket';
 import { useLocale } from '../../../session/locale';
 import { Button } from '../../../ui/Button';
 import { Card } from '../../../ui/Card';
@@ -14,16 +15,9 @@ export default function MarketplaceDeveloperProfileScreen() {
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
   const nt = notificationsCopy[locale];
-  const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: ['marketplace', 'developer', id], queryFn: () => marketplace.developer(id) });
-  const followStatus = useQuery({ queryKey: ['marketplace', 'follows', 'status'], queryFn: () => followsApi.status() });
-  const isFollowing = (followStatus.data?.followedDeveloperIds ?? []).includes(id);
-
-  const toggleFollow = async () => {
-    if (isFollowing) await followsApi.unfollow(id);
-    else await followsApi.follow(id);
-    await queryClient.invalidateQueries({ queryKey: ['marketplace', 'follows'] });
-  };
+  const isFollowing = useFollowedIds().has(id);
+  const follow = useToggleFollow();
 
   return (
     <Screen
@@ -31,7 +25,7 @@ export default function MarketplaceDeveloperProfileScreen() {
       onRefresh={() => profile.refetch()}
       refreshing={profile.isRefetching}
     >
-      <QueryView query={profile}>
+      <QueryView query={profile} shape="page">
         {(dev) => (
           <>
             <Card>
@@ -42,7 +36,7 @@ export default function MarketplaceDeveloperProfileScreen() {
                 small
                 variant={isFollowing ? 'primary' : 'glass'}
                 label={isFollowing ? nt.actions.following : nt.actions.follow}
-                onPress={() => void toggleFollow()}
+                onPress={() => follow({ id, on: !isFollowing })}
               />
             </Card>
             <Txt look="heading">{t.tabs.projects}</Txt>

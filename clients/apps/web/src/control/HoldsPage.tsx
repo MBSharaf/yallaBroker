@@ -23,7 +23,7 @@ export function HoldsPage() {
   const isDeveloper = useUser().companyType === CompanyType.Developer;
   const holds = useQuery(holdsQuery);
   return (
-    <QueryView query={holds}>
+    <QueryView query={holds} shape="table">
       {(items) =>
         items.length === 0 ? (
           <EmptyState

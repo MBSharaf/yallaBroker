@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDay, formatMoney, SavedTargetKind, UnitStatus } from '@yallabroker/core';
 import { catalogCopy, clientControlCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
+import { BigFigure, buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { documentCopy } from '../documents/copy';
@@ -36,7 +36,7 @@ export function MarketplaceUnitPage() {
   const [offering, setOffering] = useState(false);
 
   return (
-    <QueryView query={detail}>
+    <QueryView query={detail} shape="page">
       {({ summary: unit, ...more }) => {
         const photos = more.assets.filter((asset) => asset.contentType.startsWith('image/'));
         const photo = photos.find((asset) => asset.id === photoId) ?? photos[0];
@@ -51,7 +51,7 @@ export function MarketplaceUnitPage() {
           <div className="s-row">
             <Link to="/portal/marketplace" className="s-pill s-sm justify-self-start">{t.back}</Link>
             <div className="s-row s-g53">
-              <section className="s-card self-start">
+              <section className="s-card s-unit-page self-start">
                 <div className="s-photo big">
                   <PropertyPhoto src={photo?.url ?? unit.coverImageUrl} alt={`${unit.projectName}, ${unit.code}`} loading="eager" className="size-full" />
                   <div className="s-chips absolute start-3 top-3 max-w-[75%]">
@@ -69,31 +69,31 @@ export function MarketplaceUnitPage() {
                     ))}
                   </div>
                 )}
-                <div className="s-hd mt-4 mb-1">
-                  <h2 className="s-h2 text-xl">
+                <div className="s-hero-glass">
+                  <h2 className="s-h2">
                     {cat.unitTypes[unit.unitType]}{comma}<bdi>{unit.projectName}</bdi>
                   </h2>
-                  <strong className="text-2xl font-semibold tabular-nums">{formatMoney(unit.price, locale)}</strong>
+                  <BigFigure label={t.price} value={formatMoney(unit.price, locale)} />
+                  <p className="s-sub mb-4">
+                    {unit.district}{comma}{unit.city}{'. '}{cat.unit} <bdi dir="ltr">{unit.code}</bdi>{'. '}
+                    <Link to={`/portal/marketplace/developers/${unit.developerId}`} className="s-link"><bdi>{unit.developerName}</bdi></Link>
+                  </p>
+                  <Pairs columns={4} items={facts} />
+                  <CommissionNote commission={unit.commission} />
+                  <UpdatedNote at={unit.updatedAtUtc} />
+                  {(unit.finishing || unit.view || more.description) && (
+                    <p className="mt-4 text-sm">{[unit.finishing, unit.view, more.description].filter(Boolean).join(comma)}</p>
+                  )}
+                  {more.offers.map((offer) => (
+                    <div key={offer.id} className="mt-4">
+                      <Notice tone="gold">
+                        {offer.title}
+                        {offer.offerPrice !== null && `: ${formatMoney(offer.offerPrice, locale)}`}
+                        {offer.endsAtUtc && `${comma}${t.ends(formatDay(offer.endsAtUtc, locale))}`}
+                      </Notice>
+                    </div>
+                  ))}
                 </div>
-                <p className="s-sub mb-4">
-                  {unit.district}{comma}{unit.city}{'. '}{cat.unit} <bdi dir="ltr">{unit.code}</bdi>{'. '}
-                  <Link to={`/portal/marketplace/developers/${unit.developerId}`} className="s-link"><bdi>{unit.developerName}</bdi></Link>
-                </p>
-                <Pairs columns={4} items={facts} />
-                <CommissionNote commission={unit.commission} />
-                <UpdatedNote at={unit.updatedAtUtc} />
-                {(unit.finishing || unit.view || more.description) && (
-                  <p className="mt-4 text-sm">{[unit.finishing, unit.view, more.description].filter(Boolean).join(comma)}</p>
-                )}
-                {more.offers.map((offer) => (
-                  <div key={offer.id} className="mt-4">
-                    <Notice tone="gold">
-                      {offer.title}
-                      {offer.offerPrice !== null && `: ${formatMoney(offer.offerPrice, locale)}`}
-                      {offer.endsAtUtc && `${comma}${t.ends(formatDay(offer.endsAtUtc, locale))}`}
-                    </Notice>
-                  </div>
-                ))}
               </section>
               <div className="s-stack">
                 <InstallmentCard key={unit.id} price={unit.price} downPayment={unit.downPayment} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />

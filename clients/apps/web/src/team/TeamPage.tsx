@@ -83,7 +83,7 @@ function MembersPanel() {
           {t.searchButton}
         </GlassButton>
       </form>
-      <QueryView query={members}>
+      <QueryView query={members} shape="table">
         {(items) =>
           items.length === 0 ? (
             <p className="py-10 text-center text-ink-soft">{t.noMembers}</p>

@@ -57,6 +57,8 @@ export interface ChatCopy {
   join: { title: string; text: (employeeName: string) => string; back: string; confirm: string; cancel: string };
   waiting: { title: string; text: (broker: string, company: string) => string; open: string; later: string };
   typingText: (name: string) => string;
+  sending: string;
+  notSent: string;
   contextPanel: {
     title: string;
     projectLabel: string;
@@ -183,6 +185,8 @@ const EN: ChatCopy = {
     later: 'Later',
   },
   typingText: (name) => `${name} is typing…`,
+  sending: 'Sending…',
+  notSent: 'Not sent',
   contextPanel: {
     title: 'About this chat',
     projectLabel: 'Project',
@@ -253,7 +257,7 @@ const AR: ChatCopy = {
   startConversationAction: 'ابدأ المحادثة',
   emptyListTitle: 'مفيش محادثات هنا',
   emptyListBody: 'ابدأ محادثة من هنا، أو من صفحة أي مشروع.',
-  selectConversationPrompt: 'اختار محادثة من القايمة.',
+  selectConversationPrompt: 'اختار محادثة من القائمة.',
   states: {
     aiActive: 'المساعد',
     waitingForHuman: 'محتاجة رد',
@@ -296,8 +300,8 @@ const AR: ChatCopy = {
   composerPlaceholder: 'اكتب رسالتك',
   developerTakeoverNotice: 'استلم المحادثة الأول عشان ترد. المساعد هيقف عن الرد.',
   join: {
-    title: 'إنت داخل المحادثة',
-    text: (name) => `البروكر هيشوف إن ${name} دخل. المساعد هيقف، وإنت اللي هتكمل الرد.`,
+    title: 'انت داخل المحادثة',
+    text: (name) => `البروكر هيشوف إن ${name} دخل. المساعد هيقف، وانت اللي هتكمل الرد.`,
     back: 'لما تخلص، دوس «رجّعها للمساعد» وهو يكمل لوحده.',
     confirm: 'ادخل المحادثة',
     cancel: 'مش دلوقتي',
@@ -309,6 +313,8 @@ const AR: ChatCopy = {
     later: 'بعدين',
   },
   typingText: (name) => `${name} بيكتب…`,
+  sending: 'بتتبعت…',
+  notSent: 'ماتبعتتش',
   contextPanel: {
     title: 'عن المحادثة',
     projectLabel: 'المشروع',

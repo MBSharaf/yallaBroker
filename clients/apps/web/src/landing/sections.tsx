@@ -2,6 +2,7 @@ import { cn, useLocale } from '@yallabroker/ui';
 import { Phone } from '@yallabroker/ui/icons';
 import type { SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { CompassField } from '../public/CompassField';
 import { Field } from '../public/Field';
 import { PAGES } from '../public/pages';
 import { ButtonLink, buttonLook, Checks, Headline, Receipt, TextLink } from '../public/parts';
@@ -13,6 +14,7 @@ export function ReceiptBanner() {
   return (
     <section className="pub-wrap pub-section">
       <div className="pub-banner is-tall">
+        <CompassField />
         <div className="pub-cards">
           <Receipt />
         </div>
@@ -53,6 +55,7 @@ export function CallBanner() {
   return (
     <section className="pub-wrap pt-[30px] pb-10">
       <div className="pub-banner">
+        <CompassField />
         <div>
           <h2 className="pub-h2 is-form">
             <Headline text={t.title} tone="lime" />
@@ -80,7 +83,7 @@ interface ShotProps {
 
 function Shot({ picture, alt, tall = false }: ShotProps) {
   return (
-    <div className={cn('pub-shot', tall && 'is-tall')}>
+    <div className={cn('pub-shot yb-spot', tall && 'is-tall')}>
       <img {...picture} alt={alt} loading="lazy" />
     </div>
   );

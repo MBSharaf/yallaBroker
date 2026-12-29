@@ -74,7 +74,7 @@ function Ticket({ ticketId }: { ticketId: string }) {
     <>
       <div className="min-w-0">
         <Link to="/admin/support" className="s-pill s-sm mb-3 md:hidden!">{t.back}</Link>
-        <QueryView query={detail}>
+        <QueryView query={detail} shape="thread">
           {(loaded) => (
             <TicketThread
               detail={loaded}

@@ -1,0 +1,135 @@
+/*
+  What makes the website feel like an app on a phone.
+  1. Safe area: the page goes under the notch and the home line, and its content stays clear of them.
+  2. Sheets: a dialog comes up from the bottom, follows the finger, and leaves when it is pulled down.
+  3. Touch: no grey flash, no waiting for a second tap, and a list that ends does not pull the page.
+*/
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  /* A spring that passes its place by two in a hundred: right for something as tall as the screen. */
+  --yb-spring-soft: linear(
+    0, 0.164 7%, 0.452 14%, 0.703 21%, 0.872 29%, 0.965 36%, 1.007 43%, 1.019 50%, 1.018 57%, 1.013 64%, 1.007 71%, 1.003 79%, 1
+  );
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+:is(a, button, summary, label, [role='button'], [role='tab'], [role='switch']) {
+  touch-action: manipulation;
+}
+:is(button, [role='tab'], .s-bot > a, .s-tabs > a) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@layer components {
+  .s-app {
+    padding-top: calc(16px + var(--safe-t));
+    padding-left: calc(16px + var(--safe-l));
+    padding-right: calc(16px + var(--safe-r));
+  }
+  .s-drawer {
+    top: calc(0.5rem + var(--safe-t));
+    bottom: calc(0.5rem + var(--safe-b));
+    overscroll-behavior: contain;
+  }
+  .yb-toasts {
+    inset-inline-end: 1rem;
+    bottom: calc(1rem + var(--safe-b));
+  }
+  @media (max-width: 900px) {
+    .s-app { padding-bottom: calc(120px + var(--safe-b)); }
+    /* Above the bar and the ball in it. */
+    body:has(.s-bot) .yb-toasts { bottom: calc(108px + var(--safe-b)); }
+  }
+
+  /* ---- A sheet from the bottom ---- */
+  .yb-sheet-back {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(17, 19, 24, 0.46);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    opacity: calc(1 - var(--drawer-swipe-progress, 0));
+    transition: opacity 0.35s;
+    &:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+  }
+  .yb-sheet-view {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: calc(28px + var(--safe-t));
+  }
+  .yb-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 640px;
+    max-height: 100%;
+    border-radius: 28px 28px 0 0;
+    background: var(--yb-canvas);
+    box-shadow: 0 -24px 60px -30px rgba(17, 19, 24, 0.6), inset 0 0 0 1px var(--s-edge);
+    color: var(--yb-slate-900);
+    outline: none;
+    touch-action: none;
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform 0.62s var(--yb-spring-soft);
+    /* The spring lifts the sheet a little too far for a moment. This is the part that shows below it. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 100% 0 auto;
+      height: 90px;
+      background: inherit;
+    }
+    &[data-starting-style] { transform: translateY(100%); }
+    &[data-ending-style] {
+      transform: translateY(100%);
+      transition-duration: calc(var(--drawer-swipe-strength, 1) * 0.32s);
+      transition-timing-function: cubic-bezier(0.4, 0, 0.8, 0.4);
+    }
+    &[data-swiping] { transition-duration: 0s; }
+  }
+  .yb-sheet-grip {
+    flex: none;
+    width: 40px;
+    height: 5px;
+    margin: 10px auto 4px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--yb-slate-900) 20%, transparent);
+    transition: width 0.3s var(--yb-out), background 0.3s;
+  }
+  .yb-sheet[data-swiping] .yb-sheet-grip {
+    width: 56px;
+    background: var(--yb-emerald-accent);
+  }
+  .yb-sheet-head {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 16px 12px 20px;
+  }
+  [dir='rtl'] .yb-sheet-head { padding: 8px 20px 12px 16px; }
+  .yb-sheet-body {
+    min-height: 0;
+    padding: 4px 20px calc(20px + var(--safe-b));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .yb-sheet, .yb-sheet-back { transition-duration: 0.01s !important; }
+  }
+}

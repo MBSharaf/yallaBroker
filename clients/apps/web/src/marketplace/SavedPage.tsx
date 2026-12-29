@@ -7,22 +7,25 @@ import { Link } from 'react-router';
 import { portalCopy } from '../portal/copy';
 import { QueryView } from '../session/QueryView';
 import { CompareUnits, MAX_COMPARED } from './CompareUnits';
-import { ProjectCard, UnitCard } from './MarketCards';
+import { ProjectCard, UnitCard, useSavedIds } from './MarketCards';
 import { savedQuery } from './queries';
 
 export function SavedPage() {
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
   const saved = useQuery(savedQuery);
+  const savedIds = useSavedIds();
   const [compared, setCompared] = useState<MarketplaceUnitCard[]>([]);
   const toggle = (unit: MarketplaceUnitCard) =>
     setCompared((list) => (list.includes(unit) ? list.filter((item) => item !== unit) : [...list, unit].slice(-MAX_COMPARED)));
   const toMarket = <Link to="/portal/marketplace" className={buttonClass()}>{portalCopy[locale].groups.market}</Link>;
 
   return (
-    <QueryView query={saved}>
-      {({ projects, units }) =>
-        projects.length + units.length === 0 ? (
+    <QueryView query={saved} shape="cards">
+      {(all) => {
+        const units = all.units.filter(({ id }) => savedIds.has(id));
+        const projects = all.projects.filter(({ id }) => savedIds.has(id));
+        return projects.length + units.length === 0 ? (
           <EmptyState title={t.empty.savedUnits}>{toMarket}</EmptyState>
         ) : (
           <div className="s-row">
@@ -42,8 +45,8 @@ export function SavedPage() {
             )}
             <CompareUnits units={compared} onClear={() => setCompared([])} />
           </div>
-        )
-      }
+        );
+      }}
     </QueryView>
   );
 }

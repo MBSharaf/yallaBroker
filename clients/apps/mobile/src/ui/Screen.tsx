@@ -4,13 +4,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Bell from 'lucide-react-native/icons/bell';
-import { useRef, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale, useTr } from '../session/locale';
 import { useHasMenu } from '../session/session';
 import { Button, IconButton } from './Button';
 import { Notice } from './Pill';
+import { feel } from './feel';
+import { SceneLight, ScenePhoto } from './Scene';
+import { Skeleton, type SkeletonShape } from './Skeleton';
 import { colors } from './theme';
 import { Txt } from './Txt';
 
@@ -28,6 +31,8 @@ interface ScreenProps {
   footer?: ReactNode;
   /** Opens at the end and follows new content, as a chat does. */
   fromEnd?: boolean;
+  /** The address of a photo that fills the top of the screen from edge to edge, with the title on it. Null while there is none. */
+  scene?: string | null;
   onRefresh?: () => Promise<unknown>;
   refreshing?: boolean;
   children: ReactNode;
@@ -35,28 +40,39 @@ interface ScreenProps {
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, subtitle, action, tab, wide = false, noBack = false, footer, fromEnd = false, onRefresh, refreshing = false, children }: ScreenProps) {
+export function Screen({ title, subtitle, action, tab, wide = false, noBack = false, footer, fromEnd = false, scene, onRefresh, refreshing = false, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { rtl } = useLocale();
   const tr = useTr();
+  const onPhoto = scene !== undefined;
+  // Once the page moves under the clock and the battery, a strip keeps them readable.
+  const [covered, setCovered] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const width = { width: '100%' as const, maxWidth: wide ? 1040 : 720, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <LinearGradient pointerEvents="none" colors={['rgba(247, 246, 242, 0)', 'rgba(143, 249, 209, 0.22)']} start={{ x: 0.7, y: 0.45 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+      {onPhoto && !covered && <SceneLight />}
+      {/* The photo melts into the plain page colour. */}
+      {!onPhoto && <LinearGradient pointerEvents="none" colors={['rgba(247, 246, 242, 0)', 'rgba(143, 249, 209, 0.22)']} start={{ x: 0.7, y: 0.45 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />}
       <ScrollView
         ref={scroll}
+        scrollEventThrottle={32}
+        onScroll={({ nativeEvent }) => setCovered(nativeEvent.contentOffset.y > (onPhoto ? 300 : 6))}
         onContentSizeChange={fromEnd ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, paddingBottom: tab ? insets.bottom + 100 : footer ? 16 : insets.bottom + 32 }}
-        refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
+        contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, paddingBottom: tab ? insets.bottom + 120 : footer ? 16 : insets.bottom + 32 }}
+        refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={() => {
+          feel('tap');
+          void onRefresh();
+        }} />}
       >
-        <View style={[width, { gap: 14 }]}>
+        {onPhoto && <ScenePhoto url={scene} />}
+        <View style={[width, { gap: 16 }]}>
           <View style={styles.head}>
             {tab !== 'main' && !noBack && <IconButton icon={ArrowLeft} flip={rtl} label={tr('Back', 'رجوع')} onPress={goBack} />}
             <View style={{ flex: 1, justifyContent: 'center', minHeight: 44 }}>
-              <Txt look="title">{title}</Txt>
-              {subtitle && <Txt look="small" color={colors.slate600}>{subtitle}</Txt>}
+              <Txt look="title" color={onPhoto ? colors.white : undefined}>{title}</Txt>
+              {subtitle && <Txt look="small" color={onPhoto ? 'rgba(255, 255, 255, 0.88)' : colors.slate600}>{subtitle}</Txt>}
             </View>
             {action}
             {tab === 'main' && <AlertsButton />}
@@ -64,6 +80,7 @@ export function Screen({ title, subtitle, action, tab, wide = false, noBack = fa
           {children}
         </View>
       </ScrollView>
+      {covered && <View pointerEvents="none" style={[styles.clock, { height: insets.top }]} />}
       {footer && <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}><View style={width}>{footer}</View></View>}
     </KeyboardAvoidingView>
   );
@@ -78,8 +95,8 @@ function AlertsButton() {
   return <IconButton icon={Bell} badge={unread} label={tr('Notifications', 'الإشعارات')} onPress={() => router.push('/notifications')} />;
 }
 
-/** Shows a spinner, an error with a retry button, or the data. */
-export function QueryView<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+/** Shows the outline of the page, an error with a retry button, or the data. */
+export function QueryView<T>({ query, shape = 'list', children }: { query: UseQueryResult<T>; shape?: SkeletonShape; children: (data: T) => ReactNode }) {
   const { locale } = useLocale();
   const tr = useTr();
   if (query.data !== undefined) return <>{children(query.data)}</>;
@@ -87,11 +104,11 @@ export function QueryView<T>({ query, children }: { query: UseQueryResult<T>; ch
     return (
       <View style={{ gap: 12 }}>
         <Notice tone="danger">{errorMessage(query.error, locale)}</Notice>
-        <Button variant="glass" label={tr('Try again', 'حاول مرة أخرى')} onPress={() => void query.refetch()} />
+        <Button variant="glass" label={tr('Try again', 'حاول تاني')} onPress={() => void query.refetch()} />
       </View>
     );
   }
-  return <ActivityIndicator accessibilityLabel={tr('Loading', 'جارٍ التحميل')} color={colors.emeraldDeep} style={{ padding: 32 }} />;
+  return <Skeleton shape={shape} />;
 }
 
 export function LocaleButton() {
@@ -102,6 +119,7 @@ export function LocaleButton() {
 }
 
 const styles = StyleSheet.create({
+  clock: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(247, 246, 242, 0.94)' },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   footer: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white, paddingHorizontal: 12, paddingTop: 10 },
 });

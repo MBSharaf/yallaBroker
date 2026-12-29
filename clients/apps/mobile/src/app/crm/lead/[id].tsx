@@ -37,7 +37,7 @@ export default function MobileLeadDetailScreen() {
   const detail = useQuery({ queryKey: [...CRM_KEY, 'lead', id], queryFn: () => crmApi.getLead(id), enabled: id !== '', staleTime: 0 });
   return (
     <Screen title={detail.data?.summary.customerFullName ?? t.receipt.reference} subtitle={detail.data?.summary.referenceCode} onRefresh={detail.refetch} refreshing={detail.isRefetching}>
-      <QueryView query={detail}>
+      <QueryView query={detail} shape="page">
         {({ summary, notes, history }) => (
           <>
             <Card>

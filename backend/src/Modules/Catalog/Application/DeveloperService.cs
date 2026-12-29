@@ -154,11 +154,11 @@ public sealed class DeveloperService(
 
         if (project is { DownPaymentPercent: { } down, InstallmentYears: { } years })
         {
-            Line($"مقدم {down:0.##}% وتقسيط على {years} سنوات", $"{down:0.##}% down payment, {years}-year installments");
+            Line($"مقدم {down:0.##}% وتقسيط على {ArabicCount.Years(years)}", $"{down:0.##}% down payment, {years}-year installments");
         }
 
         text.Append('\n');
-        Line("للاستفسار عن التوفر والأسعار:", "For availability and prices:");
+        Line("المتاح والأسعار من هنا:", "For availability and prices:");
         text.Append(link);
 
         if (whatsAppAnalytics is not null)

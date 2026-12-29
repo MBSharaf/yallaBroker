@@ -33,7 +33,7 @@ export default function UnitScreen() {
   const details = unit.data && `${unit.data.projectName} · ${t.unitTypes[unit.data.type]} · ${unit.data.areaSqm} ${t.sqm}`;
   return (
     <Screen title={unit.data?.code ?? ''} subtitle={details} onRefresh={unit.refetch} refreshing={unit.isRefetching}>
-      <QueryView query={unit}>
+      <QueryView query={unit} shape="page">
         {(data) => (
           <>
             {/* A new version means new values, so the fields start again from them. */}

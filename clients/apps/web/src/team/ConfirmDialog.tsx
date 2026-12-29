@@ -22,7 +22,7 @@ export function ConfirmDialog({ title, text, confirmLabel, busy, error, onClose,
           <GlassButton variant="glass" onClick={onClose}>
             {t.cancel}
           </GlassButton>
-          <GlassButton variant="danger" disabled={busy} onClick={onConfirm}>
+          <GlassButton variant="danger" busy={busy} onClick={onConfirm}>
             {confirmLabel}
           </GlassButton>
         </div>

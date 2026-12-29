@@ -107,7 +107,7 @@ public sealed class SponsoredBoostPushService(
             TitleEn: titleEn,
             TitleAr: titleAr,
             BodyEn: $"{campaign.DeveloperName} launched {campaign.ProjectName}{communityNoteEn}. Tap to explore live availability and pricing.",
-            BodyAr: $"أطلقت {campaign.DeveloperName} مشروع {campaign.ProjectName}{communityNoteAr}. اضغط لاستكشاف التوفر والأسعار الحية الآن.",
+            BodyAr: $"{campaign.DeveloperName} نزّلت مشروع {campaign.ProjectName}{communityNoteAr}. اضغط تشوف المتاح والأسعار.",
             DeepLink: $"/portal/marketplace/projects/{campaign.ProjectId}",
             EntityType: "Project",
             EntityId: campaign.ProjectId,

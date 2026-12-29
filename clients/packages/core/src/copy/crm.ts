@@ -183,7 +183,7 @@ const ar: typeof en = {
   dealStatuses: {
     [DealStatus.NewLead]: 'جديدة',
     [DealStatus.UnderReview]: 'تحت المراجعة',
-    [DealStatus.Accepted]: 'مقبول',
+    [DealStatus.Accepted]: 'مقبولة',
     [DealStatus.Contacted]: 'تواصل',
     [DealStatus.Viewing]: 'معاينة',
     [DealStatus.Negotiation]: 'تفاوض',
@@ -268,10 +268,10 @@ const ar: typeof en = {
     saveCore: 'احفظ',
   },
   developerCrm: {
-    leadsTitle: 'إدارة العملاء الواردين (CIL)',
-    leadsSubtitle: 'راجع طلبات تسجيل العملاء من شركات التسويق، واتخذ قرار القبول أو الرفض أو التحويل لصفقة.',
-    dealsTitle: 'إدارة الصفقات (11 مرحلة)',
-    dealsSubtitle: 'تحكّم الكامل في دورة حياة الصفقة مع قفل الوحدة أوتوماتيكياً عند الحجز أو البيع.',
+    leadsTitle: 'العملاء المسجلين',
+    leadsSubtitle: 'راجع العملاء اللي سجلتهم شركات التسويق، واقبلهم أو ارفضهم أو حوّلهم لصفقات.',
+    dealsTitle: 'الصفقات',
+    dealsSubtitle: 'تابع كل صفقة من أولها لآخرها. الوحدة بتتقفل لوحدها لما تتحجز أو تتباع.',
     searchPlaceholder: 'دور برقم الإيصال أو العميل أو الشركة أو المشروع',
     allStatuses: 'كل الحالات',
     emptyLeads: 'مفيش عملاء هنا.',
@@ -297,7 +297,7 @@ const ar: typeof en = {
       uploadDoc: 'ارفع مستند',
       internalDocToggle: 'لفريقك بس، شركة التسويق مش هتشوفه',
     },
-    unitLockNotice: 'لما الصفقة توصل "محجوزة" أو "تم البيع"، حالة الوحدة بتتغير لوحدها، ومحدش يقدر يحجزها مرتين.',
+    unitLockNotice: 'لما الصفقة توصل «محجوزة» أو «اتباعت»، حالة الوحدة بتتغير لوحدها، ومحدش يقدر يحجزها مرتين.',
   },
   notes: {
     title: 'الملاحظات',
@@ -315,8 +315,8 @@ const ar: typeof en = {
   documents: {
     title: 'مستندات الصفقة',
     empty: 'مفيش مستندات لسه.',
-    download: 'فتح',
-    internalBadge: 'داخلي',
+    download: 'افتح',
+    internalBadge: 'لفريقك بس',
     sharedBadge: 'مشترك',
   },
   fields: {

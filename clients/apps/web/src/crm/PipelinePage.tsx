@@ -150,7 +150,7 @@ export function PipelinePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <QueryView query={pipeline}>
+      <QueryView query={pipeline} shape="table">
         {(data) => (
           <>
             <Kpis
@@ -365,7 +365,7 @@ export function PipelinePage() {
                                       >
                                         {t.registerForm.cancel}
                                       </GlassButton>
-                                      <GlassButton type="submit" variant="primary" size="sm" disabled={updateCore.isPending}>
+                                      <GlassButton type="submit" variant="primary" size="sm" busy={updateCore.isPending}>
                                         {t.pipeline.saveCore}
                                       </GlassButton>
                                     </div>

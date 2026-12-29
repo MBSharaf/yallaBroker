@@ -8,7 +8,7 @@ import { useAction } from '../session/useAction';
 
 const EMPTY_COPY = {
   en: 'No active sessions found.',
-  ar: 'لا توجد جلسات نشطة حالياً.',
+  ar: 'مفيش أجهزة داخلة دلوقتي.',
 } as const;
 
 export function SessionsCard() {

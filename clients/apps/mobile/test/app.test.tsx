@@ -28,6 +28,7 @@ import { EVERY_PERMISSION } from './permissions';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({}),
 }));
 
@@ -324,6 +325,7 @@ it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pu
         },
       }));
     }
+    if (url.includes('/marketplace/projects')) return Promise.resolve(json(200, { items: [{ id: 'p-9', name: 'Zayed Heights', district: 'Sheikh Zayed', city: 'Giza', fromPrice: 6_180_000, coverImageUrl: null }], totalCount: 1, page: 1, pageSize: 1 }));
     if (url.includes('/auth/me')) return Promise.resolve(json(200, { userId: 'u-brk', companyId: 'c-brk', companyName: 'Nile Horizon Properties', companyType: 2, companyStatus: 3, permissions: [] }));
     if (url.includes('/my-permissions')) return Promise.resolve(json(200, { dataScope: 1, isCompanyOwner: true, effectivePermissions: ['billing.manage'] }));
     if (url.includes('/billing/usage')) {
@@ -334,7 +336,10 @@ it('renders Broker Mobile Home with VIP badge, real KPIs and team supervision pu
   });
 
   await open(<BrokerHomeTabScreen />);
-  await waitFor(() => expect(screen.getAllByText('Nile Horizon Properties').length).toBeGreaterThanOrEqual(2));
+  await waitFor(() => expect(screen.getByText('Nile Horizon Properties')).toBeTruthy());
+  // The newest project on the market opens the screen, with its lowest price as the one large number.
+  await waitFor(() => expect(screen.getByText('Zayed Heights')).toBeTruthy());
+  expect(screen.getByLabelText('Starts at: EGP 6.18M')).toBeTruthy();
   expect(screen.getByText('Verified VIP Brokerage')).toBeTruthy();
   expect(screen.getByText('Team Activity Overview')).toBeTruthy();
   expect(screen.getByText('Omar Tarek · East Cairo')).toBeTruthy();

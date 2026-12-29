@@ -55,7 +55,7 @@ export default function OffersScreen() {
           <Button label={t.save} busy={create.busy} disabled={!selectedProject || !title.trim()} onPress={() => create.run()} />
         </Card>
       )}
-      <QueryView query={offers}>
+      <QueryView query={offers} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <Txt color={colors.slate600}>{t.offers.none}</Txt>

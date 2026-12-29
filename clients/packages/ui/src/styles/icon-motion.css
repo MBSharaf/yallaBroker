@@ -1,0 +1,458 @@
+/*
+  Every icon moves the way the real thing works: a bell rings, a bin opens its lid, a lock drops its shackle.
+  It plays once when the pointer reaches the button or link around the icon. `data-ic` is the icon's name and the
+  numbers are its lines, in the order of the Hugeicons shape. Lines move, not the <svg>, so an icon that is turned
+  for Arabic keeps its direction.
+*/
+@layer components {
+  .yb-ic > g,
+  .yb-ic > g > * {
+    transform-origin: 12px 12px;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :is(a, button, summary, label, [role='menuitem'], .yb-ic-host):not(:disabled, [data-disabled]):is(:hover, :focus-visible) .yb-ic {
+      /* Swing from the top */
+      &:is([data-ic='Bell'], [data-ic='BellRing'], [data-ic='BellPlus'], [data-ic='BellOff']) > g {
+        transform-origin: 12px 3px;
+        animation: ic-swing 0.8s ease-in-out;
+      }
+      &[data-ic='Bell'] > g > :nth-child(3) {
+        animation: ic-clapper 0.8s ease-in-out;
+      }
+      &:is([data-ic='Tag'], [data-ic='Percent'], [data-ic='Ticket']) > g {
+        transform-origin: 5px 5px;
+        animation: ic-swing 0.8s ease-in-out;
+      }
+
+      /* Lids, shackles and doors */
+      &[data-ic='Trash2'] > g > :nth-child(2) {
+        transform-origin: 20px 6px;
+        animation: ic-lid 0.6s var(--yb-out);
+      }
+      &[data-ic='Trash2'] > g > :nth-child(3) {
+        animation: ic-tremble 0.3s 0.15s linear;
+      }
+      &[data-ic='Lock'] > g > :nth-child(2) {
+        animation: ic-shackle 0.5s var(--yb-spring);
+      }
+      &[data-ic='Unlock'] > g > :nth-child(2) {
+        transform-origin: 7px 10px;
+        animation: ic-unshackle 0.6s var(--yb-spring);
+      }
+      &[data-ic='Mail'] > g > :nth-child(1) {
+        transform-origin: 12px 6px;
+        animation: ic-flap 0.6s ease-in-out;
+      }
+      &[data-ic='Inbox'] > g > :nth-child(2),
+      &[data-ic='Briefcase'] > g > :nth-child(3) {
+        animation: ic-hop 0.5s var(--yb-spring);
+      }
+      &[data-ic='BookOpen'] > g > :nth-child(2) {
+        transform-origin: 12px 12px;
+        animation: ic-page 0.6s ease-in-out;
+      }
+      &[data-ic='House'] > g > :nth-child(2) {
+        transform-origin: 9px 20px;
+        animation: ic-door 0.6s ease-in-out;
+      }
+
+      /* Arrows that go where they point */
+      &[data-ic='Download'] > g > :nth-child(1) {
+        animation: ic-drop-through 0.55s var(--yb-out);
+      }
+      &:is([data-ic='Upload'], [data-ic='CloudUpload'], [data-ic='UploadCloud']) > g > :nth-child(2) {
+        animation: ic-rise-through 0.55s var(--yb-out);
+      }
+      &[data-ic='ArrowUp'] > g {
+        animation: ic-rise-through 0.55s var(--yb-out);
+      }
+      &:is([data-ic='LogOut'], [data-ic='LogIn']) > g > :nth-child(3),
+      &:is([data-ic='ArrowRight'], [data-ic='ChevronRight'], [data-ic='ArrowRightCircle']) > g {
+        animation: ic-go-right 0.5s var(--yb-out);
+      }
+      &:is([data-ic='ArrowLeft'], [data-ic='ChevronLeft']) > g {
+        animation: ic-go-left 0.5s var(--yb-out);
+      }
+      &[data-ic='ArrowUpRight'] > g,
+      &[data-ic='ExternalLink'] > g > :nth-child(2) {
+        animation: ic-go-corner 0.5s var(--yb-out);
+      }
+      &:is([data-ic='Send'], [data-ic='SendHorizontal'], [data-ic='Rocket']) > g {
+        animation: ic-fly 0.7s var(--yb-out);
+      }
+
+      /* Turning */
+      &:is([data-ic='Settings'], [data-ic='Settings2']) > g {
+        animation: ic-gear 0.8s var(--yb-spring);
+      }
+      &:is([data-ic='RefreshCw'], [data-ic='RotateCw']) > g {
+        animation: ic-turn 0.7s var(--yb-out);
+      }
+      &[data-ic='RotateCcw'] > g {
+        animation: ic-turn-back 0.5s var(--yb-spring);
+      }
+      &[data-ic='X'] > g,
+      &[data-ic='Plus'] > g {
+        animation: ic-quarter 0.45s var(--yb-spring);
+      }
+      &[data-ic='Sun'] > g > :nth-child(2) {
+        animation: ic-rays 0.8s var(--yb-out);
+      }
+      &[data-ic='Moon'] > g {
+        animation: ic-rock 0.7s ease-in-out;
+      }
+      &[data-ic='Clock'] > g > :nth-child(2),
+      &[data-ic='Compass'] > g > :nth-child(4) {
+        animation: ic-turn 0.8s var(--yb-out);
+      }
+      &[data-ic='Globe'] > g > :nth-child(2) {
+        animation: ic-globe 0.8s ease-in-out;
+      }
+
+      /* Looking, talking, calling */
+      &[data-ic='Search'] > g {
+        animation: ic-look 0.7s ease-in-out;
+      }
+      &[data-ic='Eye'] > g > :nth-child(2) {
+        animation: ic-glance 0.8s ease-in-out;
+      }
+      &[data-ic='EyeOff'] > g > :nth-child(3) {
+        animation: ic-draw 0.45s ease-out;
+      }
+      &:is([data-ic='Phone'], [data-ic='WhatsApp'], [data-ic='Smartphone']) > g {
+        animation: ic-ring 0.6s linear;
+      }
+      &[data-ic='Headset'] > g,
+      &[data-ic='Hand'] > g {
+        animation: ic-nod 0.6s ease-in-out;
+      }
+      &[data-ic='Handshake'] > g,
+      &[data-ic='FileSigned'] > g {
+        animation: ic-shake-hands 0.6s ease-in-out;
+      }
+      &:is([data-ic='MessageCircle'], [data-ic='MessageSquare'], [data-ic='MessageSquarePlus']) > g {
+        transform-origin: 4px 21px;
+        animation: ic-pop 0.45s var(--yb-spring);
+      }
+      &:is([data-ic='MessageCircle'], [data-ic='MessageSquare']) > g > :nth-child(2) {
+        animation: ic-draw 0.6s 0.05s ease-out backwards;
+      }
+      &[data-ic='BotChat'] > g > :nth-child(2),
+      &[data-ic='Sparkles'] > g > :nth-child(1) {
+        animation: ic-twinkle 0.7s ease-in-out;
+      }
+      &[data-ic='BotChat'] > g > :nth-child(2) {
+        transform-origin: 12px 12px;
+      }
+      &[data-ic='Sparkles'] > g > :nth-child(1) {
+        transform-origin: 15px 9px;
+      }
+      &[data-ic='Sparkles'] > g > :nth-child(2) {
+        transform-origin: 7px 17px;
+        animation: ic-twinkle 0.7s 0.14s ease-in-out;
+      }
+      &[data-ic='Bot'] > g {
+        animation: ic-nod 0.6s ease-in-out;
+      }
+      &[data-ic='Megaphone'] > g {
+        transform-origin: 6px 14px;
+        animation: ic-nod 0.6s ease-in-out;
+      }
+      &[data-ic='Megaphone'] > g > :nth-child(4),
+      &[data-ic='Mic'] > g > :nth-child(2) {
+        animation: ic-blink 0.6s ease-in-out;
+      }
+
+      /* Drawing themselves */
+      &:is([data-ic='Check'], [data-ic='Star'], [data-ic='Zap'], [data-ic='Paperclip'], [data-ic='Shield']) > g > * {
+        animation: ic-draw 0.55s ease-out;
+      }
+      &:is([data-ic='CheckCheck'], [data-ic='CircleCheck'], [data-ic='CheckCircle2'], [data-ic='ShieldCheck'], [data-ic='BadgeCheck'], [data-ic='FileCheck']) > g > :last-child {
+        animation: ic-draw 0.45s ease-out;
+      }
+      &[data-ic='UserCheck'] > g > :nth-child(3) {
+        animation: ic-draw 0.45s ease-out;
+      }
+      &[data-ic='UserPlus'] > g > :nth-child(3) {
+        transform-origin: 18px 17px;
+        animation: ic-quarter 0.45s var(--yb-spring);
+      }
+      &:is([data-ic='FileText'], [data-ic='ScrollText'], [data-ic='ListChecks'], [data-ic='FilePlus2'], [data-ic='FileSpreadsheet']) > g > * {
+        animation: ic-draw 0.6s ease-out;
+      }
+      &[data-ic='Contract'] > g > :nth-child(3) {
+        animation: ic-draw 0.7s ease-out;
+      }
+      &[data-ic='Contract'] > g > :nth-child(2),
+      &[data-ic='Pencil'] > g > :nth-child(1) {
+        animation: ic-write 0.7s ease-in-out;
+      }
+      &[data-ic='Menu'] > g > * {
+        animation: ic-draw 0.4s ease-out backwards;
+      }
+      &[data-ic='Menu'] > g > :nth-child(2) {
+        animation-delay: 0.07s;
+      }
+      &[data-ic='Menu'] > g > :nth-child(3) {
+        animation-delay: 0.14s;
+      }
+
+      /* Charts, tiles and buildings that grow */
+      &[data-ic='BarChart3'] > g > :nth-child(2),
+      &[data-ic='TrendingUp'] > g > :not(:nth-child(2), :nth-child(3)),
+      &:is([data-ic='Building2'], [data-ic='FolderKanban']) > g > * {
+        transform-origin: 12px 21px;
+        animation: ic-grow 0.55s var(--yb-spring) backwards;
+      }
+      &:is([data-ic='Building2'], [data-ic='FolderKanban']) > g > :nth-child(even) {
+        animation-delay: 0.07s;
+      }
+      &[data-ic='TrendingUp'] > g > :is(:nth-child(2), :nth-child(3)) {
+        animation: ic-draw 0.6s 0.1s ease-out backwards;
+      }
+      &:is([data-ic='LayoutDashboard'], [data-ic='LayoutGrid']) > g > * {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: ic-tile 0.45s var(--yb-spring) backwards;
+      }
+      &:is([data-ic='LayoutDashboard'], [data-ic='LayoutGrid']) > g > :nth-child(2) {
+        animation-delay: 0.05s;
+      }
+      &:is([data-ic='LayoutDashboard'], [data-ic='LayoutGrid']) > g > :nth-child(4) {
+        animation-delay: 0.1s;
+      }
+      &:is([data-ic='LayoutDashboard'], [data-ic='LayoutGrid']) > g > :nth-child(3) {
+        animation-delay: 0.15s;
+      }
+      &[data-ic='Layers'] > g > :nth-child(1) {
+        animation: ic-hop 0.5s var(--yb-spring);
+      }
+      &[data-ic='Layers'] > g > :nth-child(3) {
+        animation: ic-sink 0.5s var(--yb-spring);
+      }
+      &:is([data-ic='SlidersHorizontal'], [data-ic='ListFilter']) > g > :nth-child(odd) {
+        animation: ic-slide 0.6s ease-in-out;
+      }
+      &:is([data-ic='SlidersHorizontal'], [data-ic='ListFilter']) > g > :nth-child(even) {
+        animation: ic-slide 0.6s ease-in-out reverse;
+      }
+
+      /* Small hops and beats */
+      &[data-ic='Heart'] > g {
+        animation: ic-beat 0.7s ease-in-out;
+      }
+      &:is([data-ic='MapPin'], [data-ic='Pin'], [data-ic='Bookmark']) > g {
+        transform-origin: 12px 22px;
+        animation: ic-land 0.6s var(--yb-out);
+      }
+      &[data-ic='Copy'] > g > :nth-child(1) {
+        animation: ic-behind 0.5s var(--yb-spring);
+      }
+      &:is([data-ic='Wallet'], [data-ic='CreditCard'], [data-ic='Banknote'], [data-ic='Coins'], [data-ic='CalendarDays'], [data-ic='Save'], [data-ic='Printer'], [data-ic='Archive']) > g {
+        animation: ic-bounce 0.5s var(--yb-spring);
+      }
+      &[data-ic='CalendarDays'] > g > :last-child {
+        animation: ic-blink 0.6s ease-in-out;
+      }
+      &[data-ic='Users'] > g > :nth-child(-n + 2) {
+        animation: ic-hop 0.5s var(--yb-spring);
+      }
+      &[data-ic='Image'] > g > :nth-child(1) {
+        animation: ic-sunrise 0.6s var(--yb-out);
+      }
+      &:is([data-ic='Share2'], [data-ic='Webhook'], [data-ic='Play'], [data-ic='Crown'], [data-ic='HelpCircle'], [data-ic='Info']) > g {
+        animation: ic-pop 0.45s var(--yb-spring);
+      }
+    }
+  }
+
+  /* A tick, or the icon that takes another's place, arrives with a movement of its own. */
+  @media (prefers-reduced-motion: no-preference) {
+    button .yb-ic:is([data-ic='Check'], [data-ic='CheckCheck']) > g > * {
+      animation: ic-draw 0.4s ease-out;
+    }
+    .yb-toast-icon > g > * {
+      animation: ic-draw 0.5s 0.15s ease-out backwards;
+    }
+    .yb-ic-swap > .yb-ic {
+      animation: ic-arrive 0.4s var(--yb-spring);
+    }
+    .yb-ic-ringing .yb-ic > g {
+      transform-origin: 12px 3px;
+      animation: ic-swing 0.9s 0.5s ease-in-out 2;
+    }
+  }
+}
+
+@keyframes ic-swing {
+  0%, 100% { transform: rotate(0); }
+  18% { transform: rotate(16deg); }
+  38% { transform: rotate(-13deg); }
+  58% { transform: rotate(8deg); }
+  78% { transform: rotate(-4deg); }
+}
+@keyframes ic-clapper {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-2.5px); }
+  50% { transform: translateX(2.5px); }
+  75% { transform: translateX(-1px); }
+}
+@keyframes ic-lid {
+  0%, 100% { transform: none; }
+  40% { transform: translateY(-1.5px) rotate(18deg); }
+}
+@keyframes ic-tremble {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-0.8px); }
+  75% { transform: translateX(0.8px); }
+}
+@keyframes ic-shackle {
+  from { transform: translateY(-3px); }
+}
+@keyframes ic-unshackle {
+  from { transform: rotate(0) translateY(1.5px); }
+  40% { transform: rotate(-14deg) translateY(-1px); }
+}
+@keyframes ic-flap {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(-0.55); }
+}
+@keyframes ic-hop {
+  30% { transform: translateY(-2px); }
+}
+@keyframes ic-sink {
+  30% { transform: translateY(1.8px); }
+}
+@keyframes ic-page {
+  50% { transform: scaleX(0.45); }
+}
+@keyframes ic-door {
+  50% { transform: scaleX(0.35); }
+}
+@keyframes ic-drop-through {
+  0% { transform: none; opacity: 1; }
+  45% { transform: translateY(7px); opacity: 0; }
+  46% { transform: translateY(-7px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes ic-rise-through {
+  0% { transform: none; opacity: 1; }
+  45% { transform: translateY(-7px); opacity: 0; }
+  46% { transform: translateY(7px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes ic-go-right {
+  40% { transform: translateX(4px); }
+}
+@keyframes ic-go-left {
+  40% { transform: translateX(-4px); }
+}
+@keyframes ic-go-corner {
+  0% { transform: none; opacity: 1; }
+  45% { transform: translate(5px, -5px); opacity: 0; }
+  46% { transform: translate(-5px, 5px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes ic-fly {
+  0% { transform: none; opacity: 1; }
+  18% { transform: translate(-1.5px, 1.5px); }
+  50% { transform: translate(11px, -11px); opacity: 0; }
+  51% { transform: translate(-9px, 9px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes ic-gear {
+  to { transform: rotate(120deg); }
+}
+@keyframes ic-turn {
+  to { transform: rotate(360deg); }
+}
+@keyframes ic-turn-back {
+  40% { transform: rotate(-24deg); }
+}
+@keyframes ic-quarter {
+  from { transform: rotate(-90deg); }
+}
+@keyframes ic-rays {
+  from { transform: rotate(-60deg) scale(0.8); }
+}
+@keyframes ic-rock {
+  30% { transform: rotate(-20deg); }
+  70% { transform: rotate(8deg); }
+}
+@keyframes ic-globe {
+  50% { transform: scaleX(-1); }
+}
+@keyframes ic-look {
+  30% { transform: translate(-2px, -1px) rotate(-10deg); }
+  65% { transform: translate(1.5px, 1px) rotate(8deg); }
+}
+@keyframes ic-glance {
+  25%, 40% { transform: translateX(-2.8px); }
+  65%, 80% { transform: translateX(2.8px); }
+}
+@keyframes ic-ring {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30%, 50% { transform: rotate(-11deg); }
+  20%, 40% { transform: rotate(11deg); }
+}
+@keyframes ic-nod {
+  30% { transform: rotate(-9deg); }
+  65% { transform: rotate(7deg); }
+}
+@keyframes ic-shake-hands {
+  25%, 75% { transform: translateY(-1.6px); }
+  50%, 100% { transform: translateY(0.6px); }
+}
+@keyframes ic-pop {
+  from { transform: scale(0.82); }
+}
+@keyframes ic-twinkle {
+  45% { transform: scale(0.35) rotate(45deg); opacity: 0.4; }
+}
+@keyframes ic-blink {
+  25%, 75% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+@keyframes ic-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  12% { opacity: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes ic-write {
+  25% { transform: translate(-1.6px, 1.2px) rotate(-6deg); }
+  50% { transform: translate(0.6px, 0.4px) rotate(4deg); }
+  75% { transform: translate(-0.8px, 1px) rotate(-3deg); }
+}
+@keyframes ic-grow {
+  from { transform: scaleY(0.25); }
+}
+@keyframes ic-tile {
+  from { transform: scale(0.35); opacity: 0.3; }
+}
+@keyframes ic-slide {
+  50% { transform: translateX(2px); }
+}
+@keyframes ic-beat {
+  20% { transform: scale(1.18); }
+  40% { transform: scale(0.96); }
+  60% { transform: scale(1.12); }
+}
+@keyframes ic-land {
+  0% { transform: none; }
+  35% { transform: translateY(-4px); }
+  65% { transform: scale(1.12, 0.86); }
+  82% { transform: scale(0.96, 1.05); }
+}
+@keyframes ic-behind {
+  35% { transform: translate(2.6px, 2.6px); }
+}
+@keyframes ic-bounce {
+  30% { transform: translateY(-2px) rotate(-3deg); }
+}
+@keyframes ic-sunrise {
+  from { transform: translateY(8px); opacity: 0; }
+}
+@keyframes ic-arrive {
+  from { transform: rotate(-80deg) scale(0.4); opacity: 0; }
+}

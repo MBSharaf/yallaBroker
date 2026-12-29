@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { followsApi, formatDay, formatMoney, marketplace } from '@yallabroker/core';
+import { useQuery } from '@tanstack/react-query';
+import { formatDay, formatMoney, marketplace } from '@yallabroker/core';
 import { catalogCopy, marketCopy, marketplaceCopy, notificationsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import Building2 from 'lucide-react-native/icons/building-2';
@@ -18,7 +18,7 @@ import { QueryView } from '../ui/Screen';
 import { colors } from '../ui/theme';
 import { Txt } from '../ui/Txt';
 import { ProjectCard } from './ProjectCard';
-import { MARKET_KEY, useSavedIds } from './useMarket';
+import { MARKET_KEY, useFollowedIds, useSavedIds, useToggleFollow } from './useMarket';
 
 const STEP = 20;
 const MOST = 100;
@@ -33,7 +33,7 @@ export function ProjectsSection({ search }: { search: string }) {
     placeholderData: (old) => old,
   });
   return (
-    <QueryView query={projects}>
+    <QueryView query={projects} shape="cards">
       {({ items, totalCount }) =>
         items.length === 0 ? (
           <Empty icon={Building2} title={marketplaceCopy[locale].empty.projects} />
@@ -53,7 +53,7 @@ export function OffersSection() {
   const t = marketCopy[locale];
   const offers = useQuery({ queryKey: [...MARKET_KEY, 'offers'], queryFn: () => marketplace.offers({ pageSize: 50 }) });
   return (
-    <QueryView query={offers}>
+    <QueryView query={offers} shape="cards">
       {({ items }) =>
         items.length === 0 ? (
           <Empty icon={Percent} title={marketplaceCopy[locale].empty.offers} />
@@ -79,13 +79,9 @@ export function DevelopersSection({ search }: { search: string }) {
   const { locale } = useLocale();
   const t = marketplaceCopy[locale];
   const nt = notificationsCopy[locale];
-  const queryClient = useQueryClient();
   const developers = useQuery({ queryKey: [...MARKET_KEY, 'developers', search], queryFn: () => marketplace.developers({ search: search || undefined, pageSize: 50 }) });
-  const followed = new Set(useQuery({ queryKey: [...MARKET_KEY, 'follows', 'status'], queryFn: () => followsApi.status() }).data?.followedDeveloperIds ?? []);
-  const toggle = async (id: string) => {
-    await (followed.has(id) ? followsApi.unfollow(id) : followsApi.follow(id));
-    await queryClient.invalidateQueries({ queryKey: [...MARKET_KEY, 'follows'] });
-  };
+  const followed = useFollowedIds();
+  const follow = useToggleFollow();
   return (
     <QueryView query={developers}>
       {({ items }) =>
@@ -105,7 +101,7 @@ export function DevelopersSection({ search }: { search: string }) {
                 {developer.about && <Txt look="small" color={colors.slate600} numberOfLines={3}>{developer.about}</Txt>}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Button small label={t.actions.viewDeveloper} accessibilityLabel={`${t.actions.viewDeveloper}: ${developer.name}`} onPress={() => router.push(`/marketplace/developer/${developer.id}`)} />
-                  <Button small variant="glass" label={followed.has(developer.id) ? nt.actions.following : nt.actions.follow} onPress={() => void toggle(developer.id)} />
+                  <Button small variant="glass" label={followed.has(developer.id) ? nt.actions.following : nt.actions.follow} onPress={() => follow({ id: developer.id, on: !followed.has(developer.id) })} />
                 </View>
               </Card>
             ))}
@@ -121,7 +117,7 @@ export function FeedSection() {
   const t = marketplaceCopy[locale];
   const feed = useQuery({ queryKey: [...MARKET_KEY, 'feed'], queryFn: () => marketplace.feed({ pageSize: 30 }) });
   return (
-    <QueryView query={feed}>
+    <QueryView query={feed} shape="cards">
       {({ items }) =>
         items.length === 0 ? (
           <Empty icon={Megaphone} title={t.empty.feed} />

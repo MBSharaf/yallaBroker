@@ -34,7 +34,7 @@ export default function MobileDealDetailScreen() {
   const detail = useQuery({ queryKey: [...CRM_KEY, 'deal', id], queryFn: () => crmApi.getDeal(id), enabled: id !== '', staleTime: 0 });
   return (
     <Screen title={detail.data?.summary.customerFullName ?? t.developerCrm.dealsTitle} subtitle={detail.data?.summary.dealReference} onRefresh={detail.refetch} refreshing={detail.isRefetching}>
-      <QueryView query={detail}>
+      <QueryView query={detail} shape="page">
         {({ summary, notes, history }) => (
           <>
             <Card hero>

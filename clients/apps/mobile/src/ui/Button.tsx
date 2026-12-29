@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { feel } from './feel';
+import { Dots, Pop, Squeeze, Swing } from './motion';
 import { colors, gradients, radius } from './theme';
 import { Txt } from './Txt';
 
@@ -38,19 +40,20 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
       accessibilityState={{ disabled: blocked, busy, selected }}
       aria-selected={selected}
       disabled={blocked}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.small,
-        !fill && styles.glass,
-        { opacity: blocked ? 0.5 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
-      ]}
+      onPress={() => {
+        if (variant !== 'glass') feel(variant === 'danger' ? 'careful' : 'tap');
+        onPress();
+      }}
     >
-      {fill && <LinearGradient colors={fill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-      <View style={styles.content}>
-        {busy ? <ActivityIndicator size="small" color={ink} /> : Icon && <Icon size={17} color={ink} />}
-        <Txt bold look={small ? 'small' : 'body'} color={ink} style={styles.label}>{label}</Txt>
-      </View>
+      {({ pressed }) => (
+        <Squeeze pressed={pressed} style={[styles.button, small && styles.small, !fill && styles.glass, { opacity: busy ? 0.85 : disabled ? 0.5 : 1 }]}>
+          {fill && <LinearGradient colors={fill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+          <View style={styles.content}>
+            {busy ? <Dots tints={[ink, ink, ink]} /> : Icon && <Icon size={17} color={ink} />}
+            <Txt bold look={small ? 'small' : 'body'} color={ink} style={styles.label}>{label}</Txt>
+          </View>
+        </Squeeze>
+      )}
     </Pressable>
   );
 }
@@ -72,20 +75,31 @@ export function IconButton({ icon: Icon, label, onPress, badge = 0, flip = false
       accessibilityLabel={badge > 0 ? `${label}: ${badge}` : label}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.round, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
     >
-      <Icon size={20} color={color} style={flip ? { transform: [{ scaleX: -1 }] } : undefined} />
-      {badge > 0 && (
-        <View style={styles.badge}>
-          <Txt look="small" bold color={colors.white} style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Txt>
-        </View>
+      {({ pressed }) => (
+        <Squeeze pressed={pressed} amount={0.88} style={[styles.round, { opacity: disabled ? 0.5 : 1 }]}>
+          {badge > 0 ? (
+            <Swing key={badge}>
+              <Icon size={20} color={color} />
+            </Swing>
+          ) : (
+            <Icon size={20} color={color} style={flip ? { transform: [{ scaleX: -1 }] } : undefined} />
+          )}
+          {badge > 0 && (
+            <View style={styles.badge}>
+              <Pop key={badge}>
+                <Txt look="small" bold color={colors.white} style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Txt>
+              </Pop>
+            </View>
+          )}
+        </Squeeze>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, borderRadius: radius.button, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 },
+  button: { flexGrow: 1, minHeight: 48, borderRadius: radius.button, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 },
   // 44 points is the smallest comfortable touch target.
   small: { minHeight: 44, paddingHorizontal: 15 },
   glass: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.rim },

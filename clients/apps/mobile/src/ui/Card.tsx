@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
+import { Rise } from './motion';
 import { colors, gradients, radius, shadow } from './theme';
 
 interface CardProps {
@@ -18,11 +19,11 @@ export function Card({ hero = false, style, children }: CardProps) {
       </LinearGradient>
     );
   }
-  return <View style={[styles.card, styles.plain, style]}>{children}</View>;
+  return <Rise style={[styles.card, styles.plain, style]}>{children}</Rise>;
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.card, padding: 16, gap: 10, boxShadow: shadow },
+  card: { borderRadius: radius.card, padding: 16, gap: 12, boxShadow: shadow },
   plain: { backgroundColor: colors.white },
   hero: { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.95)' },
 });

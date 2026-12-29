@@ -21,7 +21,7 @@ export function DeveloperCommunitiesPage() {
   const posts = useQuery(postsQuery).data ?? [];
 
   return (
-    <QueryView query={communities}>
+    <QueryView query={communities} shape="cards">
       {(items) =>
         items.length === 0 ? (
           <EmptyState title={own.noCommunities} icon={<Globe className="size-7" />} />

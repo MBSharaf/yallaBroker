@@ -60,6 +60,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
+    padding: var(--safe-t) var(--safe-r) 0 var(--safe-l);
     overflow: clip;
   }
   .pub-page > main {
@@ -343,7 +344,7 @@
   .pub-menu {
     position: absolute;
     inset-inline: 0;
-    top: 23px;
+    top: calc(23px + var(--safe-t));
     z-index: 40;
     width: min(1200px, 100% - 96px);
     margin-inline: auto;
@@ -385,7 +386,7 @@
     align-content: start;
     gap: 18px;
     width: min(372px, 100% - 74px);
-    padding: 22px 20px 34px;
+    padding: calc(22px + var(--safe-t)) 20px calc(34px + var(--safe-b));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--page);
@@ -1883,7 +1884,7 @@
       height: 38px;
     }
     .pub-menu {
-      top: 15px;
+      top: calc(15px + var(--safe-t));
       width: calc(100% - 36px);
     }
 
@@ -2169,7 +2170,7 @@
       align-items: center;
       gap: 6px;
       margin-top: 30px;
-      padding: 22px 74px 30px;
+      padding: 22px 18px 118px;
       text-align: center;
     }
     .pub-contacts a {
@@ -2182,9 +2183,17 @@
     .pub-contacts-icon {
       box-shadow: none;
     }
+    .s-bot {
+      display: grid;
+      font-size: 15px;
+    }
+    /* Above the bar and the ball in it. */
     .pub-float {
       inset-inline-end: 16px;
-      bottom: 16px;
+      bottom: calc(104px + env(safe-area-inset-bottom));
+    }
+    .pub:has(.pub-menu[open]) .s-bot {
+      visibility: hidden;
     }
     .pub-to-top {
       width: 48px;

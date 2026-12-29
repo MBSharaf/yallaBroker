@@ -267,7 +267,7 @@ export function CommissionsPage() {
       {tab === 'records' ? (
         <div className="s-row s-g53">
           <GlassCard className="self-start p-3!">
-            <QueryView query={records}>
+            <QueryView query={records} shape="table">
               {(page) =>
                 page.items.length === 0 ? (
                   <p className="py-10 text-center text-sm text-ink-soft">{t.sections.emptyRecords}</p>
@@ -366,7 +366,7 @@ export function CommissionsPage() {
                               type="button"
                               variant="glass"
                               size="sm"
-                              disabled={statusMutation.isPending}
+                              busy={statusMutation.isPending}
                               onClick={() =>
                                 statusMutation.mutate({ id: s.id, target: CommissionStatus.Eligible, rowVersion: s.rowVersion })
                               }
@@ -380,7 +380,7 @@ export function CommissionsPage() {
                                 type="button"
                                 variant="primary"
                                 size="sm"
-                                disabled={statusMutation.isPending}
+                                busy={statusMutation.isPending}
                                 onClick={() =>
                                   statusMutation.mutate({ id: s.id, target: CommissionStatus.Approved, rowVersion: s.rowVersion })
                                 }
@@ -538,7 +538,7 @@ export function CommissionsPage() {
                             <GlassButton type="button" variant="ghost" onClick={() => setPayoutOpen(false)}>
                               {t.actions.cancel}
                             </GlassButton>
-                            <GlassButton type="submit" variant="primary" disabled={payoutMutation.isPending}>
+                            <GlassButton type="submit" variant="primary" busy={payoutMutation.isPending}>
                               {t.actions.submitPayment}
                             </GlassButton>
                           </div>
@@ -577,7 +577,7 @@ export function CommissionsPage() {
                             <GlassButton type="button" variant="ghost" onClick={() => setCancelOpen(false)}>
                               {t.actions.cancel}
                             </GlassButton>
-                            <GlassButton type="submit" variant="danger" disabled={statusMutation.isPending}>
+                            <GlassButton type="submit" variant="danger" busy={statusMutation.isPending}>
                               {t.actions.cancelCommission}
                             </GlassButton>
                           </div>
@@ -862,7 +862,7 @@ function CreateCommissionRecordModal({
           <GlassButton type="button" variant="ghost" onClick={onClose}>
             {t.actions.cancel}
           </GlassButton>
-          <GlassButton type="submit" variant="primary" disabled={!dealId || createMutation.isPending}>
+          <GlassButton type="submit" variant="primary" busy={createMutation.isPending} disabled={!dealId}>
             {t.actions.createRecord}
           </GlassButton>
         </div>
@@ -935,7 +935,7 @@ function CreateCommissionPlanModal({
             onChange={(e) => setProjectId(e.target.value)}
             className="rounded-panel border border-hairline bg-canvas px-3 py-2 text-sm text-ink"
           >
-            <option value="">{locale === 'ar' ? 'جميع المشروعات' : 'All Projects'}</option>
+            <option value="">{locale === 'ar' ? 'كل المشروعات' : 'All Projects'}</option>
             {(projects.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -955,7 +955,7 @@ function CreateCommissionPlanModal({
           <GlassButton type="button" variant="ghost" onClick={onClose}>
             {t.actions.cancel}
           </GlassButton>
-          <GlassButton type="submit" variant="primary" disabled={create.isPending}>
+          <GlassButton type="submit" variant="primary" busy={create.isPending}>
             {t.actions.savePlan}
           </GlassButton>
         </div>
@@ -1102,7 +1102,7 @@ function CreateCommissionRuleModal({
           <GlassButton type="button" variant="ghost" onClick={onClose}>
             {t.actions.cancel}
           </GlassButton>
-          <GlassButton type="submit" variant="primary" disabled={create.isPending}>
+          <GlassButton type="submit" variant="primary" busy={create.isPending}>
             {t.actions.saveRule}
           </GlassButton>
         </div>

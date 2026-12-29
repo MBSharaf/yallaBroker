@@ -252,8 +252,8 @@ export function AdminCampaignsPage() {
                     <Pairs
                       columns={3}
                       items={[
-                        { label: t.impressions, value: c.totalImpressions.toLocaleString() },
-                        { label: t.clicks, value: c.totalClicks.toLocaleString() },
+                        { label: t.impressions, value: c.totalImpressions.toLocaleString('en-US') },
+                        { label: t.clicks, value: c.totalClicks.toLocaleString('en-US') },
                         { label: t.ctr, value: <bdi dir="ltr">{`${ctr.toFixed(1)}%`}</bdi> },
                       ]}
                     />
@@ -440,8 +440,8 @@ export function AdminCampaignsPage() {
                           {analytics.dailySeries.map((pt) => (
                             <tr key={pt.dateUtc}>
                               <td>{formatDay(pt.dateUtc, locale)}</td>
-                              <td>{pt.impressions.toLocaleString()}</td>
-                              <td>{pt.clicks.toLocaleString()}</td>
+                              <td>{pt.impressions.toLocaleString('en-US')}</td>
+                              <td>{pt.clicks.toLocaleString('en-US')}</td>
                               <td>{pt.ctrPercent.toFixed(2)}%</td>
                             </tr>
                           ))}

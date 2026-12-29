@@ -24,7 +24,7 @@ export function AdminOverviewPage() {
   return (
     <div className="s-row">
       {can('platform.analytics.view') && (
-        <QueryView query={analytics}>{(data) => <Numbers data={data} billing={billing} />}</QueryView>
+        <QueryView query={analytics} shape="page">{(data) => <Numbers data={data} billing={billing} />}</QueryView>
       )}
       <GlassCard>
         <div className="s-hd">

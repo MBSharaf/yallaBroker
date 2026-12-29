@@ -32,7 +32,7 @@ export default function ProjectScreen() {
   const project = useQuery({ queryKey: [...DEVELOPER_KEY, 'project', id], queryFn: () => catalog.project(id) });
   return (
     <Screen wide title={project.data?.name ?? ''} subtitle={project.data && `${project.data.district} · ${project.data.city}`} onRefresh={project.refetch} refreshing={project.isRefetching}>
-      <QueryView query={project}>
+      <QueryView query={project} shape="page">
         {(data) => (
           <>
             <Actions project={data} />

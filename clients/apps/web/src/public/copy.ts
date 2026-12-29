@@ -17,6 +17,9 @@ const ar = {
     call: 'اطلب مكالمة',
     signIn: 'دخول',
   },
+  /** The bar at the bottom of a phone has room for one word. */
+  shortMenu: 'أهم الصفحات',
+  shortPages: { home: 'الرئيسية', developers: 'المطورين', brokerages: 'التسويق', prices: 'الأسعار', signIn: 'دخول' },
   policies: {
     privacy: 'الخصوصية',
     terms: 'الشروط',
@@ -78,6 +81,8 @@ const en: typeof ar = {
     call: 'Request a call',
     signIn: 'Sign in',
   },
+  shortMenu: 'Main pages',
+  shortPages: { home: 'Home', developers: 'Developers', brokerages: 'Brokerages', prices: 'Prices', signIn: 'Sign in' },
   policies: {
     privacy: 'Privacy',
     terms: 'Terms',

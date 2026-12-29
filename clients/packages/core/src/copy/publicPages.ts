@@ -194,7 +194,7 @@ const ar: typeof en = {
     sentTitle: 'استلمنا رسالتك',
     sentText: 'سنرد عليك بالبريد الإلكتروني. رقمك المرجعي:',
     another: 'إرسال رسالة أخرى',
-    notOpen: 'الرسايل من الموقع لسه مش مفتوحة.',
+    notOpen: 'إرسال الرسائل من الموقع غير متاح حاليًا.',
     details: 'بيانات التواصل',
     detail: { legalName: 'الشركة', commercialRegisterNo: 'السجل التجاري', taxCardNo: 'البطاقة الضريبية', address: 'العنوان', email: 'البريد الإلكتروني', phone: 'الهاتف', whatsapp: 'واتساب' },
     errors: {

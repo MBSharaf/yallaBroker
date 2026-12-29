@@ -12,6 +12,7 @@ using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Chat.Application;
 using Platform.Modules.Chat.Domain;
+using Platform.Modules.Chat.Persistence;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Persistence;
 using Platform.Modules.Notifications.Application;
@@ -206,6 +207,16 @@ public sealed class ChatAndAiWebhookTests(FoundationWebApplicationFactory factor
         var voiceDto = (await confirmedVoice.Content.ReadFromJsonAsync<ChatAttachmentDto>(JsonOpts))!;
         voiceDto.AttachmentKind.ShouldBe(ChatMessageType.VoiceNote);
 
+        // A player asks for a part of the recording, and needs to be told that it is sound.
+        using (var part = new HttpRequestMessage(HttpMethod.Get, voiceDto.DownloadUrl))
+        {
+            part.Headers.Range = new RangeHeaderValue(4, 7);
+            var heard = await brokClient.SendAsync(part);
+            heard.StatusCode.ShouldBe(HttpStatusCode.PartialContent);
+            heard.Content.Headers.ContentType!.MediaType.ShouldBe("audio/mp4");
+            (await heard.Content.ReadAsByteArrayAsync()).ShouldBe("ftyp"u8.ToArray());
+        }
+
         // Spoofed executable disguised as PDF MUST fail magic-byte check!
         var prepBad = await brokClient.PostAsJsonAsync($"/api/v1/chat/conversations/{conv.Summary.Id}/attachments/prepare",
             new PrepareChatAttachmentRequest("evil.pdf", "application/pdf", 16));
@@ -222,6 +233,18 @@ public sealed class ChatAndAiWebhookTests(FoundationWebApplicationFactory factor
         var sendVoice = await brokClient.PostAsJsonAsync($"/api/v1/chat/conversations/{conv.Summary.Id}/messages",
             new SendChatMessageRequest(ChatMessageType.VoiceNote, TextContent: null, AttachmentIds: [voicePlan.AttachmentId], ClientMessageId: "mob-voice-1"));
         sendVoice.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // The outside assistant downloads the recording from its own server, so it needs the whole address.
+        using (var scope = factory.Services.CreateScope())
+        using (scope.ServiceProvider.GetRequiredService<TenantContext>().BeginTemporarySystemBypass())
+        {
+            var sent = await scope.ServiceProvider.GetRequiredService<ChatDbContext>().WebhookDeliveries.IgnoreQueryFilters()
+                .Where(d => d.PayloadJson.Contains("client_question.m4a")).Select(d => d.PayloadJson).FirstAsync();
+            using var payload = JsonDocument.Parse(sent);
+            var link = payload.RootElement.GetProperty("message").GetProperty("attachments")[0].GetProperty("presignedDownloadUrl").GetString();
+            Uri.TryCreate(link, UriKind.Absolute, out var address).ShouldBeTrue(link);
+            address!.Scheme.ShouldStartWith("http");
+        }
 
         // 2. Broker escalates -> WaitingForHuman -> Notification dispatched to Developer staff
         var escResp = await brokClient.PostAsJsonAsync($"/api/v1/chat/conversations/{conv.Summary.Id}/escalate",

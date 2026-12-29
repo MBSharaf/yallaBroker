@@ -37,7 +37,7 @@ export function OverviewPage() {
   }).length;
 
   return (
-    <QueryView query={projects}>
+    <QueryView query={projects} shape="page">
       {(items) => (
         <>
           {items.length > 0 ? (

@@ -1,6 +1,6 @@
-import { cn, useLocale } from '@yallabroker/ui';
+import { cn, RollingNumber, useLocale } from '@yallabroker/ui';
 import { ArrowLeft, Check, Plus, type Icon } from '@yallabroker/ui/icons';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { siteCopy } from './copy';
 
@@ -13,20 +13,29 @@ interface HeadlineProps {
 }
 
 export function Headline({ text, tone = 'mint' }: HeadlineProps) {
-  return text.split('|').map((line, index) => (
-    <Fragment key={line}>
-      {index > 0 && <br />}
-      {line.split(/(\[[^\]]+\])/).map((part) =>
-        part.startsWith('[') ? (
-          <span key={part} className={cn('pub-mark', tone !== 'mint' && `is-${tone}`)}>
-            {part.slice(1, -1)}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </Fragment>
-  ));
+  // Whole words move, never letters: Arabic letters are joined. `--w` is the word's turn.
+  const lines = text.split('|').map((line) => line.split(/(\[[^\]]+\]|\s+)/).filter(Boolean));
+  return lines.map((parts, index) => {
+    const before = lines.slice(0, index).flat().length;
+    return (
+      <Fragment key={parts.join('')}>
+        {index > 0 && <br />}
+        {parts.map((part, at) => {
+          if (!part.trim()) return ' ';
+          const marked = part.startsWith('[');
+          return (
+            <span
+              key={`${part}${at}`}
+              className={marked ? cn('pub-mark', tone !== 'mint' && `is-${tone}`) : 'pub-word'}
+              style={{ '--w': (before + at) / 2 } as CSSProperties}
+            >
+              {marked ? part.slice(1, -1) : part}
+            </span>
+          );
+        })}
+      </Fragment>
+    );
+  });
 }
 
 /** The same words without the signs, for the title of the browser tab. */
@@ -106,7 +115,7 @@ export function Receipt() {
         <span className="pub-tag">{example}</span>
       </div>
       <small>{t.fixed}</small>
-      <b className="pub-num">10:14:32</b>
+      <b className="pub-num"><RollingNumber>10:14:32</RollingNumber></b>
       <small className="pub-num">{t.day}</small>
       <small className="mt-3.5">{t.client}</small>
       <small>

@@ -1,6 +1,7 @@
 import { Button } from '@base-ui/react/button';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { cn } from '../lib/cn';
+import { Dots } from './Dots';
 
 const variants = {
   primary: 's-main-pill',
@@ -32,8 +33,31 @@ export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook = {
 export interface GlassButtonProps
   extends ButtonLook, Omit<ComponentProps<typeof Button>, 'className'> {
   className?: string;
+  /** The server is answering. The button cannot be pressed, and dots replace its words if it is the one that was pressed. */
+  busy?: boolean;
 }
 
-export function GlassButton({ variant, size, className, ...props }: GlassButtonProps) {
-  return <Button className={cn(buttonClass({ variant, size }), className)} {...props} />;
+export function GlassButton({ variant, size, className, busy = false, disabled, onClick, children, ...props }: GlassButtonProps) {
+  const [pressed, setPressed] = useState(false);
+  const [wasBusy, setWasBusy] = useState(busy);
+  if (busy !== wasBusy) {
+    setWasBusy(busy);
+    if (!busy) setPressed(false);
+  }
+  const waiting = busy && pressed;
+  return (
+    <Button
+      className={cn(buttonClass({ variant, size }), waiting && 'yb-busy', className)}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      onClick={(event) => {
+        setPressed(true);
+        onClick?.(event);
+      }}
+      {...props}
+    >
+      {children}
+      {waiting && <Dots />}
+    </Button>
+  );
 }

@@ -1,6 +1,9 @@
+import { AR_NOUNS, countAr } from '@yallabroker/core';
+
 const en = {
   sold: (sold: number, total: number) => `${sold} of ${total} units sold`,
   from: (price: string) => `available units start at ${price}`,
+  availableNow: 'Available now',
   noAvailable: 'nothing is available now',
   delivery: (date: string) => `Delivery ${date}`,
   openProject: 'Open the project',
@@ -58,8 +61,9 @@ const en = {
 };
 
 const ar: typeof en = {
-  sold: (sold, total) => `${sold} من ${total} وحدة اتباعت`,
+  sold: (sold, total) => `اتباعت ${sold} من ${countAr(total, AR_NOUNS.unit)}`,
   from: (price) => `والمتاح يبدأ من ${price}`,
+  availableNow: 'متاحة دلوقتي',
   noAvailable: 'ومفيش وحدات متاحة دلوقتي',
   delivery: (date) => `التسليم ${date}`,
   openProject: 'افتح المشروع',
@@ -80,13 +84,13 @@ const ar: typeof en = {
   offersAction: 'شوف العروض',
   projects: 'مشروعاتك',
   allProjects: 'كل المشروعات',
-  available: (count) => `${count} وحدة متاحة`,
+  available: (count) => countAr(count, AR_NOUNS.availableUnit),
   startsAt: 'من',
   sales: 'المبيعات',
-  salesText: (count) => `${count} وحدة اتباعت في آخر 6 شهور`,
+  salesText: (count) => `الوحدات اللي اتباعت في آخر 6 شهور: ${count}`,
   journey: 'من الرسالة للصفقة',
   last30: 'آخر 30 يوم',
-  aiReplies: (count) => `${count} رد`,
+  aiReplies: (count) => `عدد الردود: ${count}`,
   aiRepliesText: 'كتبهم المساعد بدل فريقك',
   steps: { chats: 'محادثات', clients: 'عملاء', deals: 'صفقات', sold: 'اتباعت' },
   assistant: 'المساعد الذكي',

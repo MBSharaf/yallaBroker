@@ -1,4 +1,4 @@
-import { cn, useLocale } from '@yallabroker/ui';
+import { cn, RollingNumber, useLocale } from '@yallabroker/ui';
 import { Phone, type Icon } from '@yallabroker/ui/icons';
 import { useId, type ReactNode } from 'react';
 import { siteCopy } from '../public/copy';
@@ -75,7 +75,7 @@ function Hero({ copy }: { copy: HomeCopy }) {
         <Receipt />
         <div className="pub-unit-tag pub-floating is-late">
           <span>{copy.unit.state}</span>
-          <b className="pub-num">{copy.unit.price}</b>
+          <b className="pub-num"><RollingNumber>{copy.unit.price}</RollingNumber></b>
           <span>{copy.unit.text}</span>
           <span className="pub-tag justify-self-start">{siteCopy[locale].example}</span>
         </div>
@@ -90,7 +90,7 @@ function Promises({ copy }: { copy: HomeCopy }) {
       <div className="pub-promises">
         <ul>
           {copy.promises.map(({ icon: PromiseIcon, text }) => (
-            <li key={text}>
+            <li key={text} className="yb-ic-host">
               <PromiseIcon aria-hidden className="pub-icon" />
               {text}
             </li>
@@ -100,7 +100,7 @@ function Promises({ copy }: { copy: HomeCopy }) {
       <ul className="pub-facts pub-num">
         {copy.facts.map(([figure, text]) => (
           <li key={text}>
-            <b className="pub-ltr">{figure}</b>
+            <b className="pub-ltr"><RollingNumber>{figure}</RollingNumber></b>
             {text}
           </li>
         ))}
@@ -128,7 +128,7 @@ function Problem({ copy }: { copy: HomeCopy['problem'] }) {
           </h2>
           <div className="pub-count pub-num">
             <s>1,000</s>
-            <b>10</b>
+            <b><RollingNumber>10</RollingNumber></b>
           </div>
           <p className="pub-lead">{copy.text}</p>
           <Checks items={copy.checks} />
@@ -158,11 +158,11 @@ function Pillars({ copy }: { copy: HomeCopy['pillars'] }) {
                 <stop offset="1" stopColor="#8B7BF7" />
               </linearGradient>
             </defs>
-            <path d="M-60 330C180 80 420 190 720 190S1230 330 1500 40" fill="none" stroke={`url(#${colours})`} strokeWidth="112" />
+            <path d="M-60 330C180 80 420 190 720 190S1230 330 1500 40" fill="none" stroke={`url(#${colours})`} strokeWidth="112" pathLength={1} />
           </svg>
           <ul className="pub-pillars">
             {copy.items.map(({ icon: PillarIcon, title, text }, index) => (
-              <li key={title}>
+              <li key={title} className="yb-spot yb-ic-host">
                 <span className={cn('pub-capsule', CAPSULES[index])}>
                   <PillarIcon aria-hidden className="pub-icon" />
                 </span>
@@ -224,7 +224,7 @@ function PathCard({ icon: PathIcon, title, text, points, lavender = false, child
       </div>
       <ul>
         {points.map((point) => (
-          <li key={point.title}>
+          <li key={point.title} className="yb-ic-host">
             <span>
               <point.icon aria-hidden className="pub-icon" />
             </span>

@@ -40,7 +40,7 @@ function MobileReportsScreen() {
     <Screen wide title={t.title} onRefresh={() => (isDeveloper ? developer.refetch() : brokerage.refetch())}>
       <Choices<RangeKey> line label={t.title} value={days} onChange={setDays} options={(['7', '30', '90'] as const).map((value) => ({ value, label: t.ranges[value] ?? value }))} />
       {isDeveloper ? (
-        <QueryView query={developer}>
+        <QueryView query={developer} shape="page">
           {(report) => (
             <Grid>
               <Headline
@@ -66,7 +66,7 @@ function MobileReportsScreen() {
           )}
         </QueryView>
       ) : (
-        <QueryView query={brokerage}>
+        <QueryView query={brokerage} shape="page">
           {(report) => (
             <Grid>
               <Headline

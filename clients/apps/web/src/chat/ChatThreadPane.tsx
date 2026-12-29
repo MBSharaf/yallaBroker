@@ -1,22 +1,28 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AR_NOUNS,
+  countAr,
+  assistantWait,
   chatApi,
-  ChatMessageType,
   ChatSenderType,
   ConversationState,
   errorMessage,
   formatDate,
   formatMoney,
+  notYetIn,
+  outgoingAsMessage,
+  outgoingPayload,
+  writeMessage,
   type ChatAttachment,
   type ChatMessage,
   type ConversationDetail,
+  type OutgoingMessage,
 } from '@yallabroker/core';
 import { systemNoticeText, type ChatCopy } from '@yallabroker/core/copy';
-import { cn, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
+import { cn, Dots, GlassButton, GlassCard, haptic, StatusPill, useLocale } from '@yallabroker/ui';
 import {
   Bot,
   CheckCircle2,
-  FileText,
   Hand,
   Headset,
   Loader2,
@@ -27,20 +33,44 @@ import {
   UserCheck,
   XCircle,
 } from '@yallabroker/ui/icons';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
-import { CONVERSATION_STATE_TONE, conversationStateLabel, formatFileSize } from './chatStyles';
+import { CONVERSATION_STATE_TONE, conversationStateLabel } from './chatStyles';
+import { MessageFile } from './MessageFile';
 import { chatMessagesQuery } from './queries';
 import { TakeoverDialog } from './TakeoverDialog';
+
+/** How long a message that failed stays, with its button to try again. */
+const KEEP_UNSENT = 60 * 60_000;
 
 interface ChatThreadPaneProps {
   detail: ConversationDetail;
   t: ChatCopy;
   isDeveloper: boolean;
   typingUser: string | null;
+}
+
+function Typing({ text, fromBroker }: { text: string; fromBroker: boolean }) {
+  return (
+    <p role="status" className={cn('s-msg yb-thinking', fromBroker ? 'b' : 'ai')}>
+      <Dots />
+      {text}
+    </p>
+  );
+}
+
+/** Shown while the broker's question is the newest message and the assistant has not answered it yet. */
+function AssistantTyping({ last, text }: { last: ChatMessage | undefined; text: string }) {
+  const [left, setLeft] = useState(() => assistantWait(last));
+  useEffect(() => {
+    if (left <= 0) return;
+    const timer = setTimeout(() => setLeft(0), left);
+    return () => clearTimeout(timer);
+  }, [left]);
+  return left > 0 && <Typing text={text} fromBroker={false} />;
 }
 
 export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThreadPaneProps) {
@@ -70,11 +100,12 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
     void chatApi.markRead(summary.id).catch(() => undefined);
   }, [summary.id, messagesQuery.data?.totalCount]);
 
+  const outgoingCount = useIsMutating({ mutationKey: ['chat', 'send', summary.id] });
   useEffect(() => {
     if (typeof bottomRef.current?.scrollIntoView === 'function') {
       bottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [messagesQuery.data?.items.length]);
+  }, [messagesQuery.data?.items.length, outgoingCount]);
 
   const invalidateConversation = () => {
     void queryClient.invalidateQueries({ queryKey: ['chat', 'detail', summary.id] });
@@ -83,21 +114,26 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
     void queryClient.invalidateQueries({ queryKey: ['chat', 'developer-dashboard'] });
   };
 
-  const sendMutation = useMutation({
-    mutationFn: () =>
-      chatApi.sendMessage(summary.id, {
-        messageType: pendingAttachments[0]?.attachmentKind ?? ChatMessageType.Text,
-        textContent: draft.trim() || null,
-        attachmentIds: pendingAttachments.map((a) => a.id),
-        clientMessageId: `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      }),
-    onSuccess: () => {
-      setDraft('');
-      setPendingAttachments([]);
-      setUploadError(null);
-      invalidateConversation();
+  // A message shows the moment it is sent. The next one waits for it, so the order stays.
+  const sendKey = ['chat', 'send', summary.id];
+  const { mutate: send } = useMutation({
+    mutationKey: sendKey,
+    scope: { id: sendKey.join('/') },
+    gcTime: KEEP_UNSENT,
+    mutationFn: (message: OutgoingMessage) => chatApi.sendMessage(summary.id, outgoingPayload(message)),
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'detail', summary.id] });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'developer-dashboard'] });
+      await queryClient.invalidateQueries({ queryKey: ['chat', 'messages', summary.id] });
     },
+    onError: () => haptic('wrong'),
   });
+  const sending = useMutationState({
+    filters: { mutationKey: sendKey, predicate: ({ state }) => state.status === 'pending' || state.status === 'error' },
+    select: (mutation) => ({ mutation, message: mutation.state.variables as OutgoingMessage, error: mutation.state.error }),
+  });
+  const outgoing = notYetIn(messagesQuery.data?.items ?? [], sending);
 
   const escalateMutation = useMutation({
     mutationFn: () => chatApi.requestHumanEscalation(summary.id),
@@ -196,14 +232,24 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if ((!draft.trim() && pendingAttachments.length === 0) || sendMutation.isPending) return;
-    sendMutation.mutate();
+    if ((!draft.trim() && pendingAttachments.length === 0)) return;
+    send(
+      writeMessage('web', {
+        text: draft.trim(),
+        files: pendingAttachments,
+        senderType: isDeveloper ? ChatSenderType.DeveloperHuman : ChatSenderType.Broker,
+        senderDisplayName: user.fullName,
+      }),
+    );
+    setDraft('');
+    setPendingAttachments([]);
+    setUploadError(null);
   };
 
   const isClosed = summary.state === ConversationState.Closed || summary.state === ConversationState.Archived;
   const developerMustTakeoverFirst = isDeveloper && summary.state !== ConversationState.HumanActive && !isClosed;
   const assistantLabel = locale === 'ar' ? summary.assistantDisplayNameAr : summary.assistantDisplayNameEn;
-  const activeError = sendMutation.error ?? takeoverMutation.error ?? handbackMutation.error ?? escalateMutation.error;
+  const activeError = takeoverMutation.error ?? handbackMutation.error ?? escalateMutation.error;
 
   return (
     <GlassCard className="flex min-h-[34rem] flex-col gap-0 overflow-hidden p-0!">
@@ -231,7 +277,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
             <GlassButton
               size="sm"
               variant="glass"
-              disabled={escalateMutation.isPending}
+              busy={escalateMutation.isPending}
               onClick={() => escalateMutation.mutate()}
             >
               <Headset aria-hidden className="size-4" />
@@ -243,7 +289,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
             <GlassButton
               size="sm"
               variant="primary"
-              disabled={takeoverMutation.isPending}
+              busy={takeoverMutation.isPending}
               onClick={() => setJoining(true)}
             >
               <Hand aria-hidden className="size-4" />
@@ -255,7 +301,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
             <GlassButton
               size="sm"
               variant="glass"
-              disabled={handbackMutation.isPending}
+              busy={handbackMutation.isPending}
               onClick={() => handbackMutation.mutate()}
             >
               <Bot aria-hidden className="size-4" />
@@ -267,7 +313,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
             <GlassButton
               size="sm"
               variant="ghost"
-              disabled={closeMutation.isPending}
+              busy={closeMutation.isPending}
               onClick={() => closeMutation.mutate()}
             >
               <XCircle aria-hidden className="size-4" />
@@ -310,17 +356,42 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
 
       {/* Messages Feed */}
       <div className="s-msgs max-h-[30rem] flex-1 overflow-y-auto px-4">
-        <QueryView query={messagesQuery}>
+        <QueryView query={messagesQuery} shape="thread">
           {(page) =>
-            page.items.length === 0 ? (
+            page.items.length + outgoing.length === 0 ? (
               <p className="my-auto text-center text-sm text-ink-soft">{t.composerPlaceholder}</p>
             ) : (
               <>
                 {page.items.map((msg) => (
-                  <MessageBubble key={msg.id} message={msg} isDeveloper={isDeveloper} t={t} locale={locale} />
+                  <MessageBubble key={msg.clientMessageId ?? msg.id} message={msg} isDeveloper={isDeveloper} t={t} locale={locale} />
                 ))}
-                {typingUser && (
-                  <p className="text-xs italic text-ink-soft">{t.typingText(typingUser)}</p>
+                {outgoing.map(({ mutation, message, error }) => (
+                  <MessageBubble key={message.clientMessageId} message={outgoingAsMessage(summary.id, message)} isDeveloper={isDeveloper} t={t} locale={locale}>
+                    {error ? (
+                      <span role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-xs font-medium">
+                        {t.notSent}: {errorMessage(error, locale)}
+                        <button
+                          type="button"
+                          className="s-pill s-sm"
+                          onClick={() => {
+                            queryClient.getMutationCache().remove(mutation);
+                            send(message);
+                          }}
+                        >
+                          {t.actions.retry}
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="mt-1 text-xs opacity-75">{t.sending}</span>
+                    )}
+                  </MessageBubble>
+                ))}
+                {typingUser ? (
+                  <Typing text={t.typingText(typingUser)} fromBroker={isDeveloper} />
+                ) : (
+                  summary.state === ConversationState.AiActive && (
+                    <AssistantTyping key={page.items.at(-1)?.id} last={page.items.at(-1)} text={t.typingText(assistantLabel)} />
+                  )
                 )}
                 <div ref={bottomRef} />
               </>
@@ -372,7 +443,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
                   type="button"
                   size="sm"
                   variant="primary"
-                  disabled={takeoverMutation.isPending}
+                  busy={takeoverMutation.isPending}
                   onClick={() => setJoining(true)}
                 >
                   <Hand aria-hidden className="size-4" />
@@ -424,7 +495,7 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
                 type="submit"
                 size="sm"
                 variant="primary"
-                disabled={sendMutation.isPending || isUploading || (!draft.trim() && pendingAttachments.length === 0)}
+                disabled={isUploading || (!draft.trim() && pendingAttachments.length === 0)}
               >
                 <Send aria-hidden className="size-4" />
                 {t.actions.send}
@@ -451,9 +522,11 @@ interface MessageBubbleProps {
   isDeveloper: boolean;
   t: ChatCopy;
   locale: 'ar' | 'en';
+  /** In place of the time, while the message is not sent yet. */
+  children?: ReactNode;
 }
 
-function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) {
+function MessageBubble({ message, isDeveloper, t, locale, children }: MessageBubbleProps) {
   if (message.senderType === ChatSenderType.System) {
     return (
       <p className="s-msg sys">{message.textContent && systemNoticeText(message.textContent, locale)}</p>
@@ -482,37 +555,7 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
         {message.attachments.length > 0 && (
           <div className="mt-2 flex flex-col gap-2">
             {message.attachments.map((att) => (
-              <div key={att.id}>
-                {att.attachmentKind === ChatMessageType.Image ? (
-                  <a href={att.downloadUrl} target="_blank" rel="noreferrer">
-                    <img
-                      src={att.downloadUrl}
-                      alt={att.fileName}
-                      loading="lazy"
-                      className="max-h-56 rounded-xl object-cover"
-                    />
-                  </a>
-                ) : att.attachmentKind === ChatMessageType.Audio || att.attachmentKind === ChatMessageType.VoiceNote ? (
-                  <div className="flex flex-col gap-1">
-                    <audio controls src={att.downloadUrl} className="h-9 max-w-full" />
-                    <span className="text-xs opacity-80">
-                      {att.fileName} {att.durationSeconds ? `(${att.durationSeconds}s)` : ''}
-                    </span>
-                  </div>
-                ) : att.attachmentKind === ChatMessageType.Video ? (
-                  <video controls src={att.downloadUrl} className="max-h-56 rounded-xl" />
-                ) : (
-                  <a
-                    href={att.downloadUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-lg bg-black/10 px-3 py-1.5 text-xs font-semibold underline"
-                  >
-                    <FileText aria-hidden className="size-4" />
-                    {att.fileName} ({formatFileSize(att.sizeBytes)})
-                  </a>
-                )}
-              </div>
+              <MessageFile key={att.id} file={att} />
             ))}
           </div>
         )}
@@ -531,7 +574,7 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
                   </p>
                   <p className="text-xs text-ink-soft">
                     {locale === 'ar' ? `${unit.areaSqm} م²` : `${unit.areaSqm} m²`}
-                    {unit.bedrooms ? (locale === 'ar' ? ` · ${unit.bedrooms} غرف` : ` · ${unit.bedrooms} bedrooms`) : ''}
+                    {unit.bedrooms ? (locale === 'ar' ? ` · ${countAr(unit.bedrooms, AR_NOUNS.room)}` : ` · ${unit.bedrooms} bedrooms`) : ''}
                   </p>
                 </div>
                 <span className="font-semibold text-emerald-deep">
@@ -542,10 +585,12 @@ function MessageBubble({ message, isDeveloper, t, locale }: MessageBubbleProps) 
           </div>
         )}
 
-      <small className="mt-1 mb-0! opacity-75">
-        {formatDate(message.createdAtUtc, locale)}
-        {isMine && (message.readByBrokerAtUtc || message.readByDeveloperAtUtc) && <CheckCircle2 aria-hidden className="size-3" />}
-      </small>
+      {children ?? (
+        <small className="mt-1 mb-0! opacity-75">
+          {formatDate(message.createdAtUtc, locale)}
+          {isMine && (message.readByBrokerAtUtc || message.readByDeveloperAtUtc) && <CheckCircle2 aria-hidden className="size-3" />}
+        </small>
+      )}
     </div>
   );
 }

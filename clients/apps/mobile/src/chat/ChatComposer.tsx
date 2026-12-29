@@ -25,24 +25,19 @@ export interface LocalFile {
 
 interface ChatComposerProps {
   conversationId: string;
-  busy: boolean;
-  onSend: (text: string, files: ChatAttachment[], clear: () => void) => void;
+  onSend: (text: string, files: ChatAttachment[]) => void;
 }
 
 /** The writing line of a chat, with files and voice notes. */
-export function ChatComposer({ conversationId, busy, onSend }: ChatComposerProps) {
+export function ChatComposer({ conversationId, onSend }: ChatComposerProps) {
   const { locale } = useLocale();
   const t = chatCopy(locale);
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<ChatAttachment[]>([]);
-  const clear = () => {
-    setDraft('');
-    setFiles([]);
-  };
   const upload = useAction((file: LocalFile) => uploadFile(conversationId, file), {
     onDone: (file) => {
       // A voice note goes at once, as in every chat app. A file waits for a text.
-      if (file.isVoice) onSend('', [file.attachment], clear);
+      if (file.isVoice) onSend('', [file.attachment]);
       else setFiles((now) => [...now, file.attachment]);
     },
   });
@@ -61,9 +56,13 @@ export function ChatComposer({ conversationId, busy, onSend }: ChatComposerProps
           <IconButton icon={X} label={`${t.actions.removeAttachment}: ${file.fileName}`} onPress={() => setFiles((now) => now.filter(({ id }) => id !== file.id))} />
         </View>
       ))}
-      <Composer value={draft} onChange={setDraft} placeholder={t.composerPlaceholder} sendLabel={t.actions.send} busy={busy || upload.busy} hasFile={files.length > 0} onSend={() => onSend(draft.trim(), files, clear)}>
+      <Composer value={draft} onChange={setDraft} placeholder={t.composerPlaceholder} sendLabel={t.actions.send} busy={upload.busy} hasFile={files.length > 0} onSend={() => {
+        onSend(draft.trim(), files);
+        setDraft('');
+        setFiles([]);
+      }}>
         <IconButton icon={Paperclip} label={t.actions.attachFile} disabled={upload.busy} onPress={() => void pick()} />
-        <VoiceButton disabled={busy || upload.busy} onRecorded={(file) => upload.run(file)} />
+        <VoiceButton disabled={upload.busy} onRecorded={(file) => upload.run(file)} />
       </Composer>
     </View>
   );

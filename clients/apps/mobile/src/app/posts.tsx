@@ -52,7 +52,7 @@ export default function PostsScreen() {
           <Button label={t.posts.publishNow} busy={create.busy} disabled={!title.trim() || !body.trim()} onPress={() => create.run()} />
         </Card>
       )}
-      <QueryView query={posts}>
+      <QueryView query={posts} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <Txt color={colors.slate600}>{t.posts.none}</Txt>

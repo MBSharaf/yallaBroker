@@ -26,7 +26,7 @@ export default function PublicUnitScreen() {
   if (signedIn && user.data?.companyType === CompanyType.Brokerage && user.data.companyStatus === CompanyStatus.Approved) return <Redirect href={`/marketplace/unit/${unitId}`} />;
   return (
     <Screen noBack={!signedIn} title={unit.data?.projectName ?? names.unit} subtitle={unit.data && `${unit.data.developerName} · ${unit.data.district} · ${unit.data.city}`} action={<LocaleButton />}>
-      <QueryView query={unit}>
+      <QueryView query={unit} shape="page">
         {(data) => (
           <Card style={{ padding: 12 }}>
             <Gallery photos={data.photos} label={data.projectName} />

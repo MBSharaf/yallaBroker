@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatDay, formatMoney, SavedTargetKind, UnitStatus, VisibilityMode, type MarketplaceProjectDetail } from '@yallabroker/core';
+import { formatDay, formatMoney, resolveUrl, SavedTargetKind, UnitStatus, VisibilityMode, type MarketplaceProjectDetail } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { buttonClass, cn, GlassButton, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
+import { BigFigure, buttonClass, cn, GlassButton, Lines, Notice, StatusPill, useLocale } from '@yallabroker/ui';
 import { FileText } from '@yallabroker/ui/icons';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -11,6 +11,7 @@ import { QueryView } from '../session/QueryView';
 import { Building } from '../spatial/Building';
 import { toBuildings } from '../spatial/buildingLevels';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
+import { Scene } from '../spatial/Scene';
 import { countByStatus, StatusBoxes } from '../spatial/unitStatus';
 import { marketCopy } from './copy';
 import { VisibilityBadges } from './MarketplaceBadges';
@@ -26,7 +27,7 @@ export function MarketplaceProjectPage() {
   return (
     <div className="s-row">
       <Link to="/portal/marketplace/projects" className="s-pill s-sm justify-self-start">{marketCopy[locale].back}</Link>
-      <QueryView query={detail}>{(project) => <ProjectView key={project.summary.id} project={project} />}</QueryView>
+      <QueryView query={detail} shape="page">{(project) => <ProjectView key={project.summary.id} project={project} />}</QueryView>
     </div>
   );
 }
@@ -46,26 +47,32 @@ function ProjectView({ project }: { project: MarketplaceProjectDetail }) {
 
   return (
     <>
-      <section className="s-hero slim">
+      <section className="s-hero s-cine slim">
+        <Scene src={summary.coverImageUrl && resolveUrl(summary.coverImageUrl)} />
         <div className="s-hero-text">
-          <div className="s-chips">
-            <StatusPill>{cat.projectTypes[summary.type]}</StatusPill>
-            <VisibilityBadges {...summary} />
+          <div className="s-hero-top">
+            <div className="s-chips">
+              <StatusPill>{cat.projectTypes[summary.type]}</StatusPill>
+              <VisibilityBadges {...summary} />
+            </div>
+            <div>
+              <h2 className="s-title"><bdi>{summary.name}</bdi></h2>
+              <p className="s-sub mt-1">
+                {summary.district}{comma}{summary.city}{'. '}
+                <Link to={`/portal/marketplace/developers/${summary.developerId}`} className="s-link"><bdi>{summary.developerName}</bdi></Link>
+              </p>
+            </div>
+            {summary.fromPrice !== null && <BigFigure label={t.from} value={formatMoney(summary.fromPrice, locale, true)} />}
           </div>
-          <div>
-            <h2 className="s-title"><bdi>{summary.name}</bdi></h2>
-            <p className="s-sub mt-1">
-              {summary.district}{comma}{summary.city}{'. '}
-              <Link to={`/portal/marketplace/developers/${summary.developerId}`} className="s-link"><bdi>{summary.developerName}</bdi></Link>
-            </p>
-          </div>
-          {project.description && <p className="text-sm">{project.description}</p>}
-          <div className="s-chips mt-auto pt-1">
-            {can('pipeline.leads.create') && <GlassButton onClick={() => setRegistering(true)}>{t.register}</GlassButton>}
-            <AskButton about={{ developerTenantId: summary.developerId, projectId: summary.id }} />
-            {can('marketplace.share_card') && (summary.visibilityMode === VisibilityMode.Public || summary.isSummaryOnly) && (
-              <a href={projectShareUrl(project, locale)} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'glass' })}>{t.send}</a>
-            )}
+          <div className="s-hero-glass">
+            {project.description && <p className="text-sm">{project.description}</p>}
+            <div className="s-chips mt-auto pt-1">
+              {can('pipeline.leads.create') && <GlassButton onClick={() => setRegistering(true)}>{t.register}</GlassButton>}
+              <AskButton about={{ developerTenantId: summary.developerId, projectId: summary.id }} />
+              {can('marketplace.share_card') && (summary.visibilityMode === VisibilityMode.Public || summary.isSummaryOnly) && (
+                <a href={projectShareUrl(project, locale)} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'glass' })}>{t.send}</a>
+              )}
+            </div>
           </div>
         </div>
         <div className="s-card self-start">
@@ -73,7 +80,7 @@ function ProjectView({ project }: { project: MarketplaceProjectDetail }) {
             ruled
             items={[
               { label: t.available, value: summary.availableUnitsCount === null ? t.noNumber : t.found(summary.availableUnitsCount) },
-              { label: t.from, value: summary.fromPrice === null ? cat.noPrice : formatMoney(summary.fromPrice, locale, true) },
+              ...(summary.fromPrice === null ? [{ label: t.from, value: cat.noPrice }] : []),
               { label: t.payment, value: t.terms(summary.downPaymentPercent, summary.installmentYears) },
               { label: t.delivery, value: summary.deliveryDate ? formatDay(summary.deliveryDate, locale) : t.noDate },
             ]}

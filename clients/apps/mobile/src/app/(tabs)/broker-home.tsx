@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { brokerageApi, formatAgo, toMobileDeepLink, type BrokerageOverview } from '@yallabroker/core';
-import { brokerageCopy, clientControlCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { brokerageApi, formatAgo, formatMoney, marketplace, toMobileDeepLink, type BrokerageOverview } from '@yallabroker/core';
+import { brokerageCopy, clientControlCopy, marketCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import Search from 'lucide-react-native/icons/search';
 import UserPlus from 'lucide-react-native/icons/user-plus';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
 import { FollowUpList } from '../../control/FollowUps';
 import { followUpsQuery } from '../../control/queries';
+import { MARKET_KEY } from '../../market/useMarket';
 import { UpgradeCard } from '../../billing/PlanGate';
 import { useLocale, useTr } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
@@ -17,6 +18,7 @@ import { Facts } from '../../ui/Facts';
 import { Grid } from '../../ui/Grid';
 import { Pill } from '../../ui/Pill';
 import { Row } from '../../ui/Row';
+import { BigFigure, Glass, OnPhoto } from '../../ui/Scene';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
@@ -31,27 +33,36 @@ export default function BrokerHomeTabScreen() {
   const queryClient = useQueryClient();
   const { can, locked } = usePermissions();
   const overview = useQuery({ queryKey: ['brokerage', 'overview'], queryFn: () => brokerageApi.overview() });
+  const newest = useQuery({ queryKey: [...MARKET_KEY, 'newest'], queryFn: () => marketplace.projects({ sortBy: 'newest', pageSize: 1 }) }).data?.items[0];
   const mayRegister = can('pipeline.leads.create');
   return (
     <Screen
       wide
       tab="main"
+      scene={newest?.coverImageUrl ?? null}
       title={tr('Home', 'الرئيسية')}
       subtitle={overview.data?.companyName}
       onRefresh={() => Promise.all([queryClient.invalidateQueries({ queryKey: ['brokerage'] }), queryClient.invalidateQueries({ queryKey: BILLING_KEY }), queryClient.invalidateQueries({ queryKey: followUpsQuery().queryKey })])}
       refreshing={overview.isRefetching}
     >
-      <QueryView query={overview}>
+      <QueryView query={overview} shape="photo">
         {(data) => (
           <>
-            <Card hero>
+            <OnPhoto>
+              {newest && (
+                <Pressable accessibilityRole="link" accessibilityLabel={newest.name} onPress={() => router.push(`/marketplace/project/${newest.id}`)}>
+                  <Txt look="heading" color={colors.white}>{newest.name}</Txt>
+                  <Txt look="small" color="rgba(255, 255, 255, 0.88)">{[newest.district, newest.city].join(locale === 'ar' ? '، ' : ', ')}</Txt>
+                  {newest.fromPrice !== null && <BigFigure label={marketCopy[locale].from} value={formatMoney(newest.fromPrice, locale, true)} />}
+                </Pressable>
+              )}
+            </OnPhoto>
+            <Glass>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <Pill tone="gold" label={data.isPlatformVip ? marketplaceCopy[locale].verifiedVipBadge : t.overview.verifiedBadge} />
                 <Pill tone="success" label={t.team.scopeLabels[data.effectiveDataScope] ?? ''} />
               </View>
-              <Txt look="heading">{data.companyName}</Txt>
               <Facts
-                onHero
                 items={[
                   { label: t.overview.kpis.projectsDiscovered, value: data.totalProjectsDiscovered },
                   { label: t.overview.kpis.savedItems, value: data.mySavedProjectsCount + data.mySavedUnitsCount },
@@ -61,7 +72,7 @@ export default function BrokerHomeTabScreen() {
               />
               {mayRegister && <Button variant="warm" icon={UserPlus} label={tr('Register a client', 'سجل عميل')} onPress={() => router.push('/crm/register-lead')} />}
               <Button variant="mint" icon={Search} label={t.overview.quickActions.exploreMarketplace} onPress={() => router.push('/marketplace')} />
-            </Card>
+            </Glass>
             <Grid>
               <Reminders />
               <MyPlanCard />

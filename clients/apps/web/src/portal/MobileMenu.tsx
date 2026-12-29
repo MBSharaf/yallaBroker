@@ -3,6 +3,7 @@ import { cn, GlassButton, LocaleToggle, ThemeToggle, useLocale } from '@yallabro
 import { LogOut, Menu, X } from '@yallabroker/ui/icons';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { PhoneBar, PhoneBarItem } from '../phone/PhoneBar';
 import { useSignOut } from '../session/session';
 import { portalCopy, type GroupId, type PageId } from './copy';
 import type { NavGroup } from './navigation';
@@ -29,26 +30,21 @@ export function MobileMenu({ groups, activeGroup, activePage, badges, showPlan, 
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <nav className="s-bot" aria-label={t.navLabel}>
-        {main.map(({ id, icon: Icon, pages }) => (
+      <PhoneBar label={t.navLabel}>
+        {main.map(({ id, icon, pages }) => (
           <Link key={id} to={pages[0]?.path ?? '/portal'} aria-current={id === activeGroup ? 'page' : undefined}>
-            <span className="relative">
-              <Icon aria-hidden className="size-5" />
-              {badges[id] ? <span aria-hidden className="absolute -end-1 -top-0.5 size-2 rounded-full bg-[#6F5DE6]" /> : null}
-            </span>
-            <span className="max-w-full truncate px-0.5">{t.groups[id].split(/ و(?=ال)| & /)[0]}</span>
+            <PhoneBarItem icon={icon} label={t.groups[id].split(/ و(?=ال)| & /)[0] ?? ''} badge={Boolean(badges[id])} />
           </Link>
         ))}
         <Dialog.Trigger aria-current={activeGroup && !main.some((group) => group.id === activeGroup) ? 'true' : undefined}>
-          <Menu aria-hidden className="size-5" />
-          {t.menu}
+          <PhoneBarItem icon={Menu} label={t.menu} />
         </Dialog.Trigger>
-      </nav>
+      </PhoneBar>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[3px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           aria-label={t.navLabel}
-          className="fixed inset-y-2 start-2 z-50 flex w-[17.5rem] max-w-[calc(100vw-3rem)] flex-col gap-0.5 overflow-y-auto rounded-[1.75rem] bg-canvas p-3 pt-4 text-ink shadow-2xl outline-none transition-transform duration-250 ease-out motion-reduce:transition-none ltr:data-ending-style:-translate-x-[110%] ltr:data-starting-style:-translate-x-[110%] rtl:data-ending-style:translate-x-[110%] rtl:data-starting-style:translate-x-[110%]"
+          className="s-drawer fixed start-2 z-50 flex w-[17.5rem] max-w-[calc(100vw-3rem)] flex-col gap-0.5 overflow-y-auto rounded-[1.75rem] bg-canvas p-3 pt-4 text-ink shadow-2xl outline-none transition-transform duration-400 ease-(--yb-out) motion-reduce:transition-none ltr:data-ending-style:-translate-x-[110%] ltr:data-starting-style:-translate-x-[110%] rtl:data-ending-style:translate-x-[110%] rtl:data-starting-style:translate-x-[110%]"
         >
           <div className="flex items-start justify-between">
             <MenuBrand />

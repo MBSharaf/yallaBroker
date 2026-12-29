@@ -13,6 +13,18 @@ internal static class LocalStorageEndpoints
 {
     private const long MaxUploadBytes = 25 * 1024 * 1024;
 
+    /// <summary>Chat recordings and videos too, so a browser plays them instead of saving them.</summary>
+    private static string ContentTypeOf(string key) => Path.GetExtension(key) switch
+    {
+        ".m4a" => "audio/mp4",
+        ".mp3" => "audio/mpeg",
+        ".ogg" => "audio/ogg",
+        ".wav" => "audio/wav",
+        ".webm" => "video/webm",
+        ".mp4" => "video/mp4",
+        _ => VerificationDocumentFiles.ContentTypeOf(key)
+    };
+
     public static void MapLocalStorageEndpoints(this RouteGroupBuilder group)
     {
         if (((IEndpointRouteBuilder)group).ServiceProvider.GetRequiredService<IDocumentStorage>() is not LocalDocumentStorage storage)
@@ -46,7 +58,8 @@ internal static class LocalStorageEndpoints
             }
 
             return File.Exists(path)
-                ? Results.File(path, VerificationDocumentFiles.ContentTypeOf(key))
+                // A player asks for parts of a recording (to jump in it, and Safari asks always).
+                ? Results.File(path, ContentTypeOf(key), enableRangeProcessing: true)
                 : Results.NotFound();
         })
         .ExcludeFromDescription();

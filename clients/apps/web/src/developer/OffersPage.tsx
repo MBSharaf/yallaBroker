@@ -47,7 +47,7 @@ export function OffersPage() {
   return (
     <div className="s-row">
       {error && <Notice tone="danger">{error}</Notice>}
-      <QueryView query={offers}>
+      <QueryView query={offers} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title={t.offers.none} icon={<Percent className="size-7" />}>{addButton}</EmptyState>

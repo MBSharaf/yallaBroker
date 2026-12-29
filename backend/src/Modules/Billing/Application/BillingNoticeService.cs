@@ -124,12 +124,26 @@ public sealed class BillingNoticeService(
                     $"بتخلص يوم {Day(ends)} ومفيش تجديد تلقائي. ادفع قبل اليوم ده.");
             }
         }
+        else if (row.State == CompanyPlanState.Trial && row.EndsAtUtc is { } trialEnd)
+        {
+            var left = Math.Max(1, (int)Math.Ceiling((trialEnd - now).TotalDays));
+            var step = DaysBefore.FirstOrDefault(days => left <= days);
+            if (step > 0)
+            {
+                yield return new Notice(
+                    $"trial:{Stamp(trialEnd)}:{step}",
+                    "Your free month ends soon",
+                    "شهر التجربة قرب يخلص",
+                    $"It ends on {Day(trialEnd)}. Choose a plan before that day.",
+                    $"بيخلص يوم {Day(trialEnd)}. اختار باقة قبل اليوم ده.");
+            }
+        }
         else if (row.State == CompanyPlanState.Grace && row.EndsAtUtc is { } deadline)
         {
             yield return new Notice(
                 $"grace:{Stamp(deadline)}",
                 "Pay for a plan to keep working",
-                "ادفع الباقة علشان تكمل شغل",
+                "ادفع الباقة عشان تكمل شغل",
                 $"You can keep working until {Day(deadline)}. After that nothing new can be added.",
                 $"تقدر تكمل شغل لحد {Day(deadline)}. بعدها مش هتقدر تضيف حاجة جديدة.");
         }
@@ -150,11 +164,11 @@ public sealed class BillingNoticeService(
                 "Your plan ended",
                 "باقتك خلصت",
                 "You are on the free plan now. Your data stays. Pay to get the plan back.",
-                "انت دلوقتي على الباقة المجانية، وبياناتك زي ما هي. ادفع علشان ترجع باقتك.");
+                "انت دلوقتي على الباقة المجانية، وبياناتك زي ما هي. ادفع عشان ترجع باقتك.");
         }
 
         var isDeveloper = row.CompanyType == CompanyType.Developer;
-        var period = row.State == CompanyPlanState.Paid && row.EndsAtUtc is { } until ? Stamp(until) : "free";
+        var period = row.State is CompanyPlanState.Paid or CompanyPlanState.Trial && row.EndsAtUtc is { } until ? Stamp(until) : "free";
         var limits = new List<Notice?> { LimitOf("seats", "employees", "الموظفين", row.UsedSeats, row.MaxSeats, period) };
         if (isDeveloper)
         {
@@ -162,7 +176,7 @@ public sealed class BillingNoticeService(
             // Extra messages take over when the plan's ones end, so nothing stops yet.
             if (row.PurchasedAiMessages == 0)
             {
-                limits.Add(LimitOf("messages", "assistant messages of this month", "رسايل المساعد للشهر ده", planMessages, row.MonthlyAiMessages, $"{month}"));
+                limits.Add(LimitOf("messages", "assistant messages of this month", "رسايل المساعد الشهر ده", planMessages, row.MonthlyAiMessages, $"{month}"));
             }
         }
 
@@ -184,14 +198,14 @@ public sealed class BillingNoticeService(
             ? new Notice(
                 $"full:{what}:{limit}:{period}",
                 $"You reached the limit of {nameEn}",
-                $"وصلت لحد {nameAr}",
+                $"وصلت للحد الأقصى: {nameAr}",
                 $"{used} of {limit}. Upgrade the plan to add more.",
-                $"{used} من {limit}. كبّر الباقة علشان تضيف تاني.",
+                $"{used} من {limit}. كبّر الباقة عشان تضيف تاني.",
                 near)
             : new Notice(
                 near,
                 $"You are close to the limit of {nameEn}",
-                $"قربت توصل لحد {nameAr}",
+                $"قربت من الحد الأقصى: {nameAr}",
                 $"{used} of {limit} are used.",
                 $"استخدمت {used} من {limit}.");
     }

@@ -116,8 +116,8 @@ public sealed class UnitHoldService(
             lead?.Id, lead?.CustomerFullName, request.Hours, request.Note, clock.UtcNow);
         db.UnitHolds.Add(hold);
         Notify(hold, toDeveloper: true,
-            $"{hold.BrokerageName} asks to hold unit {hold.UnitCode}", $"{hold.BrokerageName} طالبة حجز الوحدة {hold.UnitCode}",
-            $"{hold.RequestedByName} asks for {hold.Hours} hours ({hold.ProjectName}).", $"{hold.RequestedByName} طالب {hold.Hours} ساعة ({hold.ProjectName}).");
+            $"{hold.BrokerageName} asks to hold unit {hold.UnitCode}", $"{hold.BrokerageName} طلبت حجز الوحدة {hold.UnitCode}",
+            $"{hold.RequestedByName} asks for {hold.Hours} hours ({hold.ProjectName}).", $"{hold.RequestedByName} طلب الحجز لمدة {ArabicCount.Hours(hold.Hours)} ({hold.ProjectName}).");
         return await SaveAsync(hold, "UNIT_HOLD_REQUESTED", ct);
     }
 
@@ -152,7 +152,7 @@ public sealed class UnitHoldService(
             hold.Approve(decider, clock.UtcNow);
             Notify(hold, toDeveloper: false,
                 $"Unit {hold.UnitCode} is held for you", $"الوحدة {hold.UnitCode} اتحجزت ليك",
-                $"{hold.DeveloperName} holds it for {hold.Hours} hours.", $"{hold.DeveloperName} حاجزها ليك {hold.Hours} ساعة.");
+                $"{hold.DeveloperName} holds it for {hold.Hours} hours.", $"{hold.DeveloperName} حجزتها ليك لمدة {ArabicCount.Hours(hold.Hours)}.");
         }
         else
         {

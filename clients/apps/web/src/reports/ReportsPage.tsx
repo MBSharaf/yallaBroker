@@ -85,11 +85,11 @@ export function ReportsPage() {
       </div>
 
       {isDeveloper ? (
-        <QueryView query={devQuery}>
+        <QueryView query={devQuery} shape="page">
           {(report) => <DeveloperReportContent report={report} />}
         </QueryView>
       ) : (
-        <QueryView query={brokQuery}>
+        <QueryView query={brokQuery} shape="page">
           {(report) => <BrokerageReportContent report={report} />}
         </QueryView>
       )}

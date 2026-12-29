@@ -4,6 +4,7 @@ using System.Text.Json;
 using Platform.Modules.Chat.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
+using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Chat.Application;
 
@@ -92,7 +93,7 @@ public sealed class MockAiSandboxService(
             TextContent: replyText,
             ReferencedUnitIds: referencedUnits,
             RequestHumanEscalation: wantsHuman,
-            EscalationReason: wantsHuman ? (isArabic ? "طلب الوسيط التواصل مع موظف المبيعات." : "Broker requested a human sales advisor.") : null);
+            EscalationReason: wantsHuman ? (isArabic ? "البروكر عايز يكلم موظف مبيعات." : "Broker requested a human sales advisor.") : null);
 
         var inboundJson = JsonSerializer.Serialize(inboundPayload, JsonOptions);
         var ts = new DateTimeOffset(DateTime.SpecifyKind(clock.UtcNow, DateTimeKind.Utc)).ToUnixTimeSeconds();
@@ -124,7 +125,7 @@ public sealed class MockAiSandboxService(
         if (wantsHuman)
         {
             return isArabic
-                ? $"أهلاً بك! قمت بتحويل المحادثة إلى فريق المبيعات البشري لدى {config.AssistantDisplayNameAr} وسينضم إليك موظف مختص فور استلام الطلب."
+                ? "تمام، حوّلت المحادثة لفريق المبيعات، وموظف هيرد عليك هنا."
                 : $"Understood! I have escalated this conversation to a human sales advisor. A team member will take over shortly.";
         }
 
@@ -132,14 +133,14 @@ public sealed class MockAiSandboxService(
         if (hasAttachments && string.IsNullOrWhiteSpace(brokerText))
         {
             sb.Append(isArabic
-                ? "تم استلام المرفق بنجاح. "
+                ? "الملف وصل. "
                 : "Attachment received cleanly. ");
         }
 
         if (inventory is null || (inventory.Projects.Count == 0 && inventory.Units.Count == 0))
         {
             sb.Append(isArabic
-                ? $"مرحباً بك مع {config.AssistantDisplayNameAr}! لا توجد وحدات منشورة متاحة للعرض حالياً ضمن نطاق البحث، ويمكنك طلب تحويل المحادثة لموظف المبيعات في أي وقت."
+                ? $"أهلًا بيك، معاك {config.AssistantDisplayNameAr}. مفيش وحدات متاحة بالمواصفات دي دلوقتي. تقدر تطلب موظف مبيعات في أي وقت."
                 : $"Welcome to {config.AssistantDisplayNameEn}! No live published units matched this scope right now. You can request a human advisor anytime.");
             return sb.ToString();
         }
@@ -149,12 +150,12 @@ public sealed class MockAiSandboxService(
             var top = inventory.Units[0];
             var priceFormatted = top.Price.ToString("N0", CultureInfo.InvariantCulture);
             sb.Append(isArabic
-                ? $"حسب المخزون الحي المعتمد لك الآن: تتوفر الوحدة {top.UnitCode} في مشروع {top.ProjectName} بمساحة {top.AreaSqm:0.##} م² بسعر {priceFormatted} {top.CurrencyCode}."
+                ? $"الوحدة {top.UnitCode} في مشروع {top.ProjectName} متاحة دلوقتي. المساحة {top.AreaSqm:0.##} م²، والسعر {priceFormatted} {top.CurrencyCode}."
                 : $"From live authorized inventory: Unit {top.UnitCode} in {top.ProjectName} ({top.AreaSqm:0.##} sqm) is listed at {top.CurrencyCode} {priceFormatted}.");
             if (inventory.Units.Count > 1)
             {
                 sb.Append(isArabic
-                    ? $" كما تتوفر {inventory.Units.Count - 1} وحدات إضافية مطابقة."
+                    ? $" وفيه كمان {ArabicCount.Units(inventory.Units.Count - 1)} بنفس المواصفات."
                     : $" {inventory.Units.Count - 1} additional matching unit(s) are also visible to your brokerage.");
             }
         }
@@ -165,7 +166,7 @@ public sealed class MockAiSandboxService(
                 ? project.FromPrice.Value.ToString("N0", CultureInfo.InvariantCulture)
                 : null;
             sb.Append(isArabic
-                ? $"مشروع {project.Name} ({project.District}، {project.City}) متاح بنظام الملخص{(fromPrice is not null ? $" بأسعار تبدأ من {fromPrice} {project.CurrencyCode}" : "")}."
+                ? $"مشروع {project.Name} ({project.District}، {project.City}) متاح دلوقتي{(fromPrice is not null ? $"، والأسعار تبدأ من {fromPrice} {project.CurrencyCode}" : "")}."
                 : $"{project.Name} ({project.District}, {project.City}) is open{(fromPrice is not null ? $" with prices starting from {project.CurrencyCode} {fromPrice}" : "")}.");
         }
 

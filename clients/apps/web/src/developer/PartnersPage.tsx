@@ -33,7 +33,7 @@ export function PartnersPage() {
   const error = add.error ?? remove.error;
 
   return (
-    <QueryView query={partners}>
+    <QueryView query={partners} shape="cards">
       {(vip) => {
         const isVip = (id: string) => vip.some((partner) => partner.brokerageId === id);
         const rows = active.filter((company) => show === 'all' || isVip(company.companyId) === (show === 'vip'));

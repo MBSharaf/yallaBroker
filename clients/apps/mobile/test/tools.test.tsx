@@ -18,6 +18,7 @@ import { EVERY_PERMISSION } from './permissions';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: 'u-1' }),
 }));
 

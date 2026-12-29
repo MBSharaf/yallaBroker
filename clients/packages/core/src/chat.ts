@@ -22,6 +22,15 @@ export const ChatSenderType = {
 
 export type ChatSenderTypeValue = (typeof ChatSenderType)[keyof typeof ChatSenderType];
 
+/** The assistant answers within seconds. After this long it is not coming. */
+const ANSWER_WAIT = 45_000;
+
+/** How many milliseconds to still show that the assistant is writing: only while a broker's message is the newest one. */
+export function assistantWait(newest: { senderType: ChatSenderTypeValue; createdAtUtc: string } | undefined, now = Date.now()) {
+  if (newest?.senderType !== ChatSenderType.Broker) return 0;
+  return Math.min(ANSWER_WAIT, Math.max(0, ANSWER_WAIT - (now - Date.parse(newest.createdAtUtc))));
+}
+
 export const ChatMessageType = {
   Text: 1,
   Image: 2,

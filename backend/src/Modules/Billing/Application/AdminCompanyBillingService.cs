@@ -108,7 +108,7 @@ public sealed class AdminCompanyBillingService(
                 : new AdminSubscriptionDto(
                     subscription.Row.Id, companyId, null, subscription.Row.PlanCode, subscription.Plan?.NameEn, subscription.Plan?.NameAr,
                     subscription.Row.RegionCode, subscription.Row.CurrencyCode, subscription.Row.LockedActualAmount,
-                    subscription.Row.Status, subscription.Row.CurrentPeriodEndUtc),
+                    subscription.Row.Status, subscription.Row.CurrentPeriodEndUtc, subscription.Row.CurrentPeriodStartUtc),
             payments,
             months.Select(m => new AiMonthDto(new DateOnly(m.MonthKey / 100, m.MonthKey % 100, 1), m.Messages)).ToList());
     }

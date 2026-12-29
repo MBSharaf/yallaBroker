@@ -26,6 +26,29 @@ const AR_UNITS: Partial<Record<Intl.RelativeTimeFormatUnit, [string, string, str
   minute: ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'],
 };
 
+/** The number with its noun in the right Arabic form: "وحدة واحدة", "وحدتين", "3 وحدات", "40 وحدة". */
+export function countAr(count: number, [one, two, few, many]: readonly [string, string, string, string]) {
+  if (count === 1) return one;
+  if (count === 2) return two;
+  const rest = count % 100;
+  return `${count.toLocaleString('en-US')} ${rest >= 3 && rest <= 10 ? few : many}`;
+}
+
+export const AR_NOUNS = {
+  unit: ['وحدة واحدة', 'وحدتين', 'وحدات', 'وحدة'],
+  availableUnit: ['وحدة واحدة متاحة', 'وحدتين متاحين', 'وحدات متاحة', 'وحدة متاحة'],
+  project: ['مشروع واحد', 'مشروعين', 'مشروعات', 'مشروع'],
+  year: ['سنة واحدة', 'سنتين', 'سنين', 'سنة'],
+  room: ['غرفة واحدة', 'غرفتين', 'غرف', 'غرفة'],
+  photo: ['صورة واحدة', 'صورتين', 'صور', 'صورة'],
+  post: ['منشور واحد', 'منشورين', 'منشورات', 'منشور'],
+  offer: ['عرض واحد', 'عرضين', 'عروض', 'عرض'],
+  employee: ['موظف واحد', 'موظفين اتنين', 'موظفين', 'موظف'],
+  person: ['شخص واحد', 'شخصين', 'أشخاص', 'شخص'],
+  push: ['إشعار واحد', 'إشعارين', 'إشعارات', 'إشعار'],
+  minute: ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'],
+} as const;
+
 function agoInWords(count: number, unit: Intl.RelativeTimeFormatUnit, locale: Locale) {
   const size = Math.abs(count);
   const arabic = AR_UNITS[unit];
@@ -85,7 +108,7 @@ export function formatCurrency(
 export function formatRegionName(countryCode: string, locale: Locale): string {
   const normalized = countryCode.trim().toUpperCase();
   if (!normalized || normalized === 'DEFAULT' || normalized === 'INTL') {
-    return locale === 'ar' ? 'التسعير الدولي' : 'International';
+    return locale === 'ar' ? 'الأسعار الدولية' : 'International';
   }
   try {
     const names = new Intl.DisplayNames([TAG[locale]], { type: 'region' });
@@ -98,7 +121,7 @@ export function formatRegionName(countryCode: string, locale: Locale): string {
 /** Hour and minute, 24-hour clock. Empty for a value that is not a date. */
 export function formatClock(iso: string, locale: Locale) {
   try {
-    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-US', {
+    return new Intl.DateTimeFormat(TAG[locale], {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,

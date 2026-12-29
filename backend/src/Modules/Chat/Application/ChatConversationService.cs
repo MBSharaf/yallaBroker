@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Platform.Infrastructure.Email;
 using Platform.Infrastructure.Persistence.Entities;
 using Platform.Infrastructure.Persistence;
 using Platform.Modules.Chat.Domain;
@@ -53,7 +54,8 @@ public sealed class ChatConversationService(
     IPermissionEvaluator permissionEvaluator,
     ITenantContext tenantContext,
     TenantContext mutableTenantContext,
-    IDateTimeProvider clock) : IChatConversationService
+    IDateTimeProvider clock,
+    WebAppLinks links) : IChatConversationService
 {
     private const int MaxPageSize = 100;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -477,7 +479,7 @@ public sealed class ChatConversationService(
                 IsHumanReply: true,
                 IsHighPriority: true,
                 TitleEn: $"{senderDisplayName} ({conversation.DeveloperName}) replied",
-                TitleAr: $"ردّ {senderDisplayName} ({conversation.DeveloperName})",
+                TitleAr: $"{senderDisplayName} ({conversation.DeveloperName}) رد عليك",
                 BodyEn: Truncate(preview, 160),
                 BodyAr: Truncate(preview, 160),
                 DeepLink: $"/portal/chat/{conversation.Id}")), tenantId);
@@ -564,7 +566,8 @@ public sealed class ChatConversationService(
                         mimeType = a.ContentType,
                         sizeBytes = a.SizeBytes,
                         durationSeconds = a.DurationSeconds,
-                        presignedDownloadUrl = a.DownloadUrl,
+                        // Disk storage gives a path on this site; the assistant runs elsewhere and needs all of it.
+                        presignedDownloadUrl = a.DownloadUrl.StartsWith('/') ? links.To(a.DownloadUrl.TrimStart('/')) : a.DownloadUrl,
                         urlExpiresAtUtc = a.UrlExpiresAtUtc
                     }),
                     sentAtUtc = message.CreatedAtUtc
@@ -604,9 +607,9 @@ public sealed class ChatConversationService(
             IsHumanReply: false,
             IsHighPriority: true,
             TitleEn: "The AI assistant is paused: a broker is waiting",
-            TitleAr: "المساعد الذكي متوقف، وفيه وسيط مستني رد",
+            TitleAr: "المساعد الذكي متوقف، وفيه بروكر مستني رد",
             BodyEn: $"Reply to {conversation.BrokerageName}. The AI messages are used up or the plan ended. Turn the assistant back on from Billing.",
-            BodyAr: $"رد على {conversation.BrokerageName}. رسائل المساعد خلصت أو الاشتراك انتهى. رجّعه من صفحة الاشتراك.",
+            BodyAr: $"رد على {conversation.BrokerageName}. رسايل المساعد خلصت أو الاشتراك انتهى. رجّعه من صفحة الاشتراك.",
             DeepLink: $"/portal/chat/{conversation.Id}")), conversation.DeveloperTenantId);
         await db.SaveChangesAsync(ct);
 
@@ -768,12 +771,12 @@ public sealed class ChatConversationService(
             IsHumanReply: false,
             IsHighPriority: true,
             TitleEn: $"Human Takeover Requested — {conversation.BrokerageName}",
-            TitleAr: $"طلب استلام محادثة — {conversation.BrokerageName}",
+            TitleAr: $"بروكر من {conversation.BrokerageName} عايز يكلم موظف",
             BodyEn: string.IsNullOrWhiteSpace(request.Reason)
                 ? $"{conversation.BrokerDisplayName} requested a human advisor."
                 : request.Reason.Trim(),
             BodyAr: string.IsNullOrWhiteSpace(request.Reason)
-                ? $"طلب {conversation.BrokerDisplayName} التحدث مع موظف مبيعات."
+                ? $"{conversation.BrokerDisplayName} عايز يكلم موظف مبيعات."
                 : request.Reason.Trim(),
             DeepLink: $"/portal/chat/{conversation.Id}")), conversation.DeveloperTenantId);
 
@@ -860,9 +863,9 @@ public sealed class ChatConversationService(
             IsHumanReply: true,
             IsHighPriority: true,
             TitleEn: $"{employeeName} joined your chat",
-            TitleAr: $"انضم الموظف {employeeName} إلى المحادثة",
+            TitleAr: $"{employeeName} دخل المحادثة",
             BodyEn: $"{employeeName} from {conversation.DeveloperName} has taken over from the AI assistant.",
-            BodyAr: $"استلم {employeeName} من شركة {conversation.DeveloperName} المحادثة من المساعد الذكي.",
+            BodyAr: $"{employeeName} من {conversation.DeveloperName} هيكمل معاك بدل المساعد.",
             DeepLink: $"/portal/chat/{conversation.Id}")), tenantId);
 
         try

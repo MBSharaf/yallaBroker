@@ -83,7 +83,7 @@ export function MarketplaceUnitsPage() {
         />
       </div>
 
-      <QueryView query={units}>
+      <QueryView query={units} shape="cards">
         {(page) => (
           <>
             <div className="s-hd mb-0">

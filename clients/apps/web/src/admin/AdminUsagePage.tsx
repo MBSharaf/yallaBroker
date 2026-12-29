@@ -9,7 +9,7 @@ import { useDownload } from '../session/useDownload';
 import { companyUsageQuery } from './billingQueries';
 import { usageCopy } from './usageCopy';
 
-const TONE = { 1: 'success', 2: 'gold', 3: 'danger', 4: 'neutral' } as const;
+const TONE = { 1: 'success', 2: 'gold', 3: 'danger', 4: 'neutral', 5: 'success' } as const;
 const STATES = Object.values(CompanyPlanState);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
@@ -58,7 +58,7 @@ export function AdminUsagePage() {
             </button>
           ))}
         </div>
-        <QueryView query={usage}>
+        <QueryView query={usage} shape="table">
           {({ items, pageSize, totalCount }) =>
             items.length === 0 ? (
               <p className="s-sub py-8 text-center">{t.empty}</p>
@@ -102,6 +102,8 @@ function UsageTable({ rows, isThisMonth }: { rows: CompanyUsageRow[]; isThisMont
           ),
         },
         { key: 'state', header: t.state, cell: (row) => <StatusPill tone={TONE[row.state]}>{t.states[row.state]}</StatusPill> },
+        { key: 'paid', header: t.paid, cell: (row) => (row.lastPaidAtUtc ? t.paidOn(formatDay(row.lastPaidAtUtc, locale)) : t.notPaid) },
+        { key: 'starts', header: t.starts, cell: (row) => (row.startsAtUtc ? formatDay(row.startsAtUtc, locale) : '—') },
         { key: 'until', header: t.until, cell: (row) => (row.endsAtUtc ? formatDay(row.endsAtUtc, locale) : '—') },
         { key: 'employees', header: t.employees, cell: (row) => <Used used={row.usedSeats} max={row.maxSeats} added={row.addedSeats} /> },
         { key: 'projects', header: t.projects, cell: (row) => (row.companyType === CompanyType.Developer ? <Used used={row.usedProjects} max={row.maxProjects} added={row.addedProjects} /> : '—') },

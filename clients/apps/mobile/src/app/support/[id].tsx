@@ -26,7 +26,7 @@ export default function TicketScreen() {
       refreshing={detail.isRefetching}
       footer={detail.data && <Composer value={draft} onChange={setDraft} placeholder={t.write} sendLabel={t.send} busy={send.busy} onSend={() => send.run()} />}
     >
-      <QueryView query={detail}>
+      <QueryView query={detail} shape="thread">
         {({ ticket, messages }) => (
           <>
             <TicketStatus status={ticket.status} />

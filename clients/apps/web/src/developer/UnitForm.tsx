@@ -54,7 +54,7 @@ export function UnitForm({ unit, busy, error, onSubmit }: UnitFormProps) {
       <TextField name="view" label={t.view} defaultValue={unit?.view ?? ''} maxLength={100} />
       <TextField name="finishing" label={t.finishing} defaultValue={unit?.finishing ?? ''} maxLength={100} />
       <TextField name="description" label={t.description} defaultValue={unit?.description ?? ''} maxLength={2000} className="sm:col-span-2" />
-      <GlassButton type="submit" disabled={busy} className="sm:col-span-2">{t.save}</GlassButton>
+      <GlassButton type="submit" busy={busy} className="sm:col-span-2">{t.save}</GlassButton>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { billingApi, SubscriptionStatus } from '@yallabroker/core';
-import { BrandMark, useLocale } from '@yallabroker/ui';
+import { BrandMark, Glide, RollingNumber, useLocale } from '@yallabroker/ui';
 import { Smartphone } from '@yallabroker/ui/icons';
 import { Link, useLocation } from 'react-router';
 import { brand } from '../brand';
@@ -53,7 +53,7 @@ export function MenuLinks({ groups, activeGroup, badges }: MenuLinksProps) {
       <Link key={id} to={pages[0]?.path ?? '/portal'} className="s-nav" aria-current={id === activeGroup ? 'page' : undefined}>
         <Icon aria-hidden className="size-5 shrink-0" />
         {t.groups[id]}
-        {badge ? <b className="tabular-nums">{badge}</b> : null}
+        {badge ? <b key={badge} className="tabular-nums">{badge}</b> : null}
       </Link>
     );
   });
@@ -77,7 +77,7 @@ export function PlanCard() {
 
   return (
     <Link to="/portal/billing" className="s-plan">
-      <strong>{active ? t.daysLeft(days) : t.none}</strong>
+      <strong><RollingNumber>{active ? t.daysLeft(days) : t.none}</RollingNumber></strong>
       {active ? t.renewal((locale === 'ar' ? plan?.nameAr : plan?.nameEn) ?? active.planCode) : t.noneText}
       {active && (
         <span className="s-meter mt-2">
@@ -108,6 +108,7 @@ export function SideMenu({ showPlan, showApp, ...links }: SideMenuProps) {
   const { locale } = useLocale();
   return (
     <nav className="s-side" aria-label={portalCopy[locale].navLabel}>
+      <Glide />
       <MenuBrand />
       <MenuLinks {...links} groups={links.groups.filter((group) => !group.hidden)} />
       {showApp && <AppLink />}

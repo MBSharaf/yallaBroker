@@ -135,7 +135,9 @@ public sealed partial class BillingAndPaymobApiTests
     [Fact]
     public async Task ProjectLimit_ShouldFollowThePlan()
     {
-        var (_, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        // After the free month the limits of the starter plan apply.
+        await SetApprovedAsync(companyId, TrialOverAgo(days: 1));
         await CreateProjectAsync(developer);
         await CreateProjectAsync(developer);
         (await ErrorCodeAsync(await PostProjectAsync(developer))).ShouldBe("PROJECT_LIMIT_REACHED");
@@ -230,13 +232,18 @@ public sealed partial class BillingAndPaymobApiTests
     }
 
     [Fact]
-    public async Task DeveloperThatNeverPaid_StopsThreeDaysAfterApproval_AndAnAdminCanStartIt()
+    public async Task DeveloperThatNeverPaid_GetsAFreeMonthThenThreeDays_AndAnAdminCanStartIt()
     {
         var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
-        (await UsageAsync(developer)).IsStopped.ShouldBeFalse();
+        var trial = await UsageAsync(developer);
+        (trial.State, trial.PlanCode, trial.MaxProjects).ShouldBe((CompanyPlanState.Trial, "DEV_ENTERPRISE", null));
+        trial.WorksUntilUtc.ShouldBe(trial.TrialStartedAtUtc!.Value.AddMonths(1));
         await CreateProjectAsync(developer);
 
-        await SetApprovedAsync(companyId, DateTime.UtcNow.AddDays(-4));
+        await SetApprovedAsync(companyId, TrialOverAgo(days: 1));
+        (await UsageAsync(developer)).State.ShouldBe(CompanyPlanState.Grace);
+
+        await SetApprovedAsync(companyId, TrialOverAgo(days: 4));
         (await ErrorCodeAsync(await PostProjectAsync(developer))).ShouldBe("PLAN_REQUIRED");
 
         var admin = await LoginAsync(AdminEmail, NewTag(), AdminPass);
@@ -260,7 +267,7 @@ public sealed partial class BillingAndPaymobApiTests
         await BuyAsync(developer, new CreatePaymobCheckoutRequest("ADDON_AI_5K"));
         (await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ConsumeAiMessageAsync(developerId)))).ShouldAllBe(allowed => allowed);
         var (stoppedId, _) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
-        await SetApprovedAsync(stoppedId, DateTime.UtcNow.AddDays(-4));
+        await SetApprovedAsync(stoppedId, TrialOverAgo(days: 4));
         var (brokerageId, broker) = await RegisterApproveAndLoginAsync(CompanyType.Brokerage, "SA", NewTag());
 
         var admin = await LoginAsync(AdminEmail, NewTag(), AdminPass);
@@ -270,6 +277,8 @@ public sealed partial class BillingAndPaymobApiTests
         (row.UsedProjects, row.MaxProjects, row.AddedProjects).ShouldBe((1, 2, 2));
         (row.AiMessages, row.MonthlyAiMessages, row.PurchasedAiMessages).ShouldBe((6, 5_000, 4_996));
         row.EndsAtUtc.ShouldBe((await SubscriptionAsync(developer)).CurrentPeriodEndUtc);
+        row.StartsAtUtc.ShouldBe((await SubscriptionAsync(developer)).CurrentPeriodStartUtc);
+        row.LastPaidAtUtc.ShouldNotBeNull();
 
         var lastMonth = DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM-01", CultureInfo.InvariantCulture);
         var before = await UsageRowAsync(admin, developerId, $"&month={lastMonth}");
@@ -404,7 +413,9 @@ public sealed partial class BillingAndPaymobApiTests
     [Fact]
     public async Task ProjectLimit_ShouldHold_WhenRequestsArriveTogether()
     {
-        var (_, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        var (companyId, developer) = await RegisterApproveAndLoginAsync(CompanyType.Developer, "EG", NewTag());
+        // After the free month the limits of the starter plan apply.
+        await SetApprovedAsync(companyId, TrialOverAgo(days: 1));
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => PostProjectAsync(developer)));
 
@@ -591,6 +602,9 @@ public sealed partial class BillingAndPaymobApiTests
         => developer.PostAsync(
             $"{Projects}/{projectId}/price-sheet-imports",
             new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes("Unit Code,Price\nA-1,100")), "file", "units.csv" } });
+
+    /// <summary>An approval date that makes the free month have ended this many days ago.</summary>
+    private static DateTime TrialOverAgo(int days) => DateTime.UtcNow.AddMonths(-1).AddDays(-days);
 
     private async Task EndPlanAsync(Guid companyId, int daysAgo)
     {

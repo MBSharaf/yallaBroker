@@ -22,7 +22,7 @@ export function CompanyTable({ label, filter, onPage }: CompanyTableProps) {
   });
 
   return (
-    <QueryView query={companies}>
+    <QueryView query={companies} shape="table">
       {({ items, page, pageSize, totalCount, hasNextPage }) =>
         items.length === 0 ? (
           <p className="py-10 text-center text-ink-soft">{t.empty}</p>

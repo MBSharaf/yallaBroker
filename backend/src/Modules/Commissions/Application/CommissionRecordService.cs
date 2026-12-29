@@ -254,9 +254,9 @@ public sealed class CommissionRecordService(
         {
             QueueBrokerageNotification(record, now,
                 titleEn: $"Commission Recorded: {record.ReferenceCode}",
-                titleAr: $"تم تسجيل عمولة جديدة: {record.ReferenceCode}",
+                titleAr: $"عمولة جديدة اتسجلت ليك: {record.ReferenceCode}",
                 bodyEn: $"{record.DeveloperName} logged {record.TotalCommissionAmount:N2} {record.CurrencyCode} for Deal {record.DealReference} ({record.Status}).",
-                bodyAr: $"سجّلت {record.DeveloperName} عمولة بقيمة {record.TotalCommissionAmount:N2} {record.CurrencyCode} للصفقة {record.DealReference}.",
+                bodyAr: $"{record.DeveloperName} سجلت عمولة {record.TotalCommissionAmount:N2} {record.CurrencyCode} على الصفقة {record.DealReference}.",
                 highPriority: record.Status == CommissionStatus.Approved);
         }
 
@@ -394,9 +394,9 @@ public sealed class CommissionRecordService(
         {
             QueueBrokerageNotification(record, now,
                 titleEn: $"Commission {record.ReferenceCode}: {record.Status}",
-                titleAr: $"تحديث حالة العمولة {record.ReferenceCode}",
+                titleAr: $"حالة العمولة {record.ReferenceCode} اتغيرت",
                 bodyEn: $"{record.DeveloperName} updated commission {record.ReferenceCode} for {record.ProjectName} to {record.Status}.",
-                bodyAr: $"حدّثت {record.DeveloperName} حالة العمولة {record.ReferenceCode} على مشروع {record.ProjectName}.",
+                bodyAr: $"{record.DeveloperName} غيّرت حالة العمولة على مشروع {record.ProjectName}. افتحها تشوف التفاصيل.",
                 highPriority: record.Status == CommissionStatus.Approved);
         }
 
@@ -466,9 +466,9 @@ public sealed class CommissionRecordService(
         {
             QueueBrokerageNotification(record, now,
                 titleEn: $"Commission Payout Recorded: {roundedAmount:N2} {record.CurrencyCode}",
-                titleAr: $"تم تسجيل دفعة عمولة: {roundedAmount:N2} {record.CurrencyCode}",
+                titleAr: $"دفعة عمولة اتسجلت: {roundedAmount:N2} {record.CurrencyCode}",
                 bodyEn: $"{record.DeveloperName} logged a payout (Ref: {payment.ReferenceNumber}) on {record.ReferenceCode}. Remaining: {record.RemainingAmount:N2}.",
-                bodyAr: $"سجّلت {record.DeveloperName} دفعة عمولة (مرجع: {payment.ReferenceNumber}) للعمولة {record.ReferenceCode}. المتبقي: {record.RemainingAmount:N2}.",
+                bodyAr: $"{record.DeveloperName} سجلت دفعة على العمولة {record.ReferenceCode}. رقم الدفعة: {payment.ReferenceNumber}. الباقي: {record.RemainingAmount:N2}.",
                 highPriority: true);
         }
 

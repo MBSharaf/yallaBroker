@@ -15,7 +15,7 @@ const PLAN_FEATURES: Record<string, string> = {
   'Advanced Analytics & CSV': 'تقارير أوسع وملفات Excel',
   '48h Platform VIP Early Access': 'المشروعات قبل السوق بـ48 ساعة',
   'Verified VIP Company Badge': 'علامة شركة VIP',
-  'Priority Early Launch Push': 'إشعارات الإطلاق توصلك الأول',
+  'Priority Early Launch Push': 'إشعارات المشروعات الجديدة بتوصلك الأول',
   'Unlimited Projects & Seats': 'مشروعات وموظفين بلا حد',
   'Dedicated Account Manager': 'مسؤول حساب لشركتك',
   'Up to 2 Projects': 'لحد مشروعين',

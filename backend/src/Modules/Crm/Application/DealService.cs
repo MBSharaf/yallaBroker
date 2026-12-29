@@ -152,9 +152,9 @@ public sealed class DealService(
             TargetUserId: deal.BrokerUserId, TargetTenantId: deal.BrokerageTenantId,
             NotifyDeveloperLeadTeam: false, IsHighPriority: true,
             TitleEn: $"Lead {lead.ReferenceCode} converted to Deal {dealRef}",
-            TitleAr: $"تم تحويل العميل {lead.ReferenceCode} إلى صفقة {dealRef}",
+            TitleAr: $"العميل {lead.ReferenceCode} بقى صفقة {dealRef}",
             BodyEn: $"{deal.DeveloperName} opened Deal {dealRef} ({deal.ProjectName}) at status {deal.Status}.",
-            BodyAr: $"فتحت {deal.DeveloperName} الصفقة {dealRef} على مشروع {deal.ProjectName}.",
+            BodyAr: $"{deal.DeveloperName} فتحت الصفقة على مشروع {deal.ProjectName}.",
             DeepLink: $"/portal/pipeline?dealId={deal.Id}",
             EntityType: nameof(Deal), EntityId: deal.Id)), tenantId);
 
@@ -422,9 +422,9 @@ public sealed class DealService(
             TargetUserId: deal.BrokerUserId, TargetTenantId: deal.BrokerageTenantId,
             NotifyDeveloperLeadTeam: false, IsHighPriority: deal.Status is DealStatus.Reserved or DealStatus.Contracted or DealStatus.Sold,
             TitleEn: $"Deal {deal.DealReference} moved to {deal.Status}",
-            TitleAr: $"تحديث حالة الصفقة {deal.DealReference} إلى {deal.Status}",
+            TitleAr: $"الصفقة {deal.DealReference} بقت: {StageAr(deal.Status)}",
             BodyEn: $"{deal.DeveloperName} updated {deal.CustomerFullName} ({deal.ProjectName}) to {deal.Status}.",
-            BodyAr: $"حدّثت {deal.DeveloperName} صفقة العميل {deal.CustomerFullName} ({deal.ProjectName}).",
+            BodyAr: $"{deal.DeveloperName} حدّثت صفقة العميل {deal.CustomerFullName} ({deal.ProjectName}).",
             DeepLink: $"/portal/pipeline?dealId={deal.Id}",
             EntityType: nameof(Deal), EntityId: deal.Id)), tenantId);
 
@@ -692,6 +692,22 @@ public sealed class DealService(
             doc.Id, doc.FileName, doc.ContentType, doc.SizeBytes, doc.Category,
             doc.IsInternal, doc.UploaderDisplayName, download.Url, download.ExpiresAtUtc, doc.CreatedAtUtc);
     }
+
+    /// <summary>The stage as the Arabic screens name it.</summary>
+    private static string StageAr(DealStatus status) => status switch
+    {
+        DealStatus.NewLead => "جديدة",
+        DealStatus.UnderReview => "تحت المراجعة",
+        DealStatus.Accepted => "مقبولة",
+        DealStatus.Contacted => "تواصل",
+        DealStatus.Viewing => "معاينة",
+        DealStatus.Negotiation => "تفاوض",
+        DealStatus.Reserved => "محجوزة",
+        DealStatus.Contracted => "تعاقد",
+        DealStatus.Sold => "اتباعت",
+        DealStatus.Lost => "ماتمتش",
+        _ => "اترفضت"
+    };
 
     private static DealSummaryDto ToSummary(Deal d) => new(
         d.Id, d.DealReference, d.LeadId, d.LeadReferenceCode,

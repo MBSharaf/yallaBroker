@@ -1,23 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { chatApi, ChatMessageType, CompanyType, ConversationState, type ChatAttachment, type ConversationSummary } from '@yallabroker/core';
+import { assistantWait, chatApi, ChatSenderType, CompanyType, ConversationState, writeMessage, type ChatMessage, type ConversationSummary } from '@yallabroker/core';
 import { chatCopy } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Bubble } from '../../chat/Bubble';
 import { ChatComposer } from '../../chat/ChatComposer';
 import { MessageList } from '../../chat/MessageList';
+import { CHAT, useOutbox } from '../../chat/useOutbox';
 import { useLocale } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { useCurrentUser } from '../../session/session';
 import { useAction } from '../../session/useAction';
 import { Button } from '../../ui/Button';
 import { ConfirmModal } from '../../ui/ConfirmModal';
+import { Dots } from '../../ui/motion';
 import { Notice, type Tone } from '../../ui/Pill';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
-
-const CHAT = ['mobile', 'chat'];
 
 export default function MobileChatConversationScreen() {
   const { id = '', join } = useLocalSearchParams<{ id: string; join?: string }>();
@@ -40,14 +41,10 @@ export default function MobileChatConversationScreen() {
   const takeover = useAction(() => chatApi.takeover(id, summary?.rowVersion), { refresh, onDone: () => setJoining(false) });
   const handback = useAction(() => chatApi.handbackToAi(id), { refresh });
   const callHuman = useAction(() => chatApi.requestHumanEscalation(id), { refresh });
-  const send = useAction(
-    ({ text, files }: { text: string; files: ChatAttachment[] }) =>
-      chatApi.sendMessage(id, { messageType: files[0]?.attachmentKind ?? ChatMessageType.Text, textContent: text || null, attachmentIds: files.map((file) => file.id), clientMessageId: `mob-${Date.now()}` }),
-    { refresh },
-  );
+  const { send, waiting } = useOutbox(id, messages.data?.items ?? []);
   const isClosed = summary?.state === ConversationState.Closed || summary?.state === ConversationState.Archived;
   const mustJoin = isDeveloper && !!summary && !isClosed && summary.state !== ConversationState.HumanActive;
-  const error = takeover.error ?? handback.error ?? callHuman.error ?? send.error;
+  const error = takeover.error ?? handback.error ?? callHuman.error;
 
   return (
     <Screen
@@ -67,7 +64,12 @@ export default function MobileChatConversationScreen() {
                 </>
               )
             ) : (
-              <ChatComposer conversationId={id} busy={send.busy} onSend={(text, files, clear) => send.run({ text, files }, { onSuccess: clear })} />
+              <ChatComposer
+                conversationId={id}
+                onSend={(text, files) =>
+                  send(writeMessage('mob', { text, files, senderType: isDeveloper ? ChatSenderType.DeveloperHuman : ChatSenderType.Broker, senderDisplayName: user.data?.fullName ?? '' }))
+                }
+              />
             )}
           </View>
         )
@@ -82,7 +84,17 @@ export default function MobileChatConversationScreen() {
               {!isDeveloper && chat.state === ConversationState.AiActive && <Button small variant="glass" label={t.actions.requestHuman} busy={callHuman.busy} onPress={() => callHuman.run()} />}
               {chat.contextProjectId && <Button small variant="glass" label={t.actions.openProject} onPress={() => router.push(`${isDeveloper ? '/project' : '/marketplace/project'}/${chat.contextProjectId}` as never)} />}
             </View>
-            <QueryView query={messages}>{(page) => <MessageList messages={page.items} mine={isDeveloper ? 'developer' : 'broker'} />}</QueryView>
+            <QueryView query={messages} shape="thread">{(page) => {
+              const newest = page.items.at(-1);
+              return (
+                <>
+                  <MessageList messages={page.items} waiting={waiting} mine={isDeveloper ? 'developer' : 'broker'} />
+                  {chat.state === ConversationState.AiActive && (
+                    <AssistantTyping key={newest?.id} newest={newest} name={locale === 'ar' ? chat.assistantDisplayNameAr : chat.assistantDisplayNameEn} />
+                  )}
+                </>
+              );
+            }}</QueryView>
           </>
         )}
       </QueryView>
@@ -94,6 +106,23 @@ export default function MobileChatConversationScreen() {
         </ConfirmModal>
       )}
     </Screen>
+  );
+}
+
+/** Shown while the broker's question is the newest message and the assistant has not answered it yet. */
+function AssistantTyping({ newest, name }: { newest: ChatMessage | undefined; name: string }) {
+  const { locale } = useLocale();
+  const [left, setLeft] = useState(() => assistantWait(newest));
+  useEffect(() => {
+    if (left <= 0) return;
+    const timer = setTimeout(() => setLeft(0), left);
+    return () => clearTimeout(timer);
+  }, [left]);
+  if (left <= 0) return null;
+  return (
+    <Bubble look="assistant" name={chatCopy(locale).typingText(name)}>
+      <Dots tints={[colors.green, colors.badge, '#AFBF28']} />
+    </Bubble>
   );
 }
 

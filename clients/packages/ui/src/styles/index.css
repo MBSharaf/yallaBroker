@@ -3,6 +3,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @import './tokens.css';
 @import './studio.css';
+@import './icon-motion.css';
+@import './motion.css';
+@import './phone.css';
 
 @source '../';
 

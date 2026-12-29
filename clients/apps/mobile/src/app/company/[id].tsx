@@ -24,7 +24,7 @@ export default function CompanyScreen() {
   const company = useQuery({ queryKey: ['company', id], queryFn: () => admin.company(id) });
   return (
     <Screen title={company.data?.name ?? ''} onRefresh={company.refetch} refreshing={company.isRefetching}>
-      <QueryView query={company}>{(data) => <CompanyFile company={data} />}</QueryView>
+      <QueryView query={company} shape="page">{(data) => <CompanyFile company={data} />}</QueryView>
     </Screen>
   );
 }

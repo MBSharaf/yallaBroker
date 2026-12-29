@@ -9,6 +9,7 @@ import { useDownload } from '../session/useDownload';
 import { adminBillingSummaryQuery, adminSubscriptionsQuery } from './billingQueries';
 import { controlCopy } from './controlCopy';
 import { adminHomeCopy } from './copy';
+import { usageCopy } from './usageCopy';
 
 const TONE = { 1: 'success', 2: 'gold', 3: 'neutral', 4: 'neutral' } as const;
 
@@ -45,7 +46,7 @@ export function AdminSubscriptionsPage() {
             </button>
           ))}
         </div>
-        <QueryView query={subscriptions}>
+        <QueryView query={subscriptions} shape="table">
           {({ items }) =>
             items.length === 0 ? (
               <p className="s-sub py-8 text-center">{t.noSubs}</p>
@@ -58,6 +59,7 @@ export function AdminSubscriptionsPage() {
                   { key: 'company', header: t.company, cell: (row) => <Link to={`/admin/companies/${row.companyId}`}><Who name={row.companyName ?? '—'} /></Link> },
                   { key: 'plan', header: t.plan, cell: (row) => (locale === 'ar' ? row.planNameAr : row.planNameEn) ?? row.planCode },
                   { key: 'pays', header: t.pays, cell: (row) => formatCurrency(row.monthlyAmount, row.currencyCode, locale) },
+                  { key: 'starts', header: usageCopy[locale].starts, cell: (row) => (row.currentPeriodStartUtc ? formatDay(row.currentPeriodStartUtc, locale) : '—') },
                   { key: 'until', header: t.until, cell: (row) => formatDay(row.currentPeriodEndUtc, locale) },
                   { key: 'status', header: t.status, cell: (row) => <StatusPill tone={TONE[row.status]}>{t.subStatuses[row.status]}</StatusPill> },
                 ]}

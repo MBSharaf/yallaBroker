@@ -55,7 +55,7 @@ function Thread({ ticketId }: { ticketId: string }) {
   const detail = useQuery({ queryKey: [...SUPPORT_KEY, ticketId], queryFn: () => supportApi.get(ticketId) });
   const send = useAction((message: string) => supportApi.send(ticketId, message), { refresh: [SUPPORT_KEY] });
   return (
-    <QueryView query={detail}>
+    <QueryView query={detail} shape="thread">
       {(data) => (
         <TicketThread detail={data} busy={send.busy} error={send.error} onSend={(message, clear) => send.run(message, { onSuccess: clear })} />
       )}

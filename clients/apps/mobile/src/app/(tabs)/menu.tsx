@@ -109,7 +109,7 @@ export default function MenuScreen() {
   const groups = [
     { title: tr('Clients & Deals', 'العملاء والصفقات'), items: work },
     { title: tr('Projects', 'المشروعات'), items: projects },
-    { title: tr('Results', 'النتايج'), items: results },
+    { title: tr('Results', 'النتائج'), items: results },
     { title: tr('Company & Team', 'شركتي والفريق'), items: company },
     { title: tr('My Account', 'حسابي'), items: mine },
     { title: tr('Opens on the website', 'بتفتح في الموقع'), items: site },

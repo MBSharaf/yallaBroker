@@ -19,11 +19,10 @@ interface NotificationsLocaleCopy {
     markRead: string;
     markAllRead: string;
     openLink: string;
+    viewAll: string;
     savePreferences: string;
     saving: string;
     savedToast: string;
-    followedToast: string;
-    unfollowedToast: string;
     enablePush: string;
     pushActive: string;
     pushDenied: string;
@@ -78,11 +77,10 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       markRead: 'Mark as read',
       markAllRead: 'Mark all read',
       openLink: 'View details',
+      viewAll: 'View all',
       savePreferences: 'Save preferences',
       saving: 'Saving…',
       savedToast: 'Saved.',
-      followedToast: 'You will get news from this developer.',
-      unfollowedToast: 'Developer unfollowed.',
       enablePush: 'Turn on alerts for this phone',
       pushActive: 'Alerts are on',
       pushDenied: 'Notifications are off for this app. Turn them on in your phone settings.',
@@ -149,7 +147,7 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
     title: 'الإشعارات',
     subtitle: 'أخبار السوق والمطورين اللي بتتابعهم.',
     bellLabel: 'الإشعارات',
-    unreadBadge: (count) => `${count} جديد`,
+    unreadBadge: (count) => `الجديد: ${count}`,
     tabs: {
       all: 'الكل',
       unread: 'الجديد',
@@ -163,11 +161,10 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       markRead: 'قريته',
       markAllRead: 'قريت الكل',
       openLink: 'شوف التفاصيل',
+      viewAll: 'مشاهدة الكل',
       savePreferences: 'احفظ',
       saving: 'بنحفظ…',
       savedToast: 'اتحفظ.',
-      followedToast: 'أخبار المطور ده هتوصلك.',
-      unfollowedToast: 'بطّلت تتابع المطور.',
       enablePush: 'شغّل إشعارات الموبايل',
       pushActive: 'الإشعارات شغالة',
       pushDenied: 'الإشعارات مقفولة للتطبيق ده. افتحها من إعدادات الموبايل.',
@@ -215,17 +212,17 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       [NotificationType.SupportReply]: 'رد من الدعم',
     },
     empty: {
-      all: 'مفيش إشعارات لسه. تابع مطور علشان أسعاره وإطلاقاته توصلك هنا.',
+      all: 'مفيش إشعارات لسه. تابع مطور عشان أسعاره وإطلاقاته توصلك هنا.',
       unread: 'قريت كل حاجة.',
       following: 'لسه مابتتابعش حد. دور على المطورين في السوق.',
     },
     adminBoost: {
       title: 'إشعارات الإعلانات',
-      quotaSummary: (used, limit) => `النهاردة: اتبعت ${used} من ${limit}`,
+      quotaSummary: (used, limit) => `النهارده: اتبعت ${used} من ${limit}`,
       dailyLimitLabel: 'أكتر عدد إشعارات في اليوم (من 1 لـ 10)',
       updateLimit: 'احفظ',
       updated: 'اتحفظ.',
-      today: 'النهاردة',
+      today: 'النهارده',
       reached: (people) => `وصل لـ ${people}`,
       nothing: 'مفيش',
     },

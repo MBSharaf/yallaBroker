@@ -7,6 +7,8 @@ import {
   notificationsApi,
   NotificationType,
   errorMessage,
+  readInstantly,
+  withPending,
   toMobileDeepLink,
   type NotificationItem,
   type NotificationPreference,
@@ -16,12 +18,15 @@ import { notificationsCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { usePendingFollows, useToggleFollow } from '../../market/useMarket';
 import { useLocale } from '../../session/locale';
+import { useAction } from '../../session/useAction';
 import { registerMobilePushDevice, type PushRegistration } from '../../session/pushDevice';
 import { useCurrentUser, useHasMenu } from '../../session/session';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
+import { feel } from '../../ui/feel';
 import { Pill } from '../../ui/Pill';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
@@ -63,25 +68,16 @@ export default function NotificationsTabScreen() {
 
   const refreshAll = () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
-  const openNotification = async (item: NotificationItem) => {
-    if (!item.isRead) {
-      await notificationsApi.markRead(item.id).catch(() => undefined);
-      await refreshAll();
-    }
-    if (item.deepLink) {
-      router.push(toMobileDeepLink(item.deepLink) as never);
-    }
+  // The screen shows them as read at once, and opens the page without waiting for the server.
+  const markRead = useAction((id: string) => notificationsApi.markRead(id), { refresh: [['notifications']], instant: { key: ['notifications'], change: readInstantly } });
+  const markAllRead = useAction(() => notificationsApi.markAllRead(), { refresh: [['notifications']], instant: { key: ['notifications'], change: (data) => readInstantly(data) }, alertError: true });
+  const openNotification = (item: NotificationItem) => {
+    if (!item.isRead) markRead.run(item.id);
+    if (item.deepLink) router.push(toMobileDeepLink(item.deepLink) as never);
   };
 
-  const markAllRead = async () => {
-    await notificationsApi.markAllRead();
-    await refreshAll();
-  };
-
-  const unfollow = async (developerId: string) => {
-    await followsApi.unfollow(developerId);
-    await queryClient.invalidateQueries({ queryKey: ['marketplace', 'follows'] });
-  };
+  const follow = useToggleFollow();
+  const followPresses = usePendingFollows();
 
   const enablePush = async () => {
     setPushBusy(true);
@@ -150,7 +146,10 @@ export default function NotificationsTabScreen() {
       {(tab === 'all' || tab === 'unread') && (
         <>
           {(inbox.data?.unreadCount ?? 0) > 0 && (
-            <Button small variant="glass" label={t.actions.markAllRead} onPress={() => void markAllRead()} />
+            <Button small variant="glass" label={t.actions.markAllRead} onPress={() => {
+              feel('tap');
+              markAllRead.run();
+            }} />
           )}
           <QueryView query={inbox}>
             {(page) =>
@@ -162,7 +161,7 @@ export default function NotificationsTabScreen() {
                   const isPrivate = item.type === NotificationType.PrivateVipInventory;
                   const isBoost = item.type === NotificationType.SponsoredLaunchBoost;
                   return (
-                    <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t.actions.openLink}: ${locale === 'ar' ? item.titleAr : item.titleEn}`} onPress={() => void openNotification(item)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                    <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t.actions.openLink}: ${locale === 'ar' ? item.titleAr : item.titleEn}`} onPress={() => openNotification(item)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
                     <Card style={{ gap: 6 }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         {!item.isRead && <Pill tone="success" label={t.badges.unread} />}
@@ -186,8 +185,10 @@ export default function NotificationsTabScreen() {
 
       {tab === 'following' && isBrokerage && (
         <QueryView query={following}>
-          {(devs) =>
-            devs.length === 0 ? (
+          {(all) => {
+            const ids = withPending(all.map((dev) => dev.developerId), followPresses);
+            const devs = all.filter((dev) => ids.has(dev.developerId));
+            return devs.length === 0 ? (
               <Card><Txt color={colors.slate600}>{t.empty.following}</Txt></Card>
             ) : (
               devs.map((dev) => (
@@ -201,12 +202,12 @@ export default function NotificationsTabScreen() {
                       label={t.actions.openLink}
                       onPress={() => router.push(`/marketplace/developer/${dev.developerId}`)}
                     />
-                    <Button small variant="danger" label={t.actions.unfollow} onPress={() => void unfollow(dev.developerId)} />
+                    <Button small variant="danger" label={t.actions.unfollow} onPress={() => follow({ id: dev.developerId, on: false })} />
                   </View>
                 </Card>
               ))
-            )
-          }
+            );
+          }}
         </QueryView>
       )}
 

@@ -1,3 +1,5 @@
+import { AR_NOUNS, countAr } from '@yallabroker/core';
+
 const en = {
   compare: 'Compare the projects', project: 'Project', sold: 'Sold', available: 'Available', reserved: 'Reserved', from: 'Starts at', taken: (percent: number) => `${percent}% taken`, chooseOne: 'Choose a project to see its units.',
   hiddenByPlatform: (reason: string) => `The platform team took this project off the market. Reason: ${reason}. Contact support to bring it back.`,
@@ -12,7 +14,7 @@ const ar: typeof en = {
   hiddenByPlatform: (reason) => `إدارة المنصة أخفت المشروع ده من السوق. السبب: ${reason}. كلم الدعم عشان يرجع.`,
   running: 'عروض شغالة', finished: 'عروض قديمة', make: 'اعمل عرض', whole: 'المشروع كله', unit: 'وحدة', onWhat: 'العرض على إيه؟', until: (date) => `لحد ${date}`, openEnd: 'من غير تاريخ نهاية', before: 'قبل', after: 'بعد', offerNote: 'البروكرز اللي بيتابعوك بيوصلهم إشعار بالعرض أول ما تنشره.', publish: 'انشر العرض', extend: 'مدد أسبوع', extended: 'العرض اتمدد أسبوع.',
   followers: 'شركة بتتابعك', brokers: 'بروكر في الشركات دي', active: 'شغالة معاك فعلًا', vip: 'شركاء VIP', strongest: 'الشركات الأنشط معاك', company: 'الشركة', clients: 'عملاء', deals: 'صفقات', sales: 'مبيعات', all: 'الكل', onlyVip: 'VIP', notVip: 'مش VIP', noCompanies: 'الشركات هتظهر هنا بعد ما تسجل أول عميل عندك.', vipTitle: 'شركاء VIP بتوعك', vipText: 'بيشوفوا وحدات محدش غيرهم بيشوفها', find: 'ضيف شركة بالاسم', vipToggle: (name) => `شريك VIP: ${name}`, setUnits: 'حدد الوحدات الخاصة',
-  communityPosts: (count) => `${count} منشور`, publishIn: 'انشر هنا', myPosts: 'آخر منشوراتك', noPosts: 'لسه مانشرتش حاجة.', where: 'الحالة', when: 'إمتى', communitiesNote: 'اختار المجتمع وانت بتنشر، والبروكرز اللي فيه هيشوفوا المنشور.', noCommunities: 'مفيش مجتمعات لسه. فريق المنصة هو اللي بيفتحها.',
+  communityPosts: (count) => countAr(count, AR_NOUNS.post), publishIn: 'انشر هنا', myPosts: 'آخر منشوراتك', noPosts: 'لسه مانشرتش حاجة.', where: 'الحالة', when: 'إمتى', communitiesNote: 'اختار المجتمع وانت بتنشر، والبروكرز اللي فيه هيشوفوا المنشور.', noCommunities: 'مفيش مجتمعات لسه. فريق المنصة هو اللي بيفتحها.',
   preview: 'ده اللي البروكر بيشوفه. بيتغير وانت بتكتب.', about: 'نبذة قصيرة', cover: 'غيّر الغلاف', logo: 'غيّر اللوجو', data: 'بيانات الشركة', projectsCount: 'مشروعات', units: 'وحدة متاحة', following: 'متابع', theirProjects: 'مشروعاتها',
 };
 

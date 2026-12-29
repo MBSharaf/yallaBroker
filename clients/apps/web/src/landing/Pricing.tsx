@@ -1,6 +1,6 @@
 import { errorMessage, type BillingRegionalCatalog, type BillingRegionCode, type RegionalPlanItem } from '@yallabroker/core';
 import { planFeatureText } from '@yallabroker/core/copy';
-import { cn, useLocale } from '@yallabroker/ui';
+import { cn, Glide, RollingNumber, useLocale } from '@yallabroker/ui';
 import { PAGES } from '../public/pages';
 import { ButtonLink, buttonLook, Checks } from '../public/parts';
 import { pricesCopy, type PricesCopy } from './pricesCopy';
@@ -29,8 +29,10 @@ export function PricingView({ prices }: { prices: SitePrices }) {
   return (
     <>
       <Offer catalog={catalog} copy={t.offer} />
+      {audience === 'developer' && <p className="pub-note mt-4 text-center font-semibold">{t.trial}</p>}
       <div className="pub-switches">
         <div role="group" aria-label={t.audience} className="pub-switch">
+          <Glide />
           {(['developer', 'brokerage'] as const).map((option) => (
             <button key={option} type="button" aria-pressed={option === audience} onClick={() => choose({ audience: option })}>
               {t[option]}
@@ -38,6 +40,7 @@ export function PricingView({ prices }: { prices: SitePrices }) {
           ))}
         </div>
         <div role="group" aria-label={t.country} className="pub-switch is-country">
+          <Glide />
           {REGIONS.map((option) => (
             <button key={option} type="button" aria-pressed={option === region} onClick={() => choose({ region: option })}>
               {t.regions[option]}
@@ -127,7 +130,7 @@ function PlanCard({ plan, isDeveloper, copy: t }: { plan: RegionalPlanItem; isDe
   ].filter(({ value }) => value !== undefined);
 
   return (
-    <article className={cn('pub-plan', isBest && 'is-best')}>
+    <article className={cn('pub-plan yb-spot', isBest && 'is-best')}>
       {isBest && <span className="pub-plan-best">{t.best}</span>}
       <div className="pub-plan-head">
         <h3>{name}</h3>
@@ -144,7 +147,7 @@ function PlanCard({ plan, isDeveloper, copy: t }: { plan: RegionalPlanItem; isDe
             <s>{amount.format(regular)}</s>
           </>
         )}
-        <b>{amount.format(plan.actualAmount)}</b>
+        <b><RollingNumber>{amount.format(plan.actualAmount)}</RollingNumber></b>
         <small>
           {currency} {t.perMonth}
         </small>

@@ -1,6 +1,7 @@
 import type { Icon } from '../icons';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { RollingNumber } from './RollingNumber';
 
 export interface StatCardProps {
   label: string;
@@ -15,7 +16,7 @@ export function StatCard({ label, value, note, icon: Icon, hero = false }: StatC
   return (
     <div className={cn('s-card', hero && 's-deep')}>
       <div className="flex items-start justify-between gap-3">
-        <p className="s-big">{value}</p>
+        <p className="s-big"><RollingNumber>{value}</RollingNumber></p>
         {Icon && (
           <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl text-ink', hero ? 'bg-surface/70' : 'bg-surface-muted')}>
             <Icon aria-hidden className="size-4.5" />

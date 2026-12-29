@@ -117,7 +117,7 @@ public sealed class ClientControlService(
             Guid.CreateVersion7(), now, CrmNotificationKind.NewActivity, Guid.Empty, tenantId,
             TargetUserId: request.ToUserId, TargetTenantId: tenantId, NotifyDeveloperLeadTeam: false, IsHighPriority: true,
             TitleEn: $"{leads.Count} clients moved to you",
-            TitleAr: $"اتنقل ليك {leads.Count} عميل",
+            TitleAr: $"اتنقل ليك {ArabicCount.Clients(leads.Count)}",
             BodyEn: $"{actorName} moved clients to you. Follow them up from the Clients page.",
             BodyAr: $"{actorName} نقل ليك عملاء. تابعهم من صفحة العملاء.",
             DeepLink: "/portal/pipeline", EntityType: nameof(Lead), EntityId: request.ToUserId)), tenantId);

@@ -40,6 +40,7 @@ const copy = {
     addons: 'Add-Ons & Boost',
     perMonth: '/ month',
     empty: 'No plans are currently available for this category.',
+    trial: 'For developers: your first month is free, with every feature and no payment.',
     apply: 'Apply for Access',
     payPaymob: 'Pay via Paymob',
     openingCheckout: 'Opening Paymob…',
@@ -57,25 +58,26 @@ const copy = {
   },
   ar: {
     title: 'الباقات والاشتراكات',
-    subtitle: 'تسعير 4 مناطق · 0% عمولة مبيعات · دفع Paymob',
-    audience: 'الفئة',
-    developer: 'المطورون',
+    subtitle: 'أسعار على حسب بلدك · 0% عمولة على البيع · الدفع عن طريق Paymob',
+    audience: 'نوع الشركة',
+    developer: 'المطورين',
     brokerage: 'شركات التسويق',
     addons: 'الإضافات والإعلانات',
-    perMonth: '/ شهريًا',
-    empty: 'لا توجد باقات متاحة حاليًا لهذه الفئة.',
+    perMonth: 'في الشهر',
+    empty: 'مفيش باقات متاحة دلوقتي.',
+    trial: 'عرض للمطورين: أول شهر مجاني بكل المميزات، من غير دفع.',
     apply: 'قدّم طلب انضمام',
-    payPaymob: 'ادفع عبر Paymob',
-    openingCheckout: 'جارٍ فتح Paymob…',
-    includedFree: 'مشمولة مجانًا',
+    payPaymob: 'ادفع عن طريق Paymob',
+    openingCheckout: 'بنفتح صفحة الدفع…',
+    includedFree: 'مجانية',
     back: 'رجوع',
-    activePlan: 'الاشتراك النشط',
-    kycLocked: 'مقفول بدولة الشركة',
-    vipActive: 'شركة VIP معتمدة · إطلاق مبكر 48 ساعة',
+    activePlan: 'اشتراكك الحالي',
+    kycLocked: 'على حسب بلد شركتك',
+    vipActive: 'شركة VIP · المشروعات الجديدة قبل السوق بـ48 ساعة',
     ends: 'بينتهي يوم',
     noAutoRenew: 'مفيش تجديد تلقائي: ادفع قبلها عشان يكمل.',
     ended: 'اشتراكك انتهى يوم',
-    ownerOnly: 'الدفع متاح بس لعضو الفريق اللي معاه صلاحية إدارة الاشتراك.',
+    ownerOnly: 'الدفع متاح بس للموظف اللي معاه صلاحية إدارة الاشتراك.',
     boostProject: 'المشروع اللي حملة الإطلاق هتعلن عنه',
     boostEmpty: 'عشان تشتري حملة إطلاق، انشر مشروع الأول وخليه ظاهر لكل شركات التسويق.',
   },
@@ -221,7 +223,13 @@ export default function PlansScreen() {
         )
       )}
 
-      <QueryView query={query}>
+      {tab === 'developer' && (
+        <Card>
+          <Txt>{t.trial}</Txt>
+        </Card>
+      )}
+
+      <QueryView query={query} shape="page">
         {(data) => {
           const items: RegionalPlanItem[] =
             tab === 'developer'

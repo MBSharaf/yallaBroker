@@ -36,7 +36,7 @@ export function TargetsPage() {
           </GlassButton>
         )}
       </GlassCard>
-      <QueryView query={targets}>
+      <QueryView query={targets} shape="table">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title={t.targetsEmpty} text={t.targetsEmptyText} icon={<TrendingUp className="size-7" />} />

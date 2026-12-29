@@ -43,7 +43,7 @@ export function PostsPage() {
         )}
       </div>
       {(setStatus.error || remove.error) && <Notice tone="danger">{setStatus.error ?? remove.error}</Notice>}
-      <QueryView query={posts}>
+      <QueryView query={posts} shape="cards">
         {(items) =>
           items.length === 0 ? (
             <EmptyState title={t.posts.none} icon={<Megaphone className="size-7" />} />
@@ -96,13 +96,13 @@ function PostCard({
       </div>
       <div className="mt-auto flex flex-wrap gap-2 border-t border-hairline pt-4">
         {can('posts.publish') && post.status !== PostStatus.Published && (
-          <GlassButton size="sm" disabled={busy} onClick={onPublish}>{t.posts.publishNow}</GlassButton>
+          <GlassButton size="sm" busy={busy} onClick={onPublish}>{t.posts.publishNow}</GlassButton>
         )}
         {can('posts.publish') && post.status === PostStatus.Published && (
-          <GlassButton size="sm" variant="glass" disabled={busy} onClick={onArchive}>{t.posts.archive}</GlassButton>
+          <GlassButton size="sm" variant="glass" busy={busy} onClick={onArchive}>{t.posts.archive}</GlassButton>
         )}
         {can('posts.delete') && (
-          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger" disabled={busy} onClick={onDelete}>
+          <GlassButton size="sm" variant="ghost" className="ms-auto text-danger" busy={busy} onClick={onDelete}>
             <Trash2 aria-hidden className="size-4" />
             {t.delete}
           </GlassButton>

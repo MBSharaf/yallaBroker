@@ -7,7 +7,7 @@ import MessageSquare from 'lucide-react-native/icons/message-square';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { CommissionNote } from '../../../market/CommissionNote';
-import { Gallery } from '../../../market/Gallery';
+import { eachOnce, Thumbs } from '../../../market/Gallery';
 import { HeartButton } from '../../../market/HeartButton';
 import { UpdatedNote } from '../../../market/UpdatedNote';
 import { MARKET_KEY, useAskAssistant, useSavedIds } from '../../../market/useMarket';
@@ -21,6 +21,7 @@ import { Facts } from '../../../ui/Facts';
 import { Grid } from '../../../ui/Grid';
 import { Photo } from '../../../ui/Photo';
 import { Notice, Pill } from '../../../ui/Pill';
+import { BigFigure, Glass, OnPhoto } from '../../../ui/Scene';
 import { QueryView, Screen } from '../../../ui/Screen';
 import { colors } from '../../../ui/theme';
 import { Txt } from '../../../ui/Txt';
@@ -32,13 +33,16 @@ export default function MarketplaceProjectDetailScreen() {
   const { locale } = useLocale();
   const detail = useQuery({ queryKey: [...MARKET_KEY, 'project', id], queryFn: () => marketplace.project(id) });
   const summary = detail.data?.summary;
+  const [chosen, setChosen] = useState(0);
+  const photos = detail.data ? eachOnce([detail.data.summary.coverImageUrl, ...detail.data.assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url)]) : [];
   return (
-    <Screen wide title={summary?.name ?? marketplaceCopy[locale].tabs.projects} subtitle={summary && `${summary.developerName} · ${summary.district}`} onRefresh={detail.refetch} refreshing={detail.isRefetching}>
-      <QueryView query={detail}>
+    <Screen wide scene={photos[chosen] ?? null} title={summary?.name ?? marketplaceCopy[locale].tabs.projects} subtitle={summary && `${summary.developerName} · ${summary.district}`} onRefresh={detail.refetch} refreshing={detail.isRefetching}>
+      <QueryView query={detail} shape="photo">
         {(data) => (
           <>
+            <AboutProject data={data} />
+            <Thumbs photos={photos} chosen={chosen} onChoose={setChosen} />
             <Grid>
-              <AboutProject data={data} />
               <Actions data={data} />
             </Grid>
             {data.summary.isSummaryOnly ? <Models data={data} /> : <Units units={data.units} />}
@@ -49,31 +53,32 @@ export default function MarketplaceProjectDetailScreen() {
   );
 }
 
-function AboutProject({ data: { summary, assets } }: { data: MarketplaceProjectDetail }) {
+function AboutProject({ data: { summary } }: { data: MarketplaceProjectDetail }) {
   const { locale } = useLocale();
   const t = marketCopy[locale];
   const cat = catalogCopy[locale];
   const savedIds = useSavedIds();
   return (
-    <Card style={{ padding: 12 }}>
-      <View>
-        <Gallery photos={[summary.coverImageUrl, ...assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url)]} label={summary.name} />
-        <View style={{ position: 'absolute', top: 10, start: 10, end: 62, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    <>
+      <OnPhoto>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingEnd: 56 }}>
           <Pill tone="success" label={cat.projectTypes[summary.type] ?? ''} />
           <VisibilityPills item={summary} />
         </View>
+        <BigFigure label={t.from} value={summary.fromPrice === null ? cat.noPrice : formatMoney(summary.fromPrice, locale, true)} />
         <HeartButton kind={SavedTargetKind.Project} id={summary.id} name={summary.name} isSaved={savedIds.has(summary.id)} />
-      </View>
-      <Facts
-        items={[
-          { label: t.from, value: summary.fromPrice === null ? cat.noPrice : formatMoney(summary.fromPrice, locale, true) },
-          { label: t.available, value: summary.availableUnitsCount === null ? t.noNumber : t.found(summary.availableUnitsCount) },
-          { label: t.payment, value: t.terms(summary.downPaymentPercent, summary.installmentYears) },
-          { label: t.delivery, value: summary.deliveryDate ? formatDay(summary.deliveryDate, locale) : t.noDate },
-        ]}
-      />
-      <UpdatedNote exact at={summary.updatedAtUtc} />
-    </Card>
+      </OnPhoto>
+      <Glass>
+        <Facts
+          items={[
+            { label: t.available, value: summary.availableUnitsCount === null ? t.noNumber : t.found(summary.availableUnitsCount) },
+            { label: t.payment, value: t.terms(summary.downPaymentPercent, summary.installmentYears) },
+            { label: t.delivery, value: summary.deliveryDate ? formatDay(summary.deliveryDate, locale) : t.noDate },
+          ]}
+        />
+        <UpdatedNote exact at={summary.updatedAtUtc} />
+      </Glass>
+    </>
   );
 }
 

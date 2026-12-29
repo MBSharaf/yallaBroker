@@ -78,8 +78,8 @@ export function CompanyStep({
         {requirements.isPending && (
           <div role="status" className="grid gap-5 sm:grid-cols-2">
             <span className="sr-only">{copy.documentsLoading}</span>
-            <span className="h-28 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
-            <span className="h-28 animate-pulse rounded-panel bg-ink/5 motion-reduce:animate-none" />
+            <span className="h-28 yb-skeleton rounded-panel" />
+            <span className="h-28 yb-skeleton rounded-panel" />
           </div>
         )}
         {requirements.isError && (

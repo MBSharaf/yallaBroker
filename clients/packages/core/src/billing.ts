@@ -130,13 +130,16 @@ export interface GetBillingCatalogOptions {
   previewRegion?: BillingRegionCode;
 }
 
+const CURRENCY_AR: Record<string, string> = { EGP: 'بالجنيه', SAR: 'بالريال', AED: 'بالدرهم', USD: 'بالدولار' };
+
 export function formatBillingRegionLabel(regionCode: string, currencyCode: string, locale: Locale): string {
   const code = regionCode.trim().toUpperCase();
+  const currencyAr = CURRENCY_AR[currencyCode] ?? currencyCode;
   const labels: Record<string, { en: string; ar: string }> = {
-    EG: { en: `Prices for Egypt (${currencyCode})`, ar: `أسعار مصر (${currencyCode})` },
-    SA: { en: `Prices for Saudi Arabia (${currencyCode})`, ar: `أسعار السعودية (${currencyCode})` },
-    AE: { en: `Prices for UAE (${currencyCode})`, ar: `أسعار الإمارات (${currencyCode})` },
-    INTL: { en: `International Pricing (${currencyCode})`, ar: `التسعير الدولي (${currencyCode})` },
+    EG: { en: `Prices for Egypt (${currencyCode})`, ar: `أسعار مصر (${currencyAr})` },
+    SA: { en: `Prices for Saudi Arabia (${currencyCode})`, ar: `أسعار السعودية (${currencyAr})` },
+    AE: { en: `Prices for UAE (${currencyCode})`, ar: `أسعار الإمارات (${currencyAr})` },
+    INTL: { en: `International Pricing (${currencyCode})`, ar: `الأسعار الدولية (${currencyAr})` },
   };
   const entry = labels[code] ?? labels.INTL;
   return entry ? entry[locale] : `${code} (${currencyCode})`;
@@ -150,7 +153,7 @@ export function generateBillingIdempotencyKey(planCode: string): string {
 }
 
 /** Grace: a developer without a running plan that still has days to pay. */
-export const CompanyPlanState = { Paid: 1, Grace: 2, Stopped: 3, Free: 4 } as const;
+export const CompanyPlanState = { Paid: 1, Grace: 2, Stopped: 3, Free: 4, Trial: 5 } as const;
 export type CompanyPlanStateValue = (typeof CompanyPlanState)[keyof typeof CompanyPlanState];
 
 /** One company in the platform team's table. The added numbers and the messages belong to the chosen month. */
@@ -165,6 +168,10 @@ export interface CompanyUsageRow {
   monthlyAmount: number | null;
   currencyCode: string | null;
   endsAtUtc: string | null;
+  /** When the running plan or free month began. */
+  startsAtUtc?: string | null;
+  /** Empty when no money was received for the running plan. */
+  lastPaidAtUtc?: string | null;
   usedSeats: number;
   maxSeats: number | null;
   addedSeats: number;
@@ -188,6 +195,8 @@ export interface CompanyUsageFilter {
 export interface CompanyUsage {
   planCode: string;
   hasPaidPlan: boolean;
+  /** Set during a developer's free first month. */
+  trialStartedAtUtc?: string | null;
   maxSeats: number | null;
   maxProjects: number | null;
   monthlyAiMessages: number | null;
@@ -213,6 +222,7 @@ export interface AdminSubscription {
   currencyCode: string;
   monthlyAmount: number;
   status: SubscriptionStatusValue;
+  currentPeriodStartUtc?: string;
   currentPeriodEndUtc: string;
 }
 

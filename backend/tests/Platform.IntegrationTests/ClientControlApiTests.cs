@@ -143,7 +143,7 @@ public sealed class ClientControlApiTests(FoundationWebApplicationFactory factor
         (await heir.GetFromJsonAsync<Platform.Shared.Primitives.PagedResult<LeadSummaryDto>>(Leads))!.Items.Single().Id.ShouldBe(receipt.LeadId);
         (await leaver.GetAsync($"{Leads}/{receipt.LeadId}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         await Factory.DeliverOutboxAsync();
-        (await InboxAsync(heir)).ShouldContain(n => n.TitleAr.Contains("اتنقل ليك 1 عميل"));
+        (await InboxAsync(heir)).ShouldContain(n => n.TitleAr.Contains("اتنقل ليك عميل واحد"));
 
         // Another company cannot move them, even when it knows the ids.
         var (_, _, stranger) = await CreateApprovedCompanyAsync(CompanyType.Brokerage);

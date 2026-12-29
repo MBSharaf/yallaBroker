@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { RollingNumber } from './RollingNumber';
 
 const AVATAR_LOOKS = ['', 'w', 'k'] as const;
 
@@ -36,6 +37,21 @@ export function Meter({ percent, color }: { percent: number; color?: string }) {
   );
 }
 
+/** The one number a page is about, before everything else. Its digits are large and its words small: "6.18 million". */
+export function BigFigure({ label, value }: { label: string; value: string | number }) {
+  const text = String(value);
+  return (
+    <p className={cn('s-figure', text.replace(/[^\d.,]/g, '').length > 7 && 'long')}>
+      <span>{label}</span>{' '}
+      <strong>
+        {text.split(/([\d.,]*\d)/).map((part, index) =>
+          index % 2 === 1 ? <RollingNumber key={part}>{part}</RollingNumber> : part.trim() && <small key={part}>{part}</small>,
+        )}
+      </strong>
+    </p>
+  );
+}
+
 export interface Figure {
   label: string;
   value: ReactNode;
@@ -50,7 +66,7 @@ export function Kpis({ items }: { items: Figure[] }) {
         <div key={label} className="s-card flex flex-col-reverse justify-end">
           {note && <dd><small>{note}</small></dd>}
           <dt><span>{label}</span></dt>
-          <dd><b>{value}</b></dd>
+          <dd><b><RollingNumber>{value}</RollingNumber></b></dd>
         </div>
       ))}
     </dl>
@@ -64,7 +80,7 @@ export function Pairs({ items, columns = 2, className }: { items: Figure[]; colu
       {items.map(({ label, value }) => (
         <div key={label} className="flex flex-col-reverse justify-end">
           <dt>{label}</dt>
-          <dd><b>{value}</b></dd>
+          <dd><b><RollingNumber>{value}</RollingNumber></b></dd>
         </div>
       ))}
     </dl>
@@ -123,7 +139,7 @@ export function Funnel({ items }: { items: { label: string; value: number }[] })
         <div key={label}>
           <dt>{label}</dt>
           <i aria-hidden style={{ width: `${(value / top) * 100}%` }} />
-          <dd><b>{value.toLocaleString('en-US')}</b></dd>
+          <dd><b><RollingNumber>{value.toLocaleString('en-US')}</RollingNumber></b></dd>
         </div>
       ))}
     </dl>
@@ -147,6 +163,8 @@ export function Gauge({ percent, label }: { percent: number; label: string }) {
             stroke={i < on ? `hsl(158 ${60 + i}% ${34 + i * 1.4}%)` : 'var(--s-dim)'}
             strokeWidth="8.5"
             strokeLinecap="round"
+            className={i < on ? 'yb-tick' : undefined}
+            style={{ '--i': i } as CSSProperties}
           />
         );
       })}

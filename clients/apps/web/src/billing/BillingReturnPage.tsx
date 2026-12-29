@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { billingApi, formatCurrency, formatDate, PaymentTransactionStatus, type Locale } from '@yallabroker/core';
-import { buttonClass, GlassButton, GlassCard, Lines, Notice, useLocale } from '@yallabroker/ui';
+import { burst, buttonClass, GlassButton, GlassCard, Lines, Notice, useLocale } from '@yallabroker/ui';
 import { CheckCircle2, Clock, XCircle } from '@yallabroker/ui/icons';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -25,6 +25,8 @@ const COPY = {
     trial: 'الدفع بالكارت لسه مش مفتوح، ومفيش فلوس هتتسحب منك هنا. تقدر تكمل وتشوف النتيجة على حسابك.', finish: 'كمّل من غير دفع',
   },
 } satisfies Record<Locale, Record<string | number, string | string[]>>;
+
+const celebrate = (element: Element | null) => burst(element, 'confetti');
 
 /** The payment company sends the customer back here. Only the server's answer counts, never what the address says. */
 export function BillingReturnPage({ mode }: { mode: 'success' | 'failed' }) {
@@ -56,7 +58,7 @@ export function BillingReturnPage({ mode }: { mode: 'success' | 'failed' }) {
         const [title, text] = t[tx.status] as [string, string];
         const Icon = pending ? Clock : tx.status === PaymentTransactionStatus.Succeeded ? CheckCircle2 : XCircle;
         return (
-          <Result icon={<Icon className="size-7" />} title={title} text={text}>
+          <Result good={tx.status === PaymentTransactionStatus.Succeeded} icon={<Icon className="size-7" />} title={title} text={text}>
             <Lines
               ruled
               className="w-full text-start"
@@ -82,10 +84,10 @@ export function BillingReturnPage({ mode }: { mode: 'success' | 'failed' }) {
   );
 }
 
-function Result({ icon, title, text, children }: { icon: ReactNode; title: string; text?: string; children: ReactNode }) {
+function Result({ good = false, icon, title, text, children }: { good?: boolean; icon: ReactNode; title: string; text?: string; children: ReactNode }) {
   return (
     <GlassCard className="mx-auto flex max-w-lg flex-col items-center gap-4 py-8 text-center">
-      <span aria-hidden className="s-on grid size-14 place-items-center rounded-full">{icon}</span>
+      <span ref={good ? celebrate : undefined} aria-hidden className="s-on grid size-14 place-items-center rounded-full">{icon}</span>
       <div role="status">
         <h2 className="s-h2 text-xl">{title}</h2>
         {text && <p className="s-sub mt-1">{text}</p>}

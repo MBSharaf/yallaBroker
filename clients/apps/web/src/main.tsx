@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ErrorBoundary, LocaleProvider, ThemeProvider, ToastProvider } from '@yallabroker/ui';
+import { ErrorBoundary, LocaleProvider, startHaptics, startPointerMotion, ThemeProvider, ToastProvider } from '@yallabroker/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createHashRouter } from 'react-router';
@@ -57,4 +57,6 @@ async function mount() {
   );
 }
 
+startPointerMotion();
+startHaptics();
 void mount();

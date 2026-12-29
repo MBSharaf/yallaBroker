@@ -16,6 +16,7 @@ import { Facts } from '../../ui/Facts';
 import { Grid } from '../../ui/Grid';
 import { Pill } from '../../ui/Pill';
 import { Row } from '../../ui/Row';
+import { BigFigure, Glass, OnPhoto } from '../../ui/Scene';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
@@ -29,18 +30,19 @@ export default function OverviewScreen() {
   const t = catalogCopy[locale];
   const queryClient = useQueryClient();
   const { can } = usePermissions();
+  const cover = useQuery({ queryKey: [...DEVELOPER_KEY, 'projects'], queryFn: catalog.projects, enabled: can('projects.view') }).data?.find((project) => project.coverImageUrl)?.coverImageUrl ?? null;
   const overview = useQuery({ queryKey: [...DEVELOPER_KEY, 'overview'], queryFn: catalog.overview });
   return (
-    <Screen wide tab="main" title={tr('Home', 'الرئيسية')} onRefresh={() => Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: BILLING_KEY })])} refreshing={overview.isRefetching}>
-      <QueryView query={overview}>
+    <Screen wide tab="main" scene={cover} title={tr('Home', 'الرئيسية')} onRefresh={() => Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: BILLING_KEY })])} refreshing={overview.isRefetching}>
+      <QueryView query={overview} shape="photo">
         {(data) => (
           <>
-            <Card hero>
-              <Txt look="small" color={colors.slate600}>{t.overview.available}</Txt>
-              <Txt look="title" accessibilityRole="text">{data.units.available}</Txt>
-              <Txt look="small" color={colors.slate600}>{t.overview.availableNote(formatMoney(data.availableValue, locale, true))}</Txt>
+            <OnPhoto>
+              <BigFigure label={t.overview.available} value={data.units.available} />
+              <Txt color={colors.white}>{t.overview.availableNote(formatMoney(data.availableValue, locale, true))}</Txt>
+            </OnPhoto>
+            <Glass>
               <Facts
-                onHero
                 items={[
                   { label: t.overview.reserved, value: data.units.reserved },
                   { label: t.unitStatus[3] ?? '', value: data.units.sold },
@@ -48,7 +50,7 @@ export default function OverviewScreen() {
                 ]}
               />
               {can('units.import_ai') && <Button variant="mint" icon={FileSpreadsheet} label={t.import.button} onPress={() => router.push('/projects')} />}
-            </Card>
+            </Glass>
             <Grid>
               <Waiting />
               <MyPlanCard />

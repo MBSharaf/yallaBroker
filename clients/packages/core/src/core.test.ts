@@ -3,7 +3,7 @@ import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
 import { billingApi } from './billing';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
-import { formatAgo, formatClock, formatCurrency, formatRegionName, initialsOf } from './format';
+import { AR_NOUNS, countAr, formatAgo, formatClock, formatCurrency, formatRegionName, initialsOf } from './format';
 import { toMobileDeepLink } from './notifications';
 import { pricing } from './pricing';
 
@@ -163,4 +163,9 @@ it.each([
   ['', 'YB'],
 ])('makes the avatar letters of "%s"', (name, letters) => {
   expect(initialsOf(name)).toBe(letters);
+});
+
+it('gives a noun its right Arabic form after a number', () => {
+  const units = [0, 1, 2, 3, 10, 11, 100, 105, 1_250].map((count) => countAr(count, AR_NOUNS.unit));
+  expect(units).toEqual(['0 وحدة', 'وحدة واحدة', 'وحدتين', '3 وحدات', '10 وحدات', '11 وحدة', '100 وحدة', '105 وحدات', '1,250 وحدة']);
 });

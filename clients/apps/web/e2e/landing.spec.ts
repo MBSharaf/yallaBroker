@@ -186,9 +186,9 @@ test('the prices page shows the prices of the country that the visitor picks', a
   // The real API: the seeded prices.
   await page.goto('/prices');
   await page.getByRole('button', { name: 'Egypt' }).click();
-  await expect(page.getByText('11,400', { exact: true })).toBeVisible();
+  await expect(page.getByText('11,400', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Saudi' }).click();
-  await expect(page.getByText('2,500', { exact: true })).toBeVisible();
+  await expect(page.getByText('2,500', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('row', { name: /Quick alert 2,500 SAR/ })).toBeVisible();
 });
 
@@ -219,6 +219,8 @@ test('language and look change in place and stay after a reload', async ({ page 
     if (reload) await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('مكان واحد');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    // A browser's translator once rewrote the Arabic of the site into nonsense.
+    await expect(page.locator('html')).toHaveAttribute('translate', 'no');
     await expect(page.locator('html')).toHaveClass(/dark/);
   }
 });

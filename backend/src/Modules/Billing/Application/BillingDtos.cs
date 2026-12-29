@@ -124,4 +124,5 @@ public sealed record CompanyUsageDto(
     bool IsStopped,
     CompanyPlanState State,
     int UsedSeats,
-    int UsedProjects);
+    int UsedProjects,
+    DateTime? TrialStartedAtUtc = null);

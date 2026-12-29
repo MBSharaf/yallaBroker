@@ -3,16 +3,19 @@ import { useLocale } from '@yallabroker/ui';
 import { ArrowUp, WhatsApp } from '@yallabroker/ui/icons';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
+import { PhoneBar, PhoneBarItem } from '../phone/PhoneBar';
 import { contactLinks, ContactList } from './contacts';
 import { siteCopy } from './copy';
 import { PAGES, type SitePage } from './pages';
 import { ButtonLink, Headline, plainText } from './parts';
 import './site.css';
+import './site-motion.css';
 import { LookButtons, SiteLogo, SiteMenu } from './SiteMenu';
 import { Stage } from './Stage';
 import type { StageName } from './stage/views';
 
 const TOP_PAGES = ['home', 'developers', 'brokerages', 'prices', 'faqs', 'about'] as const;
+const PHONE_PAGES = ['home', 'developers', 'brokerages', 'prices', 'signIn'] as const;
 const FOOTER_GROUPS: { name: 'site' | 'company'; pages: SitePage[] }[] = [
   { name: 'site', pages: ['developers', 'brokerages', 'prices', 'apply'] },
   { name: 'company', pages: ['about', 'faqs', 'contact', 'signIn'] },
@@ -51,6 +54,13 @@ export function SiteFrame({ title, children }: { title: string; children: ReactN
         <SiteFooter />
       </div>
       <SiteMenu />
+      <PhoneBar label={t.shortMenu}>
+        {PHONE_PAGES.map((page) => (
+          <NavLink key={page} to={PAGES[page].path} end>
+            <PhoneBarItem icon={PAGES[page].icon} label={t.shortPages[page]} />
+          </NavLink>
+        ))}
+      </PhoneBar>
       <FloatingButtons />
     </div>
   );
@@ -93,8 +103,8 @@ function SiteFooter() {
         </ul>
         <div className="pub-foot-end">
           <span>© 2026 {t.brand}</span>
-          <span dir="ltr">
-            Powered by{' '}
+          <span dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+            {locale === 'ar' ? 'تنفيذ' : 'Powered by'}{' '}
             <a href="https://pharosline.com" target="_blank" rel="noopener">
               pharosline.com
             </a>

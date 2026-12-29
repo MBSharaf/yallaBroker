@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CatalogAssetOwnerKind, formatDay, formatMoney, resolveUrl, UnitStatus, type Project } from '@yallabroker/core';
-import { buttonClass, cn, useLocale } from '@yallabroker/ui';
+import { BigFigure, buttonClass, cn, useLocale } from '@yallabroker/ui';
 import { FileSpreadsheet } from '@yallabroker/ui/icons';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -8,6 +8,7 @@ import { usePermissions } from '../../portal/permissions';
 import { Building } from '../../spatial/Building';
 import { toBuildings } from '../../spatial/buildingLevels';
 import { PropertyPhoto } from '../../spatial/PropertyPhoto';
+import { Scene } from '../../spatial/Scene';
 import { countByStatus, StatusBar, StatusBoxes } from '../../spatial/unitStatus';
 import { allUnitsQuery, assetsQuery } from '../queries';
 import { homeCopy } from './copy';
@@ -40,39 +41,45 @@ export function HomeHero({ projects }: { projects: Project[] }) {
   };
 
   return (
-    <section className={cn('s-hero', !levels && 'slim')}>
+    <section className={cn('s-hero s-cine', !levels && 'slim')}>
+      <Scene src={photo ? resolveUrl(photo.signedUrl) : project.coverImageUrl && resolveUrl(project.coverImageUrl)} />
       <div className="s-hero-text">
-        {projects.length > 1 && (
-          <div className="s-chips">
-            {projects.slice(0, MAX_CHOICES).map((item) => (
-              <button key={item.id} type="button" className="s-pill s-sm" aria-pressed={item.id === project.id} onClick={() => choose(item.id)}>
-                <bdi>{item.name}</bdi>
-              </button>
-            ))}
-          </div>
-        )}
-        <div>
-          <h2 className="s-title"><bdi>{project.name}</bdi></h2>
-          <p className="s-sub mt-1">
-            {project.district}{locale === 'ar' ? '، ' : ', '}{project.city}
-            {project.deliveryDate && `. ${t.delivery(formatDay(project.deliveryDate, locale))}`}
-          </p>
-        </div>
-        <p className="font-medium">
-          {t.sold(counts[UnitStatus.Sold] ?? 0, project.unitCount)}
-          {locale === 'ar' ? '، ' : ', '}
-          {project.fromPrice === null ? t.noAvailable : t.from(formatMoney(project.fromPrice, locale, true))}
-        </p>
-        <StatusBar counts={counts} />
-        <StatusBoxes counts={counts} picked={status} onPick={setStatus} />
-        <div className="s-chips mt-auto pt-1">
-          <Link to={`/portal/projects/${project.id}`} className={buttonClass()}>{t.openProject}</Link>
-          {can('units.import_ai') && (
-            <Link to={`/portal/projects/${project.id}/import`} className={buttonClass({ variant: 'glass' })}>
-              <FileSpreadsheet aria-hidden className="size-4.5" />
-              {t.excel}
-            </Link>
+        <div className="s-hero-top">
+          {projects.length > 1 && (
+            <div className="s-chips">
+              {projects.slice(0, MAX_CHOICES).map((item) => (
+                <button key={item.id} type="button" className="s-pill s-sm" aria-pressed={item.id === project.id} onClick={() => choose(item.id)}>
+                  <bdi>{item.name}</bdi>
+                </button>
+              ))}
+            </div>
           )}
+          <div>
+            <h2 className="s-title"><bdi>{project.name}</bdi></h2>
+            <p className="s-sub mt-1">
+              {project.district}{locale === 'ar' ? '، ' : ', '}{project.city}
+              {project.deliveryDate && `. ${t.delivery(formatDay(project.deliveryDate, locale))}`}
+            </p>
+          </div>
+          <BigFigure label={t.availableNow} value={counts[UnitStatus.Available] ?? project.availableCount} />
+        </div>
+        <div className="s-hero-glass">
+          <p className="font-medium">
+            {t.sold(counts[UnitStatus.Sold] ?? 0, project.unitCount)}
+            {locale === 'ar' ? '، ' : ', '}
+            {project.fromPrice === null ? t.noAvailable : t.from(formatMoney(project.fromPrice, locale, true))}
+          </p>
+          <StatusBar counts={counts} />
+          <StatusBoxes counts={counts} picked={status} onPick={setStatus} />
+          <div className="s-chips mt-auto pt-1">
+            <Link to={`/portal/projects/${project.id}`} className={buttonClass()}>{t.openProject}</Link>
+            {can('units.import_ai') && (
+              <Link to={`/portal/projects/${project.id}/import`} className={buttonClass({ variant: 'glass' })}>
+                <FileSpreadsheet aria-hidden className="size-4.5" />
+                {t.excel}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
       {levels && (

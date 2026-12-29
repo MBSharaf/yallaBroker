@@ -6,41 +6,47 @@ import {
   marketplace,
   SavedTargetKind,
   UnitStatus,
+  withPending,
   type MarketplaceProjectCard,
   type MarketplaceUnitCard,
   type SavedTargetKindValue,
   type StartConversationPayload,
+  type Toggle,
 } from '@yallabroker/core';
 import { catalogCopy, marketplaceCopy } from '@yallabroker/core/copy';
-import { buttonClass, GlassButton, Lines, StatusPill, useLocale, useToast } from '@yallabroker/ui';
+import { burst, buttonClass, GlassButton, Lines, StatusPill, useLocale, useToast } from '@yallabroker/ui';
 import { Heart } from '@yallabroker/ui/icons';
 import { useMemo, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermissions } from '../portal/permissions';
-import { useAction } from '../session/useAction';
+import { useAction, usePending } from '../session/useAction';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
 import { CommissionNote } from './CommissionNote';
 import { VisibilityBadges } from './MarketplaceBadges';
 import { marketCopy } from './copy';
-import { MARKETPLACE_KEY, savedQuery } from './queries';
+import { savedQuery } from './queries';
 import { UpdatedNote } from './UpdatedNote';
 
-/** What the signed-in broker saved. Empty for someone who may not save. */
+const SAVES = ['save'];
+
+/** What the signed-in broker saved, with the hearts pressed a moment ago. Empty for someone who may not save. */
 export function useSavedIds() {
   const { can } = usePermissions();
   const { data } = useQuery({ ...savedQuery, enabled: can('marketplace.saved.manage') });
-  return useMemo(() => new Set([...(data?.projects ?? []), ...(data?.units ?? [])].map((item) => item.id)), [data]);
+  const pending = usePending(SAVES);
+  return useMemo(() => withPending([...(data?.projects ?? []), ...(data?.units ?? [])].map((item) => item.id), pending), [data, pending]);
 }
 
+/** Fills at once. If the server refuses, the heart goes back and a message says why. */
 export function HeartButton({ targetKind, targetId, name, isSaved }: { targetKind: SavedTargetKindValue; targetId: string; name: string; isSaved: boolean }) {
   const { locale } = useLocale();
   const own = marketCopy[locale];
-  const t = marketplaceCopy[locale].actions;
   const { can } = usePermissions();
-  const toggle = useAction(
-    () => (isSaved ? marketplace.unsave(targetKind, targetId) : marketplace.save(targetKind, targetId)),
-    { done: isSaved ? t.savedRemoved : t.savedAdded, refresh: [MARKETPLACE_KEY] },
-  );
+  const toggle = useAction(({ id, on }: Toggle) => (on ? marketplace.save(targetKind, id) : marketplace.unsave(targetKind, id)), {
+    queue: SAVES,
+    toastError: true,
+    refresh: [savedQuery.queryKey],
+  });
   if (!can('marketplace.saved.manage')) return null;
   return (
     <button
@@ -48,8 +54,10 @@ export function HeartButton({ targetKind, targetId, name, isSaved }: { targetKin
       className="s-heart"
       aria-pressed={isSaved}
       aria-label={`${isSaved ? own.unsave : own.save}: ${name}`}
-      disabled={toggle.busy}
-      onClick={() => toggle.run(undefined)}
+      onClick={(event) => {
+        if (!isSaved) burst(event.currentTarget);
+        toggle.run({ id: targetId, on: !isSaved });
+      }}
     >
       <Heart aria-hidden />
     </button>
@@ -69,7 +77,7 @@ export function AskButton({ about, className }: { about: StartConversationPayloa
   });
   if (!can('broker_chat.send')) return null;
   return (
-    <GlassButton variant="glass" className={className} disabled={start.isPending} onClick={() => start.mutate()}>
+    <GlassButton variant="glass" className={className} busy={start.isPending} onClick={() => start.mutate()}>
       {marketCopy[locale].ask}
     </GlassButton>
   );

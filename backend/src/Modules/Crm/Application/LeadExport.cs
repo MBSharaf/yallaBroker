@@ -41,7 +41,7 @@ public sealed class LeadExport(CrmDbContext db, LeadService leads, ITenantContex
                 rows.GroupBy(l => l.Status).OrderBy(g => g.Key).Select(g => (IReadOnlyList<object?>)[Status(g.Key), g.Count()]).ToList()),
             new SheetData(T("Clients", "العملاء"),
                 [T("Number", "الرقم"), T("Registered", "اتسجل"), T("Client", "العميل"), T("Phone", "التليفون"), T("Project", "المشروع"), T("Unit", "الوحدة"),
-                    T("Developer", "المطور"), T("Brokerage", "شركة التسويق"), T("Broker", "المسوق"), T("Employee", "الموظف المسؤول"), T("Budget", "الميزانية"), T("Status", "الحالة"), T("Protected until", "محمي لحد")],
+                    T("Developer", "المطور"), T("Brokerage", "شركة التسويق"), T("Broker", "البروكر"), T("Employee", "الموظف المسؤول"), T("Budget", "الميزانية"), T("Status", "الحالة"), T("Protected until", "محمي لحد")],
                 rows.Select(l => (IReadOnlyList<object?>)
                 [
                     l.ReferenceCode, l.SubmittedAtUtc, l.CustomerFullName, l.CustomerPhone, l.ProjectName, l.UnitCode, l.DeveloperName, l.BrokerageName,

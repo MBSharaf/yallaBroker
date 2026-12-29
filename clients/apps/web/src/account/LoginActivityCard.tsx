@@ -6,7 +6,7 @@ import { QueryView } from '../session/QueryView';
 
 const EMPTY_COPY = {
   en: 'No sign-in activity recorded yet.',
-  ar: 'لا يوجد سجل دخول مسجل حتى الآن.',
+  ar: 'مفيش مرات دخول متسجلة لسه.',
 } as const;
 
 export function LoginActivityCard() {

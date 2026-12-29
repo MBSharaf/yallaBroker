@@ -114,14 +114,14 @@ public sealed class PublicListing(
     }
 
     public static string Facts(PublicUnitDto unit) => Join(
-        $"{unit.AreaSqm:0.##} م²", unit.Bedrooms is { } rooms ? $"{rooms} غرف" : null, unit.Floor is { } floor ? $"الدور {floor}" : null,
-        unit.DownPayment is { } down ? $"مقدم {Money(down)} جنيه" : null, unit.InstallmentYears is { } years ? $"تقسيط {years} سنين" : null, $"{unit.District}، {unit.City}");
+        $"{unit.AreaSqm:0.##} م²", unit.Bedrooms is { } rooms ? ArabicCount.Rooms(rooms) : null, unit.Floor is { } floor ? $"الدور {floor}" : null,
+        unit.DownPayment is { } down ? $"مقدم {Money(down)} جنيه" : null, unit.InstallmentYears is { } years ? $"تقسيط {ArabicCount.Years(years)}" : null, $"{unit.District}، {unit.City}");
 
     private static string? Terms(decimal? down, int? years) => (down, years) switch
     {
-        ({ } share, { } length) => $"مقدم {share:0.##}% وتقسيط {length} سنين",
+        ({ } share, { } length) => $"مقدم {share:0.##}% وتقسيط {ArabicCount.Years(length)}",
         ({ } share, null) => $"مقدم {share:0.##}%",
-        (null, { } length) => $"تقسيط {length} سنين",
+        (null, { } length) => $"تقسيط {ArabicCount.Years(length)}",
         _ => null
     };
 
