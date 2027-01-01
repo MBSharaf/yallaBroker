@@ -12,6 +12,7 @@ import { HeartButton } from '../../../market/HeartButton';
 import { UpdatedNote } from '../../../market/UpdatedNote';
 import { MARKET_KEY, useAskAssistant, useSavedIds } from '../../../market/useMarket';
 import { VisibilityPills } from '../../../market/VisibilityPills';
+import { isSamePicture } from '../../../photos/useUnitPhotos';
 import { useLocale, useTr } from '../../../session/locale';
 import { usePermissions } from '../../../session/permissions';
 import { Button } from '../../../ui/Button';
@@ -45,7 +46,7 @@ export default function MarketplaceProjectDetailScreen() {
             <Grid>
               <Actions data={data} />
             </Grid>
-            {data.summary.isSummaryOnly ? <Models data={data} /> : <Units units={data.units} />}
+            {data.summary.isSummaryOnly ? <Models data={data} /> : <Units units={data.units} projectPhoto={data.summary.coverImageUrl} />}
           </>
         )}
       </QueryView>
@@ -123,7 +124,7 @@ function Models({ data: { summaryOnlyModels } }: { data: MarketplaceProjectDetai
 }
 
 /** Compact rows: a small photo, the price and the facts. A row opens the unit. */
-function Units({ units }: { units: MarketplaceUnitCard[] }) {
+function Units({ units, projectPhoto }: { units: MarketplaceUnitCard[]; projectPhoto: string | null }) {
   const { locale } = useLocale();
   const tr = useTr();
   const t = marketplaceCopy[locale];
@@ -136,21 +137,22 @@ function Units({ units }: { units: MarketplaceUnitCard[] }) {
       <Txt look="heading">{t.sections.units}</Txt>
       <Choices line label={t.sections.units} value={only} onChange={setOnly} options={[{ value: 'free', label: `${tr('Available', 'المتاح')} (${free.length})` }, { value: 'all', label: `${tr('All', 'الكل')} (${units.length})` }]} />
       {items.length === 0 && <Card><Txt color={colors.slate600}>{t.empty.units}</Txt></Card>}
-      <Grid>{items.slice(0, shown).map((unit) => <UnitRow key={unit.id} unit={unit} />)}</Grid>
+      <Grid>{items.slice(0, shown).map((unit) => <UnitRow key={unit.id} unit={unit} projectPhoto={projectPhoto} />)}</Grid>
       {shown < items.length && <Button variant="glass" label={marketCopy[locale].more} onPress={() => setShown(shown + STEP)} />}
     </>
   );
 }
 
-function UnitRow({ unit }: { unit: MarketplaceUnitCard }) {
+function UnitRow({ unit, projectPhoto }: { unit: MarketplaceUnitCard; projectPhoto: string | null }) {
   const { locale } = useLocale();
+  const tr = useTr();
   const t = marketplaceCopy[locale];
   const cat = catalogCopy[locale];
   const facts = [cat.unitTypes[unit.unitType], unit.bedrooms === null ? '' : t.rooms(unit.bedrooms), t.areaSqm(unit.areaSqm)].filter(Boolean);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${marketCopy[locale].details}: ${unit.code}`} onPress={() => router.push(`/marketplace/unit/${unit.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
       <Card style={{ flexDirection: 'row', gap: 12, padding: 10 }}>
-        <Photo url={unit.coverImageUrl} label="" style={{ width: 104, aspectRatio: 0.95, borderRadius: 15 }} />
+        <Photo url={unit.coverImageUrl ?? projectPhoto} label="" style={{ width: 104, aspectRatio: 0.95, borderRadius: 15 }} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Txt code look="small" bold>{unit.code}</Txt>
@@ -159,6 +161,7 @@ function UnitRow({ unit }: { unit: MarketplaceUnitCard }) {
           <Txt bold>{formatMoney(unit.price, locale)}</Txt>
           <Txt look="small" color={colors.slate600}>{facts.join(' · ')}</Txt>
           <CommissionNote commission={unit.commission} />
+          {isSamePicture(unit.coverImageUrl ?? projectPhoto, projectPhoto) && <Txt look="small" color={colors.slate500}>{tr('Photo of the project', 'الصورة للمشروع')}</Txt>}
           <UpdatedNote at={unit.updatedAtUtc} />
         </View>
       </Card>

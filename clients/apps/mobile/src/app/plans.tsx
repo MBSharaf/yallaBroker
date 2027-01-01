@@ -11,13 +11,14 @@ import {
   formatBillingRegionLabel,
   formatCurrency,
   formatDate,
+  keepSigns,
   team,
   type RegionalPlanItem,
 } from '@yallabroker/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { BILLING_KEY, MyPlanCard, pricingQuery, subscriptionQuery } from '../billing/MyPlanCard';
+import { BILLING_KEY, MyPlanCard, planName, pricingQuery, subscriptionQuery } from '../billing/MyPlanCard';
 import { useLocale } from '../session/locale';
 import { useCurrentUser, useSession } from '../session/session';
 import { Button } from '../ui/Button';
@@ -128,11 +129,6 @@ export default function PlansScreen() {
     onError: (err) => setPayError(errorMessage(err, locale)),
   });
 
-  const plans = [...(query.data?.developerPlans ?? []), ...(query.data?.brokeragePlans ?? [])];
-  const subscriptionName = (code: string) => {
-    const plan = plans.find((item) => item.planCode === code);
-    return plan ? (locale === 'ar' ? plan.nameAr : plan.nameEn) : code;
-  };
   const regionBadge = query.data
     ? formatBillingRegionLabel(query.data.resolvedRegion, query.data.currencyCode, locale)
     : undefined;
@@ -170,8 +166,7 @@ export default function PlansScreen() {
             {t.activePlan}
           </Txt>
           <Txt look="heading">
-            {subscriptionName(subscription.planCode)} ·{' '}
-            {formatCurrency(subscription.lockedActualAmount, subscription.currencyCode, locale)}
+            {[planName(query.data, subscription.planCode, locale), formatCurrency(subscription.lockedActualAmount, subscription.currencyCode, locale)].filter(Boolean).join(' · ')}
           </Txt>
           <Txt look="small" color={colors.slate600}>
             {t.ends} {formatDate(subscription.currentPeriodEndUtc, locale)}. {t.noAutoRenew}
@@ -264,12 +259,12 @@ export default function PlansScreen() {
 
             return (
               <Card key={plan.planCode} hero={plan.isHighlighted}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <Txt look="heading">
                     {locale === 'ar' ? plan.nameAr : plan.nameEn}
                   </Txt>
                   {plan.marketingDiscountBadge && (
-                    <Pill tone="gold" label={plan.marketingDiscountBadge} />
+                    <Pill tone="gold" label={keepSigns(plan.marketingDiscountBadge)} />
                   )}
                 </View>
 
@@ -277,7 +272,7 @@ export default function PlansScreen() {
                   {actualText}
                 </Txt>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
                   {isMonthly && (
                     <Txt look="small" color={colors.slate600}>
                       {t.perMonth}

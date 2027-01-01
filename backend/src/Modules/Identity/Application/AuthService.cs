@@ -250,6 +250,10 @@ public sealed class AuthService(
         CancellationToken cancellationToken = default)
         => db.RetryOnConflictAsync(() => TryRefreshAsync(rawRefreshToken, clientPlatform, ipAddress, cancellationToken), cancellationToken);
 
+    /// <summary>A phone whose session ended must not go on receiving the notifications of that account.</summary>
+    private Task StopPushesAsync(Guid userId, UserDevice device, CancellationToken cancellationToken)
+        => pushRevoker?.RevokeForUserDeviceAsync(userId, device.DeviceIdentifier, cancellationToken) ?? Task.CompletedTask;
+
     private async Task<Result<AuthTokensPayload>> TryRefreshAsync(
         string rawRefreshToken,
         string clientPlatform,
@@ -308,6 +312,7 @@ public sealed class AuthService(
                 user.Id);
 
             await db.SaveChangesAsync(cancellationToken);
+            await StopPushesAsync(user.Id, device, cancellationToken);
             return Result<AuthTokensPayload>.Failure(Error.Unauthorized("REFRESH_TOKEN_REUSE_DETECTED", "Session compromised. All tokens in this session family have been revoked."));
         }
 
@@ -315,6 +320,7 @@ public sealed class AuthService(
         {
             existingToken.Revoke(utcNow, "SESSION_EXPIRED_OR_INVALID");
             await db.SaveChangesAsync(cancellationToken);
+            await StopPushesAsync(user.Id, device, cancellationToken);
             return Result<AuthTokensPayload>.Failure(Error.Unauthorized("SESSION_EXPIRED", "Session has expired or been revoked."));
         }
 
@@ -570,6 +576,11 @@ public sealed class AuthService(
 
         db.AddAuditEntry(clock, new AuditEntry("AUTH_PASSWORD_RESET_COMPLETED", "User", user.Id.ToString(), null, AuditJson.Serialize(new { allSessionsRevoked = true }), AuditOperationResult.Success, ipAddress, user.CompanyId, ResolveActorType(user)), user.Id);
         await db.SaveChangesAsync(cancellationToken);
+        if (pushRevoker is not null)
+        {
+            await pushRevoker.RevokeAllForUserAsync(user.Id, cancellationToken);
+        }
+
         return Result.Success();
     }
 

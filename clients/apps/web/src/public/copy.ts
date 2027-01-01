@@ -10,7 +10,7 @@ const ar = {
     brokerages: 'لشركات التسويق',
     prices: 'الأسعار',
     example: 'مثال لصفحة مشروع',
-    about: 'من نحن',
+    about: 'إحنا مين',
     faqs: 'الأسئلة',
     contact: 'تواصل معنا',
     apply: 'سجّل شركتك',

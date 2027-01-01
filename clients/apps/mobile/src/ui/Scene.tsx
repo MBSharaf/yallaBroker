@@ -9,6 +9,8 @@ import { Rise } from './motion';
 import { Txt } from './Txt';
 
 const HEIGHT = 560;
+/** Behind the photo, and behind the clock once the page moves. */
+export const SCENE_DARK = '#14171F';
 /** The light of the hour over the photo. */
 const SUN = {
   dawn: 'rgba(255, 196, 160, 0.3)',
@@ -17,15 +19,18 @@ const SUN = {
   night: 'rgba(92, 74, 214, 0.32)',
 } as const;
 
+/** Dark enough down to the last word that a photo with its own writing, or a white one, leaves our words readable. */
+const SHADE = ['rgba(10, 12, 18, 0.86)', 'rgba(10, 12, 18, 0.74)', 'rgba(10, 12, 18, 0.62)', 'rgba(247, 246, 242, 0)', colors.canvas] as const;
+
 /** The photo under the top of a screen. It darkens behind the words and melts into the page. `Screen` draws it. */
 export function ScenePhoto({ url }: { url: string | null }) {
   const [light] = useState(() => daylightAt(new Date().getHours()));
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.scene}>
-      <LinearGradient colors={['#14171F', '#343A49']} style={styles.dark} />
+      <LinearGradient colors={[SCENE_DARK, '#343A49']} style={styles.dark} />
       {url && <Image source={{ uri: resolveUrl(url) }} resizeMode="cover" style={styles.dark} />}
       <LinearGradient colors={[SUN[light], 'transparent']} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 0.7 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(10, 12, 18, 0.76)', 'rgba(10, 12, 18, 0.5)', 'rgba(10, 12, 18, 0.08)', 'rgba(247, 246, 242, 0)', colors.canvas]} locations={[0, 0.42, 0.68, 0.76, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={SHADE} locations={[0, 0.42, 0.6, 0.78, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

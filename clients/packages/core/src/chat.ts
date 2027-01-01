@@ -125,6 +125,8 @@ export interface ReferencedUnitPreview {
   bedrooms: number | null;
   status: number;
   isSummaryOnly: boolean;
+  /** The unit's own photo, or the cover of its project. Empty when neither has one. */
+  photoUrl?: string | null;
 }
 
 export interface ChatMessage {

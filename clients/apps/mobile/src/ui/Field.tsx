@@ -1,7 +1,9 @@
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useLocale } from '../session/locale';
+import { inputSide } from './direction';
 import { colors, radius } from './theme';
 import { Txt } from './Txt';
+import { MAX_TEXT_SCALE } from './useRoom';
 
 interface FieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -19,7 +21,7 @@ export function Field({ label, error, hint, code = false, ...input }: FieldProps
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
-        maxFontSizeMultiplier={1.4}
+        maxFontSizeMultiplier={MAX_TEXT_SCALE}
         placeholderTextColor={colors.slate500}
         autoCapitalize={code ? 'none' : undefined}
         autoCorrect={!code}
@@ -28,8 +30,7 @@ export function Field({ label, error, hint, code = false, ...input }: FieldProps
           {
             borderColor: error ? colors.danger : colors.rim,
             ...(input.multiline ? { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' as const } : {}),
-            textAlign: rtl ? 'right' : 'left',
-            writingDirection: rtl && !code ? 'rtl' : 'ltr',
+            ...inputSide(rtl, code),
             fontFamily: locale === 'ar' && !code ? 'Cairo_500Medium' : 'PlusJakartaSans_500Medium',
           },
         ]}

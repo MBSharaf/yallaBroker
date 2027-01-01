@@ -11,7 +11,7 @@ export * from './commissions';
 export * from './companyControl';
 export * from './contact';
 export * from './crm';
-export { ApiError, configureApi, resolveUrl, type ApiTransport, api } from './client';
+export { ApiError, configureApi, isServerUp, isUnreachable, resolveUrl, type ApiTransport, api } from './client';
 export * from './daylight';
 export * from './documents';
 export { errorMessage, type Locale } from './errors';

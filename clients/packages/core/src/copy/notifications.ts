@@ -1,9 +1,15 @@
 import type { Locale } from '../errors';
 import { NotificationType, type NotificationTypeValue } from '../notifications';
 
+/** What a kind of reader sees under the title of the page, and on it while it has nothing. */
+interface AudienceCopy {
+  subtitle: string;
+  empty: string;
+}
+
 interface NotificationsLocaleCopy {
   title: string;
-  subtitle: string;
+  audiences: Record<'developer' | 'brokerage' | 'other', AudienceCopy>;
   bellLabel: string;
   unreadBadge: (count: number) => string;
   tabs: {
@@ -23,11 +29,23 @@ interface NotificationsLocaleCopy {
     savePreferences: string;
     saving: string;
     savedToast: string;
-    enablePush: string;
-    pushActive: string;
-    pushDenied: string;
-    pushUnavailable: string;
   };
+  /** Notifications on the phone itself. */
+  phone: {
+    channel: string;
+    askTitle: string;
+    askText: string;
+    askLater: string;
+    turnOn: string;
+    on: string;
+    refused: string;
+    blocked: string;
+    openSettings: string;
+    failed: string;
+    retry: string;
+    unavailable: string;
+  };
+  states: { on: string; off: string };
   badges: {
     vipEarlyAccess: string;
     privateVip: string;
@@ -61,7 +79,20 @@ interface NotificationsLocaleCopy {
 export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
   en: {
     title: 'Notifications',
-    subtitle: 'News from the market and from the developers you follow.',
+    audiences: {
+      developer: {
+        subtitle: 'Your chats, clients and deals, and news from the platform.',
+        empty: 'No notifications yet. A broker who needs you, a new client and every deal show here.',
+      },
+      brokerage: {
+        subtitle: 'News from the market and from the developers you follow.',
+        empty: 'No notifications yet. Follow a developer to get prices and launches here.',
+      },
+      other: {
+        subtitle: 'Everything new on your account.',
+        empty: 'No notifications yet.',
+      },
+    },
     bellLabel: 'Notifications',
     unreadBadge: (count) => `${count} unread`,
     tabs: {
@@ -81,11 +112,22 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       savePreferences: 'Save preferences',
       saving: 'Saving…',
       savedToast: 'Saved.',
-      enablePush: 'Turn on alerts for this phone',
-      pushActive: 'Alerts are on',
-      pushDenied: 'Notifications are off for this app. Turn them on in your phone settings.',
-      pushUnavailable: 'This version of the app cannot receive phone alerts yet. You still see every notification here.',
     },
+    phone: {
+      channel: 'YallaBroker notifications',
+      askTitle: 'Get notifications on this phone?',
+      askText: 'We tell you when a chat needs you, a client is accepted or a deal moves, even while the app is closed.',
+      askLater: 'Not now',
+      turnOn: 'Turn on phone notifications',
+      on: 'Phone notifications are on',
+      refused: 'Notifications are off on this phone. Press the button to turn them on.',
+      blocked: 'Notifications are off for this app. Turn them on in your phone settings.',
+      openSettings: 'Open phone settings',
+      failed: 'We could not turn on notifications on this phone. Check the internet and try again.',
+      retry: 'Try again',
+      unavailable: 'This version of the app cannot receive phone notifications. You still see every notification here.',
+    },
+    states: { on: 'On', off: 'Off' },
     badges: {
       vipEarlyAccess: 'Early access',
       privateVip: 'For VIP partners only',
@@ -145,7 +187,20 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
   },
   ar: {
     title: 'الإشعارات',
-    subtitle: 'أخبار السوق والمطورين اللي بتتابعهم.',
+    audiences: {
+      developer: {
+        subtitle: 'محادثاتك وعملاءك وصفقاتك وأخبار المنصة.',
+        empty: 'مفيش إشعارات لسه. أي بروكر محتاجك أو عميل جديد أو صفقة هيظهروا هنا.',
+      },
+      brokerage: {
+        subtitle: 'أخبار السوق والمطورين اللي بتتابعهم.',
+        empty: 'مفيش إشعارات لسه. تابع مطور عشان أسعاره وإطلاقاته توصلك هنا.',
+      },
+      other: {
+        subtitle: 'كل جديد على حسابك.',
+        empty: 'مفيش إشعارات لسه.',
+      },
+    },
     bellLabel: 'الإشعارات',
     unreadBadge: (count) => `الجديد: ${count}`,
     tabs: {
@@ -165,11 +220,22 @@ export const notificationsCopy: Record<Locale, NotificationsLocaleCopy> = {
       savePreferences: 'احفظ',
       saving: 'بنحفظ…',
       savedToast: 'اتحفظ.',
-      enablePush: 'شغّل إشعارات الموبايل',
-      pushActive: 'الإشعارات شغالة',
-      pushDenied: 'الإشعارات مقفولة للتطبيق ده. افتحها من إعدادات الموبايل.',
-      pushUnavailable: 'النسخة دي من التطبيق لسه مش بتستقبل إشعارات على الموبايل. كل الإشعارات هتلاقيها هنا.',
     },
+    phone: {
+      channel: 'إشعارات YallaBroker',
+      askTitle: 'تحب توصلك الإشعارات على الموبايل؟',
+      askText: 'هنبلغك لما محادثة تحتاجك أو عميل يتقبل أو صفقة تتحرك، حتى والتطبيق مقفول.',
+      askLater: 'مش دلوقتي',
+      turnOn: 'شغّل إشعارات الموبايل',
+      on: 'إشعارات الموبايل شغالة',
+      refused: 'الإشعارات مقفولة على الموبايل ده. دوس على الزرار عشان تشغلها.',
+      blocked: 'الإشعارات مقفولة للتطبيق ده. افتحها من إعدادات الموبايل.',
+      openSettings: 'افتح إعدادات الموبايل',
+      failed: 'ماقدرناش نشغل الإشعارات على الموبايل ده. اتأكد من النت وحاول تاني.',
+      retry: 'حاول تاني',
+      unavailable: 'النسخة دي من التطبيق مش بتستقبل إشعارات على الموبايل. كل الإشعارات هتلاقيها هنا.',
+    },
+    states: { on: 'شغال', off: 'مقفول' },
     badges: {
       vipEarlyAccess: 'قبل السوق',
       privateVip: 'لشركاء VIP بس',

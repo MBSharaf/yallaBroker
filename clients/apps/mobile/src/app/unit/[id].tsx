@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, CatalogAssetOwnerKind, formatDate, formatMoney, type Unit } from '@yallabroker/core';
-import { catalogCopy, unitExtraFacts } from '@yallabroker/core/copy';
+import { catalogCopy, marketCopy, unitExtraFacts } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
 import Share2 from 'lucide-react-native/icons/share-2';
 import { useState } from 'react';
-import { Share } from 'react-native';
+import { Share, View } from 'react-native';
 import { AskPriceApproval } from '../../control/AskPriceApproval';
 import { PhotosCard } from '../../developer/PhotosCard';
 import { UnitStatusPill } from '../../developer/pills';
 import { DEVELOPER_KEY } from '../../developer/queries';
 import { VisibilityCard } from '../../developer/VisibilityCard';
-import { useLocale } from '../../session/locale';
+import { useOwnUnitPhotos } from '../../photos/useUnitPhotos';
+import { useLocale, useTr } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { useAction } from '../../session/useAction';
 import { Button } from '../../ui/Button';
@@ -18,7 +19,8 @@ import { Card } from '../../ui/Card';
 import { Choices } from '../../ui/Choices';
 import { Facts } from '../../ui/Facts';
 import { Field } from '../../ui/Field';
-import { Notice } from '../../ui/Pill';
+import { Notice, Pill } from '../../ui/Pill';
+import { BigFigure, OnPhoto } from '../../ui/Scene';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
 import { Txt } from '../../ui/Txt';
@@ -28,14 +30,23 @@ const NEEDS_APPROVAL = 'PRICE_NEEDS_APPROVAL';
 export default function UnitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { locale } = useLocale();
+  const tr = useTr();
   const t = catalogCopy[locale];
   const unit = useQuery({ queryKey: [...DEVELOPER_KEY, 'unit', id], queryFn: () => catalog.unit(id) });
+  const { photos, ofProject } = useOwnUnitPhotos(id, unit.data);
   const details = unit.data && `${unit.data.projectName} · ${t.unitTypes[unit.data.type]} · ${unit.data.areaSqm} ${t.sqm}`;
   return (
-    <Screen title={unit.data?.code ?? ''} subtitle={details} onRefresh={unit.refetch} refreshing={unit.isRefetching}>
-      <QueryView query={unit} shape="page">
+    <Screen scene={photos[0] ?? null} title={unit.data?.code ?? ''} subtitle={details} onRefresh={unit.refetch} refreshing={unit.isRefetching}>
+      <QueryView query={unit} shape="photo">
         {(data) => (
           <>
+            <OnPhoto>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <UnitStatusPill status={data.status} />
+                {ofProject && <Pill label={tr('Photo of the project', 'الصورة للمشروع')} />}
+              </View>
+              <BigFigure label={marketCopy[locale].price} value={formatMoney(data.price, locale)} />
+            </OnPhoto>
             {/* A new version means new values, so the fields start again from them. */}
             <QuickEdit key={data.rowVersion} unit={data} />
             <Details unit={data} />
@@ -63,8 +74,6 @@ function QuickEdit({ unit }: { unit: Unit }) {
   const error = (mustAsk ? undefined : savePrice.error) ?? saveStatus.error ?? share.error;
   return (
     <Card>
-      <UnitStatusPill status={unit.status} />
-      <Txt look="title">{formatMoney(unit.price, locale)}</Txt>
       {error && <Notice tone="danger">{error}</Notice>}
       {can('units.status.edit') && (
         <Choices

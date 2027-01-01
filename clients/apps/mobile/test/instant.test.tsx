@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ApiError, chatApi, ChatSenderType, marketplace, SavedTargetKind, writeMessage } from '@yallabroker/core';
 import type { ReactNode } from 'react';
 import { Alert, Pressable, Text } from 'react-native';
-import { MessageList } from '../src/chat/MessageList';
+import { WaitingItem } from '../src/chat/MessageItem';
 import { useOutbox } from '../src/chat/useOutbox';
 import { HeartButton } from '../src/market/HeartButton';
 import { useSavedIds } from '../src/market/useMarket';
@@ -29,7 +29,7 @@ function Outbox() {
   const { send, waiting } = useOutbox('c-1', []);
   return (
     <>
-      <MessageList messages={[]} waiting={waiting} mine="broker" />
+      {waiting.map((one) => <WaitingItem key={one.message.clientMessageId} {...one} />)}
       <Pressable accessibilityRole="button" onPress={() => send(writeMessage('mob', { text: 'Hello', files: [], senderType: ChatSenderType.Broker, senderDisplayName: 'Salma' }))}><Text>Send it</Text></Pressable>
     </>
   );

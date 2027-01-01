@@ -122,8 +122,10 @@ public sealed class Conversation : BaseEntity, IBilateralTenantOwned
 
         if (State != ConversationState.HumanActive)
         {
+            // Asking again without a reason must not wipe the reason that the employees already see.
+            var reasonSoFar = State == ConversationState.WaitingForHuman ? EscalationReason : null;
             State = ConversationState.WaitingForHuman;
-            EscalationReason = string.IsNullOrWhiteSpace(reason) ? null : TrimTo(reason, 400);
+            EscalationReason = string.IsNullOrWhiteSpace(reason) ? reasonSoFar : TrimTo(reason, 400);
             UpdatedAtUtc = utcNow;
         }
     }

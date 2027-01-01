@@ -19,7 +19,8 @@ export const colors = {
 export const radius = {
   card: 22,
   panel: px(tokens.radiusPanel),
-  button: 99,
+  /** Half of a button's height: a pill with one line, and still a tidy box when large letters take two. */
+  button: 24,
   input: px(tokens.radiusInput),
 };
 export const gradients = {

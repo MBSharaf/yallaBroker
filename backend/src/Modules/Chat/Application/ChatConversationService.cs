@@ -58,6 +58,10 @@ public sealed class ChatConversationService(
     WebAppLinks links) : IChatConversationService
 {
     private const int MaxPageSize = 100;
+
+    /// <summary>The apps translate this text, so it must stay as it is.</summary>
+    private const string PersonRequestedNotice = "Broker requested a human sales advisor";
+    private static readonly TimeSpan PersonReminderGap = TimeSpan.FromMinutes(2);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<Result<ConversationDetailDto>> StartOrGetConversationAsync(StartConversationRequest request, CancellationToken ct = default)
@@ -749,14 +753,21 @@ public sealed class ChatConversationService(
         }
 
         var now = clock.UtcNow;
+        if (conversation.State != ConversationState.AiActive && await HasJustAskedForPersonAsync(conversation.Id, now, ct))
+        {
+            // A second tap. The employees already have the notification.
+            var assistantNames = await LoadAssistantNamesAsync([conversation.DeveloperTenantId], ct);
+            return Result<ConversationSummaryDto>.Success(ToSummaryDto(conversation, companyType, assistantNames));
+        }
+
         conversation.RequestHumanEscalation(request.Reason, now);
 
         var notice = ChatMessage.Create(
             conversation.Id, conversation.DeveloperTenantId, conversation.BrokerageTenantId,
             ChatSenderType.System, userId, "System", ChatMessageType.SystemNotice,
             string.IsNullOrWhiteSpace(request.Reason)
-                ? "Broker requested a human sales advisor."
-                : $"Broker requested a human sales advisor: {request.Reason.Trim()}",
+                ? $"{PersonRequestedNotice}."
+                : $"{PersonRequestedNotice}: {request.Reason.Trim()}",
             now);
         db.ChatMessages.Add(notice);
 
@@ -793,6 +804,18 @@ public sealed class ChatConversationService(
 
         var names = await LoadAssistantNamesAsync([conversation.DeveloperTenantId], ct);
         return Result<ConversationSummaryDto>.Success(ToSummaryDto(conversation, companyType, names));
+    }
+
+    /// <summary>A broker who still waits after <see cref="PersonReminderGap"/> may remind the employees.</summary>
+    private Task<bool> HasJustAskedForPersonAsync(Guid conversationId, DateTime now, CancellationToken ct)
+    {
+        var since = now - PersonReminderGap;
+        return db.ChatMessages.AsNoTracking().AnyAsync(
+            m => m.ConversationId == conversationId
+                && m.SenderType == ChatSenderType.System
+                && m.CreatedAtUtc > since
+                && m.TextContent != null
+                && m.TextContent.StartsWith(PersonRequestedNotice), ct);
     }
 
     public async Task<Result<ConversationSummaryDto>> TakeoverConversationAsync(
@@ -1199,11 +1222,7 @@ public sealed class ChatConversationService(
             var units = await catalogReader.GetUnitsByIdsAsync(unitIds, ct);
             return units
                 .Where(u => u.DeveloperId == developerTenantId)
-                .ToDictionary(
-                    u => u.Id,
-                    u => new ReferencedUnitPreviewDto(
-                        u.Id, u.ProjectId, u.ProjectName, u.Code, u.Price, u.CurrencyCode,
-                        u.AreaSqm, u.Bedrooms, u.Status, IsSummaryOnly: false));
+                .ToDictionary(u => u.Id, ReferencedUnitPreviewDto.From);
         }
     }
 

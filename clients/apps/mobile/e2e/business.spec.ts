@@ -245,7 +245,7 @@ test('a voice note reaches the other side of the chat', async () => {
   await button(broker, 'Record a voice note').click();
   await expect(visible(broker, /^0:0[1-9]$/)).toBeVisible();
   await button(broker, 'Send the voice note').click();
-  await expect(button(broker, /^voice-/)).toBeVisible();
+  await expect(button(broker, 'Play the voice message')).toBeVisible();
   await closeScreen(broker);
 });
 

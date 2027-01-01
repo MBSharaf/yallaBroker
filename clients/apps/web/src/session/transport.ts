@@ -1,5 +1,7 @@
-import { api, configureApi } from '@yallabroker/core';
+import { api, ApiError, configureApi } from '@yallabroker/core';
 
+/** The server refused the session. Any other failure says nothing about it. */
+const REFUSED = [401, 403];
 const CSRF_COOKIE = 'XSRF-TOKEN';
 
 function csrfToken() {
@@ -27,7 +29,11 @@ function refresh() {
     if (csrfToken() !== before) return true;
     return api.raw('/auth/refresh', { method: 'POST', body: '{}' }).then(
       () => true,
-      () => false,
+      (error: unknown) => {
+        if (error instanceof ApiError && REFUSED.includes(error.status)) return false;
+        // No answer: the session stays, and the page shows its message with a retry.
+        throw error;
+      },
     );
   });
 }

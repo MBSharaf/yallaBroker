@@ -1,4 +1,4 @@
-import { formatMoney } from '@yallabroker/core';
+import { formatMoney, formatPercent } from '@yallabroker/core';
 import { marketCopy } from '@yallabroker/core/copy';
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
@@ -34,7 +34,7 @@ export function Calculator({ price, downPayment, downPercent, years }: Calculato
   return (
     <Card>
       <Txt look="heading">{t.calculator}</Txt>
-      <Stepper label={t.down} text={`${down}%`} value={down} {...DOWN} onChange={setDown} />
+      <Stepper label={t.down} text={formatPercent(down)} value={down} {...DOWN} onChange={setDown} />
       <Stepper label={t.years} text={String(length)} value={length} {...YEARS} onChange={setLength} />
       <Facts items={[{ label: t.firstPayment, value: formatMoney(Math.round(first), locale) }, { label: t.quarterly, value: formatMoney(Math.round(quarterly), locale) }]} />
       <Txt look="small" color={colors.slate600}>{t.calcNote}</Txt>

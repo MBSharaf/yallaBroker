@@ -52,13 +52,14 @@ public sealed class DeveloperSupportAudienceReader(
             var staff = new List<AudienceRecipient>();
             foreach (var m in memberships)
             {
-                var explicitRevoke = m.RevokedOverrides.Contains(P.Chat.Takeover) && m.RevokedOverrides.Contains(P.Chat.View);
+                // Who may not see the chats must not read them in a notification either.
+                var mayNotSee = !m.IsCompanyOwner && m.RevokedOverrides.Contains(P.Chat.View);
                 var hasPerm = m.IsCompanyOwner
                     || m.GrantedOverrides.Contains(P.Chat.Takeover)
                     || m.GrantedOverrides.Contains(P.Chat.View)
                     || m.RoleIds.Any(chatRoleIds.Contains);
 
-                if (hasPerm && !explicitRevoke)
+                if (hasPerm && !mayNotSee)
                 {
                     staff.Add(new AudienceRecipient(m.UserId, m.TenantId, IsPlatformVip: false));
                 }

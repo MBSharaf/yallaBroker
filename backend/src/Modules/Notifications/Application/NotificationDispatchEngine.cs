@@ -43,9 +43,13 @@ public sealed class NotificationDispatchEngine(
     TenantContext mutableTenantContext,
     IRealtimeNotificationPusher realtime,
     IPushNotificationSender pushSender,
+    IPushTokenCleaner tokenCleaner,
     IDateTimeProvider clock,
     ILogger<NotificationDispatchEngine> logger) : INotificationDispatchEngine
 {
+    /// <summary>A phone takes the order of a text from its first letter, so an Arabic one that begins with an English name needs this unseen mark.</summary>
+    private const char RightToLeft = '\u200F';
+
     public async Task<NotificationDispatchResult> DispatchAsync(
         NotificationDraft draft,
         IReadOnlyList<AudienceRecipient> recipients,
@@ -87,8 +91,9 @@ public sealed class NotificationDispatchEngine(
                 alreadyNotifiedUsers = existing.ToHashSet();
             }
 
+            var lastSeenAfter = now - PushDeviceToken.QuietLimit;
             var rawTokens = await db.PushDeviceTokens.AsNoTracking().IgnoreQueryFilters()
-                .Where(t => userIds.Contains(t.UserId) && t.IsActive)
+                .Where(t => userIds.Contains(t.UserId) && t.IsActive && t.LastSeenAtUtc > lastSeenAfter)
                 .Select(t => new { t.UserId, t.Token, t.Platform, t.Language })
                 .ToListAsync(ct);
 
@@ -146,8 +151,8 @@ public sealed class NotificationDispatchEngine(
                         pushPayloads.Add(new PushPayload(
                             token,
                             platform,
-                            isArabic ? draft.TitleAr : draft.TitleEn,
-                            isArabic ? draft.BodyAr : draft.BodyEn,
+                            isArabic ? RightToLeft + draft.TitleAr : draft.TitleEn,
+                            isArabic ? RightToLeft + draft.BodyAr : draft.BodyEn,
                             draft.DeepLink,
                             draft.Type,
                             draft.Priority,
@@ -181,16 +186,7 @@ public sealed class NotificationDispatchEngine(
 
             // Deliver mobile push batch and revoke stale Expo/FCM/APNs tokens
             var pushSummary = await pushSender.SendBatchAsync(pushPayloads, ct);
-            if (pushSummary.InvalidTokens.Count > 0)
-            {
-                var invalidSet = pushSummary.InvalidTokens.ToArray();
-                await db.PushDeviceTokens
-                    .IgnoreQueryFilters()
-                    .Where(t => invalidSet.Contains(t.Token) && t.IsActive)
-                    .ExecuteUpdateAsync(set => set
-                        .SetProperty(t => t.IsActive, false)
-                        .SetProperty(t => t.RevokedAtUtc, clock.UtcNow), ct);
-            }
+            await tokenCleaner.RemoveAsync(pushSummary.InvalidTokens, now, ct);
 
             return new NotificationDispatchResult(created.Count, pushSummary.AttemptedCount);
         }

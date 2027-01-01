@@ -3,7 +3,7 @@ import { auth, homeAreaOf, isStrongPassword, type CurrentUser } from './auth';
 import { billingApi } from './billing';
 import { ApiError, configureApi, query } from './client';
 import { errorMessage } from './errors';
-import { AR_NOUNS, countAr, formatAgo, formatClock, formatCurrency, formatRegionName, initialsOf } from './format';
+import { AR_NOUNS, countAr, formatAgo, formatClock, formatCurrency, formatMoney, formatPercent, formatRegionName, initialsOf, keepSigns } from './format';
 import { toMobileDeepLink } from './notifications';
 import { pricing } from './pricing';
 
@@ -148,7 +148,7 @@ it('maps CRM lead, deal, pipeline and chat web deep links to mobile routes and l
   expect(errorMessage(new ApiError('LEAD_CORE_LOCKED'), 'ar')).toContain('قفل');
   expect(errorMessage(new ApiError('UNIT_ALREADY_LOCKED'), 'en')).toContain('already reserved or sold');
   expect(errorMessage(new ApiError('PAYMENT_EXCEEDS_REMAINING'), 'ar')).toContain('المتبقي');
-  expect(errorMessage(new ApiError('INVALID_FILE_SIGNATURE'), 'ar')).toContain('لا يطابق');
+  expect(errorMessage(new ApiError('INVALID_FILE_SIGNATURE'), 'ar')).toContain('نوعه');
 });
 
 it('shows the hour on a 24-hour clock, and nothing for a value that is not a date', () => {
@@ -168,4 +168,15 @@ it.each([
 it('gives a noun its right Arabic form after a number', () => {
   const units = [0, 1, 2, 3, 10, 11, 100, 105, 1_250].map((count) => countAr(count, AR_NOUNS.unit));
   expect(units).toEqual(['0 وحدة', 'وحدة واحدة', 'وحدتين', '3 وحدات', '10 وحدات', '11 وحدة', '100 وحدة', '105 وحدات', '1,250 وحدة']);
+});
+
+it('keeps the sign of a figure at its start inside Arabic', () => {
+  const island = (figure: string) => `\u2066${figure}\u2069`;
+  expect(formatPercent(-25)).toBe(island('-25%'));
+  expect(formatPercent(2.5)).toBe('2.5%');
+  expect(keepSigns('-25%')).toBe(island('-25%'));
+  expect(keepSigns('خصم -25% لحد 2026-12-31')).toBe(`خصم ${island('-25%')} لحد 2026-12-31`);
+  expect(formatMoney(-5_000, 'ar')).toBe(`${island('-5,000')} ج.م`);
+  expect(formatMoney(-2_500_000, 'ar', true)).toBe(`${island('-2.5')} مليون ج.م`);
+  expect(formatMoney(5_000, 'ar')).toBe('5,000 ج.م');
 });

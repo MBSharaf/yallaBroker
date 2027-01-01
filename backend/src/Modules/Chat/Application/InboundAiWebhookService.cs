@@ -184,9 +184,7 @@ public sealed class InboundAiWebhookService(
 
                 var allowedFromSameDev = visibleUnits.Where(u => u.DeveloperId == verifiedDevId).ToList();
                 filteredUnauthorizedCount = requestedIds.Length - allowedFromSameDev.Count;
-                authorizedUnitCards = allowedFromSameDev.Select(u => new ReferencedUnitPreviewDto(
-                    u.Id, u.ProjectId, u.ProjectName, u.Code, u.Price, u.CurrencyCode,
-                    u.AreaSqm, u.Bedrooms, u.Status, IsSummaryOnly: false)).ToList();
+                authorizedUnitCards = allowedFromSameDev.Select(ReferencedUnitPreviewDto.From).ToList();
 
                 if (filteredUnauthorizedCount > 0)
                 {
@@ -283,9 +281,9 @@ public sealed class InboundAiWebhookService(
                     BodyEn: string.IsNullOrWhiteSpace(payload.EscalationReason)
                         ? $"{conversation.BrokerDisplayName} needs a sales advisor in {conversation.ContextProjectName ?? conversation.DeveloperName}."
                         : payload.EscalationReason.Trim(),
-                    BodyAr: string.IsNullOrWhiteSpace(payload.EscalationReason)
+                    BodyAr: !HasArabic(payload.EscalationReason)
                         ? $"{conversation.BrokerDisplayName} محتاج موظف مبيعات بخصوص {conversation.ContextProjectName ?? conversation.DeveloperName}."
-                        : payload.EscalationReason.Trim(),
+                        : payload.EscalationReason!.Trim(),
                     DeepLink: $"/portal/chat/{conversation.Id}")), verifiedDevId);
             }
 
@@ -466,6 +464,10 @@ public sealed class InboundAiWebhookService(
             await db.SaveChangesAsync(ct);
         }
     }
+
+    /// <summary>The assistant often gives its reason in English, which says nothing to an employee who reads Arabic.</summary>
+    private static bool HasArabic(string? text)
+        => text?.Any(letter => letter is >= '\u0600' and <= '\u06FF') == true;
 
     private static string Truncate(string text, int maxLen)
         => text.Length <= maxLen ? text : text[..maxLen] + "...";

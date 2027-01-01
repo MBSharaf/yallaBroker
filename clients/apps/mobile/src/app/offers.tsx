@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, formatMoney } from '@yallabroker/core';
+import { catalog, formatMoney, formatPercent } from '@yallabroker/core';
 import { catalogCopy } from '@yallabroker/core/copy';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -62,9 +62,9 @@ export default function OffersScreen() {
           ) : (
             items.map((offer) => (
               <Card key={offer.id}>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Pill tone={offer.isActive ? 'success' : 'neutral'} label={offer.isActive ? t.offers.active : t.offers.stopped} />
-                  {offer.discountPercent !== null && <Pill tone="gold" label={`-${offer.discountPercent}%`} />}
+                  {offer.discountPercent !== null && <Pill tone="gold" label={formatPercent(-offer.discountPercent)} />}
                   {offer.offerPrice !== null && <Pill tone="gold" label={formatMoney(offer.offerPrice, locale, true)} />}
                 </View>
                 <Txt bold>{offer.title}</Txt>

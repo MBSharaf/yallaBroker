@@ -1,21 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { catalog, crmApi, formatAgo, formatMoney, LeadStatus, PriceApprovalStatus, UnitHoldStatus } from '@yallabroker/core';
-import { catalogCopy, companyControlCopy } from '@yallabroker/core/copy';
+import { catalog, formatAgo, formatMoney, ProjectStatus } from '@yallabroker/core';
+import { catalogCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import { View } from 'react-native';
 import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
-import { approvalsQuery, CRM_KEY, holdsQuery } from '../../control/queries';
+import { UnitsChart } from '../../charts/business';
+import { APPROVALS_KEY, CRM_KEY } from '../../control/queries';
 import { UnitStatusPill } from '../../developer/pills';
 import { DEVELOPER_KEY } from '../../developer/queries';
+import { WaitingCard } from '../../home/WaitingCard';
 import { useLocale, useTr } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Facts } from '../../ui/Facts';
 import { Grid } from '../../ui/Grid';
-import { Pill } from '../../ui/Pill';
-import { Row } from '../../ui/Row';
 import { BigFigure, Glass, OnPhoto } from '../../ui/Scene';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
@@ -33,7 +33,7 @@ export default function OverviewScreen() {
   const cover = useQuery({ queryKey: [...DEVELOPER_KEY, 'projects'], queryFn: catalog.projects, enabled: can('projects.view') }).data?.find((project) => project.coverImageUrl)?.coverImageUrl ?? null;
   const overview = useQuery({ queryKey: [...DEVELOPER_KEY, 'overview'], queryFn: catalog.overview });
   return (
-    <Screen wide tab="main" scene={cover} title={tr('Home', 'الرئيسية')} onRefresh={() => Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: BILLING_KEY })])} refreshing={overview.isRefetching}>
+    <Screen wide tab="main" scene={cover} title={tr('Home', 'الرئيسية')} onRefresh={() => Promise.all([overview.refetch(), queryClient.invalidateQueries({ queryKey: CRM_KEY }), queryClient.invalidateQueries({ queryKey: APPROVALS_KEY }), queryClient.invalidateQueries({ queryKey: BILLING_KEY })])} refreshing={overview.isRefetching}>
       <QueryView query={overview} shape="photo">
         {(data) => (
           <>
@@ -44,15 +44,15 @@ export default function OverviewScreen() {
             <Glass>
               <Facts
                 items={[
-                  { label: t.overview.reserved, value: data.units.reserved },
-                  { label: t.unitStatus[3] ?? '', value: data.units.sold },
                   { label: t.overview.projects, value: data.projects },
+                  { label: t.projectStatus[ProjectStatus.Published] ?? '', value: data.publishedProjects },
                 ]}
               />
               {can('units.import_ai') && <Button variant="mint" icon={FileSpreadsheet} label={t.import.button} onPress={() => router.push('/projects')} />}
             </Glass>
             <Grid>
-              <Waiting />
+              <WaitingCard />
+              <UnitsChart units={data.units} />
               <MyPlanCard />
               <Card style={{ gap: 4 }}>
                 <Txt look="heading">{t.overview.recent}</Txt>
@@ -72,27 +72,5 @@ export default function OverviewScreen() {
         )}
       </QueryView>
     </Screen>
-  );
-}
-
-/** The things that stop a broker until somebody answers. */
-function Waiting() {
-  const { locale } = useLocale();
-  const tr = useTr();
-  const { can } = usePermissions();
-  const leads = useQuery({ queryKey: [...CRM_KEY, 'waiting-leads'], queryFn: () => crmApi.listLeads({ status: LeadStatus.Pending, pageSize: 1 }), enabled: can('leads.view') });
-  const holds = useQuery({ ...holdsQuery, enabled: can('units.view') });
-  const approvals = useQuery({ ...approvalsQuery, enabled: can('units.price.approve') });
-  const rows = [
-    { count: leads.data?.totalCount ?? 0, title: tr('New clients', 'عملاء جداد'), text: tr('Answer within 24 hours', 'رد عليهم خلال 24 ساعة'), to: '/pipeline' as const },
-    { count: holds.data?.filter(({ status }) => status === UnitHoldStatus.Requested).length ?? 0, title: tr('Hold requests', 'طلبات حجز وحدات'), text: tr('Brokers wait for you', 'بروكرز مستنيين ردك'), to: '/holds' as const },
-    { count: approvals.data?.filter(({ status }) => status === PriceApprovalStatus.Waiting).length ?? 0, title: tr('Price approvals', 'موافقات أسعار'), text: companyControlCopy[locale].approvalStatuses[1], to: '/price-approvals' as const },
-  ].filter(({ count }) => count > 0);
-  return (
-    <Card style={{ gap: 4 }}>
-      <Txt look="heading">{tr('Waiting for you', 'مستنيين ردك')}</Txt>
-      {rows.length === 0 && <Txt look="small" color={colors.slate600}>{tr('Nothing waits for you now.', 'مفيش حاجة مستنياك دلوقتي.')}</Txt>}
-      {rows.map(({ count, title, text, to }) => <Row key={to} title={title} lines={[text]} end={<Pill tone="lime" label={String(count)} />} accessibilityLabel={`${title}: ${count}`} onPress={() => router.push(to)} />)}
-    </Card>
   );
 }

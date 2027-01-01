@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { companyControl, formatDate, LOG_AREAS, type CompanyLogItem, type LogArea } from '@yallabroker/core';
-import { companyControlCopy, companyLogValues } from '@yallabroker/core/copy';
+import { companyControlCopy, companyLogAction, companyLogValues } from '@yallabroker/core/copy';
 import ScrollText from 'lucide-react-native/icons/scroll-text';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -61,7 +61,7 @@ function LogRow({ item }: { item: CompanyLogItem }) {
   return (
     <View style={{ gap: 3, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 11 }}>
       <Txt look="small" bold>{item.actorName ?? t.logSystem}</Txt>
-      <Txt look="small">{t.logActions[item.action] ?? item.action.toLowerCase().replaceAll('_', ' ')}</Txt>
+      <Txt look="small">{companyLogAction(item.action, locale)}</Txt>
       {item.refused && <Pill tone="danger" label={t.logRefused} />}
       {before !== '' && <Txt look="small" color={colors.slate600}>{t.logBefore}: {before}</Txt>}
       {after !== '' && <Txt look="small" color={colors.slate600}>{t.logAfter}: {after}</Txt>}

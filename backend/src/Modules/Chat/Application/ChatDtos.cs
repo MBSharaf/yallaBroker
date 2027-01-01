@@ -85,6 +85,7 @@ public sealed record ChatAttachmentDto(
     DateTime UrlExpiresAtUtc,
     DateTime CreatedAtUtc);
 
+/// <param name="PhotoUrl">The unit's own photo, or the cover of its project. Empty when neither has one.</param>
 public sealed record ReferencedUnitPreviewDto(
     Guid UnitId,
     Guid ProjectId,
@@ -95,7 +96,14 @@ public sealed record ReferencedUnitPreviewDto(
     decimal AreaSqm,
     int? Bedrooms,
     byte Status,
-    bool IsSummaryOnly);
+    bool IsSummaryOnly,
+    string? PhotoUrl = null)
+{
+    /// <summary>The card comes from the marketplace reader, so everything on it, the photo too, is something this brokerage may see.</summary>
+    internal static ReferencedUnitPreviewDto From(MarketplaceUnitCard unit) => new(
+        unit.Id, unit.ProjectId, unit.ProjectName, unit.Code, unit.Price, unit.CurrencyCode,
+        unit.AreaSqm, unit.Bedrooms, unit.Status, IsSummaryOnly: false, unit.CoverImageUrl);
+}
 
 public sealed record ChatMessageDto(
     Guid Id,

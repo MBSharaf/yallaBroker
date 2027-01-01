@@ -394,7 +394,8 @@ public sealed class EmployeeLifecyclePushRevocationHandler(IPushDeviceRevoker pu
 
     public string EventType => "teams.employee.lifecycle_changed";
 
-    private sealed record EmployeeLifecyclePayload(Guid UserId, string ChangeType);
+    // The names are those of EmployeeLifecycleChangedDomainEvent in the Teams module.
+    private sealed record EmployeeLifecyclePayload(Guid UserId, string Action);
 
     public async Task HandleAsync(string payloadJson, CancellationToken cancellationToken = default)
     {
@@ -404,8 +405,8 @@ public sealed class EmployeeLifecyclePushRevocationHandler(IPushDeviceRevoker pu
             return;
         }
 
-        if (string.Equals(payload.ChangeType, "DEACTIVATED", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(payload.ChangeType, "DELETED", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(payload.Action, "DEACTIVATED", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(payload.Action, "DELETED", StringComparison.OrdinalIgnoreCase))
         {
             await pushDeviceRevoker.RevokeAllForUserAsync(payload.UserId, cancellationToken);
         }

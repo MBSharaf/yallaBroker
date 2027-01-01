@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ConversationState, formatAgo } from '@yallabroker/core';
-import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
+import { chatCopy, systemNoticeText, waitingReasonText } from '@yallabroker/core/copy';
 import { buttonClass, GlassCard, Kpis, Lines, useLocale, Who } from '@yallabroker/ui';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -84,7 +84,7 @@ export function DeveloperChatDashboardPage() {
                         <small className="s-sub">{formatAgo(item.lastMessageAtUtc, locale)}</small>
                       </div>
                       <p className="wrap-anywhere">
-                        <bdi>{systemNoticeText(item.escalationReason ?? item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}</bdi>
+                        <bdi>{item.escalationReason ? waitingReasonText(item.escalationReason, locale) : systemNoticeText(item.lastMessagePreview ?? item.contextProjectName ?? '', locale)}</bdi>
                       </p>
                       <div className="s-chips">
                         {item.state !== ConversationState.HumanActive && can('chat.takeover') ? (

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { companyControl, formatDate, LOG_AREAS, type CompanyLogItem, type LogArea } from '@yallabroker/core';
-import { companyControlCopy, companyLogValues } from '@yallabroker/core/copy';
+import { companyControlCopy, companyLogAction, companyLogValues } from '@yallabroker/core/copy';
 import { EmptyState, GlassButton, GlassCard, StatusPill, useLocale } from '@yallabroker/ui';
 import { ScrollText } from '@yallabroker/ui/icons';
 import { useState } from 'react';
@@ -54,7 +54,7 @@ function LogRow({ item }: { item: CompanyLogItem }) {
     <li>
       <span className="min-w-0">
         <b className="font-semibold">{item.actorName ? <bdi>{item.actorName}</bdi> : t.logSystem}</b>{' '}
-        {t.logActions[item.action] ?? <bdi dir="ltr">{item.action.toLowerCase().replaceAll('_', ' ')}</bdi>}{' '}
+        {companyLogAction(item.action, locale)}{' '}
         {item.refused && <StatusPill tone="danger">{t.logRefused}</StatusPill>}
         {before && <span className="s-sub block wrap-anywhere">{t.logBefore}: <bdi>{before}</bdi></span>}
         {after && <span className="s-sub block wrap-anywhere">{t.logAfter}: <bdi>{after}</bdi></span>}

@@ -40,6 +40,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
       accessibilityState={{ disabled: blocked, busy, selected }}
       aria-selected={selected}
       disabled={blocked}
+      style={small ? styles.placeSmall : styles.place}
       onPress={() => {
         if (variant !== 'glass') feel(variant === 'danger' ? 'careful' : 'tap');
         onPress();
@@ -74,6 +75,7 @@ export function IconButton({ icon: Icon, label, onPress, badge = 0, flip = false
       accessibilityRole="button"
       accessibilityLabel={badge > 0 ? `${label}: ${badge}` : label}
       disabled={disabled}
+      style={styles.placeRound}
       onPress={onPress}
     >
       {({ pressed }) => (
@@ -98,14 +100,22 @@ export function IconButton({ icon: Icon, label, onPress, badge = 0, flip = false
   );
 }
 
+const HEIGHT = 48;
+// 44 points is the smallest comfortable touch target.
+const SMALL = 44;
+/** Where a button stands. Something tall beside it never pulls it: it stays in the middle. In a row that is too short its words wrap. */
+const place = { justifyContent: 'center', flexShrink: 1, maxWidth: '100%' } as const;
+
 const styles = StyleSheet.create({
-  button: { flexGrow: 1, minHeight: 48, borderRadius: radius.button, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 },
-  // 44 points is the smallest comfortable touch target.
-  small: { minHeight: 44, paddingHorizontal: 15 },
+  place: { ...place, minHeight: HEIGHT },
+  placeSmall: { ...place, minHeight: SMALL },
+  placeRound: { justifyContent: 'center', flexShrink: 0 },
+  button: { minHeight: HEIGHT, borderRadius: radius.button, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 6 },
+  small: { minHeight: SMALL, paddingHorizontal: 15 },
   glass: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.rim },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   label: { flexShrink: 1, textAlign: 'center' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  round: { width: SMALL, height: SMALL, borderRadius: SMALL / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
   badge: { position: 'absolute', top: -3, end: -3, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.badge },
   badgeText: { fontSize: 11, lineHeight: 18, textAlign: 'center' },
 });

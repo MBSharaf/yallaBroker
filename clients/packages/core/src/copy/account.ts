@@ -90,7 +90,7 @@ const ar: typeof en = {
   verifyTitle: 'تأكيد الإيميل',
   verifying: 'بنأكد…',
   verifyDone: 'إيميلك اتأكد.',
-  inviteTitle: 'انضم إلى فريقك',
+  inviteTitle: 'انضم لفريقك',
   inviteText: 'اختار كلمة سر عشان تفتح حسابك.',
   join: 'افتح الحساب',
   joined: 'حسابك جاهز. ادخل وابدأ.',

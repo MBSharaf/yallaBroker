@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError, chatApi, ChatMessageType, ConversationState, outgoingAsMessage, type ChatMessage, type ConversationDetail, type OutgoingMessage, type SendChatMessagePayload } from '@yallabroker/core';
+import { ApiError, chatApi, configureApi, ChatMessageType, ConversationState, outgoingAsMessage, type ChatMessage, type ConversationDetail, type OutgoingMessage, type SendChatMessagePayload } from '@yallabroker/core';
 import { chatCopy } from '@yallabroker/core/copy';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderApp } from '../test/renderApp';
@@ -91,4 +91,18 @@ it('does not reload a recording when the server signs its link again', async () 
   // A link that stopped working gives way to the newest one.
   fireEvent.error(player);
   expect(player).toHaveAttribute('src', `/files/voice.webm?sig=${signed}`);
+});
+
+it('shows the photo and the facts of a unit, and opens its own page', async () => {
+  configureApi({ baseUrl: 'http://localhost', headers: () => ({}), refresh: () => Promise.resolve(false), onSignedOut: () => undefined });
+  const unit = { unitId: 'u-101', projectId: 'p-1', projectName: 'Palm Lagoon', unitCode: 'PL-101', price: 6500000, currencyCode: 'EGP', areaSqm: 165, bedrooms: 3, status: 1, isSummaryOnly: false };
+  const message = { id: 'm-1', senderType: 2, senderDisplayName: 'Assistant', textContent: 'Here are two', attachments: [], createdAtUtc: '2026-12-29T10:00:00Z', referencedUnits: [{ ...unit, photoUrl: '/files/u-101.jpg' }, { ...unit, unitId: 'u-102', unitCode: 'PL-102', photoUrl: null }] };
+  vi.spyOn(chatApi, 'listMessages').mockResolvedValue({ items: [message], totalCount: 1, page: 1, pageSize: 80, hasNextPage: false } as never);
+  await open();
+
+  const withPhoto = await screen.findByRole('link', { name: /PL-101/ });
+  expect(withPhoto).toHaveAttribute('href', '/portal/marketplace/units/u-101');
+  expect(withPhoto).toHaveTextContent(/165 sqm.*3.*6,500,000.*Available/);
+  expect(withPhoto.querySelector('img')?.getAttribute('src')).toContain('/files/u-101.jpg');
+  expect(screen.getByRole('link', { name: /PL-102/ }).querySelector('img')).toBeNull();
 });

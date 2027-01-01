@@ -17,11 +17,11 @@
     "web": { "bundler": "metro", "output": "single" },
     "extra": { "supportsRTL": true, "eas": { "projectId": "c1814fad-f742-4d0b-ba00-33754eab184c" } },
     "plugins": [
-      "expo-router",
+      ["expo-router", {"sitemap": false}],
       "expo-secure-store",
       "expo-localization",
       "expo-font",
-      ["expo-notifications", {"icon": "./assets/notification.png", "color": "#111318", "defaultChannel": "default"}],
+      ["expo-notifications", {"icon": "./assets/notification.png", "color": "#111318", "defaultChannel": "yallabroker-alerts-v1"}],
       ["expo-audio", {"microphonePermission": "YallaBroker uses the microphone for the voice notes that you send in a chat.", "enableBackgroundPlayback": false}],
       ["expo-image-picker", {"photosPermission": "YallaBroker opens your photos so that you can add them to a project or a unit.", "cameraPermission": "YallaBroker uses the camera to take photos of a project or a unit.", "microphonePermission": "YallaBroker uses the microphone for the voice notes that you send in a chat."}]
     ],

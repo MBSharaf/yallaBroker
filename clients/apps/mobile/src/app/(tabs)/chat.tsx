@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { chatApi, CompanyType, ConversationState, formatAgo, type ConversationStateValue } from '@yallabroker/core';
+import { chatApi, CompanyType, ConversationState, formatAgo, type ConversationStateValue, type ConversationSummary } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import MessageSquare from 'lucide-react-native/icons/message-square';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useWaitingChats } from '../../chat/useWaitingChats';
 import { useLocale } from '../../session/locale';
 import { usePermissions } from '../../session/permissions';
 import { useCurrentUser } from '../../session/session';
@@ -17,6 +18,7 @@ import { Pill, type Tone } from '../../ui/Pill';
 import { Row } from '../../ui/Row';
 import { QueryView, Screen } from '../../ui/Screen';
 import { colors } from '../../ui/theme';
+import { Txt } from '../../ui/Txt';
 
 type FilterValue = 'all' | 'ai' | 'waiting' | 'human';
 
@@ -27,6 +29,24 @@ const FILTER_TO_STATE: Record<FilterValue, ConversationStateValue | undefined> =
   human: ConversationState.HumanActive,
 };
 const TONES: Record<ConversationStateValue, Tone> = { 1: 'success', 2: 'lime', 3: 'gold', 4: 'neutral', 5: 'neutral' };
+
+/** The chats that wait for a person come first, also one that is too old for the first page. The rest stay newest first. */
+function waitingFirst(items: ConversationSummary[], waiting: ConversationSummary[]) {
+  const known = new Set(items.map(({ id }) => id));
+  const all = [...items, ...waiting.filter(({ id }) => !known.has(id))];
+  const isWaiting = ({ state }: ConversationSummary) => state === ConversationState.WaitingForHuman;
+  return [...all.filter(isWaiting), ...all.filter((chat) => !isWaiting(chat))];
+}
+
+/** How many messages of a chat this reader has not seen. */
+function Unread({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <View style={{ minWidth: 24, minHeight: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.badge }}>
+      <Txt look="small" bold color={colors.white} style={{ textAlign: 'center' }}>{count > 99 ? '99+' : count}</Txt>
+    </View>
+  );
+}
 
 export default function ChatTabScreen() {
   const { locale } = useLocale();
@@ -40,6 +60,7 @@ export default function ChatTabScreen() {
     queryFn: () => chatApi.listConversations({ state: FILTER_TO_STATE[filter], pageSize: 50 }),
     refetchInterval: 15_000,
   });
+  const { chats: waiting } = useWaitingChats();
   const dashboard = useQuery({ queryKey: ['mobile', 'chat', 'dev-dashboard'], queryFn: () => chatApi.developerDashboard(), enabled: isDeveloper, refetchInterval: 15_000 });
   const names: Record<ConversationStateValue, string> = { 1: t.states.aiActive, 2: t.states.waitingForHuman, 3: t.states.humanActive, 4: t.states.closed, 5: t.states.archived };
 
@@ -70,8 +91,9 @@ export default function ChatTabScreen() {
         ]}
       />
       <QueryView query={list}>
-        {({ items }) =>
-          items.length === 0 ? (
+        {(page) => {
+          const items = waitingFirst(page.items, isDeveloper && filter === 'all' ? waiting : []);
+          return items.length === 0 ? (
             <Empty icon={MessageSquare} title={t.emptyListTitle} text={t.emptyListBody} />
           ) : (
             <Card style={{ gap: 0 }}>
@@ -83,12 +105,18 @@ export default function ChatTabScreen() {
                     <Row
                       avatar={isDeveloper ? chat.brokerDisplayName : chat.developerName}
                       title={name}
+                      accessibilityLabel={chat.unreadCount > 0 ? `${name}: ${t.unread(chat.unreadCount)}` : name}
                       lines={[
                         [chat.contextProjectName, chat.contextUnitCode].filter(Boolean).join(' · '),
                         chat.lastMessagePreview && systemNoticeText(chat.lastMessagePreview, locale),
                         formatAgo(chat.lastMessageAtUtc, locale),
                       ]}
-                      end={<Pill tone={TONES[chat.state]} label={names[chat.state]} />}
+                      end={
+                        <View style={{ maxWidth: 120, alignItems: 'flex-end', gap: 6 }}>
+                          <Pill tone={TONES[chat.state]} label={names[chat.state]} />
+                          <Unread count={chat.unreadCount} />
+                        </View>
+                      }
                       onPress={() => router.push(`/chat/${chat.id}`)}
                     />
                     {isDeveloper && open && can('chat.takeover') && (
@@ -100,8 +128,8 @@ export default function ChatTabScreen() {
                 );
               })}
             </Card>
-          )
-        }
+          );
+        }}
       </QueryView>
     </Screen>
   );

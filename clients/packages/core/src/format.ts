@@ -71,11 +71,26 @@ export const formatDay = (date: string, locale: Locale) =>
 
 const FULL = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
+/**
+ * Keeps a figure in its own left-to-right island (the Unicode marks LRI and PDI, which nobody sees).
+ * Without it, Arabic moves the sign to the other end: "-25%" reads "25%-".
+ */
+const ltr = (figure: string) => `\u2066${figure}\u2069`;
+
+/** A number without a sign keeps its order by itself. */
+const signed = (value: number, figure: string) => (value < 0 ? ltr(figure) : figure);
+
+/** "25%", or "-25%" for a negative value, in the same order in both languages. */
+export const formatPercent = (value: number) => signed(value, `${FULL.format(value)}%`);
+
+/** The same care for the signed figures inside a text that comes ready, such as the badge of an offer. */
+export const keepSigns = (text: string) => text.replace(/(?<![\d.,])[-+\u2212]\d[\d.,]*%?/g, ltr);
+
 /** "EGP 7,450,000", or "EGP 24.5M" when `short`. */
 export function formatMoney(value: number, locale: Locale, short = false) {
-  const millions = short && value >= 1_000_000;
+  const millions = short && Math.abs(value) >= 1_000_000;
   const amount = FULL.format(millions ? value / 1_000_000 : value);
-  if (locale === 'ar') return `${amount}${millions ? ' مليون' : ''} ج.م`;
+  if (locale === 'ar') return `${signed(value, amount)}${millions ? ' مليون' : ''} ج.م`;
   return `EGP ${amount}${millions ? 'M' : ''}`;
 }
 
@@ -133,7 +148,8 @@ export function formatClock(iso: string, locale: Locale) {
 
 /** Up to two letters that stand for a person in an avatar. */
 export function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // A sign between two names, as in "Mona · Coast", is not a name.
+  const parts = name.trim().split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part));
   const first = parts[0];
   const last = parts[parts.length - 1];
   if (!first) return 'YB';

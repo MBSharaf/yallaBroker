@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { auth, homeAreaOf, type CurrentUser, type LoginOutcomeResponse } from '@yallabroker/core';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { unregisterMobilePushDevice } from './pushDevice';
+import { within } from '../notifications/within';
+import { forgetPushDevice, unregisterPushDevice } from './pushDevice';
 import { clearSession, configureMobileApi, loadSession, saveSession } from './tokens';
 
 interface SessionValue {
@@ -12,6 +13,9 @@ interface SessionValue {
   signOut: () => Promise<void>;
 }
 
+/** Signing out works without internet too: the server hears about it only if it answers in this time. */
+const SIGN_OUT_LIMIT_MS = 5_000;
+
 const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -21,7 +25,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Nothing of the last account may stay on the phone, on sign-out or when it is ended remotely.
   const forget = useCallback(async () => {
-    await clearSession();
+    await Promise.all([clearSession(), forgetPushDevice()]);
     queryClient.clear();
     setSignedIn(false);
   }, [queryClient]);
@@ -44,8 +48,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSignedIn(true);
       },
       signOut: async () => {
-        await unregisterMobilePushDevice();
-        await auth.logout().catch(() => undefined);
+        let left = false;
+        const tellServer = async () => {
+          await unregisterPushDevice().catch(() => undefined);
+          // Too late: the next person may already be signed in, and this would sign them out.
+          if (!left) await auth.logout();
+        };
+        await within(SIGN_OUT_LIMIT_MS, tellServer()).catch(() => undefined);
+        left = true;
         await forget();
       },
     }),

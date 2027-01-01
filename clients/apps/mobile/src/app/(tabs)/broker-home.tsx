@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { brokerageApi, formatAgo, formatMoney, marketplace, toMobileDeepLink, type BrokerageOverview } from '@yallabroker/core';
-import { brokerageCopy, clientControlCopy, marketCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { activityText, brokerageCopy, clientControlCopy, marketCopy, marketplaceCopy } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import Search from 'lucide-react-native/icons/search';
 import UserPlus from 'lucide-react-native/icons/user-plus';
 import { Pressable, View } from 'react-native';
 import { BILLING_KEY, MyPlanCard } from '../../billing/MyPlanCard';
+import { ClientsChart } from '../../charts/business';
 import { FollowUpList } from '../../control/FollowUps';
-import { followUpsQuery } from '../../control/queries';
+import { CRM_KEY, followUpsQuery } from '../../control/queries';
+import { NewAnswersCard } from '../../home/NewAnswersCard';
 import { MARKET_KEY } from '../../market/useMarket';
 import { UpgradeCard } from '../../billing/PlanGate';
 import { useLocale, useTr } from '../../session/locale';
@@ -42,7 +44,7 @@ export default function BrokerHomeTabScreen() {
       scene={newest?.coverImageUrl ?? null}
       title={tr('Home', 'الرئيسية')}
       subtitle={overview.data?.companyName}
-      onRefresh={() => Promise.all([queryClient.invalidateQueries({ queryKey: ['brokerage'] }), queryClient.invalidateQueries({ queryKey: BILLING_KEY }), queryClient.invalidateQueries({ queryKey: followUpsQuery().queryKey })])}
+      onRefresh={() => Promise.all([queryClient.invalidateQueries({ queryKey: ['brokerage'] }), queryClient.invalidateQueries({ queryKey: BILLING_KEY }), queryClient.invalidateQueries({ queryKey: CRM_KEY })])}
       refreshing={overview.isRefetching}
     >
       <QueryView query={overview} shape="photo">
@@ -74,7 +76,9 @@ export default function BrokerHomeTabScreen() {
               <Button variant="mint" icon={Search} label={t.overview.quickActions.exploreMarketplace} onPress={() => router.push('/marketplace')} />
             </Glass>
             <Grid>
+              <NewAnswersCard />
               <Reminders />
+              <ClientsChart />
               <MyPlanCard />
               <News data={data} />
               <Developers data={data} />
@@ -163,7 +167,7 @@ function Activity({ data }: { data: BrokerageOverview }) {
       {data.myRecentActivity.length === 0 && <Txt look="small" color={colors.slate600}>{t.empty.activity}</Txt>}
       {data.myRecentActivity.slice(0, SHOWN).map((item) => (
         <View key={item.id}>
-          <Txt look="small">{item.summary}</Txt>
+          <Txt look="small">{activityText(item.summary, locale)}</Txt>
           <Txt look="small" color={colors.slate600}>{formatAgo(item.occurredAtUtc, locale)}</Txt>
         </View>
       ))}

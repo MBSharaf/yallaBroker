@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { CompanyType, formatMoney, reportsApi } from '@yallabroker/core';
+import { CompanyType, formatMoney, formatPercent, reportsApi, type CommissionReportSummary } from '@yallabroker/core';
 import { knowledgeCopy } from '@yallabroker/core/copy';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { withPlanFeature } from '../../billing/PlanGate';
+import { BarRows } from '../../charts/BarRows';
+import { SalesPathChart, UnitsChart } from '../../charts/business';
+import { ChartCard } from '../../charts/ChartCard';
+import { known, sumOf } from '../../charts/parts';
 import { useLocale } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
 import { Card } from '../../ui/Card';
@@ -53,13 +57,14 @@ function MobileReportsScreen() {
                   { label: t.kpis.whatsappClicks, value: report.whatsAppEffectiveness.totalTeaserClicks },
                 ]}
               />
+              <UnitsChart units={{ available: report.inventory.availableUnits, reserved: report.inventory.reservedUnits, sold: report.inventory.soldUnits, suspended: report.inventory.unavailableUnits }} />
+              <SalesPathChart clients={report.crm.totalLeadsInPeriod} deals={report.crm.totalDealsInPeriod} sold={report.crm.soldDeals} />
+              <Commissions title={t.kpis.commissionsAccrued} summary={report.commissions} />
               <Card>
                 <Txt look="heading">{t.sections.chatMetrics}</Txt>
                 <Line label={t.kpis.aiChat}>{report.chat.conversationsInPeriod}</Line>
-                <Line label={t.kpis.takeoverRate}>{`${report.chat.humanTakeoverRatePercent}%`}</Line>
+                <Line label={t.kpis.takeoverRate}>{formatPercent(report.chat.humanTakeoverRatePercent)}</Line>
                 <Line label={t.kpis.knowledgeDocs}>{`${report.knowledge.aiEnabledDocuments}/${report.knowledge.activeDocuments}`}</Line>
-                <Line label={t.kpis.commissionsAccrued}>{formatMoney(report.commissions.totalAccruedAmount, locale)}</Line>
-                <Line label={t.kpis.paidOut}>{formatMoney(report.commissions.totalPaidAmount, locale)}</Line>
               </Card>
               <People title={t.sections.employeePerformance} people={report.crm.employeePerformance} />
             </Grid>
@@ -79,6 +84,8 @@ function MobileReportsScreen() {
                   { label: t.kpis.disclosedCommissions, value: formatMoney(report.disclosedCommissions.totalAccruedAmount, locale, true) },
                 ]}
               />
+              <SalesPathChart clients={report.crm.totalLeadsInPeriod} deals={report.crm.totalDealsInPeriod} sold={report.crm.soldDeals} />
+              <Commissions title={t.kpis.disclosedCommissions} summary={report.disclosedCommissions} />
               <People title={t.sections.brokerPerformance} people={report.crm.brokerPerformance} />
             </Grid>
           )}
@@ -96,6 +103,22 @@ function Headline({ company, scope, items }: { company: string; scope: number; i
       <Txt look="heading">{company}</Txt>
       <Facts onHero items={items} />
     </Card>
+  );
+}
+
+/** What was paid of the commissions, and what is left. */
+function Commissions({ title, summary }: { title: string; summary: CommissionReportSummary }) {
+  const { locale } = useLocale();
+  const t = knowledgeCopy[locale].reports;
+  const items = known([
+    { label: title, value: summary.totalAccruedAmount, color: colors.green },
+    { label: t.kpis.paidOut, value: summary.totalPaidAmount, color: colors.green },
+    { label: t.kpis.remaining, value: summary.totalRemainingAmount, color: colors.green },
+  ]);
+  return (
+    <ChartCard title={title} isEmpty={sumOf(items) === 0} empty={t.emptySection}>
+      <BarRows title={title} items={items.map((item) => ({ ...item, text: formatMoney(item.value, locale, true) }))} />
+    </ChartCard>
   );
 }
 

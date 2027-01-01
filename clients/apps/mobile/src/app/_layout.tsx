@@ -7,17 +7,20 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { useIncomingAlerts } from '../notifications/useIncomingAlerts';
+import { usePushDevice } from '../notifications/usePushDevice';
 import { FreshQueryClient } from '../session/FreshQueryClient';
 import { LocaleProvider } from '../session/locale';
 import { SessionProvider, useSession } from '../session/session';
 import { useFreshData } from '../session/useFreshData';
-import { usePushLanguage, usePushLinks } from '../session/usePushLinks';
+import { usePushLinks } from '../session/usePushLinks';
 import { colors } from '../ui/theme';
 
 function Navigation() {
   const { ready, signedIn } = useSession();
   usePushLinks(ready && signedIn);
-  usePushLanguage(ready && signedIn);
+  usePushDevice(ready && signedIn);
+  useIncomingAlerts(ready && signedIn);
   useFreshData();
   if (!ready) return null;
   return (
@@ -84,7 +87,7 @@ function Navigation() {
 export { CrashScreen as ErrorBoundary } from '../ui/CrashScreen';
 
 export default function RootLayout() {
-  const [queryClient] = useState(() => new FreshQueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } }));
+  const [queryClient] = useState(() => new FreshQueryClient());
   const [fontsLoaded, fontsFailed] = useFonts({
     Cairo_500Medium,
     Cairo_700Bold,

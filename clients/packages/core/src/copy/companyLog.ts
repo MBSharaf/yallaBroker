@@ -6,6 +6,12 @@ import { formatMoney } from '../format';
 
 const MONEY = new Set(['Price', 'NewPrice', 'CurrentPrice', 'Amount', 'SalesValue', 'OfferPrice']);
 
+/** What a line of the log says. A server that is newer than the app can write an action that has no words here yet. */
+export function companyLogAction(action: string, locale: Locale) {
+  const { logActions, logOther } = companyControlCopy[locale];
+  return logActions[action] ?? logOther;
+}
+
 /** The changed values that have a name people know. Ids and internal fields are left out. */
 export function companyLogValues(json: string | null, item: CompanyLogItem, locale: Locale) {
   let values: unknown;

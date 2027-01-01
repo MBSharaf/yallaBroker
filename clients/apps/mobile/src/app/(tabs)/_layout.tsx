@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { CompanyType, homeAreaOf } from '@yallabroker/core';
 import { Redirect, Tabs } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
@@ -13,7 +14,10 @@ import Rocket from 'lucide-react-native/icons/rocket';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Users from 'lucide-react-native/icons/users';
 import { ActivityIndicator, View, type ColorValue } from 'react-native';
+import { useWaitingChats } from '../../chat/useWaitingChats';
 import { WaitingChatPopup } from '../../chat/WaitingChatPopup';
+import { AskForAlerts } from '../../notifications/AskForAlerts';
+import { phoneAlertsQuery } from '../../notifications/queries';
 import { useTr } from '../../session/locale';
 import { useCurrentUser } from '../../session/session';
 import { TabBar } from '../../ui/TabBar';
@@ -30,6 +34,8 @@ const tab = (shown: boolean, title: string, Icon: LucideIcon) => ({
 export default function TabsLayout() {
   const tr = useTr();
   const user = useCurrentUser();
+  const waiting = useWaitingChats().count;
+  const asking = useQuery(phoneAlertsQuery).data?.state === 'unasked';
   // A notification can open a tab before the user is known: going to the start screen would lose its page.
   if (user.isPending) {
     return (
@@ -44,6 +50,10 @@ export default function TabsLayout() {
   const developer = company && user.data.companyType === CompanyType.Developer;
   const brokerage = company && user.data.companyType === CompanyType.Brokerage;
   const admin = area === 'admin';
+  const chats = tr('Chats', 'المحادثات');
+  const waitingLabel = developer
+    ? tr(`${chats}, ${waiting} need a reply`, `${chats}، ${waiting} محتاجة رد`)
+    : tr(`${chats}, ${waiting} with a new reply`, `${chats}، ${waiting} فيها رد جديد`);
 
   return (
     <>
@@ -56,14 +66,15 @@ export default function TabsLayout() {
         <Tabs.Screen name="broker-home" options={tab(brokerage, tr('Home', 'الرئيسية'), House)} />
         <Tabs.Screen name="marketplace" options={tab(brokerage, tr('Market', 'السوق'), Compass)} />
         <Tabs.Screen name="pipeline" options={tab(company, tr('Clients', 'العملاء'), Users)} />
-        <Tabs.Screen name="chat" options={tab(company, tr('Chats', 'المحادثات'), MessageSquare)} />
+        <Tabs.Screen name="chat" options={{ ...tab(company, chats, MessageSquare), ...(waiting > 0 && { tabBarBadge: waiting, tabBarAccessibilityLabel: waitingLabel }) }} />
         <Tabs.Screen name="notifications" options={tab(admin, tr('Alerts', 'الإشعارات'), Bell)} />
         <Tabs.Screen name="account" options={tab(!company, tr('Account', 'حسابي'), ShieldCheck)} />
         <Tabs.Screen name="menu" options={tab(company, tr('Menu', 'القائمة'), Menu)} />
         <Tabs.Screen name="saved" options={{ href: null }} />
         <Tabs.Screen name="team" options={{ href: null }} />
       </Tabs>
-      {developer && <WaitingChatPopup />}
+      {/* One window at a time. */}
+      {asking ? <AskForAlerts /> : developer && <WaitingChatPopup />}
     </>
   );
 }

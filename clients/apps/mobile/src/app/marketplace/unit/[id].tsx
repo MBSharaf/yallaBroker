@@ -13,13 +13,14 @@ import { HoldRequestSheet } from '../../../control/HoldRequestSheet';
 import { OfferClientSheet } from '../../../control/OfferClientSheet';
 import { Calculator } from '../../../market/Calculator';
 import { CommissionNote } from '../../../market/CommissionNote';
-import { eachOnce, Thumbs } from '../../../market/Gallery';
+import { Thumbs } from '../../../market/Gallery';
 import { HeartButton } from '../../../market/HeartButton';
 import { MasterPlanCard, UnitDrawingCard } from '../../../market/UnitDrawing';
 import { UpdatedNote } from '../../../market/UpdatedNote';
 import { MARKET_KEY, useAskAssistant, useSavedIds, useShareUnit } from '../../../market/useMarket';
 import { VisibilityPills } from '../../../market/VisibilityPills';
-import { useLocale } from '../../../session/locale';
+import { useMarketUnitPhotos } from '../../../photos/useUnitPhotos';
+import { useLocale, useTr } from '../../../session/locale';
 import { usePermissions } from '../../../session/permissions';
 import { Button } from '../../../ui/Button';
 import { Card } from '../../../ui/Card';
@@ -33,6 +34,7 @@ import { Txt } from '../../../ui/Txt';
 export default function MarketplaceUnitScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { locale } = useLocale();
+  const tr = useTr();
   const t = marketCopy[locale];
   const cat = catalogCopy[locale];
   const mkt = marketplaceCopy[locale];
@@ -41,7 +43,7 @@ export default function MarketplaceUnitScreen() {
   const savedIds = useSavedIds();
   const summary = detail.data?.summary;
   const [chosen, setChosen] = useState(0);
-  const photos = detail.data ? eachOnce([...detail.data.assets.filter((asset) => asset.contentType.startsWith('image/')).map((asset) => asset.url), detail.data.summary.coverImageUrl]) : [];
+  const { photos, ofProject } = useMarketUnitPhotos(detail.data);
   return (
     <Screen
       title={summary ? `${cat.unitTypes[summary.unitType] ?? cat.unit}${comma}${summary.projectName}` : cat.unit}
@@ -57,6 +59,7 @@ export default function MarketplaceUnitScreen() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingEnd: 56 }}>
                 <Pill tone={unit.status === UnitStatus.Available ? 'success' : 'neutral'} label={cat.unitStatus[unit.status] ?? ''} />
                 <VisibilityPills item={unit} />
+                {ofProject && <Pill label={tr('Photo of the project', 'الصورة للمشروع')} />}
               </View>
               <BigFigure label={t.price} value={formatMoney(unit.price, locale)} />
               <HeartButton kind={SavedTargetKind.Unit} id={unit.id} name={unit.code} isSaved={savedIds.has(unit.id)} />

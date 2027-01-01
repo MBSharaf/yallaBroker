@@ -57,7 +57,8 @@ public sealed class OutboxDispatcher(
                 message.MarkProcessed(clock.UtcNow);
                 delivered++;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // The timeout of an outbound call is an OperationCanceledException too. It is a failure to retry, not a stop.
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 var attempt = message.RetryCount + 1;
                 var retryAt = clock.UtcNow.AddSeconds(10 * Math.Pow(4, attempt - 1));
@@ -104,7 +105,7 @@ public sealed class OutboxDispatcherWorker(
                 await using var scope = scopeFactory.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>().DispatchPendingAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 // The database may be restarting. The next tick tries again.
                 logger.LogError(ex, "Outbox polling failed");

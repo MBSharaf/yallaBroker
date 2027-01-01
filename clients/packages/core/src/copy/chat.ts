@@ -1,4 +1,6 @@
 import type { Locale } from '../errors';
+import { countAr } from '../format';
+import { systemNoticeText } from './serverTexts';
 
 export interface ChatCopy {
   navLabel: string;
@@ -55,7 +57,19 @@ export interface ChatCopy {
   composerPlaceholder: string;
   developerTakeoverNotice: string;
   join: { title: string; text: (employeeName: string) => string; back: string; confirm: string; cancel: string };
-  waiting: { title: string; text: (broker: string, company: string) => string; open: string; later: string };
+  waiting: {
+    title: string;
+    text: (broker: string, company: string) => string;
+    /** The other chats that wait as well. */
+    more: (count: number) => string;
+    open: string;
+    later: string;
+  };
+  /** Who answers now, in one short line. */
+  answers: { assistant: string; waiting: string; employee: (name: string) => string };
+  newMessages: string;
+  unread: (count: number) => string;
+  emptyThread: string;
   typingText: (name: string) => string;
   sending: string;
   notSent: string;
@@ -181,9 +195,14 @@ const EN: ChatCopy = {
   waiting: {
     title: 'The assistant needs an employee',
     text: (broker, company) => `${broker} from ${company} is waiting for an answer.`,
+    more: (count) => (count === 1 ? 'One more chat is waiting.' : `${count} more chats are waiting.`),
     open: 'Open the chat',
     later: 'Later',
   },
+  answers: { assistant: 'The assistant is answering', waiting: 'Waiting for an employee', employee: (name) => `${name} is answering` },
+  newMessages: 'New messages',
+  unread: (count) => (count === 1 ? '1 new message' : `${count} new messages`),
+  emptyThread: 'No messages yet. Write the first one.',
   typingText: (name) => `${name} is typing…`,
   sending: 'Sending…',
   notSent: 'Not sent',
@@ -309,9 +328,14 @@ const AR: ChatCopy = {
   waiting: {
     title: 'المساعد محتاج موظف يرد',
     text: (broker, company) => `${broker} من ${company} مستني رد.`,
+    more: (count) => `وفي كمان ${countAr(count, ['محادثة واحدة', 'محادثتين', 'محادثات', 'محادثة'])}.`,
     open: 'افتح المحادثة',
     later: 'بعدين',
   },
+  answers: { assistant: 'المساعد الآلي بيرد', waiting: 'مستنية موظف يرد', employee: (name) => `${name} بيرد` },
+  newMessages: 'رسايل جديدة',
+  unread: (count) => countAr(count, ['رسالة جديدة', 'رسالتين جداد', 'رسايل جديدة', 'رسالة جديدة']),
+  emptyThread: 'مفيش رسايل لسه. اكتب أول رسالة.',
   typingText: (name) => `${name} بيكتب…`,
   sending: 'بتتبعت…',
   notSent: 'ماتبعتتش',
@@ -375,4 +399,12 @@ const AR: ChatCopy = {
 
 export function chatCopy(locale: Locale): ChatCopy {
   return locale === 'ar' ? AR : EN;
+}
+
+const ARABIC = /[\u0600-\u06FF]/;
+
+/** Why a chat waits for a person. An outside assistant writes its reason in English, so Arabic gets a general sentence for one it does not know. */
+export function waitingReasonText(reason: string, locale: Locale) {
+  const text = systemNoticeText(reason, locale);
+  return locale !== 'ar' || ARABIC.test(text) ? text : 'البروكر محتاج موظف يرد عليه.';
 }

@@ -1,14 +1,11 @@
 import { useIsMutating, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AR_NOUNS,
-  countAr,
   assistantWait,
   chatApi,
   ChatSenderType,
   ConversationState,
   errorMessage,
   formatDate,
-  formatMoney,
   notYetIn,
   outgoingAsMessage,
   outgoingPayload,
@@ -34,11 +31,12 @@ import {
   XCircle,
 } from '@yallabroker/ui/icons';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { useUser } from '../session/session';
 import { CONVERSATION_STATE_TONE, conversationStateLabel } from './chatStyles';
+import { MentionedUnit } from './MentionedUnit';
 import { MessageFile } from './MessageFile';
 import { chatMessagesQuery } from './queries';
 import { TakeoverDialog } from './TakeoverDialog';
@@ -563,24 +561,7 @@ function MessageBubble({ message, isDeveloper, t, locale, children }: MessageBub
         {message.referencedUnits.length > 0 && (
           <div className="mt-2.5 grid gap-2">
             {message.referencedUnits.map((unit) => (
-              <Link
-                key={unit.unitId}
-                to={isDeveloper ? `/portal/projects/${unit.projectId}` : `/portal/marketplace/projects/${unit.projectId}`}
-                className="flex items-center justify-between gap-3 rounded-panel bg-surface px-3 py-2 text-sm text-ink transition hover:shadow-md"
-              >
-                <div>
-                  <p className="font-semibold">
-                    {unit.projectName} {unit.unitCode ? `· ${unit.unitCode}` : ''}
-                  </p>
-                  <p className="text-xs text-ink-soft">
-                    {locale === 'ar' ? `${unit.areaSqm} م²` : `${unit.areaSqm} m²`}
-                    {unit.bedrooms ? (locale === 'ar' ? ` · ${countAr(unit.bedrooms, AR_NOUNS.room)}` : ` · ${unit.bedrooms} bedrooms`) : ''}
-                  </p>
-                </div>
-                <span className="font-semibold text-emerald-deep">
-                  {formatMoney(unit.price, locale)}
-                </span>
-              </Link>
+              <MentionedUnit key={unit.unitId} unit={unit} isDeveloper={isDeveloper} />
             ))}
           </div>
         )}

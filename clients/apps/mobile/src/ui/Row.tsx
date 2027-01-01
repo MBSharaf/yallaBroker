@@ -5,6 +5,7 @@ import { useLocale } from '../session/locale';
 import { Avatar } from './Avatar';
 import { colors } from './theme';
 import { Txt } from './Txt';
+import { useRoom } from './useRoom';
 
 interface RowProps {
   title: string;
@@ -20,6 +21,7 @@ interface RowProps {
 /** One line of a list that opens something. */
 export function Row({ title, lines, avatar, end, accessibilityLabel, onPress }: RowProps) {
   const { rtl } = useLocale();
+  const below = useRoom().tight && end;
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,8 +33,9 @@ export function Row({ title, lines, avatar, end, accessibilityLabel, onPress }: 
       <View style={{ flex: 1, gap: 1 }}>
         <Txt bold>{title}</Txt>
         {lines.map((line) => line && <Txt key={line} look="small" color={colors.slate600}>{line}</Txt>)}
+        {below && <View style={{ alignItems: 'flex-start', paddingTop: 4 }}>{end}</View>}
       </View>
-      {end ?? <ChevronLeft size={18} color={colors.slate500} style={rtl ? undefined : { transform: [{ scaleX: -1 }] }} />}
+      {!below && (end ?? <ChevronLeft size={18} color={colors.slate500} style={rtl ? undefined : { transform: [{ scaleX: -1 }] }} />)}
     </Pressable>
   );
 }

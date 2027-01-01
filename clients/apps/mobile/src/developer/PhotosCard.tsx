@@ -15,6 +15,7 @@ import { ConfirmModal } from '../ui/ConfirmModal';
 import { Photo } from '../ui/Photo';
 import { pickPhotos } from '../ui/pickPhotos';
 import { Notice } from '../ui/Pill';
+import { QueryView } from '../ui/Screen';
 import { colors } from '../ui/theme';
 import { Txt } from '../ui/Txt';
 import { DEVELOPER_KEY } from './queries';
@@ -49,13 +50,13 @@ export function PhotosCard({ ownerKind, ownerId }: PhotosCardProps) {
   );
   const remove = useAction((id: string) => catalog.deleteAsset(id), { refresh, onDone: () => setRemoving(undefined) });
   const mayEdit = can('projects.edit');
-  if (!mayEdit && photos.length === 0) return null;
+  if (!mayEdit && assets.isSuccess && photos.length === 0) return null;
   return (
     <Card>
       <Txt look="heading">{tr('Photos', 'الصور')}</Txt>
       {add.error && <Notice tone="danger">{add.error}</Notice>}
       {refused && <Notice tone="gold">{tr('Allow the camera in the settings of your phone first.', 'اسمح للتطبيق يستخدم الكاميرا من إعدادات التليفون الأول.')}</Notice>}
-      {photos.length === 0 && <Txt look="small" color={colors.slate600}>{t.media.none}</Txt>}
+      {assets.data ? photos.length === 0 && <Txt look="small" color={colors.slate600}>{t.media.none}</Txt> : <QueryView query={assets} shape="photo">{() => null}</QueryView>}
       {photos.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {photos.map((photo) => (

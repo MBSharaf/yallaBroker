@@ -59,7 +59,7 @@ function OriginalDrawing({ url, drawing: { width, height, box: [x1 = 0, y1 = 0, 
   const shape = (w * width) / (h * height);
   const frame = Math.max(NARROWEST, shape);
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={floorPlanCopy[locale].originalAlt} onPress={() => void Linking.openURL(resolveUrl(url))} style={[styles.view, { height: undefined, aspectRatio: frame, backgroundColor: colors.white }]}>
+    <Pressable accessibilityRole="link" accessibilityLabel={floorPlanCopy[locale].originalAlt} onPress={() => void Linking.openURL(resolveUrl(url))} style={[styles.view, DRAWN, { height: undefined, aspectRatio: frame, backgroundColor: colors.white }]}>
       <View style={{ width: `${(100 * shape) / frame}%`, height: '100%', alignSelf: 'center', overflow: 'hidden' }}>
         <Image source={{ uri: resolveUrl(url) }} resizeMode="stretch" style={{ position: 'absolute', width: `${100 / w}%`, height: `${100 / h}%`, left: `${-x1 / 10 / w}%`, top: `${-y1 / 10 / h}%` }} />
       </View>
@@ -154,7 +154,7 @@ function FloorPlanView({ plan }: { plan: FloorPlan }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={styles.view} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} accessibilityLabel={t.label} {...hands.handlers}>
+      <View style={[styles.view, DRAWN]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} accessibilityLabel={t.label} {...hands.handlers}>
         {isReady && (
           <Svg width={width} height={HEIGHT} viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}>
             <Patterns />
@@ -227,7 +227,7 @@ export function MasterPlanCard({ masterPlan: { url, width, height, x, y }, build
     <Card>
       <Txt look="heading">{t.mapTitle}</Txt>
       {isMarked && building && <Txt look="small" bold>{t.mapHere(building)}</Txt>}
-      <View style={[styles.view, { height: undefined, aspectRatio: width / height }]}>
+      <View style={[styles.view, DRAWN, { height: undefined, aspectRatio: width / height }]}>
         <Image source={{ uri: resolveUrl(url) }} accessibilityLabel={t.mapAlt} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
         {isMarked && <View style={[styles.pin, { left: `${x / 10}%`, top: `${y / 10}%` }]} />}
       </View>
@@ -235,9 +235,11 @@ export function MasterPlanCard({ masterPlan: { url, width, height, x, y }, build
   );
 }
 
+/** A drawing keeps its left and right in Arabic too. Outside the style sheet, where a browser refuses it. */
+const DRAWN = { direction: 'ltr' } as const;
 const styles = StyleSheet.create({
   // Positions are counted from the left in both languages, as the drawing itself is.
-  view: { width: '100%', height: HEIGHT, borderRadius: radius.panel, overflow: 'hidden', backgroundColor: '#F7F5EF', borderWidth: 1, borderColor: 'rgba(17,19,24,0.1)', direction: 'ltr' },
+  view: { width: '100%', height: HEIGHT, borderRadius: radius.panel, overflow: 'hidden', backgroundColor: '#F7F5EF', borderWidth: 1, borderColor: 'rgba(17,19,24,0.1)' },
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderRadius: radius.button, backgroundColor: 'rgba(17,19,24,0.07)' },
   back: { position: 'absolute', top: 10, right: 10, borderRadius: radius.button, backgroundColor: colors.white },
   tag: { position: 'absolute', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.button, backgroundColor: 'rgba(255,255,255,0.93)' },

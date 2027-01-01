@@ -23,6 +23,12 @@ public sealed class PushDeviceToken
 
     public const string DefaultLanguage = "ar";
 
+    /// <summary>
+    /// The app registers again at every start. A phone that was quiet for as long as a session lives (Auth:MobileRefreshTokenDays)
+    /// is signed out, also when it could not tell us, so it must not receive the messages of that account.
+    /// </summary>
+    public static readonly TimeSpan QuietLimit = TimeSpan.FromDays(30);
+
     private PushDeviceToken() { }
 
     public static PushDeviceToken Create(

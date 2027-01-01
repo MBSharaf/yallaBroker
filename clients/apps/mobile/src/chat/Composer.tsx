@@ -2,7 +2,9 @@ import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useLocale } from '../session/locale';
+import { inputSide } from '../ui/direction';
 import { colors } from '../ui/theme';
+import { MAX_TEXT_SCALE } from '../ui/useRoom';
 
 interface ComposerProps {
   value: string;
@@ -15,12 +17,15 @@ interface ComposerProps {
   onSend: () => void;
   /** Buttons before the field. */
   children?: ReactNode;
+  /** Takes the place of the send button while there is nothing to send. */
+  idle?: ReactNode;
 }
 
 /** The writing line at the bottom of a chat. */
-export function Composer({ value, onChange, placeholder, sendLabel, busy, hasFile = false, onSend, children }: ComposerProps) {
+export function Composer({ value, onChange, placeholder, sendLabel, busy, hasFile = false, onSend, children, idle }: ComposerProps) {
   const { rtl, locale } = useLocale();
-  const blocked = busy || (!value.trim() && !hasFile);
+  const isEmpty = !value.trim() && !hasFile;
+  const blocked = busy || isEmpty;
   return (
     <View style={styles.row}>
       {children}
@@ -30,14 +35,18 @@ export function Composer({ value, onChange, placeholder, sendLabel, busy, hasFil
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={colors.slate500}
-        maxFontSizeMultiplier={1.4}
+        maxFontSizeMultiplier={MAX_TEXT_SCALE}
         multiline
         rows={1}
-        style={[styles.input, { textAlign: rtl ? 'right' : 'left', writingDirection: rtl ? 'rtl' : 'ltr', fontFamily: locale === 'ar' ? 'Cairo_500Medium' : 'PlusJakartaSans_500Medium' }]}
+        style={[styles.input, { ...inputSide(rtl), fontFamily: locale === 'ar' ? 'Cairo_500Medium' : 'PlusJakartaSans_500Medium' }]}
       />
-      <Pressable accessibilityRole="button" accessibilityLabel={sendLabel} accessibilityState={{ disabled: blocked, busy }} disabled={blocked} onPress={onSend} style={[styles.send, { opacity: blocked ? 0.45 : 1 }]}>
-        {busy ? <ActivityIndicator size="small" color={colors.white} /> : <SendHorizontal size={20} color={colors.white} style={rtl ? { transform: [{ scaleX: -1 }] } : undefined} />}
-      </Pressable>
+      {idle && isEmpty && !busy ? (
+        idle
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel={sendLabel} accessibilityState={{ disabled: blocked, busy }} disabled={blocked} onPress={onSend} style={[styles.send, { opacity: blocked ? 0.45 : 1 }]}>
+          {busy ? <ActivityIndicator size="small" color={colors.white} /> : <SendHorizontal size={20} color={colors.white} style={rtl ? { transform: [{ scaleX: -1 }] } : undefined} />}
+        </Pressable>
+      )}
     </View>
   );
 }

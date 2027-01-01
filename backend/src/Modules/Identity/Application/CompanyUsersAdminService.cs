@@ -3,6 +3,7 @@ using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Persistence;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
+using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
 
 namespace Platform.Modules.Identity.Application;
@@ -19,7 +20,7 @@ public interface ICompanyUsersAdminService
 }
 
 /// <summary>Lets the platform team stop one person without stopping their company.</summary>
-public sealed class CompanyUsersAdminService(IdentityDbContext db, TenantContext tenant, IDateTimeProvider clock) : ICompanyUsersAdminService
+public sealed class CompanyUsersAdminService(IdentityDbContext db, TenantContext tenant, IDateTimeProvider clock, IPushDeviceRevoker? pushRevoker = null) : ICompanyUsersAdminService
 {
     private const int MaxListed = 500;
 
@@ -57,6 +58,11 @@ public sealed class CompanyUsersAdminService(IdentityDbContext db, TenantContext
             request.Blocked ? "COMPANY_USER_BLOCKED" : "COMPANY_USER_UNBLOCKED", nameof(User), user.Id.ToString(),
             NewValuesJson: AuditJson.Serialize(new { request.Reason }), IpAddress: ipAddress, OverrideTenantId: companyId));
         await db.SaveChangesAsync(ct);
+        if (request.Blocked && pushRevoker is not null)
+        {
+            await pushRevoker.RevokeAllForUserAsync(userId, ct);
+        }
+
         return new AdminCompanyUserDto(
             user.Id, user.FullName, user.Email, user.IsCompanyOwner, user.Status, user.EmailConfirmed, user.MfaEnabled, user.LastLoginAtUtc, user.CreatedAtUtc);
     }

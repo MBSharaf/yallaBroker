@@ -31,7 +31,7 @@ export interface ApiTransport {
   /** Origin of the API. Empty on the web, where it is served from the same origin. */
   baseUrl: string;
   headers: () => Record<string, string>;
-  /** Renews an expired session. Returns false when the user has to sign in again. */
+  /** Renews an expired session. Returns false only when the server refused it, so that the user has to sign in again. Throws when the server gave no answer. */
   refresh: () => Promise<boolean>;
   onSignedOut: () => void;
 }
@@ -44,6 +44,33 @@ export function configureApi(next: ApiTransport) {
 }
 
 const UNAUTHENTICATED = 'UNAUTHENTICATED';
+const NETWORK = 'NETWORK';
+/** What a gateway says while the server behind it is away. */
+const AWAY = [NETWORK, 'HTTP_502', 'HTTP_503', 'HTTP_504'];
+
+/** How long to wait for an answer. A phone alone can wait for minutes, and shows nothing until then. */
+const LIMIT_MS = { probe: 5_000, read: 15_000, write: 60_000, file: 300_000 };
+
+const limitOf = ({ body, method = 'GET' }: RequestInit) =>
+  body instanceof FormData ? LIMIT_MS.file : method === 'GET' ? LIMIT_MS.read : LIMIT_MS.write;
+
+/** Turns a lost connection, and an answer that does not come in time, into the same error. */
+function answerWithin<T>(limitMs: number, work: Promise<T>, stop?: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ApiError(NETWORK));
+      stop?.();
+    }, limitMs);
+  });
+  const answer = work.catch(() => {
+    throw new ApiError(NETWORK);
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/** True when the server gave no answer at all. The same request can work a moment later. */
+export const isUnreachable = (error: unknown) => error instanceof ApiError && AWAY.includes(error.code);
 
 function currentTransport() {
   if (!transport) throw new Error('configureApi() has not been called');
@@ -59,19 +86,20 @@ async function toApiError(response: Response) {
   return new ApiError(problem.errorCode ?? `HTTP_${response.status}`, response.status, problem);
 }
 
-async function send(path: string, init: RequestInit, extraHeaders?: Record<string, string>) {
+async function send(path: string, init: RequestInit, extraHeaders?: Record<string, string>, limitMs = limitOf(init)) {
   const { baseUrl, headers } = currentTransport();
-  const response = await fetch(`${baseUrl}/api/v1${path}`, {
+  const stopper = new AbortController();
+  const answer = fetch(`${baseUrl}/api/v1${path}`, {
     ...init,
+    signal: stopper.signal,
     // A form sets its own content type, with the boundary between its parts.
     headers: {
       ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...headers(),
       ...extraHeaders,
     },
-  }).catch(() => {
-    throw new ApiError('NETWORK');
   });
+  const response = await answerWithin(limitMs, answer, () => stopper.abort());
   if (!response.ok) throw await toApiError(response);
   return response;
 }
@@ -80,15 +108,16 @@ const request = <T>(method: string, path: string, body?: unknown, extraHeaders?:
   sendWithRenewal<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, extraHeaders);
 
 async function sendWithRenewal<T>(path: string, init: RequestInit, extraHeaders?: Record<string, string>): Promise<T> {
-  const text = await (await renewAndSend(path, init, extraHeaders)).text();
+  const response = await renewAndSend(path, init, extraHeaders);
+  const text = await answerWithin(limitOf(init), response.text());
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-function renewAndSend(path: string, init: RequestInit, extraHeaders?: Record<string, string>): Promise<Response> {
-  return send(path, init, extraHeaders).catch(async (error: unknown) => {
+function renewAndSend(path: string, init: RequestInit, extraHeaders?: Record<string, string>, limitMs?: number): Promise<Response> {
+  return send(path, init, extraHeaders, limitMs).catch(async (error: unknown) => {
     if (!(error instanceof ApiError) || error.code !== UNAUTHENTICATED) throw error;
     const { refresh, onSignedOut } = currentTransport();
-    if (await refresh()) return send(path, init, extraHeaders);
+    if (await refresh()) return send(path, init, extraHeaders, limitMs);
     onSignedOut();
     throw error;
   });
@@ -107,10 +136,20 @@ export const api = {
     return sendWithRenewal<T>(path, { method: 'POST', body: form });
   },
   /** A file that the server makes, such as an Excel export. */
-  file: async (path: string) => (await renewAndSend(path, { method: 'GET' })).blob(),
+  file: async (path: string) => (await renewAndSend(path, { method: 'GET' }, undefined, LIMIT_MS.file)).blob(),
   /** Sends one request without the automatic session renewal. For renewing the session itself. */
   raw: send,
 };
+
+/** Asks the server, without a session, whether it answers again. */
+export async function isServerUp() {
+  const stopper = new AbortController();
+  const answer = fetch(`${currentTransport().baseUrl}/health/live`, { signal: stopper.signal });
+  return answerWithin(LIMIT_MS.probe, answer, () => stopper.abort()).then(
+    ({ ok }) => ok,
+    () => false,
+  );
+}
 
 /** The headers of the app's requests, for a client that does not send through `api`. */
 export const requestHeaders = () => currentTransport().headers();

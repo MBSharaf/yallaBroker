@@ -34,7 +34,6 @@ public sealed class AnnouncementBroadcastBridge(
             return 0;
         }
 
-        var deepLink = filter == CompanyType.Developer ? "/portal/developer" : "/portal/marketplace";
         var draft = new NotificationDraft(
             NotificationType.PlatformAnnouncement,
             NotificationPriority.Normal,
@@ -42,7 +41,8 @@ public sealed class AnnouncementBroadcastBridge(
             TitleAr: titleAr,
             BodyEn: bodyEn,
             BodyAr: bodyAr,
-            DeepLink: deepLink,
+            // The home page of every kind of company, where the announcement itself shows.
+            DeepLink: "/portal",
             EntityType: "PlatformAnnouncement",
             EntityId: announcementId,
             SourceDeveloperTenantId: null,

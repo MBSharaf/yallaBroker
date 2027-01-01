@@ -58,11 +58,16 @@ public static class NotificationsModuleRegistration
         }
 
         services.Configure<PushNotificationOptions>(configuration.GetSection(PushNotificationOptions.SectionName));
-        services.AddHttpClient(ExpoPushNotificationSender.HttpClientName, client =>
+        services.AddHttpClient(ExpoPushClient.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(10);
         });
+        services.AddSingleton<ExpoPushClient>();
+        services.AddSingleton(_ => new PushReceiptQueue());
+        services.AddScoped<IPushTokenCleaner, PushTokenCleaner>();
         services.AddScoped<IPushNotificationSender, ExpoPushNotificationSender>();
+        services.AddScoped<PushReceiptChecker>();
+        services.AddHostedService<PushReceiptWorker>();
         services.AddScoped<IRealtimeNotificationPusher, SignalRNotificationPusher>();
 
         services.AddScoped<INotificationFollowService, NotificationFollowService>();
@@ -79,6 +84,7 @@ public static class NotificationsModuleRegistration
         services.AddScoped<IOutboxEventHandler, CatalogProjectUpdatedOutboxHandler>();
         services.AddScoped<IOutboxEventHandler, CompanyApprovalNotificationHandler>();
         services.AddScoped<IOutboxEventHandler, EmployeeLifecyclePushRevocationHandler>();
+        services.AddScoped<IOutboxEventHandler, CompanySuspensionPushHandler>();
         services.AddScoped<IOutboxEventHandler, ChatNotificationOutboxHandler>();
         services.AddScoped<IOutboxEventHandler, CrmNotificationOutboxHandler>();
         services.AddScoped<IOutboxEventHandler, CommissionNotificationOutboxHandler>();

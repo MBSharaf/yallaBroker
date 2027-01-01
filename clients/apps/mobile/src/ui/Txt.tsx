@@ -1,6 +1,8 @@
 import { Text, type TextProps } from 'react-native';
 import { useLocale } from '../session/locale';
+import { ordered, textSide } from './direction';
 import { colors } from './theme';
+import { MAX_TEXT_SCALE } from './useRoom';
 
 /** Five sizes of text, and `figure` for the one number that a screen is about. */
 const looks = {
@@ -22,28 +24,30 @@ interface TxtProps extends TextProps {
   color?: string;
   /** For emails, phone numbers and codes: keeps their order inside Arabic. */
   code?: boolean;
+  /** Words that a person wrote: their own language decides the order. */
+  written?: boolean;
 }
 
-export function Txt({ look = 'body', bold = false, color = colors.slate900, code = false, style, ...props }: TxtProps) {
+export function Txt({ look = 'body', bold = false, color = colors.slate900, code = false, written = false, style, children, ...props }: TxtProps) {
   const { locale, rtl } = useLocale();
   const fonts = FONTS[locale];
   const heading = look === 'title' || look === 'heading';
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
-      // A very large system font would break the bars and the buttons.
-      maxFontSizeMultiplier={1.4}
+      maxFontSizeMultiplier={MAX_TEXT_SCALE}
       style={[
         looks[look],
         {
           color,
           fontFamily: heading ? fonts.title : bold ? fonts.bold : fonts.normal,
-          textAlign: rtl ? 'right' : 'left',
-          writingDirection: rtl && !code ? 'rtl' : 'ltr',
+          ...textSide(rtl, code),
         },
         style,
       ]}
       {...props}
-    />
+    >
+      {written ? children : ordered(children, rtl, code)}
+    </Text>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ConversationState } from '@yallabroker/core';
-import { catalogCopy, chatCopy, systemNoticeText } from '@yallabroker/core/copy';
+import { catalogCopy, chatCopy, waitingReasonText } from '@yallabroker/core/copy';
 import { GlassButton, Modal, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -19,7 +19,7 @@ export function WaitingChatPopup() {
   const close = () => setClosed((ids) => [...ids, next.id]);
   return (
     <Modal open onClose={close} closeLabel={catalogCopy[locale].close} title={t.title} description={t.text(next.brokerDisplayName, next.brokerageName)}>
-      {next.escalationReason && <p dir="auto" className="mb-5 wrap-anywhere text-sm">{systemNoticeText(next.escalationReason, locale)}</p>}
+      {next.escalationReason && <p dir="auto" className="mb-5 wrap-anywhere text-sm">{waitingReasonText(next.escalationReason, locale)}</p>}
       <div className="s-chips">
         <GlassButton
           type="button"

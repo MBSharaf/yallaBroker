@@ -180,60 +180,43 @@ export const adminBoostPush = {
     api.put<SponsoredPushQuota>('/admin/sponsored-campaigns/anti-spam-limit', { dailyLimit }),
 };
 
-/** Maps a web deep link like `/portal/marketplace/projects/{id}` to a mobile Expo Router path. */
+/** Pages of the website and where the phone has them. The first match wins, and `$1` is the ID from the address. */
+const MOBILE_PAGES: [web: RegExp, mobile: string][] = [
+  [/^\/portal\/marketplace\/projects\/([^/?#]+)/, '/marketplace/project/$1'],
+  [/^\/portal\/marketplace\/developers\/([^/?#]+)/, '/marketplace/developer/$1'],
+  [/^\/portal\/marketplace\/units\/([^/?#]+)/, '/marketplace/unit/$1'],
+  [/^\/portal\/marketplace/, '/marketplace'],
+  [/^\/portal\/chat\/(?!dashboard|agent-settings)([^/?#]+)/, '/chat/$1'],
+  [/^\/portal\/chat/, '/chat'],
+  [/^\/portal\/crm\/leads\/([^/?#]+)/, '/crm/lead/$1'],
+  [/^\/portal\/crm\/deals\/([^/?#]+)/, '/crm/deal/$1'],
+  [/^\/portal\/pipeline.*[?&]leadId=([^&#]+)/, '/crm/lead/$1'],
+  [/^\/portal\/pipeline.*[?&]dealId=([^&#]+)/, '/crm/deal/$1'],
+  [/^\/portal\/(?:pipeline|crm)/, '/pipeline'],
+  [/^\/portal\/commissions.*[?&]recordId=([^&#]+)/, '/commissions/$1'],
+  [/^\/portal\/commissions\/([^/?#]+)/, '/commissions/$1'],
+  [/^\/portal\/knowledge.*[?&]docId=([^&#]+)/, '/knowledge/$1'],
+  [/^\/portal\/knowledge\/([^/?#]+)/, '/knowledge/$1'],
+  [/^\/portal\/projects\/([^/?#]+)/, '/project/$1'],
+  [/^\/portal\/support\/([^/?#]+)/, '/support/$1'],
+  [/^\/portal\/brokerage\/profile/, '/brokerage/profile'],
+  [/^\/portal\/brokerage/, '/broker-home'],
+  [/^\/portal\/(?:developer|overview)/, '/overview'],
+  [/^\/portal\/log/, '/company-log'],
+  [/^\/portal\/billing/, '/plans'],
+  [/^\/portal\/(commissions|knowledge|reports|holds|targets|price-approvals|support|team|projects|partners|posts|offers|saved|profile)/, '/$1'],
+  // The start screen knows the home of each kind of user.
+  [/^\/portal\/?(?:[?#]|$)/, '/'],
+  [/^\/application/, '/application'],
+  [/^\/admin\/(?:verification|companies)/, '/verification'],
+  [/^\/admin\/campaigns/, '/admin-boost'],
+];
+
+/** Maps a web deep link like `/portal/marketplace/projects/{id}` to a mobile Expo Router path. A page that the phone does not have opens the notifications. */
 export function toMobileDeepLink(deepLink: string): string {
-  const projectMatch = /^\/portal\/marketplace\/projects\/([^/?#]+)/.exec(deepLink);
-  if (projectMatch) return `/marketplace/project/${projectMatch[1]}`;
-  const devMatch = /^\/portal\/marketplace\/developers\/([^/?#]+)/.exec(deepLink);
-  if (devMatch) return `/marketplace/developer/${devMatch[1]}`;
-  const chatMatch = /^\/portal\/chat\/([^/?#]+)/.exec(deepLink);
-  if (chatMatch && chatMatch[1] !== 'dashboard' && chatMatch[1] !== 'agent-settings') {
-    return `/chat/${chatMatch[1]}`;
+  for (const [web, mobile] of MOBILE_PAGES) {
+    const match = web.exec(deepLink);
+    if (match) return mobile.replace('$1', () => match[1] ?? '');
   }
-  if (deepLink.startsWith('/portal/chat')) return '/chat';
-  const crmLeadMatch = /^\/portal\/crm\/leads\/([^/?#]+)/.exec(deepLink);
-  if (crmLeadMatch) return `/crm/lead/${crmLeadMatch[1]}`;
-  const crmDealMatch = /^\/portal\/crm\/deals\/([^/?#]+)/.exec(deepLink);
-  if (crmDealMatch) return `/crm/deal/${crmDealMatch[1]}`;
-  const pipelineLeadMatch = /[?&]leadId=([^&#]+)/.exec(deepLink);
-  if (deepLink.startsWith('/portal/pipeline') && pipelineLeadMatch) {
-    return `/crm/lead/${pipelineLeadMatch[1]}`;
-  }
-  const pipelineDealMatch = /[?&]dealId=([^&#]+)/.exec(deepLink);
-  if (deepLink.startsWith('/portal/pipeline') && pipelineDealMatch) {
-    return `/crm/deal/${pipelineDealMatch[1]}`;
-  }
-  if (deepLink.startsWith('/portal/pipeline') || deepLink.startsWith('/portal/crm')) {
-    return '/pipeline';
-  }
-  const comParamMatch = /[?&]recordId=([^&#]+)/.exec(deepLink);
-  if (deepLink.startsWith('/portal/commissions') && comParamMatch) {
-    return `/commissions/${comParamMatch[1]}`;
-  }
-  const comPathMatch = /^\/portal\/commissions\/([^/?#]+)/.exec(deepLink);
-  if (comPathMatch) return `/commissions/${comPathMatch[1]}`;
-  if (deepLink.startsWith('/portal/commissions')) return '/commissions';
-  const knwParamMatch = /[?&]docId=([^&#]+)/.exec(deepLink);
-  if (deepLink.startsWith('/portal/knowledge') && knwParamMatch) {
-    return `/knowledge/${knwParamMatch[1]}`;
-  }
-  const knwPathMatch = /^\/portal\/knowledge\/([^/?#]+)/.exec(deepLink);
-  if (knwPathMatch) return `/knowledge/${knwPathMatch[1]}`;
-  if (deepLink.startsWith('/portal/knowledge')) return '/knowledge';
-  if (deepLink.startsWith('/portal/reports')) return '/reports';
-  const unitMatch = /^\/portal\/marketplace\/units\/([^/?#]+)/.exec(deepLink);
-  if (unitMatch) return `/marketplace/unit/${unitMatch[1]}`;
-  const ownProjectMatch = /^\/portal\/projects\/([^/?#]+)/.exec(deepLink);
-  if (ownProjectMatch) return `/project/${ownProjectMatch[1]}`;
-  const ticketMatch = /^\/portal\/support\/([^/?#]+)/.exec(deepLink);
-  if (ticketMatch) return `/support/${ticketMatch[1]}`;
-  for (const page of ['holds', 'targets', 'price-approvals', 'support', 'team', 'projects', 'partners', 'posts', 'offers']) {
-    if (deepLink.startsWith(`/portal/${page}`)) return `/${page}`;
-  }
-  if (deepLink.startsWith('/portal/developer') || deepLink.startsWith('/portal/overview')) return '/overview';
-  if (deepLink.startsWith('/portal/log')) return '/company-log';
-  if (deepLink.startsWith('/portal/billing')) return '/plans';
-  if (deepLink.startsWith('/portal/marketplace')) return '/marketplace';
-  if (deepLink.startsWith('/portal/saved')) return '/saved';
   return '/notifications';
 }
