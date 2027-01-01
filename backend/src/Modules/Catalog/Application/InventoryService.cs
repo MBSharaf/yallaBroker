@@ -229,10 +229,21 @@ public sealed class InventoryService(
             return Result.Failure(CatalogErrors.ProjectHasDeals);
         }
 
+        var pages = await db.DrawingPages.Where(p => p.ProjectId == id).ToListAsync(ct);
+        db.DrawingPages.RemoveRange(pages);
         db.Units.RemoveRange(units);
         db.Projects.Remove(project);
         Audit("PROJECT_DELETED", project, new { project.Name, Units = units.Count }, null);
-        return await SaveAsync(CatalogErrors.ProjectChanged, CatalogErrors.ProjectChanged, ct);
+        var deleted = await SaveAsync(CatalogErrors.ProjectChanged, CatalogErrors.ProjectChanged, ct);
+        if (deleted.IsSuccess)
+        {
+            foreach (var page in pages)
+            {
+                await storage.DeleteObjectAsync(page.StorageKey, ct);
+            }
+        }
+
+        return deleted;
     }
 
     private async Task<Result<ProjectDto>> SaveProjectAsync(Project project, CancellationToken ct)
@@ -277,7 +288,8 @@ public sealed class InventoryService(
 
     private static readonly Expression<Func<Unit, UnitDto>> ToUnitDto = u => new UnitDto(
         u.Id, u.ProjectId, u.Project!.Name, u.Code, u.Type, u.AreaSqm, u.Bedrooms, u.Bathrooms, u.Floor, u.View, u.Finishing,
-        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion, null, u.InstallmentYears, u.CommissionPercent);
+        u.Price, u.CurrencyCode, u.DownPayment, u.Description, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc, u.RowVersion, null, u.InstallmentYears, u.CommissionPercent,
+        new UnitExtras(u.Phase, u.Building, u.ModelCode, u.FloorPosition, u.FacesStreet, u.Facing, u.OutdoorAreaSqm, u.MaintenanceDeposit, u.DeliveryPayment, u.PaymentFrequency));
 
     public async Task<Result<UnitDto>> CreateUnitAsync(CreateUnitRequest request, CancellationToken ct)
     {
@@ -309,8 +321,9 @@ public sealed class InventoryService(
     public Task<Result<UnitDto>> UpdateUnitAsync(Guid id, UpdateUnitRequest request, CancellationToken ct)
         => ChangeUnitAsync(id, request.RowVersion, unit =>
         {
-            Audit("UNIT_UPDATED", unit, unit.ToDetails(), request.ToDetails());
+            var before = unit.ToDetails();
             unit.Update(request.ToDetails());
+            Audit("UNIT_UPDATED", unit, before, unit.ToDetails());
         }, ct);
 
     public Task<Result<UnitDto>> SetPriceAsync(Guid id, SetPriceRequest request, CancellationToken ct)

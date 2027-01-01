@@ -1,5 +1,6 @@
 import { api, ApiError, query, resolveUrl } from './client';
 import type { UploadFile } from './onboarding';
+import { UNIT_EXTRA_FIELDS, type UnitExtras } from './unitExtras';
 
 export const ProjectType = { Residential: 1, Commercial: 2, Administrative: 3, Medical: 4, Coastal: 5, MixedUse: 6 } as const;
 export const ProjectStatus = { Draft: 1, Published: 2, Archived: 3 } as const;
@@ -99,6 +100,8 @@ export interface UnitInput {
   installmentYears?: number | null;
   /** What a brokerage earns. Empty when the commission rules of the company decide. */
   commissionPercent?: number | null;
+  /** Left out, the server keeps what the unit has. */
+  extras?: UnitExtras | null;
 }
 
 export interface Unit extends UnitInput, Visibility {
@@ -298,6 +301,7 @@ export interface VisibilityGrant {
 /** The fields a price sheet can fill, in the order the mapping form shows them. */
 export const IMPORT_FIELDS = [
   'code', 'price', 'status', 'type', 'areaSqm', 'downPayment', 'installmentYears', 'bedrooms', 'bathrooms', 'floor', 'view', 'finishing', 'commission', 'photos',
+  ...UNIT_EXTRA_FIELDS,
 ] as const;
 export const PRICE_SHEET_TYPES = ['.xlsx', '.csv'];
 

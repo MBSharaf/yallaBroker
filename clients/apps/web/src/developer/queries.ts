@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { catalog } from '@yallabroker/core';
+import { catalog, drawings, isReading } from '@yallabroker/core';
 
 const ALL_UNITS_PAGE = 100;
 const MAX_UNIT_PAGES = 10;
@@ -30,6 +30,16 @@ export const assetsQuery = (ownerKind: number, ownerId: string) =>
   queryOptions({
     queryKey: [...DEVELOPER_KEY, 'assets', ownerKind, ownerId],
     queryFn: () => catalog.assets(ownerKind, ownerId),
+  });
+
+const READING_MS = 8_000;
+
+/** Asks again by itself while pages are being read. */
+export const drawingsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: [...DEVELOPER_KEY, 'drawings', projectId],
+    queryFn: () => drawings.get(projectId),
+    refetchInterval: ({ state }) => (state.data && isReading(state.data) ? READING_MS : false),
   });
 
 export const grantsQuery = (targetKind: number, targetId: string) =>

@@ -1,0 +1,46 @@
+{
+  "eventType": "drawings.page.read",
+  "eventId": "0197a1b2-0000-7000-8000-000000000003",
+  "jobId": "0197a1b2-0000-7000-8000-000000000001",
+  "pageId": "0197a1b2-0000-7000-8000-000000000002",
+  "attempt": 1,
+  "sentAtUtc": "2026-12-31T10:00:00Z",
+  "image": {
+    "url": "https://yallabroker.doasp.net/api/v1/local-storage/tenants/…/page.jpg?exp=…&sig=…",
+    "expiresAtUtc": "2026-12-31T10:10:00Z",
+    "mimeType": "image/jpeg",
+    "widthPx": 880,
+    "heightPx": 1100
+  },
+  "page": {
+    "fileName": "palm-east.pdf",
+    "number": 4,
+    "count": 18,
+    "text": "TERRACE 1.25x 3.30m BEDROOM 3.85 x 3.60 m …"
+  },
+  "project": {
+    "name": "Palm East",
+    "buildings": [
+      "B1",
+      "B2",
+      "B3"
+    ],
+    "models": [
+      {
+        "code": "A1",
+        "units": 24,
+        "bedrooms": [3],
+        "bathrooms": [2],
+        "areaSqm": [118, 132]
+      },
+      {
+        "code": "A2",
+        "units": 12,
+        "bedrooms": [2],
+        "bathrooms": [1],
+        "areaSqm": [88, 95]
+      }
+    ]
+  },
+  "resultUrl": "https://yallabroker.doasp.net/api/v1/webhooks/ai/drawings"
+}

@@ -1,9 +1,10 @@
 using System.Net.Http.Json;
-using System.Security.Cryptography;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.Catalog.Application.Import;
 
@@ -52,10 +53,10 @@ public sealed class HybridColumnMappingAdvisor(
             var timeoutSeconds = configuration.GetValue("AI_PARSING_TIMEOUT_SECONDS", 15);
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 3, 45));
 
-            // Strip any spreadsheet formula prefixes before sending samples outside the platform.
+            // Only the shape of the samples leaves the platform: "6500000" goes out as "9999999". Formula prefixes are cut off.
             var sanitizedSamples = sampleRows
                 .Take(3)
-                .Select(row => row.Select(cell => cell.TrimStart('=', '+', '-', '@')).ToArray())
+                .Select(row => row.Select(cell => new string(cell.TrimStart('=', '+', '-', '@').Select(c => char.IsDigit(c) ? '9' : c).ToArray())).ToArray())
                 .ToArray();
 
             var payload = JsonSerializer.Serialize(new
@@ -71,11 +72,13 @@ public sealed class HybridColumnMappingAdvisor(
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
 
-            var secret = configuration["AI_WEBHOOK_MASTER_ENCRYPTION_KEY"];
+            // The secret shared with the AI team. The platform's own master key must never be needed on the other side.
+            var secret = configuration["AI_DRAWINGS_HMAC_SECRET"];
             if (!string.IsNullOrWhiteSpace(secret))
             {
-                var sig = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(payload)));
-                request.Headers.Add("X-Webhook-Signature", $"sha256={sig}");
+                var seconds = WebhookSigning.Seconds(DateTime.UtcNow);
+                request.Headers.Add(WebhookSigning.TimestampHeader, seconds.ToString(CultureInfo.InvariantCulture));
+                request.Headers.Add(WebhookSigning.SignatureHeader, WebhookSigning.Sign(secret.Trim(), seconds, payload));
             }
 
             using var response = await client.SendAsync(request, ct);

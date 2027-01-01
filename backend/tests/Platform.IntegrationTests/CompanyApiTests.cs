@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Platform.Modules.Catalog.Application;
+using Platform.Modules.Catalog.Application.Import;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Teams.Application;
@@ -78,6 +80,13 @@ public abstract class CompanyApiTests(FoundationWebApplicationFactory factory)
             project.Id, unitCode, UnitType.Apartment, 170m, 5_000_000m, Bedrooms: 3, Bathrooms: 2, Floor: "4", View: "Pool")));
         return (project, unit);
     }
+
+    protected static async Task<ImportDto> UploadAsync(HttpClient developer, Guid projectId, string csv)
+        => await ReadAsync<ImportDto>(await developer.PostAsync($"/api/v1/developer/projects/{projectId}/price-sheet-imports",
+            new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray()), "file", "units.csv" } }));
+
+    protected static async Task<ImportDto> ConfirmAsync(HttpClient developer, Guid importId)
+        => await ReadAsync<ImportDto>(await developer.PostAsJsonAsync($"/api/v1/developer/price-sheet-imports/{importId}/confirm", new ConfirmImportRequest()));
 
     protected static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {

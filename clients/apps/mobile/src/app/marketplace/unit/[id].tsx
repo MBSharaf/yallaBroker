@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDay, formatMoney, marketplace, SavedTargetKind, UnitStatus, type MarketplaceUnitCard } from '@yallabroker/core';
-import { catalogCopy, clientControlCopy, marketCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { catalogCopy, clientControlCopy, marketCopy, marketplaceCopy, unitExtraFacts } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
 import Clock from 'lucide-react-native/icons/clock';
 import Handshake from 'lucide-react-native/icons/handshake';
@@ -15,6 +15,7 @@ import { Calculator } from '../../../market/Calculator';
 import { CommissionNote } from '../../../market/CommissionNote';
 import { eachOnce, Thumbs } from '../../../market/Gallery';
 import { HeartButton } from '../../../market/HeartButton';
+import { MasterPlanCard, UnitDrawingCard } from '../../../market/UnitDrawing';
 import { UpdatedNote } from '../../../market/UpdatedNote';
 import { MARKET_KEY, useAskAssistant, useSavedIds, useShareUnit } from '../../../market/useMarket';
 import { VisibilityPills } from '../../../market/VisibilityPills';
@@ -75,6 +76,7 @@ export default function MarketplaceUnitScreen() {
                   { label: t.facts.floor, value: unit.floor ?? '—' },
                   { label: t.payment, value: unit.downPayment === null ? t.terms(more.projectDownPaymentPercent, more.projectInstallmentYears) : `${formatMoney(unit.downPayment, locale, true)}${more.projectInstallmentYears === null ? '' : `${comma}${mkt.shareCard.years(more.projectInstallmentYears)}`}` },
                   { label: t.facts.delivery, value: more.projectDeliveryDate ? formatDay(more.projectDeliveryDate, locale) : t.noDate },
+                  ...unitExtraFacts(more.extras, locale),
                 ]}
               />
               {[unit.finishing, unit.view, more.description].some(Boolean) && <Txt look="small">{[unit.finishing, unit.view, more.description].filter(Boolean).join(comma)}</Txt>}
@@ -85,6 +87,8 @@ export default function MarketplaceUnitScreen() {
               ))}
             </Glass>
             <Actions unit={unit} />
+            {more.drawing && <UnitDrawingCard drawing={more.drawing} />}
+            {more.masterPlan && <MasterPlanCard masterPlan={more.masterPlan} building={more.extras?.building} />}
             <Calculator key={unit.id} price={unit.price} downPayment={unit.downPayment} downPercent={more.projectDownPaymentPercent} years={more.projectInstallmentYears} />
           </>
         )}

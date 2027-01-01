@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,10 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure.Http;
 using Platform.Infrastructure.Spreadsheets;
 using Platform.Modules.Catalog.Application;
+using Platform.Modules.Catalog.Application.Drawings;
 using Platform.Modules.Catalog.Application.Import;
 using Platform.Modules.Catalog.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
+using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Catalog.Endpoints;
@@ -43,6 +46,7 @@ internal static class CatalogEndpoints
         MapUnits(dev.MapGroup("/units"));
         MapImports(dev);
         MapAssets(dev.MapGroup("/assets"));
+        MapDrawings(v1, dev);
         MapPosts(dev.MapGroup("/posts"));
         MapOffers(dev.MapGroup("/offers"));
         MapVisibilityGrants(dev.MapGroup("/visibility-grants"));
@@ -119,6 +123,35 @@ internal static class CatalogEndpoints
             => (await svc.SetUnitVisibilityAsync(id, request, ct)).ToHttpResult(http)).Needs(P.Units.View);
         units.MapPost("/bulk-update", async (BulkUpdateUnitsRequest request, IInventoryService svc, HttpContext http, CancellationToken ct)
             => (await svc.BulkUpdateUnitsAsync(request, ct)).ToHttpResult(http)).ValidateRequest<BulkUpdateUnitsRequest>().Needs(P.Units.View);
+    }
+
+    /// <summary>The PDF of a project, and the signed answers of the AI team that reads it.</summary>
+    private static void MapDrawings(RouteGroupBuilder v1, RouteGroupBuilder dev)
+    {
+        dev.MapGet("/projects/{id:guid}/drawings", async (Guid id, DrawingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.GetAsync(id, ct)).ToHttpResult(http)).Needs(P.Projects.View);
+        dev.MapPost("/projects/{id:guid}/drawings", async (Guid id, StartDrawingsRequest request, DrawingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.StartAsync(id, request, ct)).ToHttpResult(http)).ValidateRequest<StartDrawingsRequest>().Needs(P.Projects.Edit);
+        dev.MapPost("/drawings/{jobId:guid}/finish", async (Guid jobId, DrawingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.FinishAsync(jobId, ct)).ToHttpResult(http)).Needs(P.Projects.Edit);
+        dev.MapPost("/drawings/{jobId:guid}/retry", async (Guid jobId, DrawingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.RetryAsync(jobId, ct)).ToHttpResult(http)).Needs(P.Projects.Edit);
+        dev.MapDelete("/drawings/{jobId:guid}", async (Guid jobId, DrawingService svc, HttpContext http, CancellationToken ct)
+            => (await svc.DeleteAsync(jobId, ct)).ToHttpResult(http)).Needs(P.Projects.Edit);
+
+        v1.MapPost("/webhooks/ai/drawings", async (DrawingInbox inbox, HttpContext http, CancellationToken ct) =>
+        {
+            if (http.Request.ContentLength > DrawingInbox.MaxBodyBytes)
+            {
+                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+
+            using var reader = new StreamReader(http.Request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
+            var body = await reader.ReadToEndAsync(ct);
+            var headers = http.Request.Headers;
+            return (await inbox.TakeAsync(headers[WebhookSigning.KeyHeader].FirstOrDefault(), headers[WebhookSigning.TimestampHeader].FirstOrDefault(),
+                headers[WebhookSigning.SignatureHeader].FirstOrDefault(), body, ct)).ToHttpResult(http);
+        }).AllowAnonymous().WithTags("AI Webhooks").WithMetadata(new RequestSizeLimitAttribute(DrawingInbox.MaxBodyBytes));
     }
 
     private static void MapAssets(RouteGroupBuilder assets)

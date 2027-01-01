@@ -9,6 +9,8 @@ param(
     [switch]$SkipBuild,
     # Ask for the sending mailbox again, to change it or its password.
     [switch]$Email,
+    # Ask for the webhook links of the AI team, to add or change them.
+    [switch]$Ai,
     # Upload the website's files only, for example after a change to the pages.
     [switch]$WebOnly
 )
@@ -96,6 +98,23 @@ try {
     $jwt = $old['JWT_SIGNING_KEY']; if (-not $jwt) { $jwt = New-Key }
     $aiKey = $old['AI_WEBHOOK_MASTER_ENCRYPTION_KEY']; if (-not $aiKey) { $aiKey = New-Key }
 
+    # The AI team reads the drawings of a project and unknown columns of a sheet (docs/n8n-drawings/README.md).
+    $drawingsUrl = $old['AI_DRAWINGS_WEBHOOK_URL']
+    $drawingsKey = $old['AI_DRAWINGS_HMAC_SECRET']
+    $columnsUrl = $old['AI_PARSING_WEBHOOK_URL']
+    if ($Ai) {
+        $answer = "$(Read-Host 'Webhook link for the drawings (https, Enter = keep as it is)')".Trim()
+        if ($answer) { $drawingsUrl = $answer }
+        $answer = "$(Read-Host 'Webhook link for the columns of the Excel sheet (https, Enter = keep as it is)')".Trim()
+        if ($answer) { $columnsUrl = $answer }
+        foreach ($link in @($drawingsUrl, $columnsUrl) | Where-Object { $_ }) { if ($link -notlike 'https://*') { throw "This link must start with https: $link" } }
+        if ($drawingsUrl -or $columnsUrl) {
+            if (-not $drawingsKey) { $drawingsKey = New-Key }
+            Set-Clipboard $drawingsKey
+            Write-Host 'The secret for the AI team is in your clipboard. Send it to the AI team in a private message, never in a group or in the project.' -ForegroundColor Yellow
+        }
+    }
+
     # The mailbox the platform sends from. Gmail needs an "app password"; Hostinger is smtp.hostinger.com.
     $smtpHost = $old['SMTP_HOST']
     $smtpUser = $old['SMTP_USER']
@@ -136,6 +155,10 @@ try {
         PLATFORM_ADMIN_EMAIL             = $adminEmail
         PLATFORM_ADMIN_PASSWORD          = $adminPassword
     }
+
+    if ($drawingsUrl) { $settings['AI_DRAWINGS_WEBHOOK_URL'] = $drawingsUrl }
+    if ($drawingsKey) { $settings['AI_DRAWINGS_HMAC_SECRET'] = $drawingsKey }
+    if ($columnsUrl) { $settings['AI_PARSING_WEBHOOK_URL'] = $columnsUrl }
 
     if ($smtpHost) {
         $settings['SMTP_HOST'] = $smtpHost

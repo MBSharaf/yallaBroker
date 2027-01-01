@@ -1,4 +1,6 @@
 import { api, query } from './client';
+import type { MasterPlan, UnitDrawing } from './floorPlan';
+import type { UnitExtras } from './unitExtras';
 
 export const SavedTargetKind = { Project: 1, Unit: 2 } as const;
 export type SavedTargetKindValue = (typeof SavedTargetKind)[keyof typeof SavedTargetKind];
@@ -134,6 +136,9 @@ export interface MarketplaceUnitDetail {
   projectInstallmentYears: number | null;
   assets: MarketplaceAssetItem[];
   offers: MarketplaceOfferItem[];
+  extras?: UnitExtras | null;
+  drawing?: UnitDrawing | null;
+  masterPlan?: MasterPlan | null;
 }
 
 export interface MarketplaceUnitShareCard {

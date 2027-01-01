@@ -27,6 +27,10 @@ internal static class CatalogErrors
     public static readonly Error InvalidFileType = Error.Validation("INVALID_FILE_TYPE", "Only JPEG, PNG, WebP images and PDF files are allowed.");
     public static readonly Error ImageRequired = Error.Validation("IMAGE_REQUIRED", "Only JPEG, PNG or WebP images are allowed for this slot.");
     public static readonly Error FileTooLarge = Error.Validation("FILE_TOO_LARGE", "The file exceeds the 15 MB limit.");
+    public static readonly Error DrawingsNotFound = Error.NotFound("DRAWINGS_NOT_FOUND", "The drawings do not exist. They were deleted, or a newer file took their place.");
+    public static readonly Error TooManyDrawings = Error.Validation("TOO_MANY_DRAWINGS", "A project holds at most 200 pages of drawings.");
+    public static readonly Error DrawingSignature = Error.Unauthorized("WEBHOOK_SIGNATURE_INVALID", "The key, the time or the signature is wrong.");
+    public static Error DrawingShape(string detail) => Error.Validation("DRAWING_RESULT_INVALID", detail);
     public static readonly Error FileNotUploaded = Error.Validation("FILE_NOT_UPLOADED", "Upload the file to the signed URL before attaching it.");
     public static readonly Error FileContentMismatch = Error.Validation("FILE_CONTENT_MISMATCH", "The uploaded file content does not match its declared type.");
     public static readonly Error InvalidStorageKey = Error.Forbidden("INVALID_STORAGE_KEY", "Storage key does not belong to this company.");

@@ -411,6 +411,14 @@ const MESSAGES: Record<string, Record<Locale, string>> = {
     en: 'No verified file is attached to this knowledge item yet.',
     ar: 'لا يوجد ملف مرفق هنا بعد.',
   },
+  DRAWINGS_NOT_FOUND: {
+    en: 'These drawings are not there any more. A newer file took their place, or they were deleted.',
+    ar: 'الرسومات دي مش موجودة. يا إما اترفع ملف أحدث أو اتمسحت.',
+  },
+  TOO_MANY_DRAWINGS: {
+    en: 'A project holds at most 200 pages of drawings. Delete an old file first.',
+    ar: 'المشروع بيشيل لحد 200 صفحة رسومات. امسح ملف قديم الأول.',
+  },
   FILE_TOO_LARGE: {
     en: 'The selected file exceeds the maximum allowed size limit.',
     ar: 'حجم الملف يتجاوز الحد الأقصى المسموح به.',

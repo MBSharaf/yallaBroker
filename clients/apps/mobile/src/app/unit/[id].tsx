@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { catalog, CatalogAssetOwnerKind, formatDate, formatMoney, type Unit } from '@yallabroker/core';
-import { catalogCopy } from '@yallabroker/core/copy';
+import { catalogCopy, unitExtraFacts } from '@yallabroker/core/copy';
 import { router, useLocalSearchParams } from 'expo-router';
 import Share2 from 'lucide-react-native/icons/share-2';
 import { useState } from 'react';
@@ -104,7 +104,7 @@ function Details({ unit }: { unit: Unit }) {
   ].flatMap(({ label, value }) => (value === null || value === undefined || value === '' ? [] : [{ label, value }]));
   return (
     <Card>
-      <Facts items={facts} />
+      <Facts items={[...facts, ...unitExtraFacts(unit.extras, locale)]} />
       {unit.description && <Txt look="small">{unit.description}</Txt>}
       {can('units.edit') && <Button small variant="glass" label={t.edit} onPress={() => router.push({ pathname: '/unit-form', params: { id: unit.id } })} />}
     </Card>

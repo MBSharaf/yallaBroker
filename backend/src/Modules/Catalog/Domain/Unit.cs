@@ -12,6 +12,7 @@ public enum UnitStatus : byte { Available = 1, Reserved = 2, Sold = 3, Suspended
 
 public enum ChangeSource : byte { Manual = 1, Import = 2 }
 
+/// <param name="Extras">Null leaves what the unit already has, so a client that does not know these fields cannot erase them.</param>
 public sealed record UnitDetails(
     string Code,
     UnitType Type,
@@ -24,7 +25,8 @@ public sealed record UnitDetails(
     decimal? DownPayment,
     string? Description,
     int? InstallmentYears = null,
-    decimal? CommissionPercent = null);
+    decimal? CommissionPercent = null,
+    UnitExtras? Extras = null);
 
 public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleItem
 {
@@ -49,6 +51,18 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
 
     /// <summary>What a brokerage earns on this unit. Empty when the commission rules of the company decide.</summary>
     public decimal? CommissionPercent { get; private set; }
+
+    public string? Phase { get; private set; }
+    public string? Building { get; private set; }
+    public string? ModelCode { get; private set; }
+    public string? FloorPosition { get; private set; }
+    public bool? FacesStreet { get; private set; }
+    public string? Facing { get; private set; }
+    public decimal? OutdoorAreaSqm { get; private set; }
+    public decimal? MaintenanceDeposit { get; private set; }
+    public decimal? DeliveryPayment { get; private set; }
+    public PaymentFrequency? PaymentFrequency { get; private set; }
+
     public UnitStatus Status { get; private set; } = UnitStatus.Available;
     public VisibilityMode VisibilityMode { get; private set; } = VisibilityMode.Public;
     public DateTime? EarlyAccessEndsAtUtc { get; private set; }
@@ -63,7 +77,8 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
         return unit;
     }
 
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent,
+        new UnitExtras(Phase, Building, ModelCode, FloorPosition, FacesStreet, Facing, OutdoorAreaSqm, MaintenanceDeposit, DeliveryPayment, PaymentFrequency));
 
     public void Update(UnitDetails details)
     {
@@ -79,6 +94,19 @@ public sealed class Unit : BaseEntity, ITenantOwned, IHasRowVersion, IVisibleIte
         Description = Text.OrNull(details.Description);
         InstallmentYears = details.InstallmentYears;
         CommissionPercent = details.CommissionPercent;
+        if (details.Extras is { } extras)
+        {
+            Phase = Text.OrNull(extras.Phase);
+            Building = Text.OrNull(extras.Building);
+            ModelCode = Text.OrNull(extras.ModelCode);
+            FloorPosition = Text.OrNull(extras.FloorPosition);
+            FacesStreet = extras.FacesStreet;
+            Facing = Text.OrNull(extras.Facing);
+            OutdoorAreaSqm = extras.OutdoorAreaSqm;
+            MaintenanceDeposit = extras.MaintenanceDeposit;
+            DeliveryPayment = extras.DeliveryPayment;
+            PaymentFrequency = extras.PaymentFrequency;
+        }
     }
 
     /// <returns>The history row to save, or null when the price stays the same.</returns>

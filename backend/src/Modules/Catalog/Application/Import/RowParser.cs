@@ -8,7 +8,8 @@ namespace Platform.Modules.Catalog.Application.Import;
 public sealed record ParsedRow(
     string Code, UnitType? Type, decimal? AreaSqm, decimal? Price, decimal? DownPayment, UnitStatus? Status,
     int? Bedrooms, int? Bathrooms, string? Floor, string? View, string? Finishing, decimal? DownPaymentPercent = null,
-    int? InstallmentYears = null, decimal? CommissionPercent = null, IReadOnlyList<string>? Photos = null);
+    int? InstallmentYears = null, decimal? CommissionPercent = null, IReadOnlyList<string>? Photos = null,
+    UnitExtras? Extras = null, decimal? MaintenancePercent = null, decimal? DeliveryPercent = null);
 
 public static partial class RowParser
 {
@@ -38,6 +39,21 @@ public static partial class RowParser
         (UnitStatus.Available, ["available", "open", "متاح", "متاحه"])
     ];
 
+    private static readonly (PaymentFrequency Frequency, string[] Words)[] Frequencies =
+    [
+        (PaymentFrequency.Quarterly, ["ربع سنوي", "ربع سنويه", "quarterly", "quarter", "3 شهور", "٣ شهور", "3 اشهر", "٣ اشهر", "3 months", "ثلاث شهور", "ثلاثه شهور"]),
+        (PaymentFrequency.Monthly, ["شهري", "شهريه", "monthly"])
+    ];
+
+    /// <summary>Words that turn a known frequency into one that we do not support, such as "bi-monthly".</summary>
+    private static readonly string[] OtherFrequency = ["bi", "semi", "نصف"];
+
+    /// <summary>How people write "nothing" in a cell.</summary>
+    private static readonly string[] Nothing = ["", "–", "—", "n/a", "na", "لا يوجد", "لايوجد"];
+
+    private static readonly string[] Yes = ["نعم", "ايوه", "اه", "yes", "y", "true", "1"];
+    private static readonly string[] No = ["لا", "no", "n", "false", "0"];
+
     /// <returns>The values, or the code of the first problem.</returns>
     public static (ParsedRow? Row, string? Error) Parse(
         IReadOnlyList<string> cells, IReadOnlyDictionary<string, string> mapping, IReadOnlyList<string> headers)
@@ -50,10 +66,17 @@ public static partial class RowParser
             }
 
             var index = headers.Select((h, i) => (h, i)).Where(x => x.h == header).Select(x => (int?)x.i).FirstOrDefault();
-            return index is { } i && i < cells.Count && cells[i].Length > 0 ? cells[i] : null;
+            return index is { } i && i < cells.Count && cells[i].Length > 0 && !(SheetFields.Added.Contains(field) && Nothing.Contains(ColumnMatcher.Normalize(cells[i]))) ? cells[i] : null;
         }
 
-        var texts = new[] { SheetFields.Code, SheetFields.Floor, SheetFields.View, SheetFields.Finishing }.Select(Cell);
+        bool IsShare(string field) => mapping.TryGetValue(field, out var title)
+            && (title.Contains('%') || ColumnMatcher.Normalize(title).Split(' ').Any(word => word is "نسبه" or "percent" or "percentage"));
+
+        var texts = new[]
+        {
+            SheetFields.Code, SheetFields.Floor, SheetFields.View, SheetFields.Finishing,
+            SheetFields.Phase, SheetFields.Building, SheetFields.ModelCode, SheetFields.FloorPosition, SheetFields.Facing
+        }.Select(Cell);
         if (texts.Any(IsFormula))
         {
             return (null, "FORMULA_NOT_ALLOWED");
@@ -126,10 +149,82 @@ public static partial class RowParser
             return (null, "STATUS_UNKNOWN");
         }
 
+        bool? facesStreet = null;
+        if (Cell(SheetFields.FacesStreet) is { } streetText)
+        {
+            var answer = ColumnMatcher.Normalize(streetText);
+            if (!Yes.Contains(answer) && !No.Contains(answer))
+            {
+                return (null, "STREET_INVALID");
+            }
+
+            facesStreet = Yes.Contains(answer);
+        }
+
+        PaymentFrequency? frequency = null;
+        if (Cell(SheetFields.PaymentFrequency) is { } frequencyText && (frequency = FrequencyIn(frequencyText)) is null)
+        {
+            return (null, "FREQUENCY_UNKNOWN");
+        }
+
+        if (!TryNumber(Cell(SheetFields.OutdoorArea), out var outdoor, out _) || outdoor is < 0)
+        {
+            return (null, "OUTDOOR_AREA_INVALID");
+        }
+
+        if (!TryAmountOrShare(Cell(SheetFields.MaintenanceDeposit), IsShare(SheetFields.MaintenanceDeposit), out var maintenance, out var maintenancePercent))
+        {
+            return (null, "MAINTENANCE_INVALID");
+        }
+
+        if (!TryAmountOrShare(Cell(SheetFields.DeliveryPayment), IsShare(SheetFields.DeliveryPayment), out var delivery, out var deliveryPercent))
+        {
+            return (null, "DELIVERY_PAYMENT_INVALID");
+        }
+
+        var extras = new UnitExtras(
+            Cell(SheetFields.Phase), Cell(SheetFields.Building), Cell(SheetFields.ModelCode), Cell(SheetFields.FloorPosition), facesStreet, Cell(SheetFields.Facing),
+            outdoor is { } sqm ? Math.Round(sqm, 2) : null, maintenance, delivery, frequency);
         var typeText = Cell(SheetFields.Type);
         return (new ParsedRow(
             code, typeText is null ? null : Find(Types, typeText) ?? UnitType.Other, area, price, down, status,
-            (int?)bedrooms, (int?)bathrooms, Cell(SheetFields.Floor), Cell(SheetFields.View), Cell(SheetFields.Finishing), downPercent, (int?)years, commission, photos), null);
+            (int?)bedrooms, (int?)bathrooms, Cell(SheetFields.Floor), Cell(SheetFields.View), Cell(SheetFields.Finishing), downPercent, (int?)years, commission, photos,
+            extras, maintenancePercent, deliveryPercent), null);
+    }
+
+    /// <summary>Whether every cell of a column can be read as this field.</summary>
+    public static bool CanRead(string field, string header, IEnumerable<string> cells) => cells.All(cell =>
+        Parse(["A", cell], new Dictionary<string, string> { [SheetFields.Code] = string.Empty, [field] = header }, [string.Empty, header]) is { Error: null, Row.Extras: { } extras }
+        && ExtrasValidator.Validate(extras).IsValid);
+
+    private static readonly UnitExtrasValidator ExtrasValidator = new();
+
+    private static PaymentFrequency? FrequencyIn(string text)
+    {
+        var words = $" {ColumnMatcher.Normalize(text)} ";
+        bool Has(string word) => words.Contains($" {word} ", StringComparison.Ordinal);
+        return OtherFrequency.Any(Has) ? null : Frequencies.Where(entry => entry.Words.Any(Has)).Select(entry => (PaymentFrequency?)entry.Frequency).FirstOrDefault();
+    }
+
+    /// <summary>Money, or a share of the price: "8%", and the 0.08 that Excel keeps for it. Only one of the two is set.</summary>
+    /// <param name="titleIsShare">The title says percent, so a plain 8 is 8%.</param>
+    private static bool TryAmountOrShare(string? text, bool titleIsShare, out decimal? amount, out decimal? percent)
+    {
+        percent = null;
+        if (!TryNumber(text, out amount, out var isPercent) || amount is < 0)
+        {
+            return false;
+        }
+
+        if (amount is not { } value || value == 0 || (!isPercent && !titleIsShare && value > 1))
+        {
+            amount = amount is { } money ? Math.Round(money, 2) : null;
+            return true;
+        }
+
+        percent = isPercent || (titleIsShare && value >= 1) ? value : value * 100;
+        amount = null;
+        return percent <= 100;
     }
 
     private static T? Find<T>((T Value, string[] Words)[] dictionary, string text)

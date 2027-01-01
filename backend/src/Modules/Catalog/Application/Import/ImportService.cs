@@ -78,7 +78,7 @@ public sealed class ImportService(
             .Select(i => i.MappingJson)
             .FirstOrDefaultAsync(ct);
         var suggested = remembered is not null
-            ? new ColumnMapping(JsonSerializer.Deserialize<Dictionary<string, string>>(remembered)!)
+            ? new ColumnMapping(WithReadableFields(JsonSerializer.Deserialize<Dictionary<string, string>>(remembered)!, sheet))
             : mappingAdvisor is not null
                 ? await mappingAdvisor.SuggestMappingAsync(import.TenantId, sheet.Headers, sheet.Rows.Take(3).Select(r => r.Cells).ToList(), ct)
                 : new ColumnMapping(ColumnMatcher.Match(sheet.Headers));
@@ -282,6 +282,21 @@ public sealed class ImportService(
         db.CatalogAssets.AddRange(photos.Select((url, index) => CatalogAsset.LinkPhoto(unit.TenantId, unit.Id, url, index)));
     }
 
+    /// <summary>Adds the newer fields to a mapping from an earlier upload, but never one that would turn a row of this file into an error.</summary>
+    private static Dictionary<string, string> WithReadableFields(Dictionary<string, string> remembered, Sheet sheet)
+    {
+        var headers = sheet.Headers.ToList();
+        IEnumerable<string> CellsOf(string header)
+        {
+            var index = headers.IndexOf(header);
+            return sheet.Rows.Select(row => row.Cells.ElementAtOrDefault(index) ?? string.Empty);
+        }
+
+        return ColumnMatcher.WithAddedFields(remembered, headers)
+            .Where(pair => remembered.ContainsKey(pair.Key) || RowParser.CanRead(pair.Key, pair.Value, CellsOf(pair.Value)))
+            .ToDictionary();
+    }
+
     private async Task<Dictionary<Guid, List<string>>> PhotoLinksAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken ct)
         => (await db.CatalogAssets.AsNoTracking()
                 .Where(a => a.OwnerKind == CatalogAssetOwnerKind.Unit && unitIds.Contains(a.OwnerId) && a.ExternalUrl != null)
@@ -304,7 +319,46 @@ public sealed class ImportService(
         row.DownPayment ?? current?.DownPayment,
         current?.Description,
         row.InstallmentYears ?? current?.InstallmentYears,
-        row.CommissionPercent ?? current?.CommissionPercent);
+        row.CommissionPercent ?? current?.CommissionPercent,
+        Merge(current?.Extras ?? new UnitExtras(), row.Extras));
+
+    private static UnitExtras Merge(UnitExtras current, UnitExtras? row) => row is null ? current : new(
+        row.Phase ?? current.Phase,
+        row.Building ?? current.Building,
+        row.ModelCode ?? current.ModelCode,
+        row.FloorPosition ?? current.FloorPosition,
+        row.FacesStreet ?? current.FacesStreet,
+        row.Facing ?? current.Facing,
+        row.OutdoorAreaSqm ?? current.OutdoorAreaSqm,
+        row.MaintenanceDeposit ?? current.MaintenanceDeposit,
+        row.DeliveryPayment ?? current.DeliveryPayment,
+        row.PaymentFrequency ?? current.PaymentFrequency);
+
+    /// <summary>Turns shares of the price into money. Without any price there is nothing to take a share of.</summary>
+    private static (ParsedRow Row, string? Error) WithAmounts(ParsedRow row, decimal? price)
+    {
+        if (row.MaintenancePercent is { } maintenance)
+        {
+            if (price is not { } total)
+            {
+                return (row, "MAINTENANCE_INVALID");
+            }
+
+            row = row with { Extras = row.Extras! with { MaintenanceDeposit = Math.Round(total * maintenance / 100, 2) } };
+        }
+
+        if (row.DeliveryPercent is { } delivery)
+        {
+            if (price is not { } total)
+            {
+                return (row, "DELIVERY_PAYMENT_INVALID");
+            }
+
+            row = row with { Extras = row.Extras! with { DeliveryPayment = Math.Round(total * delivery / 100, 2) } };
+        }
+
+        return (row, null);
+    }
 
     /// <summary>Decides for each row whether it is new, changed, the same, or wrong. Writes to the import only.</summary>
     private async Task CompareAsync(PriceSheetImport import, IReadOnlyDictionary<string, string> mapping, CancellationToken ct)
@@ -331,6 +385,12 @@ public sealed class ImportService(
                 {
                     error ??= "DOWN_PAYMENT_INVALID";
                 }
+            }
+
+            if (parsed is not null)
+            {
+                (parsed, var shareError) = WithAmounts(parsed, parsed.Price ?? unit?.Price);
+                error ??= shareError;
             }
 
             error ??= !seen.Add(parsed!.Code) ? "DUPLICATE_CODE" : Validate(parsed, unit);
@@ -380,6 +440,16 @@ public sealed class ImportService(
         Compare(SheetFields.Floor, unit?.Floor, row.Floor);
         Compare(SheetFields.View, unit?.View, row.View);
         Compare(SheetFields.Finishing, unit?.Finishing, row.Finishing);
+        Compare(SheetFields.Phase, unit?.Phase, row.Extras?.Phase);
+        Compare(SheetFields.Building, unit?.Building, row.Extras?.Building);
+        Compare(SheetFields.ModelCode, unit?.ModelCode, row.Extras?.ModelCode);
+        Compare(SheetFields.FloorPosition, unit?.FloorPosition, row.Extras?.FloorPosition);
+        Compare(SheetFields.FacesStreet, unit?.FacesStreet, row.Extras?.FacesStreet);
+        Compare(SheetFields.Facing, unit?.Facing, row.Extras?.Facing);
+        Compare(SheetFields.OutdoorArea, unit?.OutdoorAreaSqm, row.Extras?.OutdoorAreaSqm);
+        Compare(SheetFields.MaintenanceDeposit, unit?.MaintenanceDeposit, row.Extras?.MaintenanceDeposit);
+        Compare(SheetFields.DeliveryPayment, unit?.DeliveryPayment, row.Extras?.DeliveryPayment);
+        Compare(SheetFields.PaymentFrequency, unit?.PaymentFrequency, row.Extras?.PaymentFrequency);
         return changes;
     }
 
@@ -387,6 +457,7 @@ public sealed class ImportService(
     private static string? Show<T>(T value) => value switch
     {
         null => null,
+        bool b => b ? "true" : "false",
         Enum e => Convert.ToByte(e, System.Globalization.CultureInfo.InvariantCulture).ToString(System.Globalization.CultureInfo.InvariantCulture),
         IFormattable f => f.ToString(value is decimal ? "0.##" : null, System.Globalization.CultureInfo.InvariantCulture),
         _ => value.ToString()

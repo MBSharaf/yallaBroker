@@ -175,6 +175,32 @@ public static class CatalogRlsScripts
 
     public const string PriceApprovalsDown = "DROP SECURITY POLICY IF EXISTS [sec].[PriceApprovalsPolicy];";
 
+    /// <summary>Pages of a project's PDF follow the project: a brokerage that may see the project may read them. The application gives each unit only its own drawing.</summary>
+    public static readonly string[] DrawingPagesUp =
+    [
+        $"""
+        CREATE FUNCTION [sec].[fn_CatalogDrawingPage](@TenantId UNIQUEIDENTIFIER, @ProjectId UNIQUEIDENTIFIER, @IsDeleted BIT)
+        RETURNS TABLE WITH SCHEMABINDING AS RETURN SELECT 1 AS [ok]
+        WHERE {Owner} OR ({IsBrokerage} AND @IsDeleted = 0 AND EXISTS (
+            SELECT 1 FROM [cat].[Projects] p
+            WHERE p.[Id] = @ProjectId AND p.[Status] = 2 AND p.[IsDeleted] = 0
+              AND {Opens("p.[VisibilityMode]", "p.[EarlyAccessEndsAtUtc]", 1, "p.[Id]")}));
+        """,
+        $"""
+        CREATE SECURITY POLICY [sec].[DrawingPagesPolicy]
+            ADD FILTER PREDICATE [sec].[fn_CatalogDrawingPage]([TenantId], [ProjectId], [IsDeleted]) ON [cat].[DrawingPages],
+            {string.Join(",\n    ", new[] { "AFTER INSERT", "AFTER UPDATE", "BEFORE UPDATE", "BEFORE DELETE" }
+                .Select(moment => $"ADD BLOCK PREDICATE [sec].[fn_CatalogOwner]([TenantId]) ON [cat].[DrawingPages] {moment}"))}
+        WITH (STATE = ON, SCHEMABINDING = ON);
+        """
+    ];
+
+    public static readonly string[] DrawingPagesDown =
+    [
+        "DROP SECURITY POLICY IF EXISTS [sec].[DrawingPagesPolicy];",
+        "DROP FUNCTION IF EXISTS [sec].[fn_CatalogDrawingPage];"
+    ];
+
     public static readonly string[] DownV2 =
     [
         "DROP SECURITY POLICY IF EXISTS [sec].[CatalogIsolationPolicy];",

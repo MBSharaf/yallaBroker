@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Modules.Catalog.Application;
+using Platform.Modules.Catalog.Application.Drawings;
 using Platform.Modules.Catalog.Application.Import;
 using Platform.Modules.Catalog.Endpoints;
 using Platform.Modules.Catalog.Persistence;
@@ -37,6 +38,16 @@ public static class CatalogModuleRegistration
             var timeoutSeconds = configuration.GetValue("AI_PARSING_TIMEOUT_SECONDS", 15);
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 3, 45));
         });
+        services.AddHttpClient(DrawingSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<DrawingSettings>();
+        services.AddScoped<DrawingService>();
+        services.AddScoped<DrawingSender>();
+        services.AddScoped<DrawingInbox>();
+        if (configuration.GetValue("Drawings:WorkerEnabled", defaultValue: true))
+        {
+            services.AddHostedService<DrawingWorker>();
+        }
+
         services.AddScoped<PublicListing>();
         services.AddScoped<IColumnMappingAdvisor, HybridColumnMappingAdvisor>();
         services.AddScoped<IInventoryService, InventoryService>();

@@ -1,0 +1,239 @@
+{
+  "eventType": "drawings.page.result",
+  "jobId": "0197a1b2-0000-7000-8000-000000000001",
+  "pageId": "0197a1b2-0000-7000-8000-000000000002",
+  "status": "ok",
+  "items": [
+    {
+      "kind": "unit_plan",
+      "modelCode": "A1",
+      "title": "Type A1 - 3 Bedrooms",
+      "confidence": 0.93,
+      "box": [125, 33, 930, 918],
+      "bedrooms": 3,
+      "bathrooms": 2,
+      "areaSqm": null,
+      "rooms": [
+        {
+          "id": "r1",
+          "type": "entrance",
+          "label": "ENTRANCE",
+          "box": [168, 600, 425, 677],
+          "dimensionsM": [1.3, 3.55]
+        },
+        {
+          "id": "r2",
+          "type": "reception",
+          "label": "RECEPTION & DINING",
+          "box": [168, 165, 425, 589],
+          "dimensionsM": [6.45, 3.55]
+        },
+        {
+          "id": "r3",
+          "type": "terrace",
+          "label": "TERRACE",
+          "box": [168, 75, 423, 153],
+          "dimensionsM": [1.25, 3.3]
+        },
+        {
+          "id": "r4",
+          "type": "kitchen",
+          "label": "KITCHEN",
+          "box": [168, 688, 364, 851],
+          "dimensionsM": [2.5, 2.8]
+        },
+        {
+          "id": "r5",
+          "type": "corridor",
+          "label": "CORRIDOR",
+          "box": [439, 320, 514, 677],
+          "dimensionsM": [5.4, 1.2]
+        },
+        {
+          "id": "r6",
+          "type": "bathroom",
+          "label": "BATHROOM",
+          "box": [375, 688, 514, 789],
+          "dimensionsM": [1.75, 2.0]
+        },
+        {
+          "id": "r7",
+          "type": "bedroom",
+          "label": "BEDROOM",
+          "box": [439, 78, 714, 311],
+          "dimensionsM": [3.85, 3.6]
+        },
+        {
+          "id": "r8",
+          "type": "bedroom",
+          "label": "BEDROOM",
+          "box": [527, 320, 820, 549],
+          "dimensionsM": [4.0, 3.6]
+        },
+        {
+          "id": "r9",
+          "type": "master_bedroom",
+          "label": "M.BEDROOM",
+          "box": [527, 560, 909, 789],
+          "dimensionsM": [3.6, 3.6],
+          "points": [
+            [527, 560],
+            [909, 560],
+            [909, 789],
+            [650, 789],
+            [650, 631],
+            [527, 631]
+          ]
+        },
+        {
+          "id": "r10",
+          "type": "dressing",
+          "label": "DRESSING",
+          "box": [527, 642, 636, 789],
+          "dimensionsM": [1.6, 2.25]
+        },
+        {
+          "id": "r11",
+          "type": "bathroom",
+          "label": "BATHROOM",
+          "box": [677, 800, 909, 902],
+          "dimensionsM": [1.7, 3.3]
+        }
+      ],
+      "doors": [
+        {
+          "kind": "door",
+          "between": [
+            "outside",
+            "r1"
+          ],
+          "at": [160, 639]
+        },
+        {
+          "kind": "opening",
+          "between": [
+            "r1",
+            "r5"
+          ],
+          "at": [432, 640]
+        },
+        {
+          "kind": "opening",
+          "between": [
+            "r1",
+            "r2"
+          ],
+          "at": [361, 595]
+        },
+        {
+          "kind": "opening",
+          "between": [
+            "r1",
+            "r4"
+          ],
+          "at": [264, 683]
+        },
+        {
+          "kind": "door",
+          "between": [
+            "r5",
+            "r7"
+          ],
+          "at": [477, 315]
+        },
+        {
+          "kind": "door",
+          "between": [
+            "r5",
+            "r8"
+          ],
+          "at": [520, 515]
+        },
+        {
+          "kind": "door",
+          "between": [
+            "r5",
+            "r9"
+          ],
+          "at": [520, 596]
+        },
+        {
+          "kind": "opening",
+          "between": [
+            "r9",
+            "r10"
+          ],
+          "at": [593, 636]
+        },
+        {
+          "kind": "door",
+          "between": [
+            "r5",
+            "r6"
+          ],
+          "at": [478, 683]
+        },
+        {
+          "kind": "door",
+          "between": [
+            "r9",
+            "r11"
+          ],
+          "at": [714, 795]
+        },
+        {
+          "kind": "sliding",
+          "between": [
+            "r2",
+            "r3"
+          ],
+          "at": [295, 159]
+        }
+      ],
+      "windows": [
+        {
+          "room": "r7",
+          "side": "top",
+          "from": 452,
+          "to": 714
+        },
+        {
+          "room": "r7",
+          "side": "right",
+          "from": 87,
+          "to": 291
+        },
+        {
+          "room": "r8",
+          "side": "top",
+          "from": 736,
+          "to": 805
+        },
+        {
+          "room": "r9",
+          "side": "top",
+          "from": 839,
+          "to": 905
+        },
+        {
+          "room": "r6",
+          "side": "bottom",
+          "from": 409,
+          "to": 486
+        },
+        {
+          "room": "r11",
+          "side": "left",
+          "from": 815,
+          "to": 878
+        },
+        {
+          "room": "r4",
+          "side": "right",
+          "from": 811,
+          "to": 845
+        }
+      ]
+    }
+  ]
+}

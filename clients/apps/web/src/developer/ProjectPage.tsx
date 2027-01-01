@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryView } from '../session/QueryView';
 import { developerCopy } from './copy';
 import { MediaSection } from './MediaSection';
+import { ProjectDrawingsCard } from './ProjectDrawingsCard';
 import { ProjectHeader } from './ProjectHeader';
 import { ProjectStage } from './ProjectStage';
 import { projectStageCopy } from './projectStageCopy';
@@ -61,6 +62,7 @@ function ProjectView({ project }: { project: Project }) {
         )}
       </QueryView>
       <ProjectUnitsSection project={project} onPick={pick} />
+      <ProjectDrawingsCard projectId={project.id} />
       <MediaSection ownerKind={CatalogAssetOwnerKind.Project} ownerId={project.id} roles={PROJECT_ASSETS} />
       {managing && selected && <UnitDialog unit={selected} onClose={() => setManaging(false)} />}
     </>

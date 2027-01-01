@@ -8,6 +8,7 @@ import { useParams } from 'react-router';
 import { useAction } from '../session/useAction';
 import { ImportReviewSection } from './ImportReviewSection';
 import { listingCopy } from './listingCopy';
+import { ProjectDrawingsCard } from './ProjectDrawingsCard';
 import { ProjectPhotosCard } from './ProjectPhotosCard';
 import { projectQuery } from './queries';
 import { saveTemplate } from './sheetTemplate';
@@ -57,6 +58,7 @@ export function ImportPage() {
         {upload.busy && <p role="status" className="text-sm text-ink-soft">{t.import.reading}</p>}
       </GlassCard>
       {preview && <ImportReviewSection key={preview.id} preview={preview} onChange={setPreview} />}
+      <ProjectDrawingsCard projectId={projectId} />
       <ProjectPhotosCard projectId={projectId} />
     </div>
   );

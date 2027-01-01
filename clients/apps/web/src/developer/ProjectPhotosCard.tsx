@@ -8,7 +8,7 @@ import { listingCopy } from './listingCopy';
 import { addProjectPhotos } from './photoFiles';
 import { DEVELOPER_KEY } from './queries';
 
-/** Photos beside the sheet: as single pictures, or as a PDF whose pages become pictures. */
+/** Photos beside the sheet. The PDF has its own card, because it is read. */
 export function ProjectPhotosCard({ projectId }: { projectId: string }) {
   const { locale } = useLocale();
   const t = listingCopy[locale];
@@ -42,7 +42,7 @@ export function ProjectPhotosCard({ projectId }: { projectId: string }) {
         type="file"
         multiple
         aria-label={t.photosButton}
-        accept="image/jpeg,image/png,image/webp,application/pdf"
+        accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];

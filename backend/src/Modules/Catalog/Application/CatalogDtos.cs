@@ -45,22 +45,22 @@ public sealed record UnitDto(
     Guid Id, Guid ProjectId, string ProjectName, string Code, UnitType Type, decimal AreaSqm, int? Bedrooms, int? Bathrooms,
     string? Floor, string? View, string? Finishing, decimal Price, string CurrencyCode, decimal? DownPayment, string? Description,
     UnitStatus Status, VisibilityMode VisibilityMode, DateTime? EarlyAccessEndsAtUtc, byte[] RowVersion,
-    string? CoverImageUrl, int? InstallmentYears = null, decimal? CommissionPercent = null);
+    string? CoverImageUrl, int? InstallmentYears = null, decimal? CommissionPercent = null, UnitExtras? Extras = null);
 
 public sealed record CreateUnitRequest(
     Guid ProjectId, string Code, UnitType Type, decimal AreaSqm, decimal Price, int? Bedrooms = null, int? Bathrooms = null,
     string? Floor = null, string? View = null, string? Finishing = null, decimal? DownPayment = null, string? Description = null,
-    int? InstallmentYears = null, decimal? CommissionPercent = null)
+    int? InstallmentYears = null, decimal? CommissionPercent = null, UnitExtras? Extras = null)
 {
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent, Extras);
 }
 
 public sealed record UpdateUnitRequest(
     string Code, UnitType Type, decimal AreaSqm, int? Bedrooms, int? Bathrooms, string? Floor, string? View,
     string? Finishing, decimal? DownPayment, string? Description, byte[] RowVersion,
-    int? InstallmentYears = null, decimal? CommissionPercent = null)
+    int? InstallmentYears = null, decimal? CommissionPercent = null, UnitExtras? Extras = null)
 {
-    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent);
+    public UnitDetails ToDetails() => new(Code, Type, AreaSqm, Bedrooms, Bathrooms, Floor, View, Finishing, DownPayment, Description, InstallmentYears, CommissionPercent, Extras);
 }
 
 public sealed record SetPriceRequest(decimal Price, byte[] RowVersion);
@@ -187,6 +187,23 @@ public sealed class UnitDetailsValidator : AbstractValidator<UnitDetails>
         RuleFor(x => x.InstallmentYears).InclusiveBetween(0, 30);
         RuleFor(x => x.CommissionPercent).InclusiveBetween(0, 100);
         RuleFor(x => x.Description).MaximumLength(2000);
+        RuleFor(x => x.Extras!).SetValidator(new UnitExtrasValidator()).When(x => x.Extras is not null);
+    }
+}
+
+public sealed class UnitExtrasValidator : AbstractValidator<UnitExtras>
+{
+    public UnitExtrasValidator()
+    {
+        RuleFor(x => x.Phase).MaximumLength(100);
+        RuleFor(x => x.Building).MaximumLength(50);
+        RuleFor(x => x.ModelCode).MaximumLength(50);
+        RuleFor(x => x.FloorPosition).MaximumLength(50);
+        RuleFor(x => x.Facing).MaximumLength(50);
+        RuleFor(x => x.OutdoorAreaSqm).InclusiveBetween(0, 1_000_000);
+        RuleFor(x => x.MaintenanceDeposit).InclusiveBetween(0, UnitDetailsValidator.MaxPrice);
+        RuleFor(x => x.DeliveryPayment).InclusiveBetween(0, UnitDetailsValidator.MaxPrice);
+        RuleFor(x => x.PaymentFrequency).IsInEnum();
     }
 }
 

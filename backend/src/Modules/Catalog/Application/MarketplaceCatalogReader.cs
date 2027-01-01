@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Platform.Infrastructure.Email;
+using Platform.Modules.Catalog.Application.Drawings;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
@@ -168,7 +169,8 @@ public sealed class MarketplaceCatalogReader(
 
         var summary = summaryCards[0];
         var profile = await LoadPublicDeveloperProfileAsync(raw.TenantId, ct);
-        var assets = await LoadAssetsAsync(CatalogAssetOwnerKind.Project, raw.Id, ct);
+        var book = await LoadDrawingsAsync(raw.Id, raw.VisibilityMode, ct);
+        IReadOnlyList<MarketplaceAssetItem> assets = [.. await LoadAssetsAsync(CatalogAssetOwnerKind.Project, raw.Id, ct), .. book.Pictures()];
         var offers = await LoadOffersAsync(raw.TenantId, raw.Id, unitId: null, devNames, brokerageId, isPlatformVip, now, ct);
 
         var visibleUnits = await VisibleUnitsQuery(brokerageId, isPlatformVip, now, excludeSummaryOnly: false)
@@ -408,9 +410,13 @@ public sealed class MarketplaceCatalogReader(
                     u.Price, u.CurrencyCode, u.DownPayment, u.Status, u.VisibilityMode, u.EarlyAccessEndsAtUtc,
                     u.UpdatedAtUtc ?? u.CreatedAtUtc, u.CommissionPercent),
                 u.Description,
+                Drawn = new DrawnUnit(u.ModelCode, u.Bedrooms, u.Bathrooms, u.AreaSqm, u.Building, u.VisibilityMode == VisibilityMode.Public),
+                ProjectMode = u.Project!.VisibilityMode,
                 u.Project!.DeliveryDate,
                 u.Project.DownPaymentPercent,
-                InstallmentYears = u.InstallmentYears ?? u.Project.InstallmentYears
+                InstallmentYears = u.InstallmentYears ?? u.Project.InstallmentYears,
+                Extras = new MarketplaceUnitExtras(u.Phase, u.Building, u.ModelCode, u.FloorPosition, u.FacesStreet, u.Facing,
+                    u.OutdoorAreaSqm, u.MaintenanceDeposit, u.DeliveryPayment, (byte?)u.PaymentFrequency)
             })
             .FirstOrDefaultAsync(ct);
 
@@ -423,6 +429,7 @@ public sealed class MarketplaceCatalogReader(
         var devName = dev?.Name ?? string.Empty;
         var devNames = new Dictionary<Guid, string> { [row.Unit.TenantId] = devName };
         var assets = await LoadAssetsAsync(CatalogAssetOwnerKind.Unit, unitId, ct);
+        var book = await LoadDrawingsAsync(row.Unit.ProjectId, row.ProjectMode, ct);
         var offers = await LoadOffersAsync(row.Unit.TenantId, row.Unit.ProjectId, unitId, devNames, brokerageId, isPlatformVip, now, ct);
 
         return new MarketplaceUnitDetail(
@@ -432,7 +439,10 @@ public sealed class MarketplaceCatalogReader(
             row.DownPaymentPercent,
             row.InstallmentYears,
             assets,
-            offers);
+            offers,
+            row.Extras,
+            book.DrawingOf(row.Drawn),
+            book.MasterPlanFor(row.Drawn));
     }
 
     public async Task<IReadOnlyList<MarketplaceUnitCard>> GetUnitsByIdsAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken ct = default)
@@ -1027,6 +1037,24 @@ public sealed class MarketplaceCatalogReader(
     {
         var map = await LoadAssetsByOwnersAsync(kind, [ownerId], ct);
         return map.GetValueOrDefault(ownerId) ?? [];
+    }
+
+    /// <summary>Call this only for a project or a unit that the reader may see. It also reads units that the reader may not see: they decide which pages are private.</summary>
+    private async Task<DrawingBook> LoadDrawingsAsync(Guid projectId, VisibilityMode mode, CancellationToken ct)
+    {
+        var pages = await db.DrawingPages.AsNoTracking().IgnoreQueryFilters().Where(p => !p.IsDeleted && p.ProjectId == projectId).ToListAsync(ct);
+        if (pages.Count == 0)
+        {
+            return new DrawingBook([], [], _ => string.Empty);
+        }
+
+        List<DrawnUnit> units;
+        using (mutableTenantContext.BeginTemporarySystemBypass())
+        {
+            units = await DrawingService.UnitsOf(db.Units.AsNoTracking().IgnoreQueryFilters(), projectId).ToListAsync(ct);
+        }
+
+        return new DrawingBook(pages, units, page => storage.CreateObjectDownloadUrl(page.StorageKey, clock.UtcNow).Url, mode == VisibilityMode.Public);
     }
 
     private async Task<Dictionary<Guid, IReadOnlyList<MarketplaceAssetItem>>> LoadAssetsByOwnersAsync(

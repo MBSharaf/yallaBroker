@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Platform.Modules.Catalog.Application.Drawings;
 using Platform.Modules.Catalog.Domain;
 using Platform.Modules.Catalog.Persistence;
 using Platform.Shared.Abstractions;
@@ -47,6 +48,8 @@ public sealed class PublicListing(
             .OrderBy(u => u.Price).ThenBy(u => u.Id).Take(MaxUnits)
             .Select(u => new PublicUnitCard(u.Id, u.Type, u.AreaSqm, u.Bedrooms, u.Floor, u.Price, u.CurrencyCode, null)).ToListAsync(ct);
         var photos = await PhotosAsync(CatalogAssetOwnerKind.Project, [id], ct);
+        var pages = await db.DrawingPages.AsNoTracking().Where(p => p.ProjectId == id && p.ResultJson != null).ToListAsync(ct);
+        var maquettes = new DrawingBook(pages, [], page => storage.CreateObjectDownloadUrl(page.StorageKey, clock.UtcNow).Url).Maquettes();
         var unitPhotos = await PhotosAsync(CatalogAssetOwnerKind.Unit, units.Select(u => u.Id).ToArray(), ct);
         if (analytics is not null)
         {
@@ -55,7 +58,7 @@ public sealed class PublicListing(
 
         return new PublicProjectDto(
             project.Name, developer, project.Type, project.City, project.District, fromPrice, project.Description, project.Facilities,
-            project.DeliveryDate, project.DownPaymentPercent, project.InstallmentYears, [.. photos[id].Take(MaxPhotos)],
+            project.DeliveryDate, project.DownPaymentPercent, project.InstallmentYears, [.. photos[id].Concat(maquettes).Take(MaxPhotos)],
             units.Select(u => u with { CoverUrl = unitPhotos[u.Id].FirstOrDefault() ?? photos[id].FirstOrDefault() }).ToList());
     }
 

@@ -30,6 +30,7 @@ import { handleSampleCommissions, startSampleCommissions } from './commissions';
 import { handleSampleKnowledgeAndReports } from './knowledgeAndReports';
 import { handleSampleMarketplace } from './marketplace';
 import { resolveProjectPhoto, resolveUnitPhoto } from '../spatial/demoMedia';
+import { handleSampleDrawings } from './drawings';
 import { handleSampleNotifications } from './notifications';
 import { brokerageMembers, handleSampleExtra } from './extra';
 import { done, json, pageOf, pdfUrl, problem } from './respond';
@@ -409,7 +410,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
       bathrooms: (body.bathrooms as number) ?? null, floor: (body.floor as string) ?? null, view: (body.view as string) ?? null,
       finishing: (body.finishing as string) ?? null, price: Number(body.price), downPayment: (body.downPayment as number) ?? null, installmentYears: (body.installmentYears as number) ?? null, commissionPercent: (body.commissionPercent as number) ?? null,
       description: (body.description as string) ?? null, status: UnitStatus.Available, visibilityMode: VisibilityMode.Public,
-      earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null,
+      earlyAccessEndsAtUtc: null, rowVersion: uid('uv'), coverImageUrl: null, extras: (body.extras as Unit['extras']) ?? null,
     };
     state.units.unshift(unit);
     recalcProject(unit.projectId);
@@ -458,6 +459,7 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
         bedrooms: (body.bedrooms as number) ?? null, bathrooms: (body.bathrooms as number) ?? null,
         floor: (body.floor as string) ?? null, view: (body.view as string) ?? null, finishing: (body.finishing as string) ?? null,
         downPayment: (body.downPayment as number) ?? null, installmentYears: (body.installmentYears as number) ?? null, commissionPercent: (body.commissionPercent as number) ?? null, description: (body.description as string) ?? null, rowVersion: uid('uv'),
+        extras: (body.extras as Unit['extras']) ?? u.extras,
       });
       return json(u);
     }
@@ -613,6 +615,11 @@ async function routeApi(method: string, urlObj: URL, init?: RequestInit): Promis
     const id = path.split('/')[3];
     state.offers = state.offers.filter((o) => o.id !== id);
     return done();
+  }
+
+  if (path.endsWith('/drawings') || path.startsWith('/developer/drawings/')) {
+    const handled = handleSampleDrawings(method, path, await parseBody(init), state.units);
+    if (handled) return handled;
   }
 
   // Assets

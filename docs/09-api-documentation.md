@@ -95,7 +95,7 @@
 | `GET/PUT` | `/api/v1/developer/profile` | `company.profile.*` | إدارة الملف العام للشركة |
 | `GET/POST/PUT/DELETE` | `/api/v1/developer/projects` | `projects.*` | CRUD المشروعات. التعديل يقبل `rowVersion`. لا يُحذف مشروع به وحدات محجوزة أو مباعة |
 | `POST` | `/api/v1/developer/projects/{id}/status` | `projects.publish` | مسودة / منشور / مؤرشف |
-| `GET/POST/PUT/DELETE` | `/api/v1/developer/units` | `units.*` | CRUD الوحدات مع بحث وفلترة وصفحات |
+| `GET/POST/PUT/DELETE` | `/api/v1/developer/units` | `units.*` | CRUD الوحدات مع بحث وفلترة وصفحات. `extras` فيه مكان الوحدة ونظام السداد: لو مابعتوش في `PUT` القيم الموجودة بتفضل، ولو اتبعت بيتبدل كله |
 | `PATCH` | `/api/v1/developer/units/{id}/price` و`/status` | `units.price.edit` / `units.status.edit` | يتطلب `rowVersion`، ويرجع `409 UNIT_ROWVERSION_CONFLICT` إن تغيرت الوحدة |
 | `GET` | `/api/v1/developer/units/{id}/history` | `units.view` | سجل الأسعار والحالات |
 | `POST` | `/api/v1/developer/projects/{id}/price-sheet-imports` | `units.import_ai` | رفع `multipart/form-data` (حقل `file`)، حتى 5 ميجابايت و2,000 وحدة. يرجع المعاينة |
@@ -103,6 +103,12 @@
 | `PUT` | `/api/v1/developer/price-sheet-imports/{id}/mapping` | `units.import_ai` | تصحيح مطابقة الأعمدة وإعادة المقارنة |
 | `POST` | `/api/v1/developer/price-sheet-imports/{id}/confirm` | `units.import_ai` | حفظ الكل أو لا شيء. `skipErrors` لتجاهل الصفوف الخاطئة. تكرار الطلب آمن |
 | `DELETE` | `/api/v1/developer/price-sheet-imports/{id}` | `units.import_ai` | تجاهل الملف |
+| `GET` | `/api/v1/developer/projects/{id}/drawings` | `projects.view` | ملفات الـ PDF، حالة كل صفحة، ورسمة كل نموذج |
+| `POST` | `/api/v1/developer/projects/{id}/drawings` | `projects.edit` | يبدأ رفع PDF: بيانات الصفحات (لحد 60)، ويرجّع رابط رفع لكل صفحة |
+| `POST` | `/api/v1/developer/drawings/{jobId}/finish` | `projects.edit` | كل الصفحات اترفعت. الملف اللي بنفس الاسم يتبدّل، والقراءة تبدأ |
+| `POST` | `/api/v1/developer/drawings/{jobId}/retry` | `projects.edit` | إعادة قراءة الصفحات اللي فشلت |
+| `DELETE` | `/api/v1/developer/drawings/{jobId}` | `projects.edit` | مسح الملف ورسوماته |
+| `POST` | `/api/v1/webhooks/ai/drawings` | توقيع HMAC | نتيجة صفحة من فريق الـ AI. العقد: `docs/n8n-drawings/README.md` |
 | `GET/POST/DELETE` | `/api/v1/developer/vip-partners` و`/search?name=` | `visibility.vip_partners.manage` | قائمة الشركاء، والبحث بحرفين على الأقل |
 | `PATCH` | `/api/v1/developer/units/{id}/visibility` و`/projects/{id}/visibility` | `visibility.manage_mode` / `visibility.early_access.toggle` | `mode` و`durationHours` (24 أو 48) |
 | `POST` | `/api/v1/developer/whatsapp-broadcast/generate` | `posts.whatsapp_broadcast` | رسالة عربية أو إنجليزية. ترفض المحتوى غير العام بـ`409 CONTENT_NOT_PUBLIC` |
@@ -203,7 +209,7 @@
 | `GET/PUT` | `/crm/client-rules` | `leads.rules.manage` للتعديل | 90 يوم و24 ساعة افتراضيًا، والمهلة مابتزيدش عن 24 |
 | `GET` | `/public/projects/{id}` و`/public/units/{id}` | مفتوح | صفحة لينك الواتساب: من غير كود الوحدة ولا العمولة ولا أرقام المطور. ومعاهم `/cover` للصورة |
 | `POST` | `/crm/deals/offers` | `pipeline.leads.create` | البروكر بيقدّم صفقة على عميل مسجله، والمطور بيرد خلال 7 أيام. `409 DEAL_ALREADY_OPEN` أو `UNIT_ALREADY_LOCKED` |
-| `GET` | `/marketplace/units` و`/{id}` | `marketplace.view` | `commission` بترجع عمولة شركة القارئ بس، ولمن معاه `pipeline.commissions.view` |
+| `GET` | `/marketplace/units` و`/{id}` | `marketplace.view` | `commission` بترجع عمولة شركة القارئ بس، ولمن معاه `pipeline.commissions.view`. تفاصيل الوحدة فيها `extras` (المبنى، النموذج، نظام السداد)، ومش موجود في اللينك العام |
 | `POST` | `/crm/clients/move` | `pipeline.clients.move` | بينقل العملاء والصفقات والتذكيرات |
 | `GET/POST` | `/crm/leads/{id}/follow-ups`، `/crm/unit-holds` | حسب الشركة | تذكيرات وطلبات حجز |
 | `GET` | `/crm/leads/export` | `reports.export` | Excel، وبيتسجل في السجل |

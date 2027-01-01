@@ -23,3 +23,6 @@ export * from './publicPages';
 export * from './support';
 export * from './team';
 export * from './serverTexts';
+export * from './unitExtras';
+export * from './floorPlan';
+export * from './drawings';

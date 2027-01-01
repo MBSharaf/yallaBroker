@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { catalog, formatMoney, IMPORT_FIELDS, ImportRowKind, ImportStatus, PRICE_SHEET_TYPES, type ImportRow, type PriceSheetImport } from '@yallabroker/core';
-import { catalogCopy, listingCopy } from '@yallabroker/core/copy';
+import { catalog, formatMoney, IMPORT_FIELDS, ImportRowKind, ImportStatus, isUnitExtra, PRICE_SHEET_TYPES, type ImportRow, type PriceSheetImport } from '@yallabroker/core';
+import { catalogCopy, listingCopy, unitExtraText } from '@yallabroker/core/copy';
 import { useLocalSearchParams } from 'expo-router';
 import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
 import { useState } from 'react';
@@ -107,6 +107,7 @@ function RowCard({ row }: { row: ImportRow }) {
     if (field === 'commission') return `${value}%`;
     if (field === 'photos') return listingCopy[locale].photos(value);
     if (field === 'type') return t.unitTypes[Number(value)];
+    if (isUnitExtra(field)) return unitExtraText(field, value, locale);
     return value;
   };
   return (

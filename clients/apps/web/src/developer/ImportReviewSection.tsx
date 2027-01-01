@@ -3,10 +3,11 @@ import {
   formatMoney,
   ImportRowKind,
   ImportStatus,
+  isUnitExtra,
   type ImportRow,
   type PriceSheetImport,
 } from '@yallabroker/core';
-import { catalogCopy } from '@yallabroker/core/copy';
+import { catalogCopy, unitExtraText } from '@yallabroker/core/copy';
 import {
   buttonClass,
   CheckboxField,
@@ -135,6 +136,7 @@ function RowChanges({ row }: { row: ImportRow }) {
     if (field === 'photos') return listingCopy[locale].photos(value);
     if (field === 'status') return t.unitStatus[Number(value)];
     if (field === 'type') return t.unitTypes[Number(value)];
+    if (isUnitExtra(field)) return unitExtraText(field, value, locale);
     return value;
   };
   if (row.errorCode) return <span className="text-danger">{t.import.errors[row.errorCode] ?? row.errorCode}</span>;

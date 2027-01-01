@@ -28,13 +28,6 @@ public sealed class ListingAndSharingApiTests(WebAppHostingFactory factory) : Co
         + "ZK-1,\"6,000,000\",130,3.5%,8,\"" + Photo + ", https://img.example.com/a-2.jpg\"\n"
         + "ZK-2,\"7,000,000\",150,,,\n";
 
-    private static async Task<ImportDto> UploadAsync(HttpClient developer, Guid projectId, string csv)
-        => await ReadAsync<ImportDto>(await developer.PostAsync($"{Dev}/projects/{projectId}/price-sheet-imports",
-            new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray()), "file", "units.csv" } }));
-
-    private static async Task<ImportDto> ConfirmAsync(HttpClient developer, Guid importId)
-        => await ReadAsync<ImportDto>(await developer.PostAsJsonAsync($"{Dev}/price-sheet-imports/{importId}/confirm", new ConfirmImportRequest()));
-
     private async Task<(Guid Id, HttpClient Developer, ProjectDto Project, List<UnitDto> Units)> ImportedAsync()
     {
         var (id, _, developer) = await CreateApprovedCompanyAsync(CompanyType.Developer, "Sheet Homes");

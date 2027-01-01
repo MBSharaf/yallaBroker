@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDay, formatMoney, SavedTargetKind, UnitStatus } from '@yallabroker/core';
-import { catalogCopy, clientControlCopy, marketplaceCopy } from '@yallabroker/core/copy';
+import { catalogCopy, clientControlCopy, marketplaceCopy, unitExtraFacts } from '@yallabroker/core/copy';
 import { BigFigure, buttonClass, GlassButton, Notice, Pairs, StatusPill, useLocale } from '@yallabroker/ui';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -8,6 +8,7 @@ import { documentCopy } from '../documents/copy';
 import { DealOfferDialog } from '../control/DealOfferDialog';
 import { HoldRequestDialog } from '../control/HoldRequestDialog';
 import { RegisterCilModal } from '../crm/RegisterCilModal';
+import { MasterPlanCard, UnitDrawingCard } from '../floorplan/UnitDrawingCard';
 import { usePermissions } from '../portal/permissions';
 import { QueryView } from '../session/QueryView';
 import { PropertyPhoto } from '../spatial/PropertyPhoto';
@@ -38,6 +39,8 @@ export function MarketplaceUnitPage() {
   return (
     <QueryView query={detail} shape="page">
       {({ summary: unit, ...more }) => {
+        const extras = unitExtraFacts(more.extras, locale);
+        const drawing = more.drawing?.url || more.drawing?.plan ? more.drawing : null;
         const photos = more.assets.filter((asset) => asset.contentType.startsWith('image/'));
         const photo = photos.find((asset) => asset.id === photoId) ?? photos[0];
         const comma = locale === 'ar' ? '، ' : ', ';
@@ -79,6 +82,7 @@ export function MarketplaceUnitPage() {
                     <Link to={`/portal/marketplace/developers/${unit.developerId}`} className="s-link"><bdi>{unit.developerName}</bdi></Link>
                   </p>
                   <Pairs columns={4} items={facts} />
+                  {extras.length > 0 && <Pairs columns={4} className="mt-4" items={extras.map(({ label, value }) => ({ label, value: <bdi>{value}</bdi> }))} />}
                   <CommissionNote commission={unit.commission} />
                   <UpdatedNote at={unit.updatedAtUtc} />
                   {(unit.finishing || unit.view || more.description) && (
@@ -112,6 +116,12 @@ export function MarketplaceUnitPage() {
                 </section>
               </div>
             </div>
+            {(drawing || more.masterPlan) && (
+              <div className={drawing && more.masterPlan ? 's-row s-g53' : 's-row'}>
+                {drawing && <UnitDrawingCard drawing={drawing} />}
+                {more.masterPlan && <div className="self-start"><MasterPlanCard masterPlan={more.masterPlan} building={more.extras?.building} /></div>}
+              </div>
+            )}
             {sharing && <UnitShareCardModal unitId={unit.id} onClose={() => setSharing(false)} />}
             {holding && <HoldRequestDialog unit={unit} onClose={() => setHolding(false)} />}
             {offering && (

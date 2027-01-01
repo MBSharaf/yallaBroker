@@ -93,6 +93,9 @@ public sealed class CatalogVisibilityRlsTests : IAsyncLifetime
             CatalogAsset.Create(_developer, CatalogAssetOwnerKind.Project, published.Id, CatalogAssetRole.Cover, "cover.png", $"tenants/{_developer:N}/catalog/pub.png", "image/png", 100),
             CatalogAsset.Create(_developer, CatalogAssetOwnerKind.Unit, partnerUnit.Id, CatalogAssetRole.FloorPlan, "vip.png", $"tenants/{_developer:N}/catalog/vip.png", "image/png", 100));
 
+        catalog.DrawingPages.AddRange(new[] { published, draft, forPartners, deletedProject }
+            .Select(p => DrawingPage.Create(_developer, p.Id, Guid.CreateVersion7(), $"{p.Name}.pdf", 1, 1, $"tenants/{_developer:N}/drawings/{p.Id:N}.jpg", 10, 10, null)));
+
         await catalog.SaveChangesAsync();
 
         // Soft-delete deletedProject and deletedUnit after initial save so IsDeleted = 1 is tested directly inside SQL RLS.
@@ -148,6 +151,26 @@ public sealed class CatalogVisibilityRlsTests : IAsyncLifetime
         (await trusted.UnitOffers.IgnoreQueryFilters().OrderBy(o => o.Title).Select(o => o.Title).ToListAsync()).ShouldBe(["Public Offer", "VIP Offer"]);
         (await trusted.CatalogAssets.IgnoreQueryFilters().OrderBy(a => a.FileName).Select(a => a.FileName).ToListAsync()).ShouldBe(["cover.png", "vip.png"]);
         await Should.ThrowAsync<SqlException>(() => trusted.Database.ExecuteSqlRawAsync("DELETE cat.Posts"));
+    }
+
+    [Fact]
+    public async Task DrawingPages_ShouldFollowTheirProject_AndBeWrittenOnlyByTheirDeveloper()
+    {
+        (await PagesAsync(Brokerage(_stranger))).ShouldBe(["Palm.pdf"]);
+        (await PagesAsync(Brokerage(_trusted))).ShouldBe(["Palm.pdf", "Partners.pdf"]);
+        (await PagesAsync(Developer(_developer))).Count.ShouldBe(4);
+        (await PagesAsync(Developer(Guid.CreateVersion7()))).ShouldBeEmpty();
+        (await PagesAsync(new TenantContext())).ShouldBeEmpty();
+
+        await using var trusted = Open(Brokerage(_trusted));
+        await Should.ThrowAsync<SqlException>(() => trusted.Database.ExecuteSqlRawAsync("UPDATE cat.DrawingPages SET FileName = 'x'"));
+        await Should.ThrowAsync<SqlException>(() => trusted.Database.ExecuteSqlRawAsync("DELETE cat.DrawingPages"));
+    }
+
+    private async Task<List<string>> PagesAsync(TenantContext viewer)
+    {
+        await using var db = Open(viewer);
+        return await db.DrawingPages.IgnoreQueryFilters().Select(p => p.FileName).OrderBy(n => n).ToListAsync();
     }
 
     [Fact]

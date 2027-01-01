@@ -1,4 +1,4 @@
-import { ImportRowKind, ImportStatus, UnitStatus, VisibilityMode, type ImportRow, type PriceSheetImport, type Unit } from '@yallabroker/core';
+import { ImportRowKind, ImportStatus, isUnitExtra, readUnitExtras, unitExtraValues, UnitStatus, VisibilityMode, type ImportRow, type PriceSheetImport, type Unit } from '@yallabroker/core';
 
 /** Reads .csv and .xlsx in the browser, for the site that runs without a server. */
 export async function readSheet(file: File): Promise<string[][]> {
@@ -71,6 +71,9 @@ async function readExcel(buffer: ArrayBuffer) {
 
 /** In order: the first field whose words are in a title takes the column. */
 const FIELDS: [string, RegExp][] = [
+  ['modelCode', /نموذج|model/i], ['floorPosition', /مكان|place on|position/i], ['facesStreet', /شارع|street/i], ['facing', /واجه|اتجاه|facing/i], ['outdoorAreaSqm', /حديق|روف|garden|roof/i],
+  ['maintenanceDeposit', /صيان|maintenance/i], ['deliveryPayment', /دفعة ال(استلام|تسليم)|on delivery|delivery payment/i], ['paymentFrequency', /تكرار|نظام القسط|frequency|installments are/i],
+  ['phase', /مرحل|phase/i], ['building', /مبن|عمار|برج|بلوك|building|block|tower/i],
   ['commission', /عمول|commission/i], ['photos', /صور|photo|image/i], ['installmentYears', /سنوات|سنين|years/i], ['downPayment', /مقدم|down/i],
   ['code', /كود|رقم|code|unit no/i], ['type', /نوع|type/i], ['areaSqm', /مساح|area/i], ['status', /حال|status/i], ['bedrooms', /غرف|bed/i],
   ['bathrooms', /حمام|bath/i], ['floor', /دور|floor/i], ['view', /طلال|view/i], ['finishing', /تشطيب|finish/i], ['price', /^(?!.*(متر|meter)).*(سعر|اجمال|إجمال|price)/i],
@@ -78,6 +81,7 @@ const FIELDS: [string, RegExp][] = [
 const TYPES: [RegExp, number][] = [[/تاون|town/i, 3], [/توين|twin/i, 4], [/فيلا|villa/i, 2], [/دوبلكس|duplex/i, 5], [/بنتهاوس|pent/i, 6], [/ستوديو|studio/i, 7], [/شاليه|chalet/i, 8], [/مكتب|office/i, 9], [/محل|shop/i, 10], [/عياد|clinic/i, 11], [/./, 1]];
 const STATUSES: [RegExp, number][] = [[/محجوز|reserved/i, UnitStatus.Reserved], [/مباع|اتباع|sold/i, UnitStatus.Sold], [/./, UnitStatus.Available]];
 const NUMBERS = ['price', 'areaSqm', 'downPayment', 'installmentYears', 'bedrooms', 'bathrooms', 'commission'];
+const MONEY_OR_SHARE = ['maintenanceDeposit', 'deliveryPayment'];
 const linksIn = (cell: string) => cell.split(/[\s;|]+|,\s*(?=https?:)/).filter(Boolean);
 
 type Values = Record<string, string>;
@@ -92,7 +96,14 @@ function valuesOf(cells: string[], headers: string[], mapping: Values): Values |
       const number = Number(cell.replace(/[^\d.]/g, ''));
       if (!Number.isFinite(number)) return { error: 'VALUE_OUT_OF_RANGE' };
       values[field] = String(field === 'commission' && number > 0 && number <= 0.15 ? Math.round(number * 10_000) / 100 : number);
-    } else if (field === 'type') values.type = String(TYPES.find(([words]) => words.test(cell))?.[1]);
+    } else if (MONEY_OR_SHARE.includes(field)) {
+      const number = Number(cell.replace(/[^\d.]/g, ''));
+      const share = cell.includes('%') ? number : number > 0 && number <= 1 ? number * 100 : null;
+      values[field] = String(share === null ? number : Math.round((Number(values.price) * share) / 100));
+    } else if (field === 'outdoorAreaSqm') values[field] = cell.replace(/[^\d.]/g, '');
+    else if (field === 'facesStreet') values[field] = String(/^(نعم|ايوه|yes|y|true|1)$/i.test(cell));
+    else if (field === 'paymentFrequency') values[field] = /ربع|quarter|[3٣]/i.test(cell) ? '2' : '1';
+    else if (field === 'type') values.type = String(TYPES.find(([words]) => words.test(cell))?.[1]);
     else if (field === 'status') values.status = String(STATUSES.find(([words]) => words.test(cell))?.[1]);
     else values[field] = cell;
   }
@@ -126,7 +137,7 @@ export function previewSheet(id: string, projectId: string, fileName: string, sh
     values.set(code, read);
     const unit = units.find((item) => item.projectId === projectId && item.code.toLowerCase() === code.toLowerCase());
     const changes = Object.entries(read).filter(([field]) => field !== 'code').map(([field, value]) => {
-      const old = field === 'photos' ? null : unit?.[unitField(field)];
+      const old = field === 'photos' ? null : isUnitExtra(field) ? unit?.extras?.[field] : unit?.[unitField(field)];
       return { field, old: old == null ? null : String(old), new: field === 'photos' ? String(linksIn(value).length) : value };
     }).filter((change) => change.old !== change.new && !(unit && change.field === 'photos'));
     return { ...row, code, changes, kind: !unit ? ImportRowKind.New : changes.length > 0 ? ImportRowKind.Changed : ImportRowKind.Unchanged, errorCode: null };
@@ -149,6 +160,7 @@ export function applyRow(values: Values, unit: Unit | undefined, blank: Pick<Uni
   };
   for (const [field, value] of Object.entries(values)) {
     if (field === 'photos') target.coverImageUrl = linksIn(value)[0] ?? null;
+    else if (isUnitExtra(field)) target.extras = readUnitExtras({ ...unitExtraValues(target.extras), [field]: value });
     else if (field !== 'code') Object.assign(target, { [unitField(field)]: NUMBERS.includes(field) || field === 'type' || field === 'status' ? Number(value) : value });
   }
   return target;

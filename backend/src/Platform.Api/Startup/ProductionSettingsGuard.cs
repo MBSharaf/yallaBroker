@@ -16,7 +16,7 @@ public static class ProductionSettingsGuard
     private static readonly string[] SecretNames =
     [
         "JWT_SIGNING_KEY", "Auth:SigningKey", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
-        "AI_WEBHOOK_MASTER_ENCRYPTION_KEY", "PLATFORM_ADMIN_PASSWORD", "SMTP_PASSWORD",
+        "AI_WEBHOOK_MASTER_ENCRYPTION_KEY", "AI_DRAWINGS_HMAC_SECRET", "PLATFORM_ADMIN_PASSWORD", "SMTP_PASSWORD",
     ];
 
     public static void EnsureSafe(IConfiguration configuration, bool isDevelopment)

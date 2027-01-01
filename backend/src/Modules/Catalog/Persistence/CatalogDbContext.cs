@@ -25,6 +25,7 @@ public sealed class CatalogDbContext(
     public DbSet<VipPartner> VipPartners => Set<VipPartner>();
     public DbSet<VisibilityGrant> VisibilityGrants => Set<VisibilityGrant>();
     public DbSet<CatalogAsset> CatalogAssets => Set<CatalogAsset>();
+    public DbSet<DrawingPage> DrawingPages => Set<DrawingPage>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<UnitOffer> UnitOffers => Set<UnitOffer>();
     public DbSet<PriceSheetImport> PriceSheetImports => Set<PriceSheetImport>();
@@ -71,6 +72,14 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.Price).HasPrecision(18, 2);
             entity.Property(x => x.DownPayment).HasPrecision(18, 2);
             entity.Property(x => x.CommissionPercent).HasPrecision(5, 2);
+            entity.Property(x => x.Phase).HasMaxLength(100);
+            entity.Property(x => x.Building).HasMaxLength(50);
+            entity.Property(x => x.ModelCode).HasMaxLength(50);
+            entity.Property(x => x.FloorPosition).HasMaxLength(50);
+            entity.Property(x => x.Facing).HasMaxLength(50);
+            entity.Property(x => x.OutdoorAreaSqm).HasPrecision(10, 2);
+            entity.Property(x => x.MaintenanceDeposit).HasPrecision(18, 2);
+            entity.Property(x => x.DeliveryPayment).HasPrecision(18, 2);
             entity.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength();
             entity.Property(x => x.Description).HasMaxLength(2000);
             entity.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.NoAction);
@@ -119,6 +128,19 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.ContentType).HasMaxLength(100);
             entity.HasIndex(x => new { x.TenantId, x.OwnerKind, x.OwnerId, x.SortOrder });
             entity.HasIndex(x => x.StorageKey).IsUnique().HasFilter(notDeleted);
+        });
+
+        modelBuilder.Entity<DrawingPage>(entity =>
+        {
+            Map(entity, "DrawingPages");
+            entity.Property(x => x.FileName).HasMaxLength(260);
+            entity.Property(x => x.StorageKey).HasMaxLength(500);
+            entity.Property(x => x.PageText).HasMaxLength(DrawingPage.MaxTextLength);
+            entity.Property(x => x.Error).HasMaxLength(DrawingPage.MaxErrorLength);
+            entity.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasIndex(x => new { x.ProjectId, x.Status }).HasFilter(notDeleted);
+            entity.HasIndex(x => x.JobId);
+            entity.HasIndex(x => new { x.CreatedAtUtc, x.PageNumber }).HasFilter("[Status] IN (2, 3) AND [IsDeleted] = 0").HasDatabaseName("IX_DrawingPages_Open");
         });
 
         modelBuilder.Entity<Post>(entity =>

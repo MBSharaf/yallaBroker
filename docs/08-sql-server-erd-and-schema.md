@@ -118,6 +118,16 @@ erDiagram
         tinyint AvailabilityStatus "1=Available, 2=Reserved, 3=Sold, 4=Suspended"
         tinyint VisibilityMode "1=Public, 2=SummaryOnly, 3=MyVip, 4=EarlyAccess"
         datetime2 EarlyAccessEndsAtUtc
+        nvarchar Phase
+        nvarchar Building
+        nvarchar ModelCode "Units of one model share drawings"
+        nvarchar FloorPosition
+        bit FacesStreet
+        nvarchar Facing
+        decimal OutdoorAreaSqm "DECIMAL(10,2)"
+        decimal MaintenanceDeposit "DECIMAL(18,2)"
+        decimal DeliveryPayment "DECIMAL(18,2)"
+        tinyint PaymentFrequency "1=Monthly, 2=Quarterly, NULL=Monthly"
         rowversion RowVersion "Optimistic Concurrency"
         bit IsDeleted
     }
@@ -237,6 +247,7 @@ erDiagram
 | `crm.LeadFollowUps`، `crm.UnitHolds` | التذكيرات وطلبات حجز الوحدات | RLS |
 | `crm.SalesTargets` | هدف شهري لموظف أو شركة تسويق | RLS لشركة واحدة |
 | `com.CommissionObjections` | اعتراض ورد. اعتراض واحد مفتوح لكل عمولة | RLS للطرفين |
+| `cat.DrawingPages` | صفحات الـ PDF بتاع المشروع: الصورة، حالة القراءة، ونتيجة فريق الـ AI (`ResultJson`). الربط بالوحدات بيتحسب وقت العرض | RLS: المطور، والبروكر المسموح له بالمشروع يقرا بس |
 | `cat.PriceRules`، `cat.PriceApprovals` | حد الخصم وطلبات الموافقة. طلب واحد منتظر لكل وحدة | RLS للمطور |
 | `adm.CompanyNotes` | ملاحظات فريق المنصة | للمنصة بس |
 

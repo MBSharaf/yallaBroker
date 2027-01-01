@@ -28,3 +28,7 @@ export * from './realtime';
 export * from './support';
 export * from './team';
 export * from './tokens';
+export * from './unitExtras';
+export * from './floorPlan';
+export * from './drawings';
+export type { Shape } from './furniture';

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Platform.Shared.Security;
 
 namespace Platform.Modules.Chat.Application;
 
@@ -44,8 +45,8 @@ public interface IWebhookSignatureService
 /// </summary>
 public sealed class WebhookSignatureService : IWebhookSignatureService
 {
-    public const int MaxReplaySkewSeconds = 300;
-    private const string VersionPrefix = "v1=";
+    public const int MaxReplaySkewSeconds = WebhookSigning.MaxSkewSeconds;
+    private const string VersionPrefix = WebhookSigning.VersionPrefix;
 
     public (string AgentKeyId, string RawSecret) GenerateCredentials()
     {
@@ -58,10 +59,7 @@ public sealed class WebhookSignatureService : IWebhookSignatureService
 
     public string ComputeSignature(string rawSecret, long timestampUnixSeconds, string canonicalBody)
     {
-        var signingInput = $"{timestampUnixSeconds}.{canonicalBody}";
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(rawSecret));
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(signingInput));
-        return $"{VersionPrefix}{Convert.ToHexStringLower(hash)}";
+        return WebhookSigning.Sign(rawSecret, timestampUnixSeconds, canonicalBody);
     }
 
     public SignatureVerificationResult VerifySignature(

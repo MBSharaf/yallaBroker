@@ -1,4 +1,5 @@
 import { AR_NOUNS, countAr } from '../format';
+import { unitExtrasCopy } from './unitExtras';
 import { ProjectStatus, ProjectType, UnitStatus, VisibilityMode } from '../catalog';
 
 const en = {
@@ -198,6 +199,7 @@ const en = {
     fields: {
       code: 'Unit code', price: 'Price', status: 'Status', type: 'Unit type', areaSqm: 'Area', downPayment: 'Down payment', installmentYears: 'Installments (years)',
       bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', floor: 'Floor', view: 'View', finishing: 'Finishing', commission: 'Broker commission', photos: 'Photo links',
+      ...unitExtrasCopy.en.labels,
     } as Record<string, string>,
     errors: {
       CODE_MISSING: 'The unit code is missing.',
@@ -211,6 +213,11 @@ const en = {
       YEARS_INVALID: 'The installment years are not a whole number.',
       ROOMS_INVALID: 'The number of rooms is not a number.',
       STATUS_UNKNOWN: 'We do not know this status.',
+      STREET_INVALID: 'Write yes or no for "on a street".',
+      FREQUENCY_UNKNOWN: 'Installments are monthly or quarterly only.',
+      OUTDOOR_AREA_INVALID: 'The garden or roof area is not a number.',
+      MAINTENANCE_INVALID: 'The maintenance deposit must be an amount, or a percentage of the price.',
+      DELIVERY_PAYMENT_INVALID: 'The payment on delivery must be an amount, or a percentage of the price.',
       DUPLICATE_CODE: 'This code is already used in a row above.',
       FORMULA_NOT_ALLOWED: 'The row contains a formula. Use plain values.',
       VALUE_OUT_OF_RANGE: 'A value is too long or too large.',
@@ -494,6 +501,7 @@ const ar: typeof en = {
     fields: {
       code: 'كود الوحدة', price: 'السعر', status: 'الحالة', type: 'نوع الوحدة', areaSqm: 'المساحة', downPayment: 'المقدم', installmentYears: 'سنوات التقسيط',
       bedrooms: 'غرف النوم', bathrooms: 'الحمامات', floor: 'الدور', view: 'الإطلالة', finishing: 'التشطيب', commission: 'عمولة البروكر', photos: 'لينكات الصور',
+      ...unitExtrasCopy.ar.labels,
     },
     errors: {
       CODE_MISSING: 'كود الوحدة ناقص.',
@@ -507,6 +515,11 @@ const ar: typeof en = {
       YEARS_INVALID: 'سنوات التقسيط لازم تكون رقم صحيح.',
       ROOMS_INVALID: 'عدد الغرف لازم يكون رقم.',
       STATUS_UNKNOWN: 'ماعرفناش الحالة دي.',
+      STREET_INVALID: 'اكتب نعم أو لا في «على شارع».',
+      FREQUENCY_UNKNOWN: 'القسط شهري أو ربع سنوي بس.',
+      OUTDOOR_AREA_INVALID: 'مساحة الحديقة أو الروف لازم تكون رقم.',
+      MAINTENANCE_INVALID: 'وديعة الصيانة لازم تكون مبلغ أو نسبة من السعر.',
+      DELIVERY_PAYMENT_INVALID: 'دفعة الاستلام لازم تكون مبلغ أو نسبة من السعر.',
       DUPLICATE_CODE: 'الكود ده موجود في صف قبله.',
       FORMULA_NOT_ALLOWED: 'الصف فيه معادلة. اكتب القيمة نفسها.',
       VALUE_OUT_OF_RANGE: 'فيه قيمة أطول أو أكبر من المسموح.',

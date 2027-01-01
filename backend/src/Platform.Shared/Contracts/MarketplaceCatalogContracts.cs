@@ -165,7 +165,24 @@ public sealed record MarketplaceUnitDetail(
     decimal? ProjectDownPaymentPercent,
     int? ProjectInstallmentYears,
     IReadOnlyList<MarketplaceAssetItem> Assets,
-    IReadOnlyList<MarketplaceOfferItem> Offers);
+    IReadOnlyList<MarketplaceOfferItem> Offers,
+    MarketplaceUnitExtras? Extras = null,
+    MarketplaceUnitDrawing? Drawing = null,
+    MarketplaceMasterPlan? MasterPlan = null);
+
+/// <summary>Where the unit is and how it is paid. It identifies the unit, so it is for registered brokerages only.</summary>
+/// <param name="PaymentFrequency">1 monthly, 2 quarterly. Empty means monthly.</param>
+public sealed record MarketplaceUnitExtras(
+    string? Phase,
+    string? Building,
+    string? ModelCode,
+    string? FloorPosition,
+    bool? FacesStreet,
+    string? Facing,
+    decimal? OutdoorAreaSqm,
+    decimal? MaintenanceDeposit,
+    decimal? DeliveryPayment,
+    byte? PaymentFrequency);
 
 /// <summary>Clean buyer-facing unit card with ZERO internal platform IDs, commission data, or VIP metadata.</summary>
 public sealed record MarketplaceUnitShareCard(

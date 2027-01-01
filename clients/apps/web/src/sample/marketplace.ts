@@ -1,5 +1,6 @@
 import { PostStatus, ProjectStatus, SavedTargetKind, UnitStatus, VisibilityMode, type CommunityDto, type Post, type Project, type Unit, type UnitOffer } from '@yallabroker/core';
 import { PINTEREST_ARCHITECTURE, resolveProjectGallery, resolveProjectPhoto, resolveUnitPhoto } from '../spatial/demoMedia';
+import { sampleDrawing, sampleMasterPlan } from './drawings';
 import type { SampleState } from './data';
 import { done, json, pageOf, problem } from './respond';
 import { sharedLink } from './publicListing';
@@ -212,6 +213,9 @@ export function handleSampleMarketplace(method: string, path: string, url: URL, 
       summary: card, description: unit.description, projectDeliveryDate: p.deliveryDate, projectDownPaymentPercent: p.downPaymentPercent, projectInstallmentYears: unit.installmentYears ?? p.installmentYears,
       assets: [card.coverImageUrl, ...resolveProjectGallery(p.id)].map((photo, index) => ({ id: `${unit.id}-${index}`, role: 3, fileName: `${unit.code}.jpg`, contentType: 'image/jpeg', url: photo })),
       offers: market.offers.filter((offer) => offer.projectId === p.id && (offer.unitId === null || offer.unitId === unit.id)).map(market.offerCard),
+      extras: unit.extras,
+      drawing: sampleDrawing(unit),
+      masterPlan: sampleMasterPlan(unit),
     });
   }
   if (method === 'GET' && kind === 'communities' && id) {
