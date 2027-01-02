@@ -653,6 +653,9 @@ namespace Platform.Modules.Chat.Migrations
                     b.Property<int>("AttemptCount")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ClaimedUntilUtc")
+                        .HasColumnType("datetime2(3)");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("datetime2(3)");
 

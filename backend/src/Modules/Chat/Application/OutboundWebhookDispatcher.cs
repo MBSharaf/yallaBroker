@@ -14,6 +14,7 @@ namespace Platform.Modules.Chat.Application;
 
 public interface IOutboundWebhookDispatcher
 {
+    /// <summary>Saves the event and returns. <see cref="WebhookDeliveryPump"/> sends it in the background.</summary>
     Task<Guid?> DispatchEventAsync(
         Guid developerTenantId,
         string eventType,
@@ -22,14 +23,15 @@ public interface IOutboundWebhookDispatcher
         object payload,
         CancellationToken ct = default);
 
+    /// <summary>Sends one due delivery now. Does nothing while someone else is sending it.</summary>
     Task DeliverByIdAsync(Guid deliveryId, CancellationToken ct = default);
-    Task<int> ProcessDueRetriesAsync(CancellationToken ct = default);
 }
 
 /// <summary>
 /// Reliable outbound AI webhook dispatcher (DOC-10 Section 3 &amp; 7):
 /// - Signs every request with HMAC-SHA256 + Unix timestamp + EventId + IdempotencyKey + CorrelationId
 /// - Routes to built-in MockAiSandboxService when UseBuiltInSandbox is enabled, or via IHttpClientFactory to the external AI endpoint
+/// - Sends in the background (WebhookDeliveryPump), so a broker never waits for the AI endpoint
 /// - Implements exponential backoff retries (5s -> 30s -> 2m -> 10m -> 30m) and Dead Letter Queue (DLQ)
 /// </summary>
 public sealed class OutboundWebhookDispatcher(
@@ -38,13 +40,16 @@ public sealed class OutboundWebhookDispatcher(
     IWebhookSignatureService signatureService,
     ISecretProtector secretProtector,
     IMockAiSandboxService sandbox,
+    WebhookDeliveryPump pump,
     TenantContext mutableTenantContext,
     IDateTimeProvider clock,
     ILogger<OutboundWebhookDispatcher> logger) : IOutboundWebhookDispatcher
 {
     public const string HttpClientName = "ChatAiWebhook";
-    private const int BatchSize = 20;
     private const int ReplyCharsKept = 500;
+
+    /// <summary>Longer than the longest wait for an answer, which is 45 seconds.</summary>
+    private static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(2);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<Guid?> DispatchEventAsync(
@@ -99,23 +104,24 @@ public sealed class OutboundWebhookDispatcher(
             await db.SaveChangesAsync(ct);
         }
 
-        await DeliverByIdAsync(delivery.Id, ct);
+        pump.Wake();
         return delivery.Id;
     }
 
     public async Task DeliverByIdAsync(Guid deliveryId, CancellationToken ct = default)
     {
-        WebhookDelivery? delivery;
+        WebhookDelivery delivery;
         AiAgentConfiguration? config;
 
         using (mutableTenantContext.BeginTemporarySystemBypass())
         {
-            delivery = await db.WebhookDeliveries.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(d => d.Id == deliveryId && !d.IsDeleted, ct);
-            if (delivery is null || delivery.Status is WebhookDeliveryStatus.Succeeded or WebhookDeliveryStatus.FailedPermanent)
+            if (!await TryClaimAsync(deliveryId, ct))
             {
                 return;
             }
+
+            delivery = await db.WebhookDeliveries.AsNoTracking().IgnoreQueryFilters()
+                .FirstAsync(d => d.Id == deliveryId, ct);
 
             config = await db.AiAgentConfigurations.AsNoTracking().IgnoreQueryFilters()
                 .FirstOrDefaultAsync(c => c.TenantId == delivery.TenantId && !c.IsDeleted, ct);
@@ -204,29 +210,15 @@ public sealed class OutboundWebhookDispatcher(
         }
     }
 
-    public async Task<int> ProcessDueRetriesAsync(CancellationToken ct = default)
+    /// <summary>Atomic across replicas: only one of them sees the delivery due and free.</summary>
+    private async Task<bool> TryClaimAsync(Guid deliveryId, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        List<Guid> dueIds;
-        using (mutableTenantContext.BeginTemporarySystemBypass())
-        {
-            dueIds = await db.WebhookDeliveries.AsNoTracking().IgnoreQueryFilters()
-                .Where(d => !d.IsDeleted
-                    && (d.Status == WebhookDeliveryStatus.Pending || d.Status == WebhookDeliveryStatus.Retrying)
-                    && d.NextRetryAtUtc != null
-                    && d.NextRetryAtUtc <= now)
-                .OrderBy(d => d.NextRetryAtUtc)
-                .Take(BatchSize)
-                .Select(d => d.Id)
-                .ToListAsync(ct);
-        }
-
-        foreach (var id in dueIds)
-        {
-            await DeliverByIdAsync(id, ct);
-        }
-
-        return dueIds.Count;
+        var leaseEnd = now.Add(ClaimLease);
+        return await db.WebhookDeliveries.IgnoreQueryFilters()
+            .Where(d => d.Id == deliveryId)
+            .Where(WebhookDelivery.IsDueAt(now))
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.ClaimedUntilUtc, leaseEnd), ct) == 1;
     }
 
     private async Task RecordSuccessAsync(Guid deliveryId, int statusCode, int latencyMs, CancellationToken ct)

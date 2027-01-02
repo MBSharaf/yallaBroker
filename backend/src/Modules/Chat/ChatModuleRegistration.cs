@@ -52,6 +52,7 @@ public static class ChatModuleRegistration
             PublicAddressGuard.CreateHandler(allowLoopback: sp.GetRequiredService<IHostEnvironment>().IsDevelopment()));
 
         services.AddSingleton<IWebhookSignatureService, WebhookSignatureService>();
+        services.AddSingleton<ChatListUpdates>();
         services.AddScoped<IChatRealtimeBroadcaster, SignalRChatBroadcaster>();
         services.AddScoped<IChatMetricsReader, ChatMetricsReader>();
         services.AddScoped<IChatReportReader, ChatReportReader>();
@@ -62,6 +63,13 @@ public static class ChatModuleRegistration
         services.AddScoped<IInboundAiWebhookService, InboundAiWebhookService>();
         services.AddScoped<IMockAiSandboxService, MockAiSandboxService>();
         services.AddScoped<IOutboundWebhookDispatcher, OutboundWebhookDispatcher>();
+        services.Configure<WebhookDeliveryOptions>(configuration.GetSection(WebhookDeliveryOptions.SectionName));
+        services.AddSingleton<WebhookDeliveryPump>();
+        if (configuration.GetValue($"{WebhookDeliveryOptions.SectionName}:Enabled", defaultValue: !useSqlite))
+        {
+            services.AddHostedService<WebhookDeliveryWorker>();
+        }
+
         services.AddScoped<IAiAgentConfigService, AiAgentConfigService>();
         services.AddScoped<IChatConversationService, ChatConversationService>();
 

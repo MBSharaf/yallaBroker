@@ -319,14 +319,13 @@ public sealed class InboundAiWebhookService(
                     createdMessage.InReplyToMessageId, [], authorizedUnitCards, createdMessage.CreatedAtUtc,
                     createdMessage.ReadByBrokerAtUtc, createdMessage.ReadByDeveloperAtUtc);
 
-                await realtime.BroadcastMessageAsync(conversation.DeveloperTenantId, conversation.BrokerageTenantId, dto, ct);
+                await realtime.BroadcastMessageAsync(conversation, dto, ct);
             }
 
             if (escalated)
             {
                 await realtime.BroadcastStateChangedAsync(
-                    conversation.DeveloperTenantId,
-                    conversation.BrokerageTenantId,
+                    conversation,
                     new ChatStateChangedEvent(
                         conversation.Id, conversation.State, conversation.ActiveHumanEmployeeId,
                         conversation.ActiveHumanDisplayName, conversation.TakeoverStartedAtUtc,

@@ -198,6 +198,7 @@ public sealed class ChatDbContext(
             entity.Property(x => x.NextRetryAtUtc).HasColumnType(dt);
             entity.Property(x => x.LastAttemptAtUtc).HasColumnType(dt);
             entity.Property(x => x.CompletedAtUtc).HasColumnType(dt);
+            entity.Property(x => x.ClaimedUntilUtc).HasColumnType(dt);
             entity.Property(x => x.CreatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);

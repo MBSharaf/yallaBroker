@@ -515,7 +515,7 @@ public sealed class ChatConversationService(
     private async Task AnnounceMessageAsync(Conversation conversation, ChatMessage message, ChatMessageDto dto, bool tookOver, CancellationToken ct)
     {
         var now = message.CreatedAtUtc;
-        await realtime.BroadcastMessageAsync(conversation.DeveloperTenantId, conversation.BrokerageTenantId, dto, ct);
+        await realtime.BroadcastMessageAsync(conversation, dto, ct);
 
         if (tookOver)
         {
@@ -618,8 +618,7 @@ public sealed class ChatConversationService(
         await db.SaveChangesAsync(ct);
 
         await realtime.BroadcastStateChangedAsync(
-            conversation.DeveloperTenantId,
-            conversation.BrokerageTenantId,
+            conversation,
             new ChatStateChangedEvent(
                 conversation.Id, conversation.State, conversation.ActiveHumanEmployeeId,
                 conversation.ActiveHumanDisplayName, conversation.TakeoverStartedAtUtc,
@@ -794,8 +793,7 @@ public sealed class ChatConversationService(
         await db.SaveChangesAsync(ct);
 
         await realtime.BroadcastStateChangedAsync(
-            conversation.DeveloperTenantId,
-            conversation.BrokerageTenantId,
+            conversation,
             new ChatStateChangedEvent(
                 conversation.Id, conversation.State, conversation.ActiveHumanEmployeeId,
                 conversation.ActiveHumanDisplayName, conversation.TakeoverStartedAtUtc,
@@ -957,8 +955,7 @@ public sealed class ChatConversationService(
         await db.SaveChangesAsync(ct);
 
         await realtime.BroadcastStateChangedAsync(
-            conversation.DeveloperTenantId,
-            conversation.BrokerageTenantId,
+            conversation,
             new ChatStateChangedEvent(
                 conversation.Id, conversation.State, null, null,
                 conversation.TakeoverStartedAtUtc, conversation.TakeoverEndedAtUtc, null, now),
@@ -1071,8 +1068,7 @@ public sealed class ChatConversationService(
         await db.SaveChangesAsync(ct);
 
         await realtime.BroadcastStateChangedAsync(
-            conversation.DeveloperTenantId,
-            conversation.BrokerageTenantId,
+            conversation,
             new ChatStateChangedEvent(
                 conversation.Id, conversation.State, null, null,
                 conversation.TakeoverStartedAtUtc, conversation.TakeoverEndedAtUtc, null, now),
@@ -1101,8 +1097,7 @@ public sealed class ChatConversationService(
     private async Task BroadcastTakeoverStartedAsync(Conversation conversation, DateTime now, CancellationToken ct)
     {
         await realtime.BroadcastStateChangedAsync(
-            conversation.DeveloperTenantId,
-            conversation.BrokerageTenantId,
+            conversation,
             new ChatStateChangedEvent(
                 conversation.Id, conversation.State, conversation.ActiveHumanEmployeeId,
                 conversation.ActiveHumanDisplayName, conversation.TakeoverStartedAtUtc,

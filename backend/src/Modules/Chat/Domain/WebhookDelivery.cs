@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Platform.Shared.Entities;
 
 namespace Platform.Modules.Chat.Domain;
@@ -30,7 +31,17 @@ public sealed class WebhookDelivery : BaseEntity, ITenantOwned
     public DateTime? CompletedAtUtc { get; private set; }
     public int ReplayedCount { get; private set; }
 
+    /// <summary>Someone is sending this delivery now. A claim that ended belonged to a process that stopped.</summary>
+    public DateTime? ClaimedUntilUtc { get; private set; }
+
     private WebhookDelivery() { }
+
+    public static Expression<Func<WebhookDelivery, bool>> IsDueAt(DateTime utcNow)
+        => d => !d.IsDeleted
+            && (d.Status == WebhookDeliveryStatus.Pending || d.Status == WebhookDeliveryStatus.Retrying)
+            && d.NextRetryAtUtc != null
+            && d.NextRetryAtUtc <= utcNow
+            && (d.ClaimedUntilUtc == null || d.ClaimedUntilUtc <= utcNow);
 
     public static WebhookDelivery CreatePending(
         Guid developerTenantId,
@@ -65,6 +76,7 @@ public sealed class WebhookDelivery : BaseEntity, ITenantOwned
     public void MarkSucceeded(int httpStatusCode, int latencyMs, DateTime utcNow)
     {
         AttemptCount++;
+        ClaimedUntilUtc = null;
         LastHttpStatusCode = httpStatusCode;
         LastLatencyMs = Math.Max(0, latencyMs);
         LastError = null;
@@ -78,6 +90,7 @@ public sealed class WebhookDelivery : BaseEntity, ITenantOwned
     public void MarkFailure(int? httpStatusCode, int latencyMs, string error, bool isRetryable, DateTime utcNow)
     {
         AttemptCount++;
+        ClaimedUntilUtc = null;
         LastHttpStatusCode = httpStatusCode;
         LastLatencyMs = Math.Max(0, latencyMs);
         LastError = string.IsNullOrWhiteSpace(error) ? "Delivery failed" : error.Trim()[..Math.Min(error.Trim().Length, 1000)];

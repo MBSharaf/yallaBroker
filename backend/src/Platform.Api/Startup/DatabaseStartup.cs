@@ -93,10 +93,8 @@ internal static class DatabaseStartup
                 "billing-notices",
                 svc => svc.SendDueAsync(CancellationToken.None),
                 "*/15 * * * *");
-            recurring.AddOrUpdate<IOutboundWebhookDispatcher>(
-                "chat-process-webhook-retries",
-                svc => svc.ProcessDueRetriesAsync(CancellationToken.None),
-                Cron.Minutely);
+            // WebhookDeliveryWorker sends the retries now. An older version left this job in the database.
+            recurring.RemoveIfExists("chat-process-webhook-retries");
         }
 
         var email = app.Configuration["PLATFORM_ADMIN_EMAIL"];
