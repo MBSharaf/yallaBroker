@@ -95,8 +95,10 @@ export function ChatThreadPane({ detail, t, isDeveloper, typingUser }: ChatThrea
   const messagesQuery = useQuery(chatMessagesQuery(summary.id));
 
   useEffect(() => {
-    void chatApi.markRead(summary.id).catch(() => undefined);
-  }, [summary.id, messagesQuery.data?.totalCount]);
+    void chatApi.markRead(summary.id)
+      .then(() => queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] }))
+      .catch(() => undefined);
+  }, [summary.id, messagesQuery.data?.totalCount, queryClient]);
 
   const outgoingCount = useIsMutating({ mutationKey: ['chat', 'send', summary.id] });
   useEffect(() => {

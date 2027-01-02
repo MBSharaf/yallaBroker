@@ -1,6 +1,7 @@
 import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
 import { api, query } from './client';
 import { createHubConnection } from './hub';
+import { keepLive } from './live';
 import type { Page } from './admin';
 
 export const ConversationState = {
@@ -275,6 +276,12 @@ export interface ChatTypingEvent {
   occurredAtUtc: string;
 }
 
+export interface ChatMessagesReadEvent {
+  conversationId: string;
+  readerCompanyType: number;
+  readAtUtc: string;
+}
+
 export interface ChatStateChangedEvent {
   conversationId: string;
   state: ConversationStateValue;
@@ -402,6 +409,9 @@ export interface ChatHubOptions {
   onTyping?: (event: ChatTypingEvent) => void;
   onStateChanged?: (event: ChatStateChangedEvent) => void;
   onConversationUpdated?: (conversationId: string) => void;
+  onMessagesRead?: (event: ChatMessagesReadEvent) => void;
+  /** Runs when the connection opens and when it is lost. */
+  onLive?: (live: boolean) => void;
   accessTokenFactory?: () => string | Promise<string>;
 }
 
@@ -410,8 +420,8 @@ export interface ChatHubOptions {
  * and joins the requested conversation group cleanly.
  */
 export function connectChatHub(options: ChatHubOptions): () => void {
-  let active = true;
   let connection: HubConnection | null = null;
+  let stop: (() => void) | undefined;
 
   try {
     connection = createHubConnection('/hubs/chat', options.accessTokenFactory);
@@ -420,27 +430,23 @@ export function connectChatHub(options: ChatHubOptions): () => void {
     if (options.onTyping) connection.on('TypingChanged', options.onTyping);
     if (options.onStateChanged) connection.on('ConversationStateChanged', options.onStateChanged);
     if (options.onConversationUpdated) connection.on('ConversationUpdated', options.onConversationUpdated);
+    if (options.onMessagesRead) connection.on('MessagesRead', options.onMessagesRead);
 
-    const joinActiveRoom = () => {
-      if (active && connection && options.conversationId && connection.state === HubConnectionState.Connected) {
-        void connection.invoke('JoinConversation', options.conversationId).catch(() => undefined);
-      }
-    };
-
-    connection.onreconnected(joinActiveRoom);
-
-    void connection
-      .start()
-      .then(joinActiveRoom)
-      .catch(() => {
-        // Offline, or no server: the page keeps asking on its own.
-      });
+    const joined = connection;
+    stop = keepLive(joined, {
+      hub: 'chat',
+      room: options.conversationId,
+      join: async () => {
+        if (options.conversationId) await joined.invoke('JoinConversation', options.conversationId);
+      },
+      onLive: options.onLive,
+    });
   } catch {
     // Transport not configured (e.g. unit tests)
   }
 
   return () => {
-    active = false;
+    stop?.();
     if (connection && connection.state !== HubConnectionState.Disconnected) {
       if (options.conversationId && connection.state === HubConnectionState.Connected) {
         void connection.invoke('LeaveConversation', options.conversationId).catch(() => undefined);

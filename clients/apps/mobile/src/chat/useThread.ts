@@ -1,5 +1,5 @@
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
-import { chatApi, type ChatMessage } from '@yallabroker/core';
+import { chatApi, isLive, pollEvery, type ChatMessage } from '@yallabroker/core';
 import type { Page } from '@yallabroker/core';
 import { CHAT } from './useOutbox';
 
@@ -23,6 +23,6 @@ export const useThread = (conversationId: string) =>
     initialPageParam: 1,
     getNextPageParam: ({ page, pageSize, totalCount }) => (page * pageSize < totalCount ? page + 1 : undefined),
     enabled: conversationId !== '',
-    refetchInterval: REFRESH_MS,
+    refetchInterval: () => pollEvery(isLive('chat', conversationId), REFRESH_MS),
     select: newestFirst,
   });

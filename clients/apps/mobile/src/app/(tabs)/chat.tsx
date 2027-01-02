@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { chatApi, CompanyType, ConversationState, formatAgo, type ConversationStateValue, type ConversationSummary } from '@yallabroker/core';
+import { chatApi, CompanyType, ConversationState, formatAgo, isLive, pollEvery, type ConversationStateValue, type ConversationSummary } from '@yallabroker/core';
 import { chatCopy, systemNoticeText } from '@yallabroker/core/copy';
 import { router } from 'expo-router';
 import MessageSquare from 'lucide-react-native/icons/message-square';
@@ -58,10 +58,10 @@ export default function ChatTabScreen() {
   const list = useQuery({
     queryKey: ['mobile', 'chat', 'list', filter],
     queryFn: () => chatApi.listConversations({ state: FILTER_TO_STATE[filter], pageSize: 50 }),
-    refetchInterval: 15_000,
+    refetchInterval: () => pollEvery(isLive('chat'), 15_000),
   });
   const { chats: waiting } = useWaitingChats();
-  const dashboard = useQuery({ queryKey: ['mobile', 'chat', 'dev-dashboard'], queryFn: () => chatApi.developerDashboard(), enabled: isDeveloper, refetchInterval: 15_000 });
+  const dashboard = useQuery({ queryKey: ['mobile', 'chat', 'dev-dashboard'], queryFn: () => chatApi.developerDashboard(), enabled: isDeveloper, refetchInterval: () => pollEvery(isLive('chat'), 15_000) });
   const names: Record<ConversationStateValue, string> = { 1: t.states.aiActive, 2: t.states.waitingForHuman, 3: t.states.humanActive, 4: t.states.closed, 5: t.states.archived };
 
   return (

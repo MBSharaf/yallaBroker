@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { notificationsApi } from '@yallabroker/core';
+import { isLive, notificationsApi, pollEvery } from '@yallabroker/core';
 import { readPushState } from '../session/pushDevice';
 
 export const NOTIFICATIONS_KEY = ['notifications'];
@@ -19,7 +19,7 @@ export const inboxQuery = (unreadOnly: boolean) =>
 export const unreadCountQuery = queryOptions({
   queryKey: [...NOTIFICATIONS_KEY, 'unread-count'],
   queryFn: () => notificationsApi.unreadCount(),
-  refetchInterval: COUNT_REFRESH_MS,
+  refetchInterval: () => pollEvery(isLive('notifications'), COUNT_REFRESH_MS),
 });
 
 /** Whether this phone gets notifications. It lives on the phone, so reading it again costs nothing. */

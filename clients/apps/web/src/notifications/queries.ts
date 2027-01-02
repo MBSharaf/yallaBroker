@@ -3,6 +3,10 @@ import {
   adminBoostPush,
   connectNotificationsHub,
   followsApi,
+  isLive,
+  pollEvery,
+  spread,
+  throttle,
   notificationsApi,
   NotificationPriority,
   NotificationType,
@@ -11,6 +15,7 @@ import {
 } from '@yallabroker/core';
 import { useLocale, useToast } from '@yallabroker/ui';
 import { useEffect } from 'react';
+import { reload } from '../chat/queries';
 import { usePending } from '../session/useAction';
 
 export const NOTIFICATIONS_KEY = ['notifications'] as const;
@@ -21,7 +26,7 @@ export const ADMIN_BOOST_QUOTA_KEY = ['admin', 'sponsored-campaigns', 'push-quot
 export const unreadCountQuery = queryOptions({
   queryKey: UNREAD_COUNT_KEY,
   queryFn: () => notificationsApi.unreadCount(),
-  refetchInterval: 30_000,
+  refetchInterval: () => pollEvery(isLive('notifications'), 30_000),
 });
 
 export const notificationsListQuery = (params: { unreadOnly?: boolean; type?: NotificationTypeValue; page?: number }) =>
@@ -69,11 +74,14 @@ export function useNotificationsRealtime(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    return connectNotificationsHub({
+    const chats = throttle(() => reload(queryClient, ['chat', 'conversations']), 10_000);
+    const back = spread(() => reload(queryClient, NOTIFICATIONS_KEY));
+    const disconnect = connectNotificationsHub({
+      onLive: back,
       onNotification: (item) => {
         void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
         // A chat that needs an employee pops up at once instead of at the next refresh.
-        if (item.type === NotificationType.NewChatMessage) void queryClient.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+        if (item.type === NotificationType.NewChatMessage) chats();
         if (item.priority === NotificationPriority.High) {
           toast(locale === 'ar' ? item.titleAr : item.titleEn);
         }
@@ -82,5 +90,10 @@ export function useNotificationsRealtime(enabled: boolean) {
         queryClient.setQueryData(UNREAD_COUNT_KEY, { unreadCount });
       },
     });
+    return () => {
+      chats.cancel();
+      back.cancel();
+      disconnect();
+    };
   }, [enabled, locale, queryClient, toast]);
 }

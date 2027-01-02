@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, ChatSenderType, CompanyType, ConversationState, writeMessage } from '@yallabroker/core';
+import { chatApi, ChatSenderType, CompanyType, ConversationState, isLive, pollEvery, writeMessage } from '@yallabroker/core';
 import { chatCopy } from '@yallabroker/core/copy';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { ChatHeader } from '../../chat/ChatHeader';
 import { ThreadFooter } from '../../chat/ThreadFooter';
 import { ThreadList } from '../../chat/ThreadList';
 import { ThreadTyping } from '../../chat/ThreadTyping';
+import { useLiveThread } from '../../chat/useLiveChat';
 import { CHAT, useOutbox } from '../../chat/useOutbox';
 import { useThread } from '../../chat/useThread';
 import { useLocale } from '../../session/locale';
@@ -47,8 +48,9 @@ export default function MobileChatConversationScreen() {
   const name = user.data?.fullName ?? '';
   const [joining, setJoining] = useState(join === '1');
 
-  const detail = useQuery({ queryKey: [...CHAT, 'detail', id], queryFn: () => chatApi.getConversation(id), enabled: id !== '', refetchInterval: DETAIL_REFRESH_MS });
+  const detail = useQuery({ queryKey: [...CHAT, 'detail', id], queryFn: () => chatApi.getConversation(id), enabled: id !== '', refetchInterval: () => pollEvery(isLive('chat', id), DETAIL_REFRESH_MS) });
   const thread = useThread(id);
+  useLiveThread(id);
   useMarkRead(id, thread.data?.total);
   const { send, waiting } = useOutbox(id, thread.data?.messages ?? []);
 
