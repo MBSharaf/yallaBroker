@@ -7,11 +7,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { useLiveChats } from '../chat/useLiveChat';
 import { useIncomingAlerts } from '../notifications/useIncomingAlerts';
 import { usePushDevice } from '../notifications/usePushDevice';
 import { FreshQueryClient } from '../session/FreshQueryClient';
 import { LocaleProvider } from '../session/locale';
-import { SessionProvider, useSession } from '../session/session';
+import { SessionProvider, useHasMenu, useSession } from '../session/session';
 import { useFreshData } from '../session/useFreshData';
 import { usePushLinks } from '../session/usePushLinks';
 import { colors } from '../ui/theme';
@@ -22,6 +23,9 @@ function Navigation() {
   usePushDevice(ready && signedIn);
   useIncomingAlerts(ready && signedIn);
   useFreshData();
+  // Only an approved company has chats.
+  const approved = useHasMenu();
+  useLiveChats(signedIn && approved);
   if (!ready) return null;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>

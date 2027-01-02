@@ -1,10 +1,13 @@
 import { HubConnectionState, type HubConnection } from '@microsoft/signalr';
 import { createHubConnection } from './hub';
+import { keepLive } from './live';
 import type { NotificationItem } from './notifications';
 
 export interface NotificationsHubOptions {
   onNotification?: (item: NotificationItem) => void;
   onUnreadCount?: (count: number) => void;
+  /** Runs when the connection opens and when it is lost. */
+  onLive?: (live: boolean) => void;
   accessTokenFactory?: () => string | Promise<string>;
 }
 
@@ -13,7 +16,7 @@ export interface NotificationsHubOptions {
  * or a Mobile Bearer token factory, returning a clean teardown function.
  */
 export function connectNotificationsHub(options: NotificationsHubOptions): () => void {
-  let stopped = false;
+  let stop: (() => void) | undefined;
   let connection: HubConnection | null = null;
 
   try {
@@ -26,18 +29,16 @@ export function connectNotificationsHub(options: NotificationsHubOptions): () =>
       connection.on('UnreadCountChanged', options.onUnreadCount);
     }
 
-    void connection.start().catch(() => {
-      // Offline, or server restarting — automatic reconnect / TanStack Query polling still works.
-    });
+    stop = keepLive(connection, { hub: 'notifications', onLive: options.onLive });
   } catch {
     // Transport not yet configured (e.g. unit test without configureApi).
   }
 
   return () => {
-    stopped = true;
+    stop?.();
     if (connection && connection.state !== HubConnectionState.Disconnected) {
       void connection.stop().catch(() => undefined);
-    } else if (connection && stopped) {
+    } else if (connection) {
       connection.off('NotificationReceived');
       connection.off('UnreadCountChanged');
     }

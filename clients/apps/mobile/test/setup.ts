@@ -17,6 +17,12 @@ jest.mock('react-native-reanimated', () => {
     withSpring: (value: unknown) => value,
     ZoomIn: { duration: () => undefined }, cubicBezier: () => 'ease', useReducedMotion: () => true };
 });
+// No test has a server for the live connections, so they never open.
+jest.mock('@microsoft/signalr', () => {
+  const connection = { state: 'Disconnected', on: () => undefined, off: () => undefined, onreconnecting: () => undefined, onreconnected: () => undefined, onclose: () => undefined, start: () => new Promise(() => undefined), stop: () => Promise.resolve(), invoke: () => Promise.resolve() };
+  const builder = { withUrl: () => builder, withAutomaticReconnect: () => builder, configureLogging: () => builder, build: () => connection };
+  return { HubConnectionBuilder: jest.fn(() => builder), DefaultHttpClient: class {}, NullLogger: { instance: {} }, LogLevel: { None: 6 }, HubConnectionState: { Disconnected: 'Disconnected', Connected: 'Connected' } };
+});
 jest.mock('expo-secure-store', () => {
   const memory = new Map<string, string>();
   return {

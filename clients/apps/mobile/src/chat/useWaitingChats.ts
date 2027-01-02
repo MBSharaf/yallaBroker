@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { chatApi, CompanyType, ConversationState, homeAreaOf, type ConversationSummary } from '@yallabroker/core';
+import { chatApi, CompanyType, ConversationState, homeAreaOf, isLive, pollEvery, type ConversationSummary } from '@yallabroker/core';
 import { useCurrentUser } from '../session/session';
 
 const NONE: ConversationSummary[] = [];
@@ -15,7 +15,7 @@ export function useWaitingChats(): { chats: ConversationSummary[]; count: number
     queryFn: () => chatApi.listConversations({ state: isDeveloper ? ConversationState.WaitingForHuman : undefined, pageSize: PAGE_SIZE }),
     // A company that is not approved yet has no chats, and the server refuses the question.
     enabled: user !== undefined && homeAreaOf(user) === 'workspace',
-    refetchInterval: REFRESH_MS,
+    refetchInterval: () => pollEvery(isLive('chat'), REFRESH_MS),
     select: ({ items }) => (isDeveloper ? items : items.filter(({ unreadCount }) => unreadCount > 0)),
   }).data ?? NONE;
   return { chats, count: chats.length };
