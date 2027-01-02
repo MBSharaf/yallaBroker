@@ -50,6 +50,9 @@ public sealed class NotificationDispatchEngine(
     /// <summary>A phone takes the order of a text from its first letter, so an Arabic one that begins with an English name needs this unseen mark.</summary>
     private const char RightToLeft = '\u200F';
 
+    /// <summary>A notification for everyone goes out in parts of this size, so its memory and its transactions stay small.</summary>
+    private const int ChunkSize = 1_000;
+
     public async Task<NotificationDispatchResult> DispatchAsync(
         NotificationDraft draft,
         IReadOnlyList<AudienceRecipient> recipients,
@@ -65,6 +68,28 @@ public sealed class NotificationDispatchEngine(
             return new NotificationDispatchResult(0, 0);
         }
 
+        var persisted = 0;
+        var pushed = 0;
+        foreach (var chunk in uniqueRecipients.Chunk(ChunkSize))
+        {
+            // When a part fails, the sender tries again later: people of the parts before it are skipped by the deduplication key.
+            var (chunkPersisted, chunkPushed) = await DispatchChunkAsync(draft, chunk, ct);
+            persisted += chunkPersisted;
+            pushed += chunkPushed;
+            if (uniqueRecipients.Count > ChunkSize)
+            {
+                db.ChangeTracker.Clear();
+            }
+        }
+
+        return new NotificationDispatchResult(persisted, pushed);
+    }
+
+    private async Task<NotificationDispatchResult> DispatchChunkAsync(
+        NotificationDraft draft,
+        IReadOnlyList<AudienceRecipient> uniqueRecipients,
+        CancellationToken ct)
+    {
         var userIds = uniqueRecipients.Select(r => r.UserId).ToArray();
         var now = clock.UtcNow;
 
@@ -167,7 +192,7 @@ public sealed class NotificationDispatchEngine(
             }
 
             // Deliver realtime SignalR notifications to online users
-            foreach (var n in created)
+            await Task.WhenAll(created.Select(async n =>
             {
                 var dto = new NotificationDto(
                     n.Id, n.Type, n.Priority, n.TitleEn, n.TitleAr, n.BodyEn, n.BodyAr,
@@ -182,7 +207,7 @@ public sealed class NotificationDispatchEngine(
                 {
                     logger.LogWarning(ex, "SignalR realtime push failed for user {UserId}", n.RecipientUserId);
                 }
-            }
+            }));
 
             // Deliver mobile push batch and revoke stale Expo/FCM/APNs tokens
             var pushSummary = await pushSender.SendBatchAsync(pushPayloads, ct);

@@ -38,10 +38,8 @@ public sealed class SponsoredBoostPushService(
     NotificationsDbContext db,
     PlatformDbContext platformDb,
     IMarketplaceBoostReader marketplaceReader,
-    INotificationAudienceDirectory audienceDirectory,
-    INotificationDispatchEngine dispatchEngine,
+    LaunchBoostAudience audience,
     ITenantContext tenantContext,
-    TenantContext mutableTenantContext,
     IDateTimeProvider clock,
     ILogger<SponsoredBoostPushService> logger) : ISponsoredBoostPushService
 {
@@ -75,18 +73,8 @@ public sealed class SponsoredBoostPushService(
         var dailyLimit = await GetConfiguredDailyLimitAsync(ct);
 
         // Compute target audience before holding the atomic quota lock
-        var recipients = await ResolveTargetAudienceAsync(targetCommunityId, ct);
+        var recipients = await audience.ResolveAsync(targetCommunityId, ct);
 
-        var reservation = await ReserveDailySlotAsync(
-            campaign, targetCommunityId, adminUserId, recipients.Count, todayUtc, dailyLimit, now, ct);
-        if (reservation.IsFailure)
-        {
-            return reservation.Error;
-        }
-
-        var (logEntry, usedAfter) = reservation.Value;
-
-        // Reuse THE SAME unified notification engine (In-App + SignalR + Mobile Push + Deep Link)
         var titleEn = string.IsNullOrWhiteSpace(request.CustomHeadlineEn)
             ? $"{campaign.BadgeLabelEn}: {campaign.ProjectName}"
             : request.CustomHeadlineEn.Trim();
@@ -101,7 +89,8 @@ public sealed class SponsoredBoostPushService(
             ? $" في مجتمع {campaign.TargetCommunityNameAr}"
             : string.Empty;
 
-        var draft = new NotificationDraft(
+        // THE SAME unified notification engine sends it (In-App + SignalR + Mobile Push + Deep Link).
+        NotificationDraft DraftFor(Guid logId) => new(
             NotificationType.SponsoredLaunchBoost,
             NotificationPriority.High,
             TitleEn: titleEn,
@@ -112,24 +101,32 @@ public sealed class SponsoredBoostPushService(
             EntityType: "Project",
             EntityId: campaign.ProjectId,
             SourceDeveloperTenantId: campaign.DeveloperTenantId,
-            DeduplicationPrefix: $"boost:{logEntry.Id:N}");
+            DeduplicationPrefix: $"boost:{logId:N}");
 
-        var dispatchResult = await dispatchEngine.DispatchAsync(draft, recipients, ct);
+        var reservation = await ReserveDailySlotAsync(
+            campaign, targetCommunityId, adminUserId, recipients.Count, todayUtc, dailyLimit, now, DraftFor, ct);
+        if (reservation.IsFailure)
+        {
+            return reservation.Error;
+        }
+
+        var (logEntry, usedAfter) = reservation.Value;
 
         logger.LogInformation(
-            "Sponsored Launch Boost {LogId} dispatched for campaign {CampaignId} to {Recipients} users ({PushCount} push devices).",
-            logEntry.Id, campaign.CampaignId, recipients.Count, dispatchResult.PushAttemptedCount);
+            "Sponsored Launch Boost {LogId} queued for campaign {CampaignId} to {Recipients} users.",
+            logEntry.Id, campaign.CampaignId, recipients.Count);
 
         return Result<SponsoredBoostDispatchResult>.Success(new SponsoredBoostDispatchResult(
             logEntry.Id,
             campaign.CampaignId,
             campaign.ProjectId,
             targetCommunityId,
-            dispatchResult.PersistedCount,
-            dispatchResult.PushAttemptedCount,
-            usedAfter,
-            dailyLimit,
-            logEntry.DispatchedAtUtc));
+            recipients.Count,
+            // The phones are counted while it goes out in the background.
+            PushAttemptCount: 0,
+            DailyUsedCount: usedAfter,
+            DailyLimit: dailyLimit,
+            DispatchedAtUtc: logEntry.DispatchedAtUtc));
     }
 
     public async Task<SponsoredPushQuotaDto> GetDailyQuotaAsync(CancellationToken ct = default)
@@ -193,39 +190,6 @@ public sealed class SponsoredBoostPushService(
         return int.TryParse(raw, out var parsed) && parsed >= 1 ? parsed : DefaultDailyLimit;
     }
 
-    private async Task<IReadOnlyList<AudienceRecipient>> ResolveTargetAudienceAsync(Guid? targetCommunityId, CancellationToken ct)
-    {
-        if (!targetCommunityId.HasValue)
-        {
-            return await audienceDirectory.GetAllApprovedBrokerageUsersAsync(vipOnly: false, ct);
-        }
-
-        var developerIds = await marketplaceReader.GetDeveloperIdsInCommunityAsync(targetCommunityId.Value, ct);
-        if (developerIds.Count == 0)
-        {
-            return [];
-        }
-
-        List<(Guid UserId, Guid TenantId)> followers;
-        using (mutableTenantContext.BeginTemporarySystemBypass())
-        {
-            followers = await db.DeveloperFollows.AsNoTracking().IgnoreQueryFilters()
-                .Where(f => developerIds.Contains(f.DeveloperTenantId))
-                .Select(f => new ValueTuple<Guid, Guid>(f.UserId, f.TenantId))
-                .ToListAsync(ct);
-        }
-
-        if (followers.Count == 0)
-        {
-            return [];
-        }
-
-        var tenantIds = followers.Select(f => f.TenantId).Distinct().ToArray();
-        var activeUsers = await audienceDirectory.GetActiveUsersByCompaniesAsync(tenantIds, ct);
-        var followerUserIds = followers.Select(f => f.UserId).ToHashSet();
-        return activeUsers.Where(u => followerUserIds.Contains(u.UserId)).ToList();
-    }
-
     private async Task<Result<(SponsoredPushDispatchLog Log, int UsedAfter)>> ReserveDailySlotAsync(
         SponsoredBoostCampaignContext campaign,
         Guid? targetCommunityId,
@@ -234,6 +198,7 @@ public sealed class SponsoredBoostPushService(
         DateOnly todayUtc,
         int dailyLimit,
         DateTime now,
+        Func<Guid, NotificationDraft> draftFor,
         CancellationToken ct)
     {
         if (db.Database.IsSqlServer())
@@ -281,6 +246,8 @@ public sealed class SponsoredBoostPushService(
                 todayUtc, usedAfter, campaign.CampaignId, campaign.ProjectId, targetCommunityId,
                 adminUserId, recipientsCount, now);
             db.SponsoredPushDispatchLogs.Add(log);
+            // Saved together with the day's slot: a slot that was used is always sent, also when the server stops in between.
+            db.AddOutboxEvent(new LaunchBoostDomainEvent(log.Id, now, targetCommunityId, draftFor(log.Id)));
             db.AddAuditEntry(clock, new AuditEntry(
                 "SPONSORED_LAUNCH_BOOST_DISPATCHED",
                 nameof(SponsoredPushDispatchLog),

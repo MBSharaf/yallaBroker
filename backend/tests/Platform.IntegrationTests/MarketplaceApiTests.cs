@@ -82,6 +82,20 @@ public sealed class MarketplaceApiTests(FoundationWebApplicationFactory factory)
         (await partnerClient.PostAsJsonAsync("/api/v1/marketplace/saved", new SaveItemRequest(SavedTargetKind.Unit, vipPartnerUnit.Id)))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
+        // Searching by a word finds ids and totals in a faster way, so it must keep the same secrets: in the list and in the number.
+        async Task<(int Total, string[] Codes)> FindAsync(HttpClient client, string word)
+        {
+            var found = (await client.GetFromJsonAsync<SharedPaged.PagedResult<MarketplaceUnitCard>>($"/api/v1/marketplace/units?search={Uri.EscapeDataString(word)}"))!;
+            return (found.TotalCount, found.Items.Select(u => u.Code).Order(StringComparer.Ordinal).ToArray());
+        }
+
+        (await FindAsync(partnerClient, $"vip-{tag}".ToLowerInvariant())).ShouldSatisfyAllConditions(f => f.Total.ShouldBe(1), f => f.Codes.ShouldBe([$"VIP-{tag}"]));
+        (await FindAsync(vipStrangerClient, $"VIP-{tag}")).Total.ShouldBe(0);
+        (await FindAsync(vipStrangerClient, $"Oasis {tag}")).ShouldSatisfyAllConditions(f => f.Total.ShouldBe(2), f => f.Codes.ShouldBe([$"EA-{tag}", $"PUB-{tag}"]));
+        (await FindAsync(regularClient, $"Oasis {tag}")).ShouldSatisfyAllConditions(f => f.Total.ShouldBe(1), f => f.Codes.ShouldBe([$"PUB-{tag}"]));
+        (await FindAsync(regularClient, $"SUM1-{tag}")).Total.ShouldBe(0);
+        (await FindAsync(regularClient, $"SecretCount {tag}")).Total.ShouldBe(0);
+
         // Stranger brokerage EVEN WITH Platform VIP=true MUST NEVER see or save MyVipPartnersOnly unit!
         var strangerUnits = await vipStrangerClient.GetFromJsonAsync<SharedPaged.PagedResult<MarketplaceUnitCard>>($"/api/v1/marketplace/units?projectId={mainProj.Id}");
         strangerUnits!.Items.Select(u => u.Code).ShouldNotContain($"VIP-{tag}");

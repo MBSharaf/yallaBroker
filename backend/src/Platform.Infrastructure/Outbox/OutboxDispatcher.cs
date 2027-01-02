@@ -130,7 +130,7 @@ public sealed class OutboxDispatcher(
             return false;
         }
 
-        var failure = await HandleAsync(scope.ServiceProvider, message, cancellationToken);
+        var failure = await HandleWithLeaseAsync(scope.ServiceProvider, message, cancellationToken);
 
         // A failed handler may have left changes of its own behind.
         db.ChangeTracker.Clear();
@@ -149,6 +149,46 @@ public sealed class OutboxDispatcher(
 
         await db.SaveChangesAsync(cancellationToken);
         return failure is null;
+    }
+
+    /// <summary>A notification for everyone takes longer than one lease. Without a new one, a second worker would start it again.</summary>
+    private async Task<Exception?> HandleWithLeaseAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        using var handled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var renewal = RenewLeaseAsync(message.Id, handled.Token);
+        try
+        {
+            return await HandleAsync(services, message, cancellationToken);
+        }
+        finally
+        {
+            await handled.CancelAsync();
+            await renewal;
+        }
+    }
+
+    private async Task RenewLeaseAsync(Guid messageId, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            try
+            {
+                await Task.Delay(ClaimLease / 3, cancellationToken);
+                var leaseEnd = clock.UtcNow.Add(ClaimLease);
+                await using var scope = CreateWorkerScope();
+                await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().OutboxMessages
+                    .Where(m => m.Id == messageId && m.Status == OutboxMessageStatus.Processing)
+                    .ExecuteUpdateAsync(set => set.SetProperty(m => m.NextRetryAtUtc, leaseEnd), cancellationToken);
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "The lease of outbox event {EventId} could not be renewed", messageId);
+            }
+        }
     }
 
     private static async Task<Exception?> HandleAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)

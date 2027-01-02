@@ -346,7 +346,15 @@ public sealed class PlatformAdminPhase16Tests(FoundationWebApplicationFactory fa
             NotifyAudience: true));
         annResp.StatusCode.ShouldBe(HttpStatusCode.Created);
         var ann = (await annResp.Content.ReadFromJsonAsync<PlatformAnnouncementDto>(JsonOpts))!;
-        ann.BroadcastRecipientCount.ShouldBeGreaterThan(0);
+
+        // It goes out in the background.
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<AnnouncementSender>().SendDueAsync();
+        }
+
+        var sent = (await adminClient.GetFromJsonAsync<List<PlatformAnnouncementDto>>("/api/v1/admin/announcements", JsonOpts))!;
+        sent.Single(a => a.Id == ann.Id).BroadcastRecipientCount.ShouldBeGreaterThan(0);
 
         // Brokerage sees it; Developer does NOT (Audience = Brokerages)
         var brokActive = (await brokClient.GetFromJsonAsync<List<PlatformAnnouncementDto>>("/api/v1/announcements/active", JsonOpts))!;

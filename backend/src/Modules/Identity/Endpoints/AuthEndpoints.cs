@@ -38,7 +38,7 @@ internal static class AuthEndpoints
         })
         .ValidateRequest<LoginRequest>()
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.Credentials)
+        .StopGuessing()
         .WithName("Login");
 
         auth.MapPost("/mfa/challenge", async (
@@ -60,7 +60,7 @@ internal static class AuthEndpoints
         })
         .ValidateRequest<MfaChallengeRequest>()
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.Credentials)
+        .StopGuessing()
         .WithName("CompleteMfaChallenge");
 
         auth.MapPost("/refresh", async (

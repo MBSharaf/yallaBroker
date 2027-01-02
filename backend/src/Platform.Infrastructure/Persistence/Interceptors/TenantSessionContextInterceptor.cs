@@ -148,11 +148,14 @@ public sealed class TenantSessionContextInterceptor(ITenantContext tenantContext
         return command;
     }
 
+    /// <summary>A bypass sees every row, so the policies need not join other tables to learn what a brokerage may see.</summary>
+    private byte SessionCompanyType => tenantContext.IsSystemBypass ? (byte)0 : (byte)tenantContext.CompanyType;
+
     private SqlParameter[] BuildParameters(string prefix) =>
     [
         new($"{prefix}TenantId", SqlDbType.UniqueIdentifier) { Value = tenantContext.TenantId.HasValue ? tenantContext.TenantId.Value : DBNull.Value },
         new($"{prefix}UserId", SqlDbType.UniqueIdentifier) { Value = tenantContext.UserId.HasValue ? tenantContext.UserId.Value : DBNull.Value },
-        new($"{prefix}CompanyType", SqlDbType.TinyInt) { Value = (byte)tenantContext.CompanyType },
+        new($"{prefix}CompanyType", SqlDbType.TinyInt) { Value = SessionCompanyType },
         new($"{prefix}IsPlatformVip", SqlDbType.Bit) { Value = tenantContext.IsPlatformVip },
         new($"{prefix}IsSystemBypass", SqlDbType.Bit) { Value = tenantContext.IsSystemBypass }
     ];

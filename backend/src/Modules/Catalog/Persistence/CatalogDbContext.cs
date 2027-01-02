@@ -9,6 +9,12 @@ using Platform.Shared.Entities;
 
 namespace Platform.Modules.Catalog.Persistence;
 
+/// <summary>Columns that the database fills and the entity does not show.</summary>
+public static class UnitColumns
+{
+    public const string ChangedAtUtc = "ChangedAtUtc";
+}
+
 public sealed class CatalogDbContext(
     DbContextOptions<CatalogDbContext> options,
     ITenantContext tenantContext) : ModuleDbContextBase(options, tenantContext)
@@ -36,6 +42,7 @@ public sealed class CatalogDbContext(
         base.OnModelCreating(modelBuilder);
         ConfigureSharedFoundationTables(modelBuilder, excludeFromMigrations: true);
         const string notDeleted = "[IsDeleted] = 0";
+        var sql = Database.IsSqlServer();
 
         modelBuilder.Entity<CompanyProfile>(entity =>
         {
@@ -86,6 +93,18 @@ public sealed class CatalogDbContext(
             entity.HasIndex(x => new { x.TenantId, x.ProjectId, x.Code }).IsUnique().HasFilter(notDeleted).HasDatabaseName("UQ_Units_Tenant_Project_Code");
             entity.HasIndex(x => new { x.TenantId, x.Status, x.VisibilityMode, x.Price }).HasDatabaseName("IX_Units_Search");
             entity.HasIndex(x => x.EarlyAccessEndsAtUtc).HasFilter("[VisibilityMode] = 4").HasDatabaseName("IX_Units_EarlyAccess");
+
+            // The marketplace shows the units that changed last first. In this order, and with all that its filters ask for,
+            // the first page is found without sorting the whole market.
+            entity.Property<DateTime>(UnitColumns.ChangedAtUtc).HasColumnType(sql ? "datetime2(3)" : "TEXT")
+                .HasComputedColumnSql(sql ? "COALESCE([UpdatedAtUtc], [CreatedAtUtc])" : "COALESCE(\"UpdatedAtUtc\", \"CreatedAtUtc\")", stored: true);
+            var market = entity.HasIndex(UnitColumns.ChangedAtUtc, nameof(Unit.Id)).IsDescending(true, false).HasDatabaseName("IX_Units_Market");
+            if (sql)
+            {
+                market.IncludeProperties(
+                    nameof(Unit.ProjectId), nameof(Unit.TenantId), nameof(Unit.Code), nameof(Unit.Type), nameof(Unit.AreaSqm), nameof(Unit.Bedrooms),
+                    nameof(Unit.Price), nameof(Unit.Status), nameof(Unit.VisibilityMode), nameof(Unit.EarlyAccessEndsAtUtc), nameof(Unit.IsDeleted));
+            }
         });
 
         modelBuilder.Entity<UnitPriceChange>(entity =>

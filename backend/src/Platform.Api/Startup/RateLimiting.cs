@@ -17,13 +17,16 @@ internal static class RateLimiting
         var defaultLimit = configuration.GetValue("RateLimiting:DefaultPerMinute", 300);
         var credentialsLimit = configuration.GetValue("RateLimiting:CredentialsPerMinute", 20);
         var aiAgentLimit = configuration.GetValue("RateLimiting:AiAgentPerMinute", 3000);
+        var signInLimit = configuration.GetValue("RateLimiting:SignInPerMinute", 300);
         services.AddSingleton<ProvenAiAgents>();
+        services.AddSingleton(new FailedSignIns(credentialsLimit, TimeProvider.System));
 
         return services.AddRateLimiter(options =>
         {
             options.AddPolicy(RateLimitPolicies.Default, context =>
                 Limit(context.RequestServices.GetRequiredService<ITenantContext>().UserId?.ToString() ?? ClientAddress(context), defaultLimit));
             options.AddPolicy(RateLimitPolicies.Credentials, context => Limit(ClientAddress(context), credentialsLimit));
+            options.AddPolicy(RateLimitPolicies.SignIn, context => Limit($"sign-in:{ClientAddress(context)}", signInLimit));
             options.AddPolicy(RateLimitPolicies.AiAgents, context =>
             {
                 var agentKey = context.Request.Headers[WebhookSigning.KeyHeader].FirstOrDefault()?.Trim();

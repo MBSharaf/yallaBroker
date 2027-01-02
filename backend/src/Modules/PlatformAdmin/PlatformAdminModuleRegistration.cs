@@ -56,6 +56,7 @@ public static class PlatformAdminModuleRegistration
         services.AddScoped<IContactRequestService, ContactRequestService>();
         services.AddScoped<ICompanyNoteService, CompanyNoteService>();
         services.AddScoped<IValidator<WriteCompanyNoteRequest>, WriteCompanyNoteValidator>();
+        services.AddSingleton<AnnouncementSignal>();
         services.AddScoped<AnnouncementSender>();
         if (configuration.GetValue("Announcements:WorkerEnabled", defaultValue: true))
         {

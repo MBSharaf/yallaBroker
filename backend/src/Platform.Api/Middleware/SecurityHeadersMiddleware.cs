@@ -7,6 +7,8 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// <summary>The website records voice messages in the chat; API answers need no device at all.</summary>
     public const string PagePermissionsPolicy = "geolocation=(), camera=(), microphone=(self)";
 
+    public const string ContentSecurityPolicyHeader = "Content-Security-Policy";
+
     private const string ApiPermissionsPolicy = "geolocation=(), camera=(), microphone=()";
 
     public async Task InvokeAsync(HttpContext context)

@@ -13,8 +13,9 @@ namespace Platform.Modules.Catalog.Application;
 
 /// <summary>
 /// Dual-Layer Brokerage Marketplace Reader over CatalogDbContext.
-/// Executes WITHOUT IsSystemBypass on inventory tables so BOTH LINQ predicates (Layer 1)
+/// Everything it shows is read WITHOUT IsSystemBypass so BOTH LINQ predicates (Layer 1)
 /// and SQL Server RLS sec.CatalogIsolationPolicy (Layer 2) enforce Dual VIP & SummaryOnly isolation.
+/// Only the unit search first looks for ids and totals with Layer 1 alone (see MarketUnitSearch).
 /// </summary>
 public sealed class MarketplaceCatalogReader(
     CatalogDbContext db,
@@ -23,7 +24,8 @@ public sealed class MarketplaceCatalogReader(
     ICompanyDirectory companies,
     IObjectStorage storage,
     IDateTimeProvider clock,
-    WebAppLinks links) : IMarketplaceCatalogReader
+    WebAppLinks links,
+    MarketUnitSearch unitSearch) : IMarketplaceCatalogReader
 {
     private const int MaxPageSize = 50;
 
@@ -266,102 +268,8 @@ public sealed class MarketplaceCatalogReader(
         var approvedDevs = await companies.ListApprovedDevelopersAsync(search: null, ct);
         var devNames = approvedDevs.ToDictionary(d => d.Id, d => d.Name);
 
-        // STRICT anti-leakage: SummaryOnly units & units in SummaryOnly projects are EXCLUDED from individual unit search & totalCount!
-        var query = VisibleUnitsQuery(brokerageId, isPlatformVip, now, excludeSummaryOnly: true);
-
-        if (filter.DeveloperId.HasValue)
-        {
-            query = query.Where(u => u.TenantId == filter.DeveloperId.Value);
-        }
-        if (filter.ProjectId.HasValue)
-        {
-            query = query.Where(u => u.ProjectId == filter.ProjectId.Value);
-        }
-        if (!string.IsNullOrWhiteSpace(filter.City))
-        {
-            var city = filter.City.Trim();
-            query = query.Where(u => u.Project!.City.Contains(city));
-        }
-        if (!string.IsNullOrWhiteSpace(filter.District))
-        {
-            var district = filter.District.Trim();
-            query = query.Where(u => u.Project!.District.Contains(district));
-        }
-        if (filter.ProjectType.HasValue)
-        {
-            var pType = (ProjectType)filter.ProjectType.Value;
-            query = query.Where(u => u.Project!.Type == pType);
-        }
-        if (filter.UnitType.HasValue)
-        {
-            var uType = (UnitType)filter.UnitType.Value;
-            query = query.Where(u => u.Type == uType);
-        }
-        if (filter.MinPrice.HasValue)
-        {
-            query = query.Where(u => u.Price >= filter.MinPrice.Value);
-        }
-        if (filter.MaxPrice.HasValue)
-        {
-            query = query.Where(u => u.Price <= filter.MaxPrice.Value);
-        }
-        if (filter.MinArea.HasValue)
-        {
-            query = query.Where(u => u.AreaSqm >= filter.MinArea.Value);
-        }
-        if (filter.MaxArea.HasValue)
-        {
-            query = query.Where(u => u.AreaSqm <= filter.MaxArea.Value);
-        }
-        if (filter.Bedrooms.HasValue)
-        {
-            query = query.Where(u => u.Bedrooms == filter.Bedrooms.Value);
-        }
-        if (filter.Status.HasValue && filter.Status.Value != (byte)UnitStatus.Suspended)
-        {
-            var st = (UnitStatus)filter.Status.Value;
-            query = query.Where(u => u.Status == st);
-        }
-        if (filter.EarlyAccessOnly)
-        {
-            query = query.Where(u =>
-                (u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && u.EarlyAccessEndsAtUtc > now)
-                || (u.Project!.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess && u.Project.EarlyAccessEndsAtUtc > now));
-        }
-        if (filter.HasOffersOnly)
-        {
-            query = query.Where(u => db.UnitOffers.IgnoreQueryFilters().Any(o =>
-                o.IsActive && !o.IsDeleted && (o.EndsAtUtc == null || o.EndsAtUtc > now)
-                && o.ProjectId == u.ProjectId && (o.UnitId == null || o.UnitId == u.Id)));
-        }
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-        {
-            var term = filter.Search.Trim();
-            var matchedDevs = approvedDevs
-                .Where(d => d.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
-                .Select(d => d.Id)
-                .ToArray();
-            query = query.Where(u =>
-                u.Code.Contains(term)
-                || u.Project!.Name.Contains(term)
-                || u.Project.City.Contains(term)
-                || u.Project.District.Contains(term)
-                || matchedDevs.Contains(u.TenantId));
-        }
-
-        var ordered = filter.SortBy?.Trim().ToLowerInvariant() switch
-        {
-            "price_asc" => query.OrderBy(u => u.Price).ThenBy(u => u.Id),
-            "price_desc" => query.OrderByDescending(u => u.Price).ThenBy(u => u.Id),
-            "area_desc" => query.OrderByDescending(u => u.AreaSqm).ThenBy(u => u.Id),
-            _ => query.OrderByDescending(u => u.UpdatedAtUtc ?? u.CreatedAtUtc).ThenBy(u => u.Id)
-        };
-
-        // Sort only the IDs: sorting 50,000 complete rows to show 20 of them is much slower.
-        var pageIds = await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(u => u.Id).ToListAsync(ct);
-        var totalCount = pageIds.Count < pageSize && (pageIds.Count > 0 || page == 1)
-            ? (page - 1) * pageSize + pageIds.Count
-            : await query.CountAsync(ct);
+        var (pageIds, totalCount) = await unitSearch.FindAsync(
+            filter, new MarketViewer(brokerageId, isPlatformVip), approvedDevs, page, pageSize, now, ct);
         if (pageIds.Count == 0)
         {
             return new SharedPaged.PagedResult<MarketplaceUnitCard>([], totalCount, page, pageSize);
@@ -852,41 +760,10 @@ public sealed class MarketplaceCatalogReader(
     }
 
     private IQueryable<Project> VisibleProjectsQuery(Guid brokerageId, bool isPlatformVip, DateTime now)
-        => db.Projects.AsNoTracking().IgnoreQueryFilters()
-            .Where(p => !p.IsDeleted && p.Status == ProjectStatus.Published
-                && (p.VisibilityMode == VisibilityMode.Public
-                    || p.VisibilityMode == VisibilityMode.SummaryOnly
-                    || (p.VisibilityMode == VisibilityMode.MyVipPartnersOnly && (
-                        db.VipPartners.IgnoreQueryFilters().Any(v => v.TenantId == p.TenantId && v.BrokerageTenantId == brokerageId)
-                        || db.VisibilityGrants.IgnoreQueryFilters().Any(g =>
-                            g.TenantId == p.TenantId && g.TargetKind == VisibilityTargetKind.Project
-                            && g.TargetId == p.Id && g.BrokerageTenantId == brokerageId)))
-                    || (p.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess
-                        && (isPlatformVip || (p.EarlyAccessEndsAtUtc != null && p.EarlyAccessEndsAtUtc <= now)))));
+        => db.VisibleProjects(new MarketViewer(brokerageId, isPlatformVip), now);
 
     private IQueryable<Unit> VisibleUnitsQuery(Guid brokerageId, bool isPlatformVip, DateTime now, bool excludeSummaryOnly)
-        => db.Units.AsNoTracking().IgnoreQueryFilters()
-            .Where(u => !u.IsDeleted && u.Status != UnitStatus.Suspended
-                && u.Project != null && !u.Project.IsDeleted && u.Project.Status == ProjectStatus.Published
-                && (!excludeSummaryOnly || (u.VisibilityMode != VisibilityMode.SummaryOnly && u.Project.VisibilityMode != VisibilityMode.SummaryOnly))
-                && (u.Project.VisibilityMode == VisibilityMode.Public
-                    || u.Project.VisibilityMode == VisibilityMode.SummaryOnly
-                    || (u.Project.VisibilityMode == VisibilityMode.MyVipPartnersOnly && (
-                        db.VipPartners.IgnoreQueryFilters().Any(v => v.TenantId == u.Project.TenantId && v.BrokerageTenantId == brokerageId)
-                        || db.VisibilityGrants.IgnoreQueryFilters().Any(g =>
-                            g.TenantId == u.Project.TenantId && g.TargetKind == VisibilityTargetKind.Project
-                            && g.TargetId == u.ProjectId && g.BrokerageTenantId == brokerageId)))
-                    || (u.Project.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess
-                        && (isPlatformVip || (u.Project.EarlyAccessEndsAtUtc != null && u.Project.EarlyAccessEndsAtUtc <= now))))
-                && (u.VisibilityMode == VisibilityMode.Public
-                    || u.VisibilityMode == VisibilityMode.SummaryOnly
-                    || (u.VisibilityMode == VisibilityMode.MyVipPartnersOnly && (
-                        db.VipPartners.IgnoreQueryFilters().Any(v => v.TenantId == u.TenantId && v.BrokerageTenantId == brokerageId)
-                        || db.VisibilityGrants.IgnoreQueryFilters().Any(g =>
-                            g.TenantId == u.TenantId && g.TargetKind == VisibilityTargetKind.Unit
-                            && g.TargetId == u.Id && g.BrokerageTenantId == brokerageId)))
-                    || (u.VisibilityMode == VisibilityMode.PlatformVipEarlyAccess
-                        && (isPlatformVip || (u.EarlyAccessEndsAtUtc != null && u.EarlyAccessEndsAtUtc <= now)))));
+        => db.VisibleUnits(new MarketViewer(brokerageId, isPlatformVip), now, excludeSummaryOnly);
 
     private IQueryable<Post> VisiblePostsQuery(Guid brokerageId, bool isPlatformVip, DateTime now)
         => db.Posts.AsNoTracking().IgnoreQueryFilters()

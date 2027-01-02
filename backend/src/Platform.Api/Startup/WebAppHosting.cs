@@ -31,7 +31,7 @@ internal static class WebAppHosting
             context => context.Request.Path.StartsWithSegments(AssetsPath),
             assets => assets.UseResponseCompression());
         app.UseDefaultFiles();
-        app.UseStaticFiles(FileOptions);
+        app.UseStaticFiles(FileOptions(app));
         return app;
     }
 
@@ -49,7 +49,7 @@ internal static class WebAppHosting
 
         MapSharedPage(app, "/p/{id:guid}", "projects", (listing, id, ct) => listing.ProjectPreviewAsync(id, ct));
         MapSharedPage(app, "/u/{id:guid}", "units", (listing, id, ct) => listing.UnitPreviewAsync(id, ct));
-        app.MapFallbackToFile(IndexFile, FileOptions).AllowAnonymous();
+        app.MapFallbackToFile(IndexFile, FileOptions(app)).AllowAnonymous();
         return app;
     }
 
@@ -57,7 +57,9 @@ internal static class WebAppHosting
     /// WhatsApp reads the page without running it, so the title, the price and the photo of a shared link must already be in the HTML.
     /// </summary>
     private static void MapSharedPage(WebApplication app, string route, string kind, Func<PublicListing, Guid, CancellationToken, Task<LinkPreview?>> describe)
-        => app.MapGet(route, async (Guid id, HttpContext http, PublicListing listing, WebAppLinks links, IWebHostEnvironment host, CancellationToken ct) =>
+    {
+        var policy = new PageSecurityPolicy(app.Configuration);
+        app.MapGet(route, async (Guid id, HttpContext http, PublicListing listing, WebAppLinks links, IWebHostEnvironment host, CancellationToken ct) =>
         {
             var page = await ReadPageAsync(host, ct);
             if (await describe(listing, id, ct) is { } preview)
@@ -67,8 +69,10 @@ internal static class WebAppHosting
 
             http.Response.Headers.CacheControl = PageCacheControl;
             http.Response.Headers[SecurityHeadersMiddleware.PermissionsPolicyHeader] = SecurityHeadersMiddleware.PagePermissionsPolicy;
+            http.Response.Headers[SecurityHeadersMiddleware.ContentSecurityPolicyHeader] = policy.Value;
             return Results.Content(page, "text/html; charset=utf-8");
         }).AllowAnonymous().ExcludeFromDescription();
+    }
 
     private static async Task<string> ReadPageAsync(IWebHostEnvironment host, CancellationToken ct)
     {
@@ -80,12 +84,21 @@ internal static class WebAppHosting
     private static bool IsBundled(WebApplication app)
         => app.Environment.WebRootFileProvider.GetFileInfo(IndexFile).Exists;
 
-    private static StaticFileOptions FileOptions => new() { OnPrepareResponse = SetHeaders };
+    private static StaticFileOptions FileOptions(WebApplication app)
+    {
+        var policy = new PageSecurityPolicy(app.Configuration);
+        return new StaticFileOptions { OnPrepareResponse = file => SetHeaders(file, policy) };
+    }
 
-    private static void SetHeaders(StaticFileResponseContext file)
+    private static void SetHeaders(StaticFileResponseContext file, PageSecurityPolicy policy)
     {
         var headers = file.Context.Response.Headers;
-        headers.CacheControl = file.Context.Request.Path.StartsWithSegments(AssetsPath) ? AssetCacheControl : PageCacheControl;
+        var isAsset = file.Context.Request.Path.StartsWithSegments(AssetsPath);
+        headers.CacheControl = isAsset ? AssetCacheControl : PageCacheControl;
         headers[SecurityHeadersMiddleware.PermissionsPolicyHeader] = SecurityHeadersMiddleware.PagePermissionsPolicy;
+        if (!isAsset)
+        {
+            headers[SecurityHeadersMiddleware.ContentSecurityPolicyHeader] = policy.Value;
+        }
     }
 }

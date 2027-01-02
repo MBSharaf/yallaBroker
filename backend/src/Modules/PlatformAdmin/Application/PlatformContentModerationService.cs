@@ -24,7 +24,7 @@ public interface IPlatformContentModerationService
 public sealed class PlatformContentModerationService(
     PlatformAdminDbContext db,
     ICatalogAdminBridge catalogBridge,
-    IAnnouncementBroadcastBridge announcementBroadcast,
+    AnnouncementSignal announcementSignal,
     ITenantContext tenantContext,
     IDateTimeProvider clock) : IPlatformContentModerationService
 {
@@ -181,22 +181,10 @@ public sealed class PlatformContentModerationService(
 
         db.PlatformAnnouncements.Add(announcement);
 
-        var notifiedCount = 0;
-        if (request.NotifyAudience && request.IsActive && request.StartsAtUtc > clock.UtcNow)
+        if (request.NotifyAudience && request.IsActive)
         {
+            // It may go to every person on the platform, so the background sends it, at once or at its start time.
             announcement.NotifyLater();
-        }
-        else if (request.NotifyAudience && request.IsActive)
-        {
-            notifiedCount = await announcementBroadcast.BroadcastPlatformAnnouncementAsync(
-                announcement.Id,
-                announcement.TitleEn,
-                announcement.TitleAr,
-                announcement.BodyEn,
-                announcement.BodyAr,
-                (byte)announcement.Audience,
-                ct);
-            announcement.RecordBroadcast(notifiedCount);
         }
 
         db.AddAuditEntry(clock, new AuditEntry(
@@ -209,10 +197,11 @@ public sealed class PlatformContentModerationService(
                 announcement.Audience,
                 announcement.Severity,
                 announcement.IsActive,
-                BroadcastRecipientCount = notifiedCount
+                request.NotifyAudience
             })));
 
         await db.SaveChangesAsync(ct);
+        announcementSignal.Wake();
 
         return ToDto(announcement);
     }
@@ -240,21 +229,10 @@ public sealed class PlatformContentModerationService(
             request.EndsAtUtc,
             request.IsActive);
 
-        if (request.NotifyAudience && request.IsActive && request.StartsAtUtc > clock.UtcNow)
+        if (request.NotifyAudience && request.IsActive)
         {
+            // It may go to every person on the platform, so the background sends it, at once or at its start time.
             announcement.NotifyLater();
-        }
-        else if (request.NotifyAudience && request.IsActive)
-        {
-            var count = await announcementBroadcast.BroadcastPlatformAnnouncementAsync(
-                announcement.Id,
-                announcement.TitleEn,
-                announcement.TitleAr,
-                announcement.BodyEn,
-                announcement.BodyAr,
-                (byte)announcement.Audience,
-                ct);
-            announcement.RecordBroadcast(count);
         }
 
         db.AddAuditEntry(clock, new AuditEntry(
@@ -271,6 +249,7 @@ public sealed class PlatformContentModerationService(
             })));
 
         await db.SaveChangesAsync(ct);
+        announcementSignal.Wake();
         return ToDto(announcement);
     }
 

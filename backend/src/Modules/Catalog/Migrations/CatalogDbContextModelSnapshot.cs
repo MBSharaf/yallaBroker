@@ -865,6 +865,11 @@ namespace Platform.Modules.Catalog.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("datetime2(3)")
+                        .HasComputedColumnSql("COALESCE([UpdatedAtUtc], [CreatedAtUtc])", true);
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -993,6 +998,12 @@ namespace Platform.Modules.Catalog.Migrations
                         .HasFilter("[VisibilityMode] = 4");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("ChangedAtUtc", "Id")
+                        .IsDescending(true, false)
+                        .HasDatabaseName("IX_Units_Market");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ChangedAtUtc", "Id"), new[] { "ProjectId", "TenantId", "Code", "Type", "AreaSqm", "Bedrooms", "Price", "Status", "VisibilityMode", "EarlyAccessEndsAtUtc", "IsDeleted" });
 
                     b.HasIndex("TenantId", "ProjectId", "Code")
                         .IsUnique()

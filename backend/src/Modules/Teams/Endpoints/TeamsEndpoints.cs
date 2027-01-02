@@ -173,7 +173,7 @@ internal static class TeamsEndpoints
                 .ToCreatedResult(r => $"/api/v1/team/members/{r.MembershipId}", httpContext))
         .ValidateRequest<AcceptInvitationRequest>()
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicies.Credentials)
+        .StopGuessing()
         .WithName("AcceptTeamInvitation");
     }
 

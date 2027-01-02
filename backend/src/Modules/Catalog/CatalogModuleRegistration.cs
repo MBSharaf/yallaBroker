@@ -29,7 +29,8 @@ public static class CatalogModuleRegistration
                 });
                 options.AddInterceptors(
                     sp.GetRequiredService<TenantSessionContextInterceptor>(),
-                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>(),
+                    sp.GetRequiredService<MarketVersion>());
             });
         }
 
@@ -60,6 +61,8 @@ public static class CatalogModuleRegistration
         services.AddScoped<IOfferService, OfferService>();
         services.AddScoped<IVisibilityGrantService, VisibilityGrantService>();
         services.AddScoped<IImportService, ImportService>();
+        services.AddSingleton<MarketVersion>();
+        services.AddScoped<MarketUnitSearch>();
         services.AddScoped<Platform.Shared.Contracts.IMarketplaceCatalogReader, MarketplaceCatalogReader>();
         services.AddScoped<Platform.Shared.Contracts.ICatalogNotificationReader, CatalogNotificationReader>();
         services.AddScoped<Platform.Shared.Contracts.ICatalogUnitLifecycleWriter, CatalogUnitLifecycleWriter>();

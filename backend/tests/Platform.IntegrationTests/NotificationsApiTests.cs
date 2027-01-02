@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Modules.Catalog.Application;
 using Platform.Modules.Catalog.Domain;
@@ -234,6 +235,8 @@ public sealed class NotificationsApiTests(FoundationWebApplicationFactory factor
         dispatchResult.DailyLimit.ShouldBe(1);
         dispatchResult.RecipientCount.ShouldBe(1);
 
+        // The boost goes out in the background.
+        await factory.Services.GetRequiredService<OutboxDispatcher>().DrainAsync(CancellationToken.None);
         var b1Inbox = await brok1Client.GetFromJsonAsync<NotificationPageResponse>("/api/v1/notifications");
         b1Inbox!.Items.ShouldContain(n => n.Type == NotificationType.SponsoredLaunchBoost && n.DeepLink == $"/portal/marketplace/projects/{proj1.Id}");
         factory.Pushes.Sent.ShouldContain(p => p.Token == brok1Token && p.Type == NotificationType.SponsoredLaunchBoost && p.DeepLink == $"/portal/marketplace/projects/{proj1.Id}");

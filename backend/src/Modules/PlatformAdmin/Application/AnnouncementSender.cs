@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -33,15 +34,36 @@ public sealed class AnnouncementSender(PlatformAdminDbContext db, IAnnouncementB
     }
 }
 
-public sealed class AnnouncementWorker(IServiceScopeFactory scopes, ILogger<AnnouncementWorker> logger) : BackgroundService
+/// <summary>Says that an announcement was saved, so that one which starts now does not wait for the next look.</summary>
+public sealed class AnnouncementSignal
+{
+    private readonly Channel<bool> _saved = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+
+    public void Wake() => _saved.Writer.TryWrite(true);
+
+    public async Task WaitAsync(TimeSpan atMost, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(atMost);
+        try
+        {
+            await _saved.Reader.ReadAsync(limit.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+        }
+    }
+}
+
+public sealed class AnnouncementWorker(IServiceScopeFactory scopes, AnnouncementSignal signal, ILogger<AnnouncementWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        while (true)
         {
+            await signal.WaitAsync(Interval, stoppingToken);
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
