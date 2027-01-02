@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Platform.Infrastructure.Http;
 using Platform.Modules.Chat.Application;
@@ -8,6 +9,7 @@ using Platform.Modules.Chat.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
+using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Chat.Endpoints;
@@ -18,6 +20,8 @@ namespace Platform.Modules.Chat.Endpoints;
 /// </summary>
 public static class ChatEndpoints
 {
+    private const int MaxWebhookBodyBytes = 256 * 1024;
+
     public static RouteGroupBuilder MapChatModuleEndpoints(this RouteGroupBuilder v1Group)
     {
         var chat = v1Group.MapGroup("/chat")
@@ -264,7 +268,10 @@ public static class ChatEndpoints
         // ===== ZERO-TRUST EXTERNAL AI AUTOMATION ENDPOINTS (HMAC-SHA256 Authenticated, NO JWT/Cookie) =====
         var webhooks = v1Group.MapGroup("/webhooks/ai")
             .WithTags("AI Webhooks")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AiAgents)
+            // The body is read before its signature can be checked. The longest answer is 4,000 characters.
+            .WithMetadata(new RequestSizeLimitAttribute(MaxWebhookBodyBytes));
 
         webhooks.MapPost("/messages", async (
             HttpContext http,
@@ -307,7 +314,8 @@ public static class ChatEndpoints
 
         var aiGateway = v1Group.MapGroup("/ai-gateway")
             .WithTags("Authorized AI Gateway")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AiAgents);
 
         aiGateway.MapGet("/live-inventory/search", async (
             Guid conversationId,

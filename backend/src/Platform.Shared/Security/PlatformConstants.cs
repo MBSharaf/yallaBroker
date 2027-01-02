@@ -33,6 +33,9 @@ public static class RateLimitPolicies
 
     /// <summary>Tighter limit for endpoints that accept passwords, codes or one-time tokens.</summary>
     public const string Credentials = "credentials";
+
+    /// <summary>For the signed calls of the AI agents. One server may answer the chats of every developer, so the address says little.</summary>
+    public const string AiAgents = "ai-agents";
 }
 
 public static class PlatformSettingKeys

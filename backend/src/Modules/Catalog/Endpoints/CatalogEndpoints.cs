@@ -151,7 +151,7 @@ internal static class CatalogEndpoints
             var headers = http.Request.Headers;
             return (await inbox.TakeAsync(headers[WebhookSigning.KeyHeader].FirstOrDefault(), headers[WebhookSigning.TimestampHeader].FirstOrDefault(),
                 headers[WebhookSigning.SignatureHeader].FirstOrDefault(), body, ct)).ToHttpResult(http);
-        }).AllowAnonymous().WithTags("AI Webhooks").WithMetadata(new RequestSizeLimitAttribute(DrawingInbox.MaxBodyBytes));
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.AiAgents).WithTags("AI Webhooks").WithMetadata(new RequestSizeLimitAttribute(DrawingInbox.MaxBodyBytes));
     }
 
     private static void MapAssets(RouteGroupBuilder assets)

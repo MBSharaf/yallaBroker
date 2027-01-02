@@ -16,12 +16,35 @@ internal static class RateLimiting
     {
         var defaultLimit = configuration.GetValue("RateLimiting:DefaultPerMinute", 300);
         var credentialsLimit = configuration.GetValue("RateLimiting:CredentialsPerMinute", 20);
+        var aiAgentLimit = configuration.GetValue("RateLimiting:AiAgentPerMinute", 3000);
+        services.AddSingleton<ProvenAiAgents>();
 
         return services.AddRateLimiter(options =>
         {
             options.AddPolicy(RateLimitPolicies.Default, context =>
                 Limit(context.RequestServices.GetRequiredService<ITenantContext>().UserId?.ToString() ?? ClientAddress(context), defaultLimit));
             options.AddPolicy(RateLimitPolicies.Credentials, context => Limit(ClientAddress(context), credentialsLimit));
+            options.AddPolicy(RateLimitPolicies.AiAgents, context =>
+            {
+                var agentKey = context.Request.Headers[WebhookSigning.KeyHeader].FirstOrDefault()?.Trim();
+                var proven = context.RequestServices.GetRequiredService<ProvenAiAgents>();
+                if (agentKey is not null && proven.Contains(agentKey))
+                {
+                    return Limit($"ai:{agentKey}", aiAgentLimit);
+                }
+
+                // The endpoints refuse a wrong signature, so an answer without an error proves the key.
+                context.Response.OnCompleted(() =>
+                {
+                    if (!string.IsNullOrEmpty(agentKey) && context.Response.StatusCode is >= 200 and < 300)
+                    {
+                        proven.Add(agentKey);
+                    }
+
+                    return Task.CompletedTask;
+                });
+                return Limit($"ai-address:{ClientAddress(context)}", defaultLimit);
+            });
             options.OnRejected = WriteProblemAsync;
         });
     }

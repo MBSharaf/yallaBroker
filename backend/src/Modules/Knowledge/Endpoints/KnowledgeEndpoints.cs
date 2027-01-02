@@ -8,6 +8,7 @@ using Platform.Modules.Knowledge.Domain;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Contracts;
 using Platform.Shared.Primitives;
+using Platform.Shared.Security;
 using P = Platform.Shared.Security.PlatformPermissions;
 
 namespace Platform.Modules.Knowledge.Endpoints;
@@ -198,7 +199,8 @@ public static class KnowledgeEndpoints
         // ===== ZERO-TRUST AUTHORIZED AI KNOWLEDGE GATEWAY (HMAC-SHA256 Authenticated, NO JWT/Cookie) =====
         var aiGateway = v1Group.MapGroup("/ai-gateway/knowledge")
             .WithTags("Authorized AI Gateway")
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AiAgents);
 
         aiGateway.MapGet("/", async (
             Guid? conversationId,

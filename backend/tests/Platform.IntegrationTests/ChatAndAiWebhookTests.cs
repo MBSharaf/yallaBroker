@@ -61,6 +61,9 @@ public sealed class ChatAndAiWebhookTests(FoundationWebApplicationFactory factor
         detail.Summary.State.ShouldBe(ConversationState.AiActive);
         detail.Summary.DeveloperName.ShouldBe("ChatDev Palm");
 
+        // The broker does not wait for the AI, so its answer comes from the background.
+        await factory.Services.GetRequiredService<WebhookDeliveryPump>().DrainAsync();
+
         // Messages must contain Broker message + transparent AI Assistant reply referencing ONLY public unit PL-101 (NEVER PL-VIP-999!)
         var msgsResp = await brokClient.GetAsync($"/api/v1/chat/conversations/{detail.Summary.Id}/messages");
         msgsResp.EnsureSuccessStatusCode();
