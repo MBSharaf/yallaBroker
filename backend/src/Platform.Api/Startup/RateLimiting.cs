@@ -43,7 +43,8 @@ internal static class RateLimiting
 
                     return Task.CompletedTask;
                 });
-                return Limit($"ai-address:{ClientAddress(context)}", defaultLimit);
+                // After a restart every agent proves its key again, all from one address.
+                return Limit($"ai-address:{ClientAddress(context)}", aiAgentLimit);
             });
             options.OnRejected = WriteProblemAsync;
         });

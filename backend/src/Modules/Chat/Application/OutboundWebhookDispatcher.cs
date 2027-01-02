@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -133,7 +134,19 @@ public sealed class OutboundWebhookDispatcher(
             return;
         }
 
-        var rawSecret = secretProtector.Unprotect(config.WebhookHmacSecretProtected);
+        string rawSecret;
+        try
+        {
+            rawSecret = secretProtector.Unprotect(config.WebhookHmacSecretProtected);
+        }
+        catch (CryptographicException ex)
+        {
+            // The server lost the key that protects the secrets, for example in a move to another host. Trying again can not help.
+            logger.LogError(ex, "The webhook secret of developer {DeveloperTenantId} can not be read", delivery.TenantId);
+            await RecordFailureAsync(delivery.Id, null, 0, "The saved secret can not be read. Create new credentials for the AI agent.", isRetryable: false, ct);
+            return;
+        }
+
         var ts = new DateTimeOffset(DateTime.SpecifyKind(clock.UtcNow, DateTimeKind.Utc)).ToUnixTimeSeconds();
         var tsHeader = ts.ToString(CultureInfo.InvariantCulture);
         var signature = signatureService.ComputeSignature(rawSecret, ts, delivery.PayloadJson);
