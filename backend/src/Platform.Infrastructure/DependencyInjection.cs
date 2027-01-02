@@ -100,10 +100,13 @@ public static class DependencyInjection
         services.AddSingleton<ISecretProtector, SecretProtector>();
         AddEmail(services, configuration, environment);
 
-        services.AddScoped<OutboxDispatcher>();
+        services.Configure<OutboxOptions>(configuration.GetSection(OutboxOptions.SectionName));
+        services.AddSingleton<OutboxDispatcher>();
+        services.AddScoped<OutboxCleaner>();
         if (configuration.GetValue("Outbox:Enabled", defaultValue: !useInMemorySqlite))
         {
             services.AddHostedService<OutboxDispatcherWorker>();
+            services.AddHostedService<OutboxCleanerWorker>();
         }
 
         services.AddHealthChecks()

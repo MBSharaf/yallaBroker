@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Persistence.Entities;
 using Platform.Shared.Abstractions;
@@ -9,73 +9,165 @@ using Platform.Shared.Contracts;
 
 namespace Platform.Infrastructure.Outbox;
 
-/// <summary>Delivers outbox events to their handlers with exponential backoff and a dead letter state.</summary>
+/// <summary>
+/// Delivers outbox events to their handlers with exponential backoff and a dead letter state.
+/// Events run side by side, each in its own scope, so handlers must not count on the order of two events.
+/// </summary>
 public sealed class OutboxDispatcher(
-    PlatformDbContext db,
-    TenantContext tenantContext,
-    IEnumerable<IOutboxEventHandler> handlers,
+    IServiceScopeFactory scopeFactory,
     IDateTimeProvider clock,
+    IOptions<OutboxOptions> options,
     ILogger<OutboxDispatcher> logger)
 {
-    private const int BatchSize = 20;
     private const int MaxAttempts = 6;
     private static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(2);
 
+    private readonly int _batchSize = Math.Max(1, options.Value.BatchSize);
+    private readonly int _maxParallelism = Math.Max(1, options.Value.MaxParallelism);
+
+    /// <summary>Delivers one batch of due events and waits for all of them.</summary>
     /// <returns>The number of events delivered.</returns>
     public async Task<int> DispatchPendingAsync(CancellationToken cancellationToken = default)
     {
-        tenantContext.SetSystemWorkerContext("outbox-dispatcher");
-        var handlersByType = handlers.ToLookup(h => h.EventType);
-        var eventTypes = handlersByType.Select(g => g.Key).ToArray();
+        var delivered = 0;
+        await Parallel.ForEachAsync(
+            await ReadDueAsync(cancellationToken),
+            new ParallelOptions { MaxDegreeOfParallelism = _maxParallelism, CancellationToken = cancellationToken },
+            async (message, ct) =>
+            {
+                if (await DeliverAsync(message, ct))
+                {
+                    Interlocked.Increment(ref delivered);
+                }
+            });
+        return delivered;
+    }
+
+    /// <summary>Delivers until no due event is left. One slow event holds one slot, not the events after it.</summary>
+    public async Task DrainAsync(CancellationToken cancellationToken)
+    {
+        // A database that refuses the results would refuse the next batch too, so the next poll tries again.
+        using var refused = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var slots = new SemaphoreSlim(_maxParallelism);
+        try
+        {
+            IReadOnlyList<OutboxMessage> due;
+            do
+            {
+                due = await ReadDueAsync(cancellationToken);
+                foreach (var message in due)
+                {
+                    await slots.WaitAsync(refused.Token);
+                    _ = DeliverInSlotAsync(message, slots, refused, cancellationToken);
+                }
+            }
+            while (due.Count == _batchSize && !refused.IsCancellationRequested);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && refused.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            // Every slot is free again only when every started event ended, also while the process stops.
+            for (var slot = 0; slot < _maxParallelism; slot++)
+            {
+                await slots.WaitAsync(CancellationToken.None);
+            }
+        }
+    }
+
+    private async Task DeliverInSlotAsync(
+        OutboxMessage message, SemaphoreSlim slots, CancellationTokenSource refused, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DeliverAsync(message, cancellationToken);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // The process stops. The event is due again when its lease ends.
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Outbox event {EventType} {EventId} could not be recorded", message.EventType, message.Id);
+            await refused.CancelAsync();
+        }
+        finally
+        {
+            slots.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<OutboxMessage>> ReadDueAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = CreateWorkerScope();
+        var eventTypes = scope.ServiceProvider.GetServices<IOutboxEventHandler>().Select(h => h.EventType).Distinct().ToArray();
         var now = clock.UtcNow;
 
         // A claim that outlived its lease belonged to a process that died, so it is due again.
-        var due = await db.OutboxMessages
+        return await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().OutboxMessages.AsNoTracking()
             .Where(m => eventTypes.Contains(m.EventType)
                 && m.Status != OutboxMessageStatus.Processed
                 && m.Status != OutboxMessageStatus.DeadLetter
                 && (m.NextRetryAtUtc == null || m.NextRetryAtUtc <= now))
             .OrderBy(m => m.OccurredAtUtc)
-            .Take(BatchSize)
+            .Take(_batchSize)
             .ToListAsync(cancellationToken);
+    }
 
-        var delivered = 0;
-        foreach (var message in due)
+    private async Task<bool> DeliverAsync(OutboxMessage message, CancellationToken cancellationToken)
+    {
+        await using var scope = CreateWorkerScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        if (!await TryClaimAsync(db, message, cancellationToken))
         {
-            if (!await TryClaimAsync(message, now, cancellationToken))
-            {
-                continue;
-            }
-
-            try
-            {
-                foreach (var handler in handlersByType[message.EventType])
-                {
-                    await handler.HandleAsync(message.PayloadJson, cancellationToken);
-                }
-
-                message.MarkProcessed(clock.UtcNow);
-                delivered++;
-            }
-            // The timeout of an outbound call is an OperationCanceledException too. It is a failure to retry, not a stop.
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                var attempt = message.RetryCount + 1;
-                var retryAt = clock.UtcNow.AddSeconds(10 * Math.Pow(4, attempt - 1));
-                message.RecordFailure(ex.Message, retryAt, moveToDeadLetter: attempt >= MaxAttempts);
-                logger.LogWarning(ex, "Outbox event {EventType} {EventId} failed on attempt {Attempt}", message.EventType, message.Id, attempt);
-            }
-
-            db.OutboxMessages.Update(message);
-            await db.SaveChangesAsync(cancellationToken);
+            return false;
         }
 
-        return delivered;
+        var failure = await HandleAsync(scope.ServiceProvider, message, cancellationToken);
+
+        // A failed handler may have left changes of its own behind.
+        db.ChangeTracker.Clear();
+        db.OutboxMessages.Attach(message);
+        if (failure is null)
+        {
+            message.MarkProcessed(clock.UtcNow);
+        }
+        else
+        {
+            var attempt = message.RetryCount + 1;
+            var retryAt = clock.UtcNow.AddSeconds(10 * Math.Pow(4, attempt - 1));
+            message.RecordFailure(failure.Message, retryAt, moveToDeadLetter: attempt >= MaxAttempts);
+            logger.LogWarning(failure, "Outbox event {EventType} {EventId} failed on attempt {Attempt}", message.EventType, message.Id, attempt);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return failure is null;
+    }
+
+    private static async Task<Exception?> HandleAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var handler in services.GetServices<IOutboxEventHandler>().Where(h => h.EventType == message.EventType))
+            {
+                await handler.HandleAsync(message.PayloadJson, cancellationToken);
+            }
+
+            return null;
+        }
+        // The timeout of an outbound call is an OperationCanceledException too. It is a failure to retry, not a stop.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ex;
+        }
     }
 
     /// <summary>Atomic across replicas: only one of them sees the row in the state it was read in.</summary>
-    private async Task<bool> TryClaimAsync(OutboxMessage message, DateTime now, CancellationToken cancellationToken)
+    private async Task<bool> TryClaimAsync(PlatformDbContext db, OutboxMessage message, CancellationToken cancellationToken)
     {
+        var now = clock.UtcNow;
+        var leaseEnd = now.Add(ClaimLease);
         var claimed = await db.OutboxMessages
             .Where(m => m.Id == message.Id
                 && m.Status == message.Status
@@ -83,33 +175,21 @@ public sealed class OutboxDispatcher(
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(m => m.Status, OutboxMessageStatus.Processing)
-                    .SetProperty(m => m.NextRetryAtUtc, now.Add(ClaimLease)),
+                    .SetProperty(m => m.NextRetryAtUtc, leaseEnd),
                 cancellationToken);
-        return claimed == 1;
-    }
-}
-
-public sealed class OutboxDispatcherWorker(
-    IServiceScopeFactory scopeFactory,
-    ILogger<OutboxDispatcherWorker> logger) : BackgroundService
-{
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(PollInterval);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        if (claimed != 1)
         {
-            try
-            {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>().DispatchPendingAsync(stoppingToken);
-            }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-            {
-                // The database may be restarting. The next tick tries again.
-                logger.LogError(ex, "Outbox polling failed");
-            }
+            return false;
         }
+
+        message.MarkClaimed(leaseEnd);
+        return true;
+    }
+
+    private AsyncServiceScope CreateWorkerScope()
+    {
+        var scope = scopeFactory.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().SetSystemWorkerContext("outbox-dispatcher");
+        return scope;
     }
 }

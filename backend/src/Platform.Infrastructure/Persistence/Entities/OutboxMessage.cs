@@ -42,10 +42,18 @@ public sealed class OutboxMessage
             Status = OutboxMessageStatus.Pending
         };
 
+    /// <summary>Mirrors a claim that was already won in the database.</summary>
+    public void MarkClaimed(DateTime leaseEndsAtUtc)
+    {
+        Status = OutboxMessageStatus.Processing;
+        NextRetryAtUtc = leaseEndsAtUtc;
+    }
+
     public void MarkProcessed(DateTime utcNow)
     {
         Status = OutboxMessageStatus.Processed;
         ProcessedAtUtc = utcNow;
+        NextRetryAtUtc = null;
         LastError = null;
     }
 

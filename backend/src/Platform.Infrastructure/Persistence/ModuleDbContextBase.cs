@@ -127,6 +127,15 @@ public abstract class ModuleDbContextBase(
 
             entity.HasIndex(x => new { x.Status, x.NextRetryAtUtc, x.OccurredAtUtc })
                 .HasDatabaseName("IX_OutboxMessages_Status_NextRetry_OccurredAt");
+
+            // Only the dispatcher reads by this index, and it uses the context that owns the table.
+            if (!excludeFromMigrations)
+            {
+                // It looks here every second, so the index holds only the events that still wait.
+                entity.HasIndex(x => new { x.EventType, x.OccurredAtUtc })
+                    .HasFilter(isSqlServer ? "[Status] <> 3 AND [Status] <> 5" : "\"Status\" <> 3 AND \"Status\" <> 5")
+                    .HasDatabaseName("IX_OutboxMessages_Waiting_EventType_OccurredAt");
+            }
         });
     }
 

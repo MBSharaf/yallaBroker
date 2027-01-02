@@ -181,6 +181,10 @@ namespace Platform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EventType", "OccurredAtUtc")
+                        .HasDatabaseName("IX_OutboxMessages_Waiting_EventType_OccurredAt")
+                        .HasFilter("[Status] <> 3 AND [Status] <> 5");
+
                     b.HasIndex("Status", "NextRetryAtUtc", "OccurredAtUtc")
                         .HasDatabaseName("IX_OutboxMessages_Status_NextRetry_OccurredAt");
 
