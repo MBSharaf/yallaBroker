@@ -22,6 +22,8 @@ public sealed class MarketUnitSearch(CatalogDbContext db, TenantContext tenantCo
 
     /// <summary>Compares byte by byte, which is many times faster than the rules of a language. Codes are compared in capitals.</summary>
     private const string ByteOrder = "Latin1_General_100_BIN2";
+    /// <summary>After this many rows, several processors that sort are quicker than one that walks.</summary>
+    private const int FarPage = 2_000;
     private static readonly TimeSpan KeepHits = TimeSpan.FromSeconds(30);
 
     /// <param name="Projects">The projects with units that match, unless there are too many to name.</param>
@@ -53,7 +55,8 @@ public sealed class MarketUnitSearch(CatalogDbContext db, TenantContext tenantCo
         {
             units = OnlySpecial(units, filter, now).Where(u => projects.Any(p => p.Id == u.ProjectId));
             units = term is null ? units : units.Where(Either(u => named.Any(p => p.Id == u.ProjectId), CodeContains(term)));
-            return (await PageAsync(units, filter.SortBy, page, pageSize, ct), await units.CountAsync(ct));
+            var total = await units.CountAsync(ct);
+            return (await PageAsync(units, filter.SortBy, page, pageSize, total, ct), total);
         }
 
         var key = (viewer, filter with { Page = 1, PageSize = 0, SortBy = null }, version.Current);
@@ -80,7 +83,9 @@ public sealed class MarketUnitSearch(CatalogDbContext db, TenantContext tenantCo
             units = term is null ? units : units.Where(Either(u => named.Any(p => p.Id == u.ProjectId), CodeContains(term)));
         }
 
-        return (await PageAsync(units, filter.SortBy, page, pageSize, ct), hits.Total);
+        // Many projects with matches: the page fills up after a few rows of the index, unless the sort is another one.
+        var fillsQuickly = hits.Projects is null && (filter.SortBy?.Trim().ToLowerInvariant() is not ("price_asc" or "price_desc" or "area_desc"));
+        return (await PageAsync(units, filter.SortBy, page, pageSize, hits.Total, ct, fillsQuickly), hits.Total);
     }
 
     /// <summary>One pass over the units, counted per project. A join would look the project up for every unit.</summary>
@@ -110,19 +115,41 @@ public sealed class MarketUnitSearch(CatalogDbContext db, TenantContext tenantCo
     private static Task<List<ProjectCount>> PerProjectAsync(IQueryable<Unit> units, CancellationToken ct)
         => units.GroupBy(u => u.ProjectId).Select(g => new ProjectCount(g.Key, g.Count())).ToListAsync(ct);
 
-    private static Task<List<Guid>> PageAsync(IQueryable<Unit> units, string? sortBy, int page, int pageSize, CancellationToken ct)
+    /// <summary>A page in the second half is counted from the end, so that the last page is as quick as the first.</summary>
+    private static async Task<List<Guid>> PageAsync(IQueryable<Unit> units, string? sortBy, int page, int pageSize, int total, CancellationToken ct, bool fillsQuickly = false)
     {
-        var ordered = sortBy?.Trim().ToLowerInvariant() switch
+        var skip = (page - 1) * pageSize;
+        var take = Math.Min(pageSize, total - skip);
+        if (take <= 0)
         {
-            "price_asc" => units.OrderBy(u => u.Price).ThenBy(u => u.Id),
-            "price_desc" => units.OrderByDescending(u => u.Price).ThenBy(u => u.Id),
-            "area_desc" => units.OrderByDescending(u => u.AreaSqm).ThenBy(u => u.Id),
-            _ => units.OrderByDescending(u => EF.Property<DateTime>(u, UnitColumns.ChangedAtUtc)).ThenBy(u => u.Id)
-        };
+            return [];
+        }
 
         // Only the ids: sorting complete rows to show 20 of them is much slower.
-        return ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(u => u.Id).ToListAsync(ct);
+        if (skip <= total / 2)
+        {
+            return await Near(InOrder(units, sortBy, backwards: false), skip).Skip(skip).Take(take).Select(u => u.Id).ToListAsync(ct);
+        }
+
+        var ids = await Near(InOrder(units, sortBy, backwards: true), total - skip - take).Skip(total - skip - take).Take(take).Select(u => u.Id).ToListAsync(ct);
+        ids.Reverse();
+        return ids;
+
+        IQueryable<Unit> Near(IQueryable<Unit> ordered, int rowsBefore) => fillsQuickly && rowsBefore < FarPage ? FirstRowsHint.Apply(ordered) : ordered;
     }
+
+    private static IQueryable<Unit> InOrder(IQueryable<Unit> units, string? sortBy, bool backwards)
+        => (sortBy?.Trim().ToLowerInvariant(), backwards) switch
+        {
+            ("price_asc", false) => units.OrderBy(u => u.Price).ThenBy(u => u.Id),
+            ("price_asc", true) => units.OrderByDescending(u => u.Price).ThenByDescending(u => u.Id),
+            ("price_desc", false) => units.OrderByDescending(u => u.Price).ThenBy(u => u.Id),
+            ("price_desc", true) => units.OrderBy(u => u.Price).ThenByDescending(u => u.Id),
+            ("area_desc", false) => units.OrderByDescending(u => u.AreaSqm).ThenBy(u => u.Id),
+            ("area_desc", true) => units.OrderBy(u => u.AreaSqm).ThenByDescending(u => u.Id),
+            (_, false) => units.OrderByDescending(u => EF.Property<DateTime>(u, UnitColumns.ChangedAtUtc)).ThenBy(u => u.Id),
+            (_, true) => units.OrderBy(u => EF.Property<DateTime>(u, UnitColumns.ChangedAtUtc)).ThenByDescending(u => u.Id)
+        };
 
     private IQueryable<Project> ProjectsOf(MarketplaceUnitFilter filter, MarketViewer viewer, DateTime now)
     {

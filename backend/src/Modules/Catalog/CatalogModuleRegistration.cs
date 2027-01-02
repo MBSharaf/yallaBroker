@@ -30,7 +30,8 @@ public static class CatalogModuleRegistration
                 options.AddInterceptors(
                     sp.GetRequiredService<TenantSessionContextInterceptor>(),
                     sp.GetRequiredService<AuditAndSoftDeleteInterceptor>(),
-                    sp.GetRequiredService<MarketVersion>());
+                    sp.GetRequiredService<MarketVersion>(),
+                    new FirstRowsHint());
             });
         }
 
