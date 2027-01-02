@@ -37,7 +37,7 @@ public sealed class NotificationsDbContext(
                 .HasDatabaseName("IX_DeveloperFollows_Developer_Tenant");
 
             entity.HasQueryFilter(x =>
-                TenantContext.IsSystemBypass
+                EF.Constant(TenantContext.IsSystemBypass)
                 || (TenantContext.TenantId != null && x.TenantId == TenantContext.TenantId
                     && TenantContext.UserId != null && x.UserId == TenantContext.UserId));
         });
@@ -59,13 +59,18 @@ public sealed class NotificationsDbContext(
             entity.HasIndex(x => new { x.TenantId, x.RecipientUserId, x.IsRead, x.CreatedAtUtc })
                 .HasDatabaseName("IX_Notifications_Tenant_User_Read_Created");
 
+            // The sender of notifications counts what is unread for people of any company.
+            entity.HasIndex(x => x.RecipientUserId)
+                .HasFilter(sql ? "[IsRead] = 0" : "\"IsRead\" = 0")
+                .HasDatabaseName("IX_Notifications_User_Unread");
+
             var dedupIndex = entity.HasIndex(x => new { x.RecipientUserId, x.DeduplicationKey })
                 .IsUnique()
                 .HasDatabaseName("UQ_Notifications_User_Dedup");
             dedupIndex.HasFilter(sql ? "[DeduplicationKey] IS NOT NULL" : "\"DeduplicationKey\" IS NOT NULL");
 
             entity.HasQueryFilter(x =>
-                TenantContext.IsSystemBypass
+                EF.Constant(TenantContext.IsSystemBypass)
                 || (TenantContext.UserId != null && x.RecipientUserId == TenantContext.UserId
                     && x.TenantId == TenantContext.TenantId));
         });
@@ -81,7 +86,7 @@ public sealed class NotificationsDbContext(
                 .HasDatabaseName("UQ_UserNotificationPreferences_User_Type");
 
             entity.HasQueryFilter(x =>
-                TenantContext.IsSystemBypass
+                EF.Constant(TenantContext.IsSystemBypass)
                 || (TenantContext.UserId != null && x.UserId == TenantContext.UserId
                     && x.TenantId == TenantContext.TenantId));
         });
@@ -103,9 +108,11 @@ public sealed class NotificationsDbContext(
                 .HasDatabaseName("UQ_PushDeviceTokens_Token");
             entity.HasIndex(x => new { x.TenantId, x.UserId, x.IsActive })
                 .HasDatabaseName("IX_PushDeviceTokens_Tenant_User_Active");
+            entity.HasIndex(x => new { x.UserId, x.IsActive })
+                .HasDatabaseName("IX_PushDeviceTokens_User_Active");
 
             entity.HasQueryFilter(x =>
-                TenantContext.IsSystemBypass
+                EF.Constant(TenantContext.IsSystemBypass)
                 || (TenantContext.UserId != null && x.UserId == TenantContext.UserId
                     && x.TenantId == TenantContext.TenantId));
         });

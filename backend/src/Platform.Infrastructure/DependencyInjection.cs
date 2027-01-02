@@ -12,6 +12,7 @@ using Platform.Infrastructure.Persistence.Interceptors;
 using Platform.Infrastructure.Pricing.GeoIp;
 using Platform.Infrastructure.Pricing.Services;
 using Platform.Infrastructure.Pricing.Validation;
+using Platform.Infrastructure.Security;
 using Platform.Infrastructure.Services;
 using Platform.Shared.Abstractions;
 using Platform.Shared.Auditing;
@@ -34,6 +35,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 
         services.AddMemoryCache();
+        // Redis means that more than one API process may run, and they do not tell each other what changed.
+        var severalProcesses = !string.IsNullOrWhiteSpace(configuration["REDIS_CONNECTION_STRING"] ?? configuration.GetConnectionString("Redis"));
+        services.AddSingleton(new AccessCache(TimeSpan.FromSeconds(configuration.GetValue(AccessCache.SecondsSetting, severalProcesses ? 15 : 120))));
         services.Configure<GeoIpOptions>(configuration.GetSection(GeoIpOptions.SectionName));
         services.AddHttpClient(HttpGeoIpResolver.HttpClientName);
         services.AddScoped<UserLocationContext>();

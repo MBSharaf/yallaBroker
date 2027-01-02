@@ -131,13 +131,24 @@ public abstract class ModuleDbContextBase(
             // Only the dispatcher reads by this index, and it uses the context that owns the table.
             if (!excludeFromMigrations)
             {
-                // It looks here every second, so the index holds only the events that still wait.
-                entity.HasIndex(x => new { x.EventType, x.OccurredAtUtc })
+                // It looks here every second, so the index holds only the events that still wait, with all that the question needs.
+                var waiting = entity.HasIndex(x => new { x.EventType, x.OccurredAtUtc })
                     .HasFilter(isSqlServer ? "[Status] <> 3 AND [Status] <> 5" : "\"Status\" <> 3 AND \"Status\" <> 5")
                     .HasDatabaseName("IX_OutboxMessages_Waiting_EventType_OccurredAt");
+                if (isSqlServer)
+                {
+                    waiting.IncludeProperties(x => new { x.Status, x.NextRetryAtUtc });
+                }
             }
         });
     }
+
+    /// <summary>
+    /// Writes the bypass into the SQL as 0 or 1. As a parameter, SQL Server keeps one plan that must fit both values,
+    /// and that plan reads the whole table for every caller instead of the rows of one company.
+    /// </summary>
+    private static Expression BypassAsLiteral(Expression tenantContext)
+        => Expression.Call(typeof(EF), nameof(EF.Constant), [typeof(bool)], Expression.Property(tenantContext, nameof(ITenantContext.IsSystemBypass)));
 
     protected void ApplyGlobalFilters(ModelBuilder modelBuilder)
     {
@@ -166,7 +177,7 @@ public abstract class ModuleDbContextBase(
             {
                 var dbContextRef = Expression.Constant(this);
                 var tenantCtxProp = Expression.Property(dbContextRef, nameof(TenantContext));
-                var bypassProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.IsSystemBypass));
+                var bypassProp = BypassAsLiteral(tenantCtxProp);
                 var currentTenantProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.TenantId));
                 var entityTenantProp = Expression.Property(parameter, nameof(ITenantOwned.TenantId));
 
@@ -183,7 +194,7 @@ public abstract class ModuleDbContextBase(
             {
                 var dbContextRef = Expression.Constant(this);
                 var tenantCtxProp = Expression.Property(dbContextRef, nameof(TenantContext));
-                var bypassProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.IsSystemBypass));
+                var bypassProp = BypassAsLiteral(tenantCtxProp);
                 var currentTenantProp = Expression.Property(tenantCtxProp, nameof(ITenantContext.TenantId));
                 var devTenantProp = Expression.Convert(
                     Expression.Property(parameter, nameof(IBilateralTenantOwned.DeveloperTenantId)),

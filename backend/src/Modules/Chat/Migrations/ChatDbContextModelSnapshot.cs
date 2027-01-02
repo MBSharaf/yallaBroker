@@ -570,6 +570,16 @@ namespace Platform.Modules.Chat.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BrokerageTenantId", "LastMessageAtUtc")
+                        .HasDatabaseName("IX_Conversations_Brok_LastMsgAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("BrokerageTenantId", "LastMessageAtUtc"), new[] { "DeveloperTenantId", "State", "BrokerUserId", "IsDeleted" });
+
+                    b.HasIndex("DeveloperTenantId", "LastMessageAtUtc")
+                        .HasDatabaseName("IX_Conversations_Dev_LastMsgAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("DeveloperTenantId", "LastMessageAtUtc"), new[] { "BrokerageTenantId", "State", "ActiveHumanEmployeeId", "IsDeleted" });
+
                     b.HasIndex("BrokerageTenantId", "BrokerUserId", "LastMessageAtUtc")
                         .HasDatabaseName("IX_Conversations_Brok_Broker_LastMsgAt");
 

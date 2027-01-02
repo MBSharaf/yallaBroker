@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Infrastructure.Security;
 using Platform.Modules.Identity.Application;
 using Platform.Modules.Identity.Domain;
 using Platform.Modules.Identity.Endpoints;
@@ -90,10 +91,12 @@ public static class IdentityModuleRegistration
                 });
                 options.AddInterceptors(
                     sp.GetRequiredService<TenantSessionContextInterceptor>(),
-                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>(),
+                    SessionStates.CreateInvalidator(sp.GetRequiredService<AccessCache>()));
             });
         }
 
+        services.AddScoped<SessionStates>();
         services.AddSingleton<IPasswordHashingService, PasswordHashingService>();
         services.AddSingleton<ITotpMfaService, TotpMfaService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
@@ -182,44 +185,35 @@ public static class IdentityModuleRegistration
                             return;
                         }
 
-                        var db = context.HttpContext.RequestServices.GetRequiredService<IdentityDbContext>();
-                        var user = await db.Users
-                            .AsNoTracking()
-                            .Include(u => u.Company)
-                            .FirstOrDefaultAsync(u => u.Id == userId, context.HttpContext.RequestAborted);
+                        var session = await context.HttpContext.RequestServices.GetRequiredService<SessionStates>()
+                            .GetAsync(userId, sessionDeviceId, context.HttpContext.RequestAborted);
 
-                        if (user is null || user.Status != UserStatus.Active || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))
+                        if (session is null || session.Status != UserStatus.Active || !string.Equals(session.SecurityStamp, stamp, StringComparison.Ordinal))
                         {
                             context.Fail("Session invalidated.");
                             return;
                         }
 
-                        if (user.Company is { Status: CompanyStatus.Suspended })
+                        if (session.Company is { Status: CompanyStatus.Suspended })
                         {
                             context.Fail("Company suspended.");
                             return;
                         }
 
-                        var deviceRevoked = await db.UserDevices
-                            .AsNoTracking()
-                            .Where(d => d.Id == sessionDeviceId && d.UserId == userId)
-                            .Select(d => (bool?)d.IsRevoked)
-                            .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
-
-                        if (deviceRevoked is null or true)
+                        if (session.IsDeviceRevoked is null or true)
                         {
                             context.Fail("Device session revoked.");
                             return;
                         }
 
                         var options = context.HttpContext.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value;
-                        if (options.RequireAdminMfa && user is { IsPlatformUser: true, MfaEnabled: false })
+                        if (options.RequireAdminMfa && session is { IsPlatformUser: true, MfaEnabled: false })
                         {
                             (principal.Identity as ClaimsIdentity)?.AddClaim(new Claim(PlatformClaimTypes.AdminMfaMissing, "true"));
                         }
 
                         // Refresh live company status and Platform VIP claims from DB so approvals/VIP toggles apply immediately
-                        if (principal.Identity is ClaimsIdentity identity && user.Company is not null)
+                        if (principal.Identity is ClaimsIdentity identity && session.Company is not null)
                         {
                             var oldStatus = identity.FindFirst(PlatformClaimTypes.CompanyStatus);
                             if (oldStatus is not null)
@@ -227,7 +221,7 @@ public static class IdentityModuleRegistration
                                 identity.RemoveClaim(oldStatus);
                             }
 
-                            identity.AddClaim(new Claim(PlatformClaimTypes.CompanyStatus, user.Company.Status.ToString()));
+                            identity.AddClaim(new Claim(PlatformClaimTypes.CompanyStatus, session.Company.Status.ToString()));
 
                             var oldVip = identity.FindFirst(PlatformClaimTypes.IsPlatformVip);
                             if (oldVip is not null)
@@ -235,7 +229,7 @@ public static class IdentityModuleRegistration
                                 identity.RemoveClaim(oldVip);
                             }
 
-                            var liveVip = user.Company.CompanyType == CompanyType.Brokerage && user.Company.IsPlatformVip;
+                            var liveVip = session.Company.CompanyType == CompanyType.Brokerage && session.Company.IsPlatformVip;
                             identity.AddClaim(new Claim(PlatformClaimTypes.IsPlatformVip, liveVip ? "true" : "false"));
                         }
                     }

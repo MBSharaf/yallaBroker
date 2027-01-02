@@ -266,6 +266,10 @@ namespace Platform.Modules.Catalog.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
+                    b.HasIndex("OwnerKind", "OwnerId", "SortOrder")
+                        .HasDatabaseName("IX_CatalogAssets_Owner")
+                        .HasFilter("[IsDeleted] = 0");
+
                     b.HasIndex("TenantId", "OwnerKind", "OwnerId", "SortOrder");
 
                     b.ToTable("CatalogAssets", "cat");

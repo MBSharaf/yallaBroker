@@ -127,6 +127,8 @@ public sealed class CatalogDbContext(
             entity.Property(x => x.ExternalUrl).HasMaxLength(PhotoLinks.MaxLength);
             entity.Property(x => x.ContentType).HasMaxLength(100);
             entity.HasIndex(x => new { x.TenantId, x.OwnerKind, x.OwnerId, x.SortOrder });
+            // A brokerage reads the photos of many developers at once, so it has no one company to look under.
+            entity.HasIndex(x => new { x.OwnerKind, x.OwnerId, x.SortOrder }).HasFilter(notDeleted).HasDatabaseName("IX_CatalogAssets_Owner");
             entity.HasIndex(x => x.StorageKey).IsUnique().HasFilter(notDeleted);
         });
 

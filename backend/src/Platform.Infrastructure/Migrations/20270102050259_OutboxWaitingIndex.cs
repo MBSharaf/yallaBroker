@@ -15,7 +15,8 @@ namespace Platform.Infrastructure.Migrations
                 schema: "core",
                 table: "OutboxMessages",
                 columns: new[] { "EventType", "OccurredAtUtc" },
-                filter: "[Status] <> 3 AND [Status] <> 5");
+                filter: "[Status] <> 3 AND [Status] <> 5")
+                .Annotation("SqlServer:Include", new[] { "Status", "NextRetryAtUtc" });
         }
 
         /// <inheritdoc />

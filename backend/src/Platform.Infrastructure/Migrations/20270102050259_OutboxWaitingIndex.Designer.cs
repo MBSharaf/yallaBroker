@@ -12,7 +12,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20270102041725_OutboxWaitingIndex")]
+    [Migration("20270102050259_OutboxWaitingIndex")]
     partial class OutboxWaitingIndex
     {
         /// <inheritdoc />
@@ -187,6 +187,8 @@ namespace Platform.Infrastructure.Migrations
                     b.HasIndex("EventType", "OccurredAtUtc")
                         .HasDatabaseName("IX_OutboxMessages_Waiting_EventType_OccurredAt")
                         .HasFilter("[Status] <> 3 AND [Status] <> 5");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("EventType", "OccurredAtUtc"), new[] { "Status", "NextRetryAtUtc" });
 
                     b.HasIndex("Status", "NextRetryAtUtc", "OccurredAtUtc")
                         .HasDatabaseName("IX_OutboxMessages_Status_NextRetry_OccurredAt");

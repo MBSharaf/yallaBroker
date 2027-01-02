@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Platform.Infrastructure.Security;
 using Platform.Modules.Teams.Domain;
 using Platform.Modules.Teams.Persistence;
 using Platform.Shared.Abstractions;
@@ -15,8 +17,23 @@ namespace Platform.Modules.Teams.Application;
 public sealed class PermissionEvaluator(
     TeamsDbContext db,
     IUserAccountBridge userAccounts,
-    IPlatformAdminRolePermissionResolver? platformAdminRoles = null) : IPermissionEvaluator
+    IPlatformAdminRolePermissionResolver? platformAdminRoles = null,
+    AccessCache? cache = null) : IPermissionEvaluator
 {
+    private const string CacheKind = "permissions";
+
+    public static AccessCacheInvalidator CreateInvalidator(AccessCache cache) => new(cache, StaleBy);
+
+    private static StaleAccess? StaleBy(EntityEntry entry) => entry.Entity switch
+    {
+        CompanyMembership membership => new StaleAccess(CacheKind, membership.TenantId),
+        MembershipRole membershipRole => new StaleAccess(CacheKind, membershipRole.TenantId),
+        UserPermissionOverride permission => new StaleAccess(CacheKind, permission.TenantId),
+        Role role => role.TenantId is { } tenantId ? new StaleAccess(CacheKind, tenantId) : StaleAccess.Everything,
+        RolePermission permission => permission.TenantId is { } tenantId ? new StaleAccess(CacheKind, tenantId) : StaleAccess.Everything,
+        _ => null
+    };
+
     public async Task<EffectivePermissionSet?> GetEffectivePermissionsAsync(
         Guid userId,
         Guid? tenantId,
@@ -73,10 +90,31 @@ public sealed class PermissionEvaluator(
             return null;
         }
 
+        return cache is null
+            ? await LoadEmployeeAsync(userId, tenantId.Value, companyType, cancellationToken)
+            : await cache.GetAsync(CacheKind, tenantId.Value, userId, () => LoadEmployeeAsync(userId, tenantId.Value, companyType, cancellationToken),
+                kept => kept.CompanyType == companyType);
+    }
+
+    private async Task<EffectivePermissionSet?> LoadEmployeeAsync(Guid userId, Guid tenantId, CompanyType companyType, CancellationToken cancellationToken)
+    {
         var membership = await db.CompanyMemberships
             .AsNoTracking()
-            .Where(m => m.TenantId == tenantId.Value && m.UserId == userId && m.Status == MembershipStatus.Active)
-            .Select(m => new { m.Id, m.DataScope, m.TeamId, m.IsCompanyOwner })
+            .Where(m => m.TenantId == tenantId && m.UserId == userId && m.Status == MembershipStatus.Active)
+            .Select(m => new
+            {
+                m.DataScope,
+                m.TeamId,
+                m.IsCompanyOwner,
+                RolePermissionKeys = db.MembershipRoles
+                    .Where(mr => mr.MembershipId == m.Id && mr.Role != null && !mr.Role.IsDeleted)
+                    .SelectMany(mr => mr.Role!.RolePermissions.Select(rp => rp.PermissionKey))
+                    .ToList(),
+                Overrides = db.UserPermissionOverrides
+                    .Where(o => o.MembershipId == m.Id)
+                    .Select(o => new { o.PermissionKey, o.IsGranted })
+                    .ToList()
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (membership is null)
@@ -84,22 +122,9 @@ public sealed class PermissionEvaluator(
             return null;
         }
 
-        var rolePermissionKeys = await db.MembershipRoles
-            .AsNoTracking()
-            .Where(mr => mr.MembershipId == membership.Id && mr.Role != null && !mr.Role.IsDeleted)
-            .SelectMany(mr => mr.Role!.RolePermissions.Select(rp => rp.PermissionKey))
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        var overrides = await db.UserPermissionOverrides
-            .AsNoTracking()
-            .Where(o => o.MembershipId == membership.Id)
-            .Select(o => new { o.PermissionKey, o.IsGranted })
-            .ToListAsync(cancellationToken);
-
         var effective = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var permissionKey in rolePermissionKeys)
+        foreach (var permissionKey in membership.RolePermissionKeys)
         {
             if (PlatformPermissions.IsValidForCompanyType(permissionKey, companyType))
             {
@@ -114,7 +139,7 @@ public sealed class PermissionEvaluator(
         }
 
         // Apply individual grants (+), then explicit denies (-)
-        foreach (var ov in overrides.Where(o => o.IsGranted))
+        foreach (var ov in membership.Overrides.Where(o => o.IsGranted))
         {
             if (PlatformPermissions.IsValidForCompanyType(ov.PermissionKey, companyType))
             {
@@ -122,14 +147,14 @@ public sealed class PermissionEvaluator(
             }
         }
 
-        foreach (var ov in overrides.Where(o => !o.IsGranted))
+        foreach (var ov in membership.Overrides.Where(o => !o.IsGranted))
         {
             effective.Remove(ov.PermissionKey);
         }
 
         return new EffectivePermissionSet(
             userId,
-            tenantId.Value,
+            tenantId,
             ActorType.CompanyEmployee,
             companyType,
             membership.DataScope,

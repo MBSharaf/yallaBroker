@@ -105,14 +105,20 @@ public sealed class OutboxDispatcher(
         var now = clock.UtcNow;
 
         // A claim that outlived its lease belonged to a process that died, so it is due again.
-        return await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().OutboxMessages.AsNoTracking()
+        var messages = scope.ServiceProvider.GetRequiredService<PlatformDbContext>().OutboxMessages.AsNoTracking();
+        // Only the ids: asked for whole rows, SQL Server may read the table with all delivered events instead of the small index.
+        var ids = await messages
             .Where(m => eventTypes.Contains(m.EventType)
                 && m.Status != OutboxMessageStatus.Processed
                 && m.Status != OutboxMessageStatus.DeadLetter
                 && (m.NextRetryAtUtc == null || m.NextRetryAtUtc <= now))
             .OrderBy(m => m.OccurredAtUtc)
             .Take(_batchSize)
+            .Select(m => m.Id)
             .ToListAsync(cancellationToken);
+        return ids.Count == 0
+            ? []
+            : await messages.Where(m => ids.Contains(m.Id)).OrderBy(m => m.OccurredAtUtc).ToListAsync(cancellationToken);
     }
 
     private async Task<bool> DeliverAsync(OutboxMessage message, CancellationToken cancellationToken)

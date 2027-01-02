@@ -294,6 +294,10 @@ namespace Platform.Modules.Notifications.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RecipientUserId")
+                        .HasDatabaseName("IX_Notifications_User_Unread")
+                        .HasFilter("[IsRead] = 0");
+
                     b.HasIndex("RecipientUserId", "DeduplicationKey")
                         .IsUnique()
                         .HasDatabaseName("UQ_Notifications_User_Dedup")
@@ -357,6 +361,9 @@ namespace Platform.Modules.Notifications.Migrations
                     b.HasIndex("Token")
                         .IsUnique()
                         .HasDatabaseName("UQ_PushDeviceTokens_Token");
+
+                    b.HasIndex("UserId", "IsActive")
+                        .HasDatabaseName("IX_PushDeviceTokens_User_Active");
 
                     b.HasIndex("TenantId", "UserId", "IsActive")
                         .HasDatabaseName("IX_PushDeviceTokens_Tenant_User_Active");

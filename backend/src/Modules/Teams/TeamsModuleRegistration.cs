@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Infrastructure;
 using Platform.Infrastructure.Persistence.Interceptors;
+using Platform.Infrastructure.Security;
 using Platform.Modules.Teams.Application;
 using Platform.Modules.Teams.Endpoints;
 using Platform.Modules.Teams.Persistence;
@@ -40,7 +41,8 @@ public static class TeamsModuleRegistration
                 });
                 options.AddInterceptors(
                     sp.GetRequiredService<TenantSessionContextInterceptor>(),
-                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>());
+                    sp.GetRequiredService<AuditAndSoftDeleteInterceptor>(),
+                    PermissionEvaluator.CreateInvalidator(sp.GetRequiredService<AccessCache>()));
             });
         }
 

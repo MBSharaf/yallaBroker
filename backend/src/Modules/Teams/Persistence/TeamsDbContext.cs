@@ -78,6 +78,11 @@ public sealed class TeamsDbContext(
 
             entity.HasIndex(x => new { x.TenantId, x.Status })
                 .HasDatabaseName("IX_Memberships_TenantId_Status");
+
+            // Every chat message asks for the name of its writer, without knowing the company.
+            entity.HasIndex(x => x.UserId)
+                .HasDatabaseName("IX_Memberships_UserId")
+                .HasFilter(notDeletedFilter);
         });
 
         modelBuilder.Entity<Invitation>(entity =>

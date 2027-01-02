@@ -56,6 +56,17 @@ public sealed class ChatDbContext(
 
             entity.HasIndex(x => new { x.DeveloperTenantId, x.State, x.LastMessageAtUtc })
                 .HasDatabaseName("IX_Conversations_Dev_State_LastMsgAt");
+            // The chat lists of a whole company, the newest first.
+            // They hold what the isolation rules and the total ask for, so only the rows of the page are read.
+            var ofDeveloper = entity.HasIndex(x => new { x.DeveloperTenantId, x.LastMessageAtUtc })
+                .HasDatabaseName("IX_Conversations_Dev_LastMsgAt");
+            var ofBrokerage = entity.HasIndex(x => new { x.BrokerageTenantId, x.LastMessageAtUtc })
+                .HasDatabaseName("IX_Conversations_Brok_LastMsgAt");
+            if (sql)
+            {
+                ofDeveloper.IncludeProperties(x => new { x.BrokerageTenantId, x.State, x.ActiveHumanEmployeeId, x.IsDeleted });
+                ofBrokerage.IncludeProperties(x => new { x.DeveloperTenantId, x.State, x.BrokerUserId, x.IsDeleted });
+            }
             entity.HasIndex(x => new { x.BrokerageTenantId, x.BrokerUserId, x.LastMessageAtUtc })
                 .HasDatabaseName("IX_Conversations_Brok_Broker_LastMsgAt");
             entity.HasIndex(x => new { x.DeveloperTenantId, x.BrokerageTenantId, x.BrokerUserId, x.ContextProjectId })
