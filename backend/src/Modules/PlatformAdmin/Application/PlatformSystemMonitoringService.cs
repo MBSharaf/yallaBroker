@@ -53,13 +53,16 @@ public sealed class PlatformSystemMonitoringService(
 
         var since24h = now.AddHours(-24);
         var outboxStats = await platformDb.OutboxMessages.AsNoTracking()
-            .Select(m => new { m.Status, m.ProcessedAtUtc })
-            .ToListAsync(ct);
+            .GroupBy(m => m.Status)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
-        var pending = outboxStats.Count(m => m.Status == OutboxMessageStatus.Pending || m.Status == OutboxMessageStatus.Processing);
-        var failed = outboxStats.Count(m => m.Status == OutboxMessageStatus.Failed);
-        var deadLetter = outboxStats.Count(m => m.Status == OutboxMessageStatus.DeadLetter);
-        var processed24h = outboxStats.Count(m => m.Status == OutboxMessageStatus.Processed && m.ProcessedAtUtc >= since24h);
+        var pending = outboxStats.GetValueOrDefault(OutboxMessageStatus.Pending) + outboxStats.GetValueOrDefault(OutboxMessageStatus.Processing);
+        var failed = outboxStats.GetValueOrDefault(OutboxMessageStatus.Failed);
+        var deadLetter = outboxStats.GetValueOrDefault(OutboxMessageStatus.DeadLetter);
+        // The last retry comes within a few hours, so an event processed today happened yesterday at the earliest. The index knows that time.
+        var processed24h = await platformDb.OutboxMessages.AsNoTracking()
+            .CountAsync(m => m.Status == OutboxMessageStatus.Processed && m.OccurredAtUtc >= since24h.AddDays(-1) && m.ProcessedAtUtc >= since24h, ct);
 
         var chatMetrics = await chatBridge.GetChatPlatformMetricsAsync(ct);
 

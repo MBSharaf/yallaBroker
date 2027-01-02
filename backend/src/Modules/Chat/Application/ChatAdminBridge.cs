@@ -25,26 +25,28 @@ public sealed class ChatAdminBridge(
 
         var conversationStates = await db.Conversations.AsNoTracking().IgnoreQueryFilters()
             .Where(c => !c.IsDeleted)
-            .Select(c => c.State)
-            .ToListAsync(cancellationToken);
+            .GroupBy(c => c.State)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
 
         var webhookStatuses = await db.WebhookDeliveries.AsNoTracking().IgnoreQueryFilters()
             .Where(w => !w.IsDeleted)
-            .Select(w => w.Status)
-            .ToListAsync(cancellationToken);
+            .GroupBy(w => w.Status)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
 
-        var aiActive = conversationStates.Count(s => s == ConversationState.AiActive);
-        var humanActive = conversationStates.Count(s => s == ConversationState.HumanActive);
-        var waiting = conversationStates.Count(s => s == ConversationState.WaitingForHuman);
+        var aiActive = conversationStates.GetValueOrDefault(ConversationState.AiActive);
+        var humanActive = conversationStates.GetValueOrDefault(ConversationState.HumanActive);
+        var waiting = conversationStates.GetValueOrDefault(ConversationState.WaitingForHuman);
 
         return new ChatPlatformMetrics(
             ActiveConversations: aiActive + humanActive + waiting,
             AiActiveConversations: aiActive,
             HumanActiveConversations: humanActive,
             WaitingForHumanConversations: waiting,
-            FailedWebhooksDlqCount: webhookStatuses.Count(s => s is WebhookDeliveryStatus.DeadLetter or WebhookDeliveryStatus.FailedPermanent),
-            RetryingWebhooksCount: webhookStatuses.Count(s => s == WebhookDeliveryStatus.Retrying),
-            TotalWebhookDeliveries: webhookStatuses.Count);
+            FailedWebhooksDlqCount: webhookStatuses.GetValueOrDefault(WebhookDeliveryStatus.DeadLetter) + webhookStatuses.GetValueOrDefault(WebhookDeliveryStatus.FailedPermanent),
+            RetryingWebhooksCount: webhookStatuses.GetValueOrDefault(WebhookDeliveryStatus.Retrying),
+            TotalWebhookDeliveries: webhookStatuses.Values.Sum());
     }
 
     public async Task<PagedResult<AdminWebhookDeliveryItem>> ListFailedWebhookDeliveriesAsync(

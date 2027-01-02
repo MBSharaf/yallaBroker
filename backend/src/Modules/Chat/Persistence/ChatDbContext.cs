@@ -214,8 +214,14 @@ public sealed class ChatDbContext(
             entity.Property(x => x.UpdatedAtUtc).HasColumnType(dt);
             entity.Property(x => x.DeletedAtUtc).HasColumnType(dt);
 
-            entity.HasIndex(x => new { x.Status, x.NextRetryAtUtc })
+            var byStatus = entity.HasIndex(x => new { x.Status, x.NextRetryAtUtc })
                 .HasDatabaseName("IX_WebhookDeliveries_Status_NextRetryAt");
+            if (sql)
+            {
+                // Counting by status reads only the index, not the saved messages.
+                byStatus.IncludeProperties(x => new { x.IsDeleted });
+            }
+
             entity.HasIndex(x => new { x.TenantId, x.CreatedAtUtc })
                 .HasDatabaseName("IX_WebhookDeliveries_TenantId_CreatedAt");
         });

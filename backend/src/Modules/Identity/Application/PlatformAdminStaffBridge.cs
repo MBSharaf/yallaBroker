@@ -243,12 +243,13 @@ public sealed class PlatformAdminStaffBridge(
 
         var users = await db.Users.AsNoTracking().IgnoreQueryFilters()
             .Where(u => !u.IsDeleted && u.Status == UserStatus.Active)
-            .Select(u => new
+            .GroupBy(u => new
             {
                 u.IsPlatformUser,
                 CompanyType = u.Company != null ? (CompanyType?)u.Company.CompanyType : null,
                 CompanyStatus = u.Company != null ? (CompanyStatus?)u.Company.Status : null
             })
+            .Select(g => new { g.Key.IsPlatformUser, g.Key.CompanyType, g.Key.CompanyStatus, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         return new IdentityPlatformMetrics(
@@ -259,9 +260,9 @@ public sealed class PlatformAdminStaffBridge(
             UnderReviewCompanies: companies.Count(c => c.Status == CompanyStatus.UnderReview),
             SuspendedCompanies: companies.Count(c => c.Status == CompanyStatus.Suspended),
             PlatformVipBrokerages: companies.Count(c => c.CompanyType == CompanyType.Brokerage && c.Status == CompanyStatus.Approved && c.IsPlatformVip),
-            TotalCompanyEmployees: users.Count(u => !u.IsPlatformUser),
-            ActiveBrokers: users.Count(u => !u.IsPlatformUser && u.CompanyType == CompanyType.Brokerage && u.CompanyStatus == CompanyStatus.Approved),
-            ActivePlatformAdmins: users.Count(u => u.IsPlatformUser));
+            TotalCompanyEmployees: users.Where(u => !u.IsPlatformUser).Sum(u => u.Count),
+            ActiveBrokers: users.Where(u => !u.IsPlatformUser && u.CompanyType == CompanyType.Brokerage && u.CompanyStatus == CompanyStatus.Approved).Sum(u => u.Count),
+            ActivePlatformAdmins: users.Where(u => u.IsPlatformUser).Sum(u => u.Count));
     }
 
     private static bool IsSuperAdminRoleName(string? roleName)

@@ -753,6 +753,8 @@ namespace Platform.Modules.Chat.Migrations
                     b.HasIndex("Status", "NextRetryAtUtc")
                         .HasDatabaseName("IX_WebhookDeliveries_Status_NextRetryAt");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Status", "NextRetryAtUtc"), new[] { "IsDeleted" });
+
                     b.HasIndex("TenantId", "CreatedAtUtc")
                         .HasDatabaseName("IX_WebhookDeliveries_TenantId_CreatedAt");
 

@@ -42,7 +42,8 @@ public sealed class PlatformAnalyticsService(
         var sevenDaysAgo = now.Date.AddDays(-6);
         var recentAudits = await platformDb.AuditLogs.AsNoTracking()
             .Where(a => a.TimestampUtc >= sevenDaysAgo)
-            .Select(a => new { a.TimestampUtc, a.ActorType })
+            .GroupBy(a => new { a.TimestampUtc.Date, a.ActorType })
+            .Select(g => new { g.Key.Date, g.Key.ActorType, Count = g.Count() })
             .ToListAsync(ct);
 
         var series = new List<DailyActivityPointDto>(7);
@@ -50,12 +51,11 @@ public sealed class PlatformAnalyticsService(
         {
             var day = DateOnly.FromDateTime(sevenDaysAgo.AddDays(i));
             var dayStart = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            var dayEnd = dayStart.AddDays(1);
-            var dayEvents = recentAudits.Where(a => a.TimestampUtc >= dayStart && a.TimestampUtc < dayEnd).ToList();
+            var dayEvents = recentAudits.Where(a => a.Date == dayStart).ToList();
             series.Add(new DailyActivityPointDto(
                 day,
-                AuditEventsCount: dayEvents.Count,
-                AdminActionsCount: dayEvents.Count(a => a.ActorType == ActorType.PlatformAdmin)));
+                AuditEventsCount: dayEvents.Sum(a => a.Count),
+                AdminActionsCount: dayEvents.Where(a => a.ActorType == ActorType.PlatformAdmin).Sum(a => a.Count)));
         }
 
         var overallCtr = mkt.TotalCampaignImpressions <= 0
